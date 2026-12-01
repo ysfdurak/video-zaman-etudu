@@ -173,6 +173,9 @@ Hesaplar `Web/js/advanced.js` ve `Core/Advanced.cs` içindedir. `Shared/ek-alanl
 - **Veriler nerede, nasıl yedeklenir?** Windows: `%LOCALAPPDATA%\VideoZamanEtudu\studies.sqlite`. İki sürümde de "Tümünü yedekle (.zip)" ve geri yüklemek için "Etüdü içe al…".
 - **WPF arayüzü Linux'ta nasıl denendi?** Denenmedi; Windows'ta GitHub Actions denedi. `VideoZamanEtudu.exe --self-test` pencereyi iki dilde gerçekten kurar, düğmelerin arkasındaki yolları çalıştırır, sonuçları denetler ve ekran görüntüsü alır. Görüntüler iş günlüğüne de base64 olarak yazılır.
 - **Tolerans neden toplanıyor, çarpılmıyor?** Kalemler aynı normal süreye eklenen paylardır; uygulamada yaygın olan toplamdır. Standart = Normal ÷ (1 − toplam tolerans).
+- **Bu tolerans formülü tek doğru mu? (denetim GH-006)** Hayır, iki gelenek var. Burada tolerans **vardiya süresinin payı** sayılır: Standart = Normal ÷ (1 − a). ILO ve Niebel/Freivalds'ın sık kullandığı yöntemde tolerans **normal sürenin payıdır**: Standart = Normal × (1 + a). %15'te fark %2,3 (12,1 sn → 14,24 ile 13,92). Kurum ikinci yöntemi kullanıyorsa toleransı a' = a ÷ (1 + a) olarak girmeli (%15 → %13,04). Yardım ekranı formülü açıkça yazar.
+- **Hesaplar doğru mu, nasıl biliyoruz?** İki ayrı test: `Web/tests/parity.test.mjs` C# ile JS'nin aynı sonucu verdiğini (61 analiz, 175 t değeri, 86 paket), `Web/tests/istatistik-referans.test.mjs` ikisinin de **bağımsız kaynaklarla** aynı olduğunu sınar (basılı t ve z tabloları, Excel PERCENTILE.INC, elle hesaplanmış hata %, iş örneklemesinde n = z²p(1−p)/e² klasik örneği).
+  > 🧪 **Bir test daha:** Bir endüstri mühendisine `demo/sentetik-depo-etudu.vzetud` sonuçlarını ve bu iki varsayımı (tolerans yöntemi, IQR aykırı kuralı) gösterip onay almak. Bu, kodla yapılamayan tek adım.
 
 ## 6. Değişiklik yaparken
 - Hesap değişikliği → `Core/Study.cs` + `Checks/` içine kontrol ekle. Ekranda ve Excel'de otomatik yansır.
