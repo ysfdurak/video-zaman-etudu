@@ -1,3 +1,8 @@
+# v2.2.6 (Windows) · Video İş Etüdü — PDF raporda kesik kart
+
+- Yazdır / PDF'te sonuç kartlarının sağ sütunu sayfadan taşıyor, "İstatistiksel yeterlilik" kartındaki açıklama kesik çıkıyordu. Sebep: tablo sütunları içerik genişliğini tam paylaşıyor, hücre aralıkları bunun üstüne ekleniyordu. Sütun genişliği artık aralıklar düşülerek hesaplanıyor (`Core/PrintLayout.cs`); aynı düzeltme adım kartları yazdırmasında da var. Hesap `Checks` içinde sınanıyor.
+- Bulan: Windows 11 bilgisayarda 2.2.5 sürümüyle Excel + PDF dışa aktarma denemesi (02.12.2026). Excel çıktısı (8 sayfa) ekrandaki değerlerle aynıydı.
+
 # v2.2.5 (Windows) · Video İş Etüdü — kaldığın yere dönüşte video
 
 - Kaldığın etüde dönünce video son kayda, yani çoğu zaman videonun tam sonuna konuyordu: ekran siyah kalıyor, **Oynat** hiçbir şey yapmıyordu. Artık son kareden biraz önceye konur; video sona gelmişse **Oynat** baştan başlatır.
