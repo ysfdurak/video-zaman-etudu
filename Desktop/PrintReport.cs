@@ -42,7 +42,8 @@ internal static class PrintReport
         doc.Blocks.Add(Heading(L.T("h.results")));
         var cardTable = new Table { CellSpacing = 4 };
         int per = 3;
-        for (int i = 0; i < per; i++) cardTable.Columns.Add(new TableColumn { Width = new GridLength(content / per) });
+        double cardCol = PrintLayout.EqualColumn(content, per, cardTable.CellSpacing);
+        for (int i = 0; i < per; i++) cardTable.Columns.Add(new TableColumn { Width = new GridLength(cardCol) });
         var group = new TableRowGroup();
         cardTable.RowGroups.Add(group);
         for (int i = 0; i < cards.Count; i += per)
@@ -109,10 +110,11 @@ internal static class PrintReport
             FontFamily = new FontFamily("Segoe UI"), FontSize = 10.5, Foreground = Ui.Ink
         };
         doc.Blocks.Add(new Paragraph(new Bold(new Run(L.T("story.title", ("code", study.Code), ("name", study.Name))))) { FontSize = 16 });
-        double content = width - 80, cardWidth = content / 2 - 12;
+        double content = width - 80;
         var table = new Table { CellSpacing = 8 };
-        table.Columns.Add(new TableColumn { Width = new GridLength(content / 2) });
-        table.Columns.Add(new TableColumn { Width = new GridLength(content / 2) });
+        double col = PrintLayout.EqualColumn(content, 2, table.CellSpacing), cardWidth = col - 12;
+        table.Columns.Add(new TableColumn { Width = new GridLength(col) });
+        table.Columns.Add(new TableColumn { Width = new GridLength(col) });
         var group = new TableRowGroup();
         table.RowGroups.Add(group);
         var list = cards(cardWidth);

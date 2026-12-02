@@ -48,6 +48,14 @@ internal static class ExtraChecks
 
     private static void Calculations()
     {
+        // PDF kart tablosu sayfaya sığar (A4 dikey ~ 793 px, 40 px kenar boşluğu; 3 kart, 4 px aralık / 2 kart, 8 px aralık)
+        Check("Yazdırma kart tablosu sayfa genişliğini aşmaz", () =>
+        {
+            double content = 793.7 - 80;
+            foreach (var (n, sp) in new[] { (3, 4.0), (2, 8.0), (1, 0.0) })
+                if (PrintLayout.TotalWidth(PrintLayout.EqualColumn(content, n, sp), n, sp) > content) return false;
+            return PrintLayout.TotalWidth(content / 3, 3, 4) > content; // eski hesap gerçekten taşıyordu
+        });
         // A06 — iki baz süre yöntemi
         var a6 = S(R(0, 5000), R(0, 6000), R(0, 5000));
         Check("A06 ortalama 5,333", () => Near(Analysis.Steps(a6).Single().Base, 16d / 3));
