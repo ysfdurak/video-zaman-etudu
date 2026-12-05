@@ -1799,10 +1799,9 @@ on("excel", async () => {
 
 // ------------------------------------------------------------ açılış
 
-if (DESKTOP_URL) {
-  $("desktop-link").href = DESKTOP_URL;
-  $("desktop-link-wrap").hidden = false;
-}
+// Bağlantı HTML'de baştan görünür (sonradan belirip sayfayı kaydırmasın, CLS); adres yoksa gizlenir.
+if (DESKTOP_URL) $("desktop-link").href = DESKTOP_URL;
+else $("desktop-link-wrap").hidden = true;
 window.addEventListener("beforeunload", () => { for (const v of state.videos.values()) URL.revokeObjectURL(v.url); });
 // v1.9.2: çevrimdışı çalışma. sw.js yalnız bu sitenin kendi dosyalarını önbelleğe alır; video ve etütler zaten tarayıcıda.
 // Yerel dosyadan (file://) ya da desteklemeyen tarayıcıda sessizce atlanır; uygulama yine çalışır.
