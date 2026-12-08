@@ -353,3 +353,8 @@ button, select { min-height: 36px; }
 #step-dialog table.step-obs th, #step-dialog table.step-obs td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
 #step-dialog tr.excluded td { color: var(--ink-soft); text-decoration: line-through; }
 #step-dialog tr.excluded td:last-child, #step-dialog tr.excluded td:nth-child(3) { text-decoration: none; }
+
+/* Azaltılmış hareket (Aralık 2026, ortak arayüz): işletim sisteminde animasyonu kapatan kullanıcıya kayan, dönen ve kayarak açılan öğe gösterilmez. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
