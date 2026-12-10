@@ -5,7 +5,7 @@ Her sürümde ya da doğrulamada güncellenir; `tools/durum-kontrol.mjs` CI'da t
 
 | Alan | Değer |
 |---|---|
-| **Sürüm** | 2.2.6 |
+| **Sürüm** | 2.2.7 |
 | **Son doğrulama** | 2026-12-08 · DURUM çelişkisi giderildi (Son doğrulama Windows dışa aktarımının denendiğini, Bilinen sınır denenmediğini söylüyordu; 2 Aralık Windows 11 denemesi esas); ortak ajan (gezgin, telefon, erişilebilirlik, dosya) 0 bulgu · önceki: 2026-12-02 · Windows 11'de Excel ve PDF dışa aktarımı elle denendi; GitHub proje denetim kaydı (GH-001…038) gözden geçirmesi, CI yeşil |
 | **Test** | `npm test` (bağımsız istatistik referansları) + .NET eşdeğerlik denetimi |
 | **Demo** | https://zaman-etudu.ysfdurak.com/ |

@@ -12,7 +12,7 @@ Core/ (hesap çekirdeği, bugünkü)  ──┬── Desktop/  (WPF arayüz, bu
                                     └── Mcp/      (YENİ: MCP sunucusu, stdio)
 ```
 
-- **Dil ve çekirdek:** C# / .NET 8. Hesaplar `Core/`'dan gelir, yani Windows arayüzü ve tarayıcıyla aynı sonuçları verir (eşdeğerlik `Shared/` dosyalarıyla zaten denetleniyor). Bu, "aynı çekirdek, iki arayüz" yapısıdır: insan için WPF/web, yapay zekâ için MCP.
+- **Dil ve çekirdek:** C# / .NET 10 (LTS). Hesaplar `Core/`'dan gelir, yani Windows arayüzü ve tarayıcıyla aynı sonuçları verir (eşdeğerlik `Shared/` dosyalarıyla zaten denetleniyor). Bu, "aynı çekirdek, iki arayüz" yapısıdır: insan için WPF/web, yapay zekâ için MCP.
 - **Kütüphane:** Resmî C# MCP SDK'sı (`ModelContextProtocol` NuGet paketi). Sürümü sabitlenir; SDK henüz önizleme olduğu için güncellemeler kontrollü yapılır.
 - **Taşıma:** stdio. Claude Desktop `VideoZamanEtudu.Mcp.exe`'yi kendisi başlatır; ağ portu açılmaz.
 - **Veri kaynakları (yalnız okuma):**

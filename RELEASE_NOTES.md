@@ -1,3 +1,8 @@
+# v2.2.7 (Windows) · Video İş Etüdü — çalışma zamanı .NET 10
+
+- Çalışma zamanı .NET 10 (LTS); .NET 8 desteği 10 Kasım 2026'da bitti. Windows paketi çalışma zamanını kendi içinde taşıdığı için (ayrı .NET kurulumu gerekmez) eski paket artık güvenlik yaması almayan .NET 8'i içeriyordu; yeni pakette desteği Kasım 2028'e kadar sürecek .NET 10 var. Hesaplar, `.vzetud` paket biçimi ve ekranlar değişmedi.
+- Kaynaktan çalıştıranlar için: Windows'a .NET 10 SDK kurulmalı (README).
+
 # v2.2.6 (Windows) · Video İş Etüdü — PDF raporda kesik kart
 
 - Yazdır / PDF'te sonuç kartlarının sağ sütunu sayfadan taşıyor, "İstatistiksel yeterlilik" kartındaki açıklama kesik çıkıyordu. Sebep: tablo sütunları içerik genişliğini tam paylaşıyor, hücre aralıkları bunun üstüne ekleniyordu. Sütun genişliği artık aralıklar düşülerek hesaplanıyor (`Core/PrintLayout.cs`); aynı düzeltme adım kartları yazdırmasında da var. Hesap `Checks` içinde sınanıyor.
