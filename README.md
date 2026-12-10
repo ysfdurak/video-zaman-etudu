@@ -4,7 +4,7 @@ Video üzerinden iş adımlarını ölçen, standart süreyi hesaplayan ve sonu�
 
 | | Windows masaüstü (`Desktop/`) | Tarayıcı (`Web/`) |
 |---|---|---|
-| Teknoloji | C# / WPF, .NET 8 | HTML + JavaScript, bağımlılıksız |
+| Teknoloji | C# / WPF, .NET 10 (LTS) | HTML + JavaScript, bağımlılıksız |
 | Kurulum | ZIP'i çıkar, `VideoZamanEtudu.exe` | Adresi aç; sunucu gerekmez |
 | Etütlerin yeri | `%LOCALAPPDATA%\VideoZamanEtudu\studies.sqlite` | Tarayıcının yerel deposu (IndexedDB) |
 | Video | Bilgisayarda kalır, yolu hatırlanır | Bilgisayarda kalır, tarayıcıya yüklenmez; Chrome/Edge'de izinle hatırlanır, diğerlerinde her oturumda yeniden seçilir |
@@ -31,7 +31,7 @@ Masaüstü program, ilk derlemede NuGet bağımlılıkları yüklendikten sonra 
 
 ## English
 
-**Video Work Study** (Video İş Etüdü) measures work steps from video, calculates standard time and exports the results to Excel. It comes in two versions that share the same calculation rules and the same `.vzetud` study package: a serverless browser version and a Windows desktop app (C# / WPF, .NET 8). Both are available in English and Turkish.
+**Video Work Study** (Video İş Etüdü) measures work steps from video, calculates standard time and exports the results to Excel. It comes in two versions that share the same calculation rules and the same `.vzetud` study package: a serverless browser version and a Windows desktop app (C# / WPF, .NET 10). Both are available in English and Turkish.
 
 - **Try it:** https://zaman-etudu.ysfdurak.com/?lang=en (click “Open demo study” for a three-cycle synthetic warehouse video with ready measurements). Windows: download the ZIP from [Releases](https://github.com/ysfdurak/video-zaman-etudu/releases/latest) and run `VideoZamanEtudu.exe`.
 - **Measuring:** times come from the video position (Start → Measure → Measure); a step list moves to the next step and cycle automatically, out-of-scope interruptions do not break the sequence, Ctrl+Z undoes the last record.
@@ -44,7 +44,7 @@ The rest of this README (running, release, first study, keyboard shortcuts) is i
 
 ## Windows’ta çalıştırma
 
-1. Windows’a **.NET 8 SDK** kur. ZIP dosyasını çıkar.
+1. Windows’a **.NET 10 SDK** kur. ZIP dosyasını çıkar.
 2. PowerShell’de README’nin bulunduğu klasörü aç.
 3. Aşağıdaki komutu çalıştır.
 

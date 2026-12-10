@@ -31,7 +31,7 @@ jobs:
           if ($LASTEXITCODE -eq 0) { git checkout --force $env:SURUM; "Etiket $env:SURUM derleniyor." } else { $global:LASTEXITCODE = 0; "Etiket yok; bu commit derlenip etiket oluşturulacak." }
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '8.0.x'
+          dotnet-version: '10.0.x'
       - name: WPF uygulamasını derle
         run: dotnet build Desktop/Desktop.csproj -c Release
       - name: Hesaplama, etüt aktarımı ve eşdeğerlik kontrollerini çalıştır

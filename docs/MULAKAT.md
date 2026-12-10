@@ -24,7 +24,7 @@ Eski sürümlerin içindeki SQLite açıklıydı (CVE-2025-6965). Güncel paket 
 Video çalışanı gösteriyor; çekim öncesi bilgilendirme ve onay gerekiyor, sonuç bireysel performans ya da disiplin için kullanılmamalı. Operatör adı yerine kod öneriyorum.
 
 **8. Teknik yapı?**
-Masaüstü C# / WPF (.NET 8) ve SQLite; tarayıcı sürümü sade JavaScript ve IndexedDB. Aynı .vzetud paket biçimi.
+Masaüstü C# / WPF (.NET 10 LTS) ve SQLite; tarayıcı sürümü sade JavaScript ve IndexedDB. Aynı .vzetud paket biçimi.
 
 **9. Ölçüm güvenilirliği?**
 Aynı videoyu iki kişinin ölçmesi arasındaki fark henüz sistematik ölçülmedi.
