@@ -12,6 +12,8 @@ public record CycleSpreadResult(double? Mean, double? Deviation, double? Variati
 public record CompareRow(string Step, double? Before, double? After, double? Diff, double? DiffPercent);
 public record Comparison(IReadOnlyList<CompareRow> Rows, double? Before, double? After, double? Diff, double? DiffPercent);
 public record ResumePoint(int Step, int Cycle, long? At);
+/// <summary>Onaydan önce sorulan adım: Kind "insufficient" (Required: yaklaşık gereken gözlem) ya da "na" (hesaplanamıyor).</summary>
+public record ApprovalIssue(string Step, string Kind, int Count, int? Required);
 
 /// <summary>
 /// v2 kuralları: tarayıcı sürümündeki Web/js/core.js (v1.5–v1.7) işlevlerinin C# karşılığı.
@@ -304,6 +306,26 @@ public static class StudyRules
             n = next;
         }
         return n;
+    }
+
+    /// <summary>
+    /// Onaydan önce sorulacak adımlar (tarayıcıdaki approvalIssues): yetersiz ve hesaplanamayan (ölçümü olan) adımlar;
+    /// liste ve Analiz özetiyle aynı sayım. Boşsa onay sorusuz yapılır.
+    /// </summary>
+    public static List<ApprovalIssue> ApprovalIssues(Study study)
+    {
+        if (study.Observations.Count == 0) return new();
+        return Analysis.Steps(study).SelectMany(r =>
+            r.Sufficiency == "Yetersiz" ? new[] { new ApprovalIssue(r.Step, "insufficient", r.Count, RequiredObservations(r, study.Settings)) }
+            : r.Sufficiency == "Hesaplanamıyor" && r.Count > 0 ? new[] { new ApprovalIssue(r.Step, "na", r.Count, null) }
+            : Array.Empty<ApprovalIssue>()).ToList();
+    }
+
+    /// <summary>Onaylayan adı (kırpılmış, en çok 80 karakter); "Onaylandı" durumu boş adla kaydedilmez.</summary>
+    public static string ApproverName(string? value)
+    {
+        var by = (value ?? "").Trim();
+        return by.Length > 80 ? by[..80] : by;
     }
 
     /// <summary>Kaldığı yerden devam: son geçerli kaydın ardındaki adım ve çevrim; video son kaydın bitişine gider.</summary>

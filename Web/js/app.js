@@ -6,7 +6,8 @@ import {
   ALLOWANCE_PARTS, cleanAllowanceParts, allowanceSum,
   cleanRating, cleanCategories, cleanSampleError, WORK_TYPES, WASTES,
   MODULES, hasModule, cleanModules, copySteps, observerAgreement, toRecord, fromRecord,
-  sufficiencyCounts, recordAt, overlappingRecord, editableCycleMax, freeCode, settingsFieldError, parseTime
+  sufficiencyCounts, recordAt, overlappingRecord, editableCycleMax, freeCode, settingsFieldError, parseTime,
+  approvalIssues, approverName
 } from "./core.js";
 import { outliers, histogram, lineBalance, autoBalance, standardWork, improvements, analyzeSampling, randomMoment, stepFrame } from "./advanced.js";
 import { stepChart, cycleChart, CLASS_COLORS, histogramChart, yamazumiChart, workChart, samplingChart } from "./charts.js";
@@ -1681,28 +1682,60 @@ async function saveInfo() {
 function loadStatus() {
   const s = state.current;
   if (!s) return;
+  approvalError(null);
   $("study-status").value = s.Status || "";
   $("approved-by").value = s.ApprovedBy || "";
   $("approved-at").value = s.ApprovedAt ? s.ApprovedAt.slice(0, 10) : "";
   const approved = s.Status === "approved";
-  for (const el of document.querySelectorAll(".approval")) el.hidden = !approved;
+  showApprovalFields(approved);
   $("approved-note").hidden = !approved;
   if (approved) $("approved-note").textContent = t("approved.note", { detail: statusLabel(s) });
 }
+const showApprovalFields = (show) => { for (const el of document.querySelectorAll(".approval")) el.hidden = !show; };
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+/** Onaylayan alanı hatası: alan işaretlenir (aria-invalid) ve iletisi alanın altında yazılır; null temizler. */
+function approvalError(key) {
+  const input = $("approved-by");
+  setStatusText("approved-by-error", key ? t(key) : "");
+  input.classList.toggle("invalid", !!key);
+  if (key) input.setAttribute("aria-invalid", "true"); else input.removeAttribute("aria-invalid");
+}
+/**
+ * C11: "Onaylandı" için Onaylayan adı zorunlu; ad yazılana kadar durum kaydedilmez (alan işaretlenir).
+ * Yetersiz ya da hesaplanamayan adım varsa onaydan önce bu adımlar adıyla sorulur; kullanıcı onaylarsa kaydedilir.
+ */
 async function saveStatus() {
   const s = state.current;
   if (!s) return;
-  s.Status = $("study-status").value;
-  if (s.Status === "approved") {
-    s.ApprovedBy = $("approved-by").value.trim().slice(0, 80);
-    // Tarih boşsa bugün.
-    if (!$("approved-at").value) { const d = new Date(); $("approved-at").value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
+  const status = $("study-status").value;
+  if (status === "approved") {
+    const by = approverName($("approved-by").value);
+    if (!$("approved-at").value) $("approved-at").value = s.ApprovedAt ? s.ApprovedAt.slice(0, 10) : today();
+    if (!by) {
+      showApprovalFields(true);
+      if (s.Status === "approved") { $("approved-by").value = s.ApprovedBy; approvalError("approval.nameKept"); }
+      else { approvalError("approval.needName"); if (document.activeElement !== $("approved-at")) $("approved-by").focus(); }
+      return;
+    }
+    if (s.Status !== "approved") {
+      const issues = approvalIssues(s);
+      if (issues.length) {
+        const list = issues.map((x) => "• " + (x.Kind === "insufficient"
+          ? t("approval.insufficient", { step: x.Step, c: x.Count, n: x.Required })
+          : t("approval.na", { step: x.Step, c: x.Count }))).join("\n");
+        const choice = await openDialog(t("approval.confirm") + "\n\n" + list, { title: t("title.approve"), yes: t("approval.yes"), no: t("dialog.cancel"), focus: "no" });
+        if (choice !== "yes") { loadStatus(); return; }
+      }
+    }
+    s.Status = "approved";
+    s.ApprovedBy = by;
     s.ApprovedAt = $("approved-at").value;
-  } else { s.ApprovedBy = ""; s.ApprovedAt = ""; }
+  } else { s.Status = status; s.ApprovedBy = ""; s.ApprovedAt = ""; }
   loadStatus();
   await save();
   await reloadStudies();
 }
+$("approved-by").addEventListener("input", () => { if ($("approved-by").value.trim()) approvalError(null); });
 for (const id of ["study-status", "approved-by", "approved-at"]) on(id, saveStatus, "change");
 
 // ------------------------------------------------------------ v1.9: Çıktı al menüsü

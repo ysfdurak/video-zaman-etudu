@@ -297,10 +297,13 @@
 
     <section id="panel-3" role="tabpanel" aria-labelledby="tab-3" hidden>
       <div class="toolbar no-print">
-        <div class="row status-row">
-          <label class="field inline"><span data-i18n="field.status">Etüt durumu</span><select id="study-status"><option value="" data-i18n="status.draft">Taslak</option><option value="done" data-i18n="status.done">Tamamlandı</option><option value="approved" data-i18n="status.approved">Onaylandı</option></select></label>
-          <label class="field inline approval"><span data-i18n="field.approvedBy">Onaylayan</span><input id="approved-by" type="text" size="16" maxlength="80" autocomplete="off"></label>
-          <label class="field inline approval"><span data-i18n="field.approvedAt">Onay tarihi</span><input id="approved-at" type="date"></label>
+        <div class="status-box">
+          <div class="row status-row">
+            <label class="field inline"><span data-i18n="field.status">Etüt durumu</span><select id="study-status"><option value="" data-i18n="status.draft">Taslak</option><option value="done" data-i18n="status.done">Tamamlandı</option><option value="approved" data-i18n="status.approved">Onaylandı</option></select></label>
+            <label class="field inline approval"><span data-i18n="field.approvedBy">Onaylayan</span><input id="approved-by" type="text" size="16" maxlength="80" autocomplete="off" aria-describedby="approved-by-error"></label>
+            <label class="field inline approval"><span data-i18n="field.approvedAt">Onay tarihi</span><input id="approved-at" type="date"></label>
+          </div>
+          <p id="approved-by-error" class="error" role="alert" hidden></p>
         </div>
         <details class="menu" id="output-menu">
           <summary class="button primary" data-i18n="btn.output">Çıktı al</summary>

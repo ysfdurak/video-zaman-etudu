@@ -63,6 +63,15 @@ internal static class V2Checks
             StudyRules.CleanInfo(new Dictionary<string, string> { ["Operator"] = " Ali ", ["Foo"] = "x", ["Shift"] = " " }) is { Count: 1 } i && i["Operator"] == "Ali");
         Check("Kayıt notu boşsa null", () => new Observation { Note = "  " }.Note is null && new Observation { Note = " a " }.Note == "a");
 
+        // C11: onaydan önce sorulacak adımlar (tarayıcıdaki approvalIssues ile aynı)
+        var approval = new Study { Observations = new() { R(0, 1000, "A", 1), R(1000, 3000, "A", 2), R(3000, 6000, "A", 3), R(6000, 7000, "B", 1),
+            R(7000, 9000, "C", 1), R(9000, 11000, "C", 2), R(11000, 13000, "C", 3) } };
+        Check("C11 onay sorusu: yetersiz ve hesaplanamayan adımlar", () => StudyRules.ApprovalIssues(approval) is { Count: 2 } a &&
+            a[0] is { Step: "A", Kind: "insufficient", Count: 3, Required: > 3 } && a[1] is { Step: "B", Kind: "na", Count: 1, Required: null });
+        Check("C11 ölçümsüz etütte onay sorusu yok", () => StudyRules.ApprovalIssues(new Study()).Count == 0);
+        Check("C11 onaylayan adı kırpılır", () => StudyRules.ApproverName("  M. Yıldız ") == "M. Yıldız" && StudyRules.ApproverName("  ") == "" &&
+            StudyRules.ApproverName(null) == "" && StudyRules.ApproverName(new string('x', 100)).Length == 80);
+
         var study = new Study { Settings = new Settings { Pace = 100 }, Observations = new() { R(0, 1000, "A"), R(0, 2000, "B") } };
         study.StepPace["A"] = 120;
         var rows = Analysis.Steps(study).ToDictionary(r => r.Step);

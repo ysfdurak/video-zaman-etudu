@@ -33,6 +33,8 @@ public partial class MainWindow
     private readonly List<FrameworkElement> approvalFields = new();
     private readonly TextBlock approvedNote = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 6) };
     private Border approvedNoteBox = null!;
+    private readonly TextBlock approvedByError = Ui.Text("", 13.5, true, Ui.Danger);
+    private Brush? approvedByBorder;
     private bool loadingStatus;
 
     // Çıktı al menüsü
@@ -411,14 +413,17 @@ public partial class MainWindow
         studyStatus.Items.Add(L.T("status.approved"));
         studyStatus.SelectedIndex = 0;
         approvedBy.MaxLength = 80;
-        studyStatus.SelectionChanged += (_, _) => { if (!loadingStatus) Guard(SaveStatus); };
+        approvedByBorder = approvedBy.BorderBrush;
+        approvedByError.Visibility = Visibility.Collapsed;
+        studyStatus.SelectionChanged += (_, _) => { if (!loadingStatus) Guard(() => SaveStatus(focusName: true)); };
         approvedBy.LostFocus += (_, _) => { if (!loadingStatus) Guard(SaveStatus); };
+        approvedBy.TextChanged += (_, _) => { if (!loadingStatus && approvedBy.Text.Trim().Length > 0) ApprovalError(null); };
         approvedAt.SelectedDateChanged += (_, _) => { if (!loadingStatus) Guard(SaveStatus); };
         var by = Ui.Field(L.T("field.approvedBy"), approvedBy);
         var at = Ui.Field(L.T("field.approvedAt"), approvedAt);
         approvalFields.Add(by);
         approvalFields.Add(at);
-        return Ui.Row(Ui.Field(L.T("field.status"), studyStatus), by, at);
+        return Ui.Stack(Ui.Row(Ui.Field(L.T("field.status"), studyStatus), by, at), approvedByError);
     }
 
     private void LoadStatus()
@@ -430,25 +435,70 @@ public partial class MainWindow
         approvedAt.SelectedDate = current.ApprovedAt.Length >= 10 &&
             DateTime.TryParseExact(current.ApprovedAt[..10], "yyyy-MM-dd", Invariant, DateTimeStyles.None, out var d) ? d : null;
         loadingStatus = false;
+        ApprovalError(null);
         bool approved = current.Status == "approved";
-        foreach (var f in approvalFields) f.Visibility = approved ? Visibility.Visible : Visibility.Collapsed;
+        ShowApprovalFields(approved);
         approvedNote.Text = approved ? L.T("approved.note", ("detail", StatusLabel(current))) : "";
         approvedNoteBox.Visibility = approved ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void SaveStatus()
+    private void ShowApprovalFields(bool show)
+    {
+        foreach (var f in approvalFields) f.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Onaylayan alanı hatası: kutu kırmızı çerçeveli, ileti alanın altında; null temizler.</summary>
+    private void ApprovalError(string? key)
+    {
+        approvedByError.Text = key == null ? "" : L.T(key);
+        approvedByError.Visibility = key == null ? Visibility.Collapsed : Visibility.Visible;
+        approvedBy.BorderBrush = key == null ? approvedByBorder : Ui.Danger;
+        System.Windows.Automation.AutomationProperties.SetHelpText(approvedBy, approvedByError.Text);
+    }
+
+    /// <summary>
+    /// C11 (tarayıcıdaki saveStatus ile aynı): "Onaylandı" için Onaylayan adı zorunlu; ad yazılana kadar durum kaydedilmez.
+    /// Yetersiz ya da hesaplanamayan adım varsa onaydan önce bu adımlar adıyla sorulur.
+    /// </summary>
+    private void SaveStatus() => SaveStatus(false);
+
+    /// <param name="focusName">Durum seçiminden gelindiğinde boş Onaylayan alanına odaklanır (LostFocus'tan gelince odak tuzağı olmasın).</param>
+    private void SaveStatus(bool focusName)
     {
         if (current == null) return;
-        current.Status = studyStatus.SelectedIndex switch { 1 => "done", 2 => "approved", _ => "" };
-        if (current.Status == "approved")
+        string status = studyStatus.SelectedIndex switch { 1 => "done", 2 => "approved", _ => "" };
+        if (status == "approved")
         {
-            string by = approvedBy.Text.Trim();
-            current.ApprovedBy = by.Length > 80 ? by[..80] : by;
+            string by = StudyRules.ApproverName(approvedBy.Text);
+            if (by.Length == 0)
+            {
+                ShowApprovalFields(true);
+                if (current.Status == "approved")
+                {
+                    loadingStatus = true; approvedBy.Text = current.ApprovedBy; loadingStatus = false;
+                    ApprovalError("approval.nameKept");
+                }
+                else { ApprovalError("approval.needName"); if (focusName) approvedBy.Focus(); }
+                return;
+            }
+            if (current.Status != "approved")
+            {
+                var issues = StudyRules.ApprovalIssues(current);
+                if (issues.Count > 0)
+                {
+                    var list = string.Join("\n", issues.Select(x => "• " + (x.Kind == "insufficient"
+                        ? L.T("approval.insufficient", ("step", x.Step), ("c", x.Count), ("n", x.Required))
+                        : L.T("approval.na", ("step", x.Step), ("c", x.Count)))));
+                    if (!Ask(L.T("approval.confirm") + "\n\n" + list, L.T("title.approve"), warning: true)) { LoadStatus(); return; }
+                }
+            }
+            current.Status = "approved";
+            current.ApprovedBy = by;
             // Tarih boşsa bugün.
             var date = approvedAt.SelectedDate ?? DateTime.Today;
             current.ApprovedAt = date.ToString("yyyy-MM-dd", Invariant);
         }
-        else { current.ApprovedBy = ""; current.ApprovedAt = ""; }
+        else { current.Status = status; current.ApprovedBy = ""; current.ApprovedAt = ""; }
         LoadStatus();
         Save();
     }

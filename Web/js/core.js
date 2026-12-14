@@ -255,6 +255,19 @@ export function sufficiencyCounts(rows) {
   };
 }
 
+/**
+ * Onaydan önce sorulacak adımlar: istatistiksel olarak yetersiz (Required: hedef hataya ulaşmak için yaklaşık gözlem)
+ * ve hesaplanamayan (ölçümü olan) adımlar; sufficiencyCounts ile aynı sayım. Boşsa onay sorusuz yapılır.
+ */
+export function approvalIssues(study) {
+  if (!study.Observations.length) return [];
+  return analyzeSteps(study).flatMap((r) =>
+    r.Sufficiency === "Yetersiz" ? [{ Step: r.Step, Kind: "insufficient", Count: r.Count, Required: requiredObservations(r, study.Settings) }]
+      : r.Sufficiency === "Hesaplanamıyor" && r.Count > 0 ? [{ Step: r.Step, Kind: "na", Count: r.Count, Required: null }] : []);
+}
+/** Onaylayan adı (kırpılmış, en çok 80 karakter); onaylı durum boş adla kaydedilmez. */
+export const approverName = (value) => String(value ?? "").trim().slice(0, 80);
+
 /** Konumu kapsayan kayıt (başlangıç dahil, bitiş hariç); yoksa null. */
 export const recordAt = (observations, ms) => observations.find((o) => o.StartMs <= ms && ms < o.EndMs) ?? null;
 /** (a, b) aralığıyla çakışan, en erken başlayan kayıt; uç uca değen kayıt çakışmaz. Yoksa null. */

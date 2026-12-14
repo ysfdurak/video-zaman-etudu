@@ -156,11 +156,18 @@ internal static class SelfTest
         Check("iki grafik", window.TestCharts == 2, window.TestCharts.ToString());
         var cards = window.TestCards();
         Check("standart süre kartında tolerans dökümü", cards.Count > 0 && cards[0].Details.Any(d => d.Contains(PrintReport.PartName("Personal") + " 5")), string.Join(" | ", cards.FirstOrDefault().Details ?? Array.Empty<string>()));
-        // v2.2: durum ve onay
+        // v2.2: durum ve onay; C11: Onaylayan adı olmadan onaylanmaz, alanın altında ileti çıkar
+        window.TestStatus_(2, "");
+        Pump(200);
+        Check("C11 adsız onay reddedilir, alan iletisi", study.Status != "approved" && window.TestApprovalError == L.T("approval.needName"),
+            $"{study.Status}/{window.TestApprovalError}");
+        var issues = StudyRules.ApprovalIssues(study);
         window.TestStatus_(2, "M. Yıldız");
         Pump(200);
         Check("v2.2 onay: durum, onaylayan, bugünün tarihi", study is { Status: "approved", ApprovedBy: "M. Yıldız" } && study.ApprovedAt == DateTime.Today.ToString("yyyy-MM-dd"),
             $"{study.Status}/{study.ApprovedBy}/{study.ApprovedAt}");
+        Check("C11 yetersiz adımlar onaydan önce adıyla sorulur", issues.Count == 0 || Log.Any(l => l.Contains("SORU (evet)") && l.Contains(L.T("approval.confirm")) && issues.All(x => l.Contains(x.Step))),
+            string.Join(", ", issues.Select(x => x.Step)));
         Check("v2.2 listede durum etiketi", window.TestStudyStatusLabel(study).StartsWith(L.T("status.approved") + " · M. Yıldız"), window.TestStudyStatusLabel(study));
         Shot(Full(window.TestTab(3)), Path.Combine(outDirectory, $"{lang}-2-analiz.png"));
 

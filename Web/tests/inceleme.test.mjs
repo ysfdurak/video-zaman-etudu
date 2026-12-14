@@ -1,11 +1,11 @@
-// Aralık 2026 kullanıcı gözüyle inceleme düzeltmeleri (doğrulanmış bulgular C4, C5, C7, C8, C9, C13, C20–C22, C30, C31).
+// Aralık 2026 kullanıcı gözüyle inceleme düzeltmeleri (doğrulanmış bulgular C4, C5, C7, C8, C9, C13, C20–C22, C30, C31; C11 onay).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   newStudy, newObservation, importPackage, analyzeSteps, analyzeCycles, inProcessOrder, cycleSpread, incompleteCycles, studyCycleSpread,
   sufficiencyCounts, recordAt, overlappingRecord, editableCycleMax, freeCode, settingsFieldError, newSettings, validateSettings,
-  parseTime, compareStudies, ValidationError
+  parseTime, compareStudies, ValidationError, approvalIssues, approverName
 } from "../js/core.js";
 import { reportSheets } from "../js/report.js";
 import { DICT } from "../js/i18n.js";
@@ -149,4 +149,58 @@ test("C20–C22: Excel'de adım sayfaları süreç sırasında, boş tür 'varsa
   const summary = sheets[0].rows;
   assert.equal(summary.find((r) => r[0] === DICT.en["info.Operator"])?.[1], "A. Kaya");
   assert.equal(summary.find((r) => r[0] === DICT.en["info.Station"])?.[1], "Hat 2");
+});
+
+// C11: "Onaylandı" için Onaylayan zorunlu; yetersiz/hesaplanamayan adımlar onaydan önce adıyla sorulur.
+test("C11 onay öncesi sorulacak adımlar: yetersiz (gereken gözlemle) ve hesaplanamayan; yeterli adım yok", () => {
+  const study = newStudy({ Name: "Onay", Code: "ON", Observations: [
+    R(0, 1000, "A", 1), R(1000, 3000, "A", 2), R(3000, 6000, "A", 3), R(6000, 7000, "B", 1),
+    R(7000, 9000, "C", 1), R(9000, 11000, "C", 2), R(11000, 13000, "C", 3)] });
+  const issues = approvalIssues(study);
+  assert.deepEqual(issues.map((x) => [x.Step, x.Kind, x.Count]), [["A", "insufficient", 3], ["B", "na", 1]]);
+  assert.ok(issues[0].Required > 3);
+  assert.equal(issues[1].Required, null);
+  // Liste ve Analiz özetiyle aynı sayım
+  const counts = sufficiencyCounts(analyzeSteps(study));
+  assert.equal(issues.filter((x) => x.Kind === "insufficient").length, counts.Insufficient);
+  assert.equal(issues.filter((x) => x.Kind === "na").length, counts.NotComputable);
+});
+
+test("C11 ölçümsüz ya da tüm adımları yeterli etütte soru yok", () => {
+  assert.deepEqual(approvalIssues(newStudy({ Name: "Boş", Code: "B" })), []);
+  const ok = newStudy({ Name: "Tamam", Code: "T", Observations: [R(0, 2000, "C", 1), R(2000, 4000, "C", 2), R(4000, 6000, "C", 3)] });
+  assert.deepEqual(approvalIssues(ok), []);
+});
+
+test("C11 demo etüdünde Toplama yetersiz (3/21) ve Seyrek kontrol hesaplanamıyor", () => {
+  const issues = approvalIssues(demo());
+  const pick = issues.find((x) => x.Step === "Toplama");
+  assert.deepEqual([pick.Kind, pick.Count, pick.Required], ["insufficient", 3, 21]);
+  assert.equal(issues.find((x) => x.Step === "Seyrek kontrol")?.Kind, "na");
+});
+
+test("C11 onaylayan adı kırpılır; yalnız boşluk boş sayılır", () => {
+  assert.equal(approverName("  M. Yıldız  "), "M. Yıldız");
+  assert.equal(approverName("   "), "");
+  assert.equal(approverName(null), "");
+  assert.equal(approverName("x".repeat(100)).length, 80);
+});
+
+test("C11 iletiler iki dilde; adım listesi adımı ve sayıları adlandırır", () => {
+  for (const lang of ["tr", "en"]) {
+    for (const k of ["approval.needName", "approval.nameKept", "approval.confirm", "approval.insufficient", "approval.na", "approval.yes", "title.approve"])
+      assert.ok(DICT[lang][k], `${lang}/${k}`);
+    assert.match(DICT[lang]["approval.insufficient"], /\{step\}.*\{c\}.*\{n\}/);
+    assert.match(DICT[lang]["approval.na"], /\{step\}.*\{c\}/);
+  }
+});
+
+test("C11 arayüz: Onaylayan alanının altında ileti kutusu ve alan ona bağlı", () => {
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /id="approved-by"[^>]*aria-describedby="approved-by-error"/);
+  assert.match(html, /<p id="approved-by-error" class="error" role="alert" hidden><\/p>/);
+  const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  // Ad boşken durum kaydedilmez: saveStatus erken döner, approvalIssues soruyu ad yazıldıktan sonra açar
+  assert.match(app, /if \(!by\) \{[\s\S]*?return;\s*\}/);
+  assert.match(app, /approvalIssues\(s\)/);
 });

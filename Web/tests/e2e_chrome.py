@@ -182,7 +182,26 @@ async def main():
         # v1.9: durum ve onay
         await page.select_option("#study-status", "approved"); await page.wait_for_timeout(200)
         check("onayda tarih bugün", len(await page.input_value("#approved-at")) == 10 and await page.is_visible("#approved-by"))
-        await page.fill("#approved-by", "M. Yıldız"); await page.press("#approved-by", "Tab"); await page.wait_for_timeout(200)
+        # C11: Onaylayan boşken onaylanmaz; alan işaretlenir ve altında ileti çıkar
+        check("C11 adsız onay: alan iletisi, alan işaretli, odakta", await page.is_visible("#approved-by-error") and "Onaylayan" in await page.inner_text("#approved-by-error")
+              and await page.get_attribute("#approved-by", "aria-invalid") == "true" and await page.evaluate("document.activeElement.id") == "approved-by"
+              and await page.locator("#approved-note").is_hidden(), await page.inner_text("#approved-by-error"))
+        await page.click("#tab-0"); await page.wait_for_timeout(200)
+        check("C11 adsız onay kaydedilmez (listede Onaylandı yok)", "Onaylandı" not in await page.locator("#studies tbody tr", has_text="TP-01").inner_text())
+        await page.click("#tab-3"); await page.wait_for_timeout(200)
+        # Yetersiz/hesaplanamayan adımlar adıyla sorulur; Vazgeç taslağa döndürür
+        await page.select_option("#study-status", "approved"); await page.fill("#approved-by", "M. Yıldız"); await page.press("#approved-by", "Tab"); await page.wait_for_timeout(250)
+        asked = await page.locator("#dialog[open]").count() == 1
+        text = await page.inner_text("#dialog-text") if asked else ""
+        check("C11 onaydan önce yetersiz adımlar adıyla sorulur", asked and "Yine de onaylansın mı?" in text and "• Toplama: yetersiz" in text and "• Paketleme: hesaplanamıyor" in text, text)
+        if asked: await page.click("#dialog-no"); await page.wait_for_timeout(200)
+        check("C11 Vazgeç: durum taslakta kalır", await page.input_value("#study-status") == "" and await page.locator("#approved-by").is_hidden())
+        await page.select_option("#study-status", "approved"); await page.fill("#approved-by", "M. Yıldız"); await page.press("#approved-by", "Tab"); await page.wait_for_timeout(250)
+        await close_dialog()
+        check("C11 onaydan sonra durum onaylı (Ölçüm sekmesindeki not)", await page.evaluate("!document.getElementById('approved-note').hidden") and "M. Yıldız" in await page.text_content("#approved-note") and await page.locator("#approved-by-error").is_hidden(), await page.text_content("#approved-note"))
+        # Onaylıyken adı silmek onayı bozmaz: önceki ad geri yazılır, ileti çıkar
+        await page.fill("#approved-by", ""); await page.press("#approved-by", "Tab"); await page.wait_for_timeout(200)
+        check("C11 onaylıyken boş ad: önceki ad geri, ileti", await page.input_value("#approved-by") == "M. Yıldız" and await page.is_visible("#approved-by-error"), await page.inner_text("#approved-by-error"))
         await page.click("#st-dist"); await page.wait_for_timeout(200)
         check("histogram çizilir", await page.locator("#hist-box svg").count() == 1)
         check("aykırı yokken bilgi", "Aykırı kayıt yok" in await page.inner_text("#outliers"))
