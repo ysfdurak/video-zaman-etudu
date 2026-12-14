@@ -39,6 +39,8 @@ internal static class StudyExport
         foreach (var k in StudyRules.InfoFields.Where(k => study.Info.ContainsKey(k)))
             summary.Add(new object?[] { Tx("info." + k), study.Info[k] });
         summary.Add(new object?[] { Tx("x.o.total"), total });
+        // v2.3: eşzamanlı (iç iş) adımların katkısı ayrı satırda (toplama girmez)
+        if (StudyRules.ConcurrentStandard(rows) is double concurrentTotal) summary.Add(new object?[] { Tx("x.o.concurrent"), concurrentTotal });
         summary.Add(new object?[] { Tx("x.o.rate"), total > 0 ? 3600 / total : null });
         if (study.Takt is double takt)
         {
@@ -63,6 +65,7 @@ internal static class StudyExport
             summary.Add(new object?[] { Tx("x.o.share") + " " + k, (double)v / all * 100 });
         summary.Add(new object?[] { Tx("x.s.pace"), s.Pace });
         summary.Add(new object?[] { Tx("x.s.allowance"), s.Allowance });
+        summary.Add(new object?[] { Tx("x.s.allowanceMethod"), Tx("x.alm." + s.Method) });
         foreach (var k in StudyRules.AllowancePartNames.Where(parts.ContainsKey))
             summary.Add(new object?[] { Tx("x.o.al") + " " + Tx("al." + k), parts[k] });
         var sumSheet = Sheet(workbook, Tx("x.sheet.summary"), Head("x.summary"));
@@ -77,8 +80,10 @@ internal static class StudyExport
         {
             var def = defs.GetValueOrDefault(r.Step);
             Row(sumSheet, index++, r.Step, def?.Classification ?? "", r.Count, r.Pace, r.Standard, r.Every, r.Contribution,
-                total > 0 && r.Contribution is double c ? c / total * 100 : null, L.Result(r.Sufficiency, lang),
-                r.Sufficiency == "Yetersiz" ? StudyRules.RequiredObservations(r, s) : null, def?.Note ?? "");
+                total > 0 && r.Contribution is double c && !r.Concurrent ? c / total * 100 : null, L.Result(r.Sufficiency, lang),
+                r.Sufficiency == "Yetersiz" ? StudyRules.RequiredObservations(r, s) : null,
+                // v2.3: eşzamanlı adımın payı boş; açıklama sütununda "Eşzamanlı (iç iş), eklenmedi"
+                string.Join(" · ", new[] { r.Concurrent ? Tx("x.o.concNote") : "", def?.Note ?? "" }.Where(x => x.Length > 0)));
         }
 
         // Ham ölçümler: not ve tempo puanı sütunları yalnız veri varsa (yoksa v1.2 ile aynı).
@@ -89,7 +94,9 @@ internal static class StudyExport
         if (ratings) rawHead.Add(Tx("x.rating"));
         var raw = Sheet(workbook, Tx("x.sheet.raw"), rawHead.ToArray());
         var steps = Sheet(workbook, Tx("x.sheet.steps"), Head("x.steps"));
-        var cycles = Sheet(workbook, Tx("x.sheet.cycles"), Head("x.cycles"));
+        // v2.3: eşzamanlı adım varsa Çevrimler sayfasına "Eşzamanlı iş (sn)" sütunu (yoksa sayfa v1.2 ile aynı).
+        bool inner = StudyRules.ConcurrentSteps(study).Count > 0;
+        var cycles = Sheet(workbook, Tx("x.sheet.cycles"), inner ? Head("x.cycles").Append(Tx("x.cycles.concurrent")).ToArray() : Head("x.cycles"));
         var groups = Sheet(workbook, Tx("x.sheet.groups"), Head("x.groups"));
         var config = Sheet(workbook, Tx("x.sheet.settings"), Head("x.settings"));
 
@@ -116,7 +123,8 @@ internal static class StudyExport
 
         index = 2;
         foreach (var row in Analysis.Cycles(study))
-            Row(cycles, index++, row.Cycle, row.Elapsed, row.Workload);
+            if (inner) Row(cycles, index++, row.Cycle, row.Elapsed, row.Workload, row.Concurrent);
+            else Row(cycles, index++, row.Cycle, row.Elapsed, row.Workload);
 
         string version = typeof(StudyExport).Assembly.GetName().Version?.ToString(3) ?? "";
         var info = new (string Name, object? Value)[]
@@ -128,6 +136,7 @@ internal static class StudyExport
             (Tx("x.s.excluded"), study.Observations.Count(x => x.Excluded)),
             (Tx("x.s.pace"), s.Pace),
             (Tx("x.s.allowance"), s.Allowance),
+            (Tx("x.s.allowanceMethod"), Tx("x.alm." + s.Method)),
             (Tx("x.s.confidence"), s.Confidence),
             (Tx("x.s.target"), s.TargetError),
             (Tx("x.s.method"), Tx(s.RepeatedLow ? "x.s.methodRepeated" : "x.s.methodMean")),

@@ -117,6 +117,7 @@ public partial class MainWindow
         bool work = current.HasModule("Work"), ideas = current.HasModule("Ideas");
         var heads = new List<(string Text, double Width)> { ("#", 34), (L.T("th.r.step"), 200), (L.T("th.class"), 96) };
         if (work) heads.Add((L.T("field.workType"), 130));
+        heads.Add((L.T("field.concurrent"), 150));
         heads.Add((L.T("field.stepNote"), 230));
         if (ideas) { heads.Add((L.T("field.waste"), 150)); heads.Add((L.T("field.idea"), 210)); }
         heads.Add((L.T("th.count"), 64));
@@ -163,6 +164,12 @@ public partial class MainWindow
                 type.SelectionChanged += (_, _) => Guard(() => SetStepFieldAt(index, "Type", Ui.TagOf(type)));
                 Put(type, row, col++);
             }
+            // v2.3: eşzamanlı (iç iş) — başka adımın içinde yapılır, operatör süresine eklenmez
+            var conc = new CheckBox { IsChecked = st.Concurrent == true, ToolTip = L.T("concurrent.hint"), HorizontalAlignment = HorizontalAlignment.Center };
+            AutomationName(conc, $"{L.T("field.concurrent")} · {st.Name}");
+            conc.Checked += (_, _) => Guard(() => SetStepConcurrentAt(index, true));
+            conc.Unchecked += (_, _) => Guard(() => SetStepConcurrentAt(index, false));
+            Put(conc, row, col++);
             var note = new TextBox { Text = st.Note ?? "", MaxLength = StudyRules.MaxText, MinHeight = 28, VerticalContentAlignment = VerticalAlignment.Center };
             AutomationName(note, $"{L.T("field.stepNote")} · {st.Name}");
             note.LostFocus += (_, _) => Guard(() => SetStepFieldAt(index, "Note", note.Text));
@@ -231,6 +238,18 @@ public partial class MainWindow
             case "Note": v = StudyRules.CleanNote(v); if (st.Note == v) return; st.Note = v; break;
         }
         SaveSteps(table: false);
+    }
+
+    /// <summary>v2.3: eşzamanlı (iç iş) işareti; analiz yeniden hesaplanır.</summary>
+    private void SetStepConcurrentAt(int index, bool value)
+    {
+        if (current == null || index < 0 || index >= StepList.Count) return;
+        var st = StepList[index];
+        bool? v = value ? true : null;
+        if (st.Concurrent == v) return;
+        st.Concurrent = v;
+        SaveSteps(table: false);
+        RefreshAnalysis();
     }
 
     private void SetStepClassAt(int index, string cls)

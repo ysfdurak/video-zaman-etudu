@@ -153,9 +153,17 @@ Hesaplar `Web/js/advanced.js` ve `Core/Advanced.cs` içindedir. `Shared/ek-alanl
 - Süre (sn) = (bitiş ms − başlangıç ms) / 1000
 - Bağıl hata % = t(güven, n−1, iki taraflı) × s ÷ (√n × ortalama) × 100 → hedefe eşit/küçükse “Yeterli”; n < 2 ise “Hesaplanamıyor”.
 - Tekrar yöntemi: süreleri grup hassasiyetine (varsayılan 100 ms) yuvarla → en kalabalık grup (eşitlikte ortalaması düşük olan) → baz = o grubun **ham** ortalaması. En büyük grup 2'den azsa baz boş.
-- Normal = baz × tempo / 100; Standart = normal / (1 − tolerans / 100); seyrek katkı = standart / N.
-- Çevrim geçen süresi = aralıkların **birleşimi** (çakışma bir kez, boşluk hiç sayılmaz); iş yükü = sürelerin toplamı.
-- Demo örneği: Toplama 5, 6, 5 sn → ortalama 5,333 → normal 5,333 × 1,10 = 5,867 → standart 5,867 / 0,85 = 6,902.
+- Normal = baz × tempo / 100; seyrek katkı = standart / N.
+- Standart, etüdün **pay yöntemine** göre (v2.3, `Settings.AllowanceMethod`):
+  - `normal` — pay normal sürenin yüzdesi: Standart = Normal × (1 + tolerans / 100). **Yeni etütlerin varsayılanı.**
+  - `shift` — pay vardiyanın yüzdesi: Standart = Normal ÷ (1 − tolerans / 100).
+  - Alan yoksa (v2.3'ten önce açılmış ya da alanı olmayan paketten içe alınmış etüt) `shift` sayılır: eski etütlerin sonucu değişmez. Alan pakete yalnız seçilmişse yazılır; bozuk değer yok sayılır (paket reddedilmez). Kullanılan formül Özet kartında, yazdırmada ve Excel'de (Özet ve Ayarlar sayfası, "Pay yöntemi") yazar.
+- **Eşzamanlı (iç iş) adım** (v2.3, `StepDef.Concurrent`): Hazırlık'ta işaretlenen adım başka bir adımın içinde yapılır (demoda toplarken tarama). Süresi ölçülür; adım tablosunda standardı ve katkısı görünür ama
+  çevrim başına standart süreye, saatlik kapasiteye, takt/operatör hesabına, hat dengeleme yüküne, iyileştirme payına ve standart iş **operatör süresine** eklenmez. Ayrı satırda gösterilir: "Eşzamanlı iş: x sn, diğer adımların içinde, eklenmedi" (Özet kartı, Excel Özet, Çevrimler sayfasında "Eşzamanlı iş (sn)" sütunu). Kayıtları başka kayıtların içinde olabilir; üst üste kayıt uyarısı bu adım için çıkmaz.
+- Standart iş tablosunda eşzamanlı adım "ev sahibi" adımın çubuğunun içinde çizilir: kayıtlarının aynı çevrimde en çok örtüştüğü adım ev sahibidir, başlangıç = ev sahibi başlangıcı + (ortalama göreli başlangıç × ev sahibi süresi). Örtüşen kayıt yoksa 0'dan başlar.
+- Çevrim geçen süresi = aralıkların **birleşimi** (çakışma bir kez, boşluk hiç sayılmaz); iş yükü = sürelerin toplamı. Çevrimler tablosu eşzamanlı süreyi ayrı sütunda gösterir; iş yükü − eşzamanlı iş = geçen süre ise açıklama, değilse "üst üste binen kayıt var" uyarısı çıkar.
+- Demo örneği: Toplama 5, 6, 5 sn → ortalama 5,333 → normal 5,333 × 1,10 = 5,867 → standart 5,867 / 0,85 = 6,902 (demo paketi pay yöntemi alanı taşımaz, yani ÷ (1 − p)).
+- Demo uzlaşması: Tarama eşzamanlı olduğundan çevrim başına standart süre = ortalama çevrim 11 sn × 1,10 ÷ 0,85 = **14,235 sn** (önceden Tarama eklendiği için 16,824 sn idi). Aynı demo × (1 + p) ile 11 × 1,10 × 1,15 = 13,915 sn verir.
 
 ## 5. Sık sorulabilecek sorular
 - **Neden video pakete girmiyor?** Boyut ve gizlilik: video şirket içi onaylı kanaldan ayrıca paylaşılır, paket sadece ölçümleri taşır.
@@ -172,8 +180,9 @@ Hesaplar `Web/js/advanced.js` ve `Core/Advanced.cs` içindedir. `Shared/ek-alanl
 - **Kullanım limiti / hesap neden yok?** Limit ve kullanıcı hesabı sunucu ister; bu V1.2 sunucusuz. Site hesap sistemi VPS'te kurulunca eklenir.
 - **Veriler nerede, nasıl yedeklenir?** Windows: `%LOCALAPPDATA%\VideoZamanEtudu\studies.sqlite`. İki sürümde de "Tümünü yedekle (.zip)" ve geri yüklemek için "Etüdü içe al…".
 - **WPF arayüzü Linux'ta nasıl denendi?** Denenmedi; Windows'ta GitHub Actions denedi. `VideoZamanEtudu.exe --self-test` pencereyi iki dilde gerçekten kurar, düğmelerin arkasındaki yolları çalıştırır, sonuçları denetler ve ekran görüntüsü alır. Görüntüler iş günlüğüne de base64 olarak yazılır.
-- **Tolerans neden toplanıyor, çarpılmıyor?** Kalemler aynı normal süreye eklenen paylardır; uygulamada yaygın olan toplamdır. Standart = Normal ÷ (1 − toplam tolerans).
-- **Bu tolerans formülü tek doğru mu? (denetim GH-006)** Hayır, iki gelenek var. Burada tolerans **vardiya süresinin payı** sayılır: Standart = Normal ÷ (1 − a). ILO ve Niebel/Freivalds'ın sık kullandığı yöntemde tolerans **normal sürenin payıdır**: Standart = Normal × (1 + a). %15'te fark %2,3 (12,1 sn → 14,24 ile 13,92). Kurum ikinci yöntemi kullanıyorsa toleransı a' = a ÷ (1 + a) olarak girmeli (%15 → %13,04). Yardım ekranı formülü açıkça yazar.
+- **Tolerans neden toplanıyor, çarpılmıyor?** Kalemler aynı normal süreye eklenen paylardır; uygulamada yaygın olan toplamdır. Toplam tolerans, seçilen pay yöntemiyle uygulanır.
+- **Bu tolerans formülü tek doğru mu? (denetim GH-006, inceleme C24)** Hayır, iki gelenek var; v2.3'ten beri ikisi de ayar: **Pay yöntemi**. "Normal sürenin yüzdesi" (ILO ve Niebel/Freivalds'ın sık kullandığı): Standart = Normal × (1 + a), yeni etütlerin varsayılanı. "Vardiyanın yüzdesi": Standart = Normal ÷ (1 − a); ayarı olmayan eski ve içe alınan etütler bu yöntemle kalır (göç: sonuç değişmez). %15'te fark %2,3 (12,1 sn → 13,92 ile 14,24). Kullanılan formül Özet kartında ve Excel'de yazar.
+- **Eşzamanlı (iç iş) adım neden var? (inceleme C1–C3)** Demo videosunda tarama toplamanın içinde yapılıyor; adım ayrı ölçülünce standart süreye ikinci kez ekleniyordu (16,824 sn; gerçek iş 14,235 sn). Üst üste kayıt hâlâ varsayılan olarak hatadır (ölçerken uyarı çıkar); yalnız Hazırlık'ta "Eşzamanlı (iç iş)" işaretli adım başka kaydın içinde olabilir ve operatör süresine eklenmez.
 - **Hesaplar doğru mu, nasıl biliyoruz?** İki ayrı test: `Web/tests/parity.test.mjs` C# ile JS'nin aynı sonucu verdiğini (61 analiz, 175 t değeri, 86 paket), `Web/tests/istatistik-referans.test.mjs` ikisinin de **bağımsız kaynaklarla** aynı olduğunu sınar (basılı t ve z tabloları, Excel PERCENTILE.INC, elle hesaplanmış hata %, iş örneklemesinde n = z²p(1−p)/e² klasik örneği).
   > 🧪 **Bir test daha:** Bir endüstri mühendisine `demo/sentetik-depo-etudu.vzetud` sonuçlarını ve bu iki varsayımı (tolerans yöntemi, IQR aykırı kuralı) gösterip onay almak. Bu, kodla yapılamayan tek adım.
 

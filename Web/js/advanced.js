@@ -1,7 +1,7 @@
 // v1.8 ileri analizler (masaüstü karşılığı: Core/Advanced.cs). Hepsi saf işlevdir; ekran ve Excel aynı sonucu kullanır.
 // Aykırı değer (IQR), dağılım (histogram), hat dengeleme (Yamazumi), standart iş kombinasyon tablosu,
 // iyileştirme listesi, iş örneklemesi ve adım karesi.
-import { analyzeSteps, inProcessOrder, deriveSteps, studentInv } from "./core.js";
+import { analyzeSteps, inProcessOrder, deriveSteps, studentInv, concurrentSteps, stepOrder } from "./core.js";
 
 const dur = (o) => o.EndMs - o.StartMs;
 const valid = (o) => !o.Excluded && o.EndMs > o.StartMs;
@@ -52,7 +52,8 @@ export function histogram(study, step) {
  *          Max, Bottleneck, Efficiency (%), Loss (%), MinOperators (takt varsa), OverTakt: [istasyon] }
  */
 export function lineBalance(study, takt = study.Takt) {
-  const rows = inProcessOrder(study, analyzeSteps(study)).filter((r) => r.Contribution !== null);
+  // v2.3: eşzamanlı (iç iş) adımlar istasyon yüküne girmez.
+  const rows = inProcessOrder(study, analyzeSteps(study)).filter((r) => r.Contribution !== null && !r.Concurrent);
   const defs = new Map(deriveSteps(study).map((x) => [x.Name, x]));
   const stations = [], unassigned = [];
   for (const r of rows) {
@@ -88,7 +89,7 @@ export function autoBalance(study, takt = study.Takt) {
   const out = new Map();
   let station = 1, load = 0;
   for (const r of rows) {
-    const c = r.Contribution ?? 0;
+    const c = r.Concurrent ? 0 : r.Contribution ?? 0;
     if (load > 0 && load + c > takt + 1e-9) { station++; load = 0; }
     out.set(r.Step, String(station));
     load += c;
@@ -97,22 +98,60 @@ export function autoBalance(study, takt = study.Takt) {
 }
 
 /**
+ * v2.3: eşzamanlı adımın yeri. Her geçerli kaydı için aynı çevrimde en çok örtüştüğü eşzamanlı olmayan kayıt bulunur;
+ * en sık örtüşülen adım "ev sahibi"dir (eşitlikte süreç sırasında önce gelen). Offset: kaydın ev sahibi kaydı içindeki
+ * göreli başlangıcının ortalaması (0–1). Örtüşen kayıt yoksa null. Core/Advanced.cs › ConcurrentHost ile aynı kural.
+ */
+export function concurrentHost(study, step) {
+  const inner = concurrentSteps(study);
+  const rows = study.Observations.filter(valid).sort((a, b) => a.StartMs - b.StartMs || a.EndMs - b.EndMs);
+  const pairs = new Map();
+  for (const o of rows.filter((x) => x.Step === step)) {
+    let best = null, bestOverlap = 0;
+    for (const h of rows) {
+      if (h.Cycle !== o.Cycle || inner.has(h.Step)) continue;
+      const overlap = Math.min(o.EndMs, h.EndMs) - Math.max(o.StartMs, h.StartMs);
+      if (overlap > bestOverlap) { best = h; bestOverlap = overlap; }
+    }
+    if (!best) continue;
+    const ratio = Math.min(1, Math.max(0, (o.StartMs - best.StartMs) / dur(best)));
+    if (!pairs.has(best.Step)) pairs.set(best.Step, []);
+    pairs.get(best.Step).push(ratio);
+  }
+  if (!pairs.size) return null;
+  const order = stepOrder(study).filter((x) => pairs.has(x));
+  const host = order.reduce((a, b) => (pairs.get(b).length > pairs.get(a).length ? b : a));
+  const list = pairs.get(host);
+  return { Host: host, Offset: list.reduce((s, v) => s + v, 0) / list.length };
+}
+
+/**
  * Standart iş kombinasyon tablosu: süreç sırasında el / yürüme / bekleme işleri arka arkaya,
  * makine işi başladığı andan itibaren paralel ilerler (operatörü bekletmez). Süre = katkı (sn/çevrim).
- * Türü boş adım el işi sayılır. Dönen: { Rows: [{Step, Type, Start, End, Seconds}], Operator, Total }
+ * Türü boş adım el işi sayılır. v2.3: eşzamanlı (iç iş) adım operatör süresine eklenmez; ev sahibi adımın
+ * çubuğunda ölçülen göreli yerinden başlar (concurrentHost; yoksa 0'dan).
+ * Dönen: { Rows: [{Step, Type, Start, End, Seconds, Concurrent}], Operator, Total }
  */
 export function standardWork(study) {
   const rows = inProcessOrder(study, analyzeSteps(study)).filter((r) => r.Contribution !== null);
   const defs = new Map(deriveSteps(study).map((x) => [x.Name, x]));
   let cursor = 0, end = 0;
-  const out = rows.map((r) => {
+  const placed = new Map();
+  for (const r of rows.filter((x) => !x.Concurrent)) {
     const type = defs.get(r.Step)?.Type || "Manual";
     const start = cursor, finish = start + r.Contribution;
     if (type !== "Machine") cursor = finish;
     end = Math.max(end, finish);
-    return { Step: r.Step, Type: type, Start: start, End: finish, Seconds: r.Contribution };
-  });
-  return { Rows: out, Operator: cursor, Total: Math.max(end, cursor) };
+    placed.set(r.Step, { Step: r.Step, Type: type, Start: start, End: finish, Seconds: r.Contribution, Concurrent: false });
+  }
+  for (const r of rows.filter((x) => x.Concurrent)) {
+    const type = defs.get(r.Step)?.Type || "Manual";
+    const where = concurrentHost(study, r.Step), host = where ? placed.get(where.Host) : null;
+    const start = host ? host.Start + where.Offset * host.Seconds : 0, finish = start + r.Contribution;
+    end = Math.max(end, finish);
+    placed.set(r.Step, { Step: r.Step, Type: type, Start: start, End: finish, Seconds: r.Contribution, Concurrent: true });
+  }
+  return { Rows: rows.map((r) => placed.get(r.Step)), Operator: cursor, Total: Math.max(end, cursor) };
 }
 
 /**
@@ -121,13 +160,14 @@ export function standardWork(study) {
  */
 export function improvements(study) {
   const rows = inProcessOrder(study, analyzeSteps(study));
-  const total = rows.reduce((s, r) => s + (r.Contribution ?? 0), 0);
+  // v2.3: pay operatörün çevrim standardına göredir; eşzamanlı adım bu toplama girmez, payı boş kalır.
+  const total = rows.reduce((s, r) => s + (r.Concurrent ? 0 : r.Contribution ?? 0), 0);
   const defs = new Map(deriveSteps(study).map((x) => [x.Name, x]));
   return rows.filter((r) => { const d = defs.get(r.Step); return d && (d.Waste || d.Idea || d.Classification === "NVA"); })
     .map((r) => {
       const d = defs.get(r.Step);
       return { Step: r.Step, Classification: d.Classification, Waste: d.Waste ?? "", Idea: d.Idea ?? "",
-        Contribution: r.Contribution, Share: total > 0 && r.Contribution !== null ? (r.Contribution / total) * 100 : null };
+        Contribution: r.Contribution, Share: total > 0 && r.Contribution !== null && !r.Concurrent ? (r.Contribution / total) * 100 : null };
     });
 }
 

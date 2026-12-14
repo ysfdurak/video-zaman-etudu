@@ -49,6 +49,9 @@ public sealed class StepDef
     /// <summary>Adım karesi (ms): storyboard görseli.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull), JsonConverter(typeof(LenientLongConverter))]
     public long? FrameMs { get; set; }
+    /// <summary>v2.3 eşzamanlı (iç iş): başka adımın içinde yapılır; ölçülür, ayrı gösterilir, operatör süresine eklenmez. Yalnız true yazılır.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull), JsonConverter(typeof(LenientBoolConverter))]
+    public bool? Concurrent { get; set; }
 }
 
 /// <summary>İş örneklemesi kategorisi (v2.1).</summary>
@@ -94,6 +97,22 @@ public sealed class LenientLongConverter : JsonConverter<long?>
     public override void Write(Utf8JsonWriter writer, long? value, JsonSerializerOptions options)
     {
         if (value is long v) writer.WriteNumberValue(v); else writer.WriteNullValue();
+    }
+}
+
+/// <summary>Mantıksal değer bekleyen isteğe bağlı alan: başka türde değer gelirse null okunur.</summary>
+public sealed class LenientBoolConverter : JsonConverter<bool?>
+{
+    public override bool? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.True) return true;
+        if (reader.TokenType == JsonTokenType.False) return false;
+        reader.Skip();
+        return null;
+    }
+    public override void Write(Utf8JsonWriter writer, bool? value, JsonSerializerOptions options)
+    {
+        if (value is bool v) writer.WriteBooleanValue(v); else writer.WriteNullValue();
     }
 }
 
@@ -165,6 +184,22 @@ public sealed class Settings
     public int GroupMs { get; set; } = 100;
     public bool Stable { get; set; }
 
+    private string? allowanceMethod;
+    /// <summary>
+    /// v2.3 pay yöntemi (tarayıcı: Settings.AllowanceMethod): "normal" = pay normal sürenin yüzdesi, Standart = Normal × (1 + p)
+    /// (yeni etütlerin varsayılanı); "shift" = pay vardiyanın yüzdesi, Standart = Normal ÷ (1 − p). Yoksa (null: eski ya da
+    /// içe alınan etüt) "shift" sayılır, sonuçlar değişmez. Geçersiz değer null okunur; null ise pakete yazılmaz.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonConverter(typeof(LenientStringConverter))]
+    public string? AllowanceMethod { get => allowanceMethod; set => allowanceMethod = value is "normal" or "shift" ? value : null; }
+    /// <summary>Kullanılan yöntem: "normal" ya da "shift".</summary>
+    [JsonIgnore] public string Method => AllowanceMethod ?? "shift";
+    /// <summary>Normal süreye payı uygular.</summary>
+    public double WithAllowance(double normal) => Method == "normal" ? normal * (1 + Allowance / 100) : normal / (1 - Allowance / 100);
+    /// <summary>Yeni açılan etüdün ayarları: pay normal sürenin yüzdesi.</summary>
+    public static Settings ForNewStudy() => new() { AllowanceMethod = "normal" };
+
     public void Validate()
     {
         if (!double.IsFinite(Confidence) || Confidence <= 0 || Confidence >= 100 ||
@@ -178,8 +213,9 @@ public record DurationGroup(double Seconds, int Count);
 public record StepResult(string Step, int Count, int Excluded, double? Mean, double? Median,
     double? Min, double? Max, double? Deviation, double? CriticalT, double? ErrorPercent,
     string Sufficiency, double? Base, double? Normal, double? Standard, int Every,
-    double? Contribution, string Method, IReadOnlyList<DurationGroup> Groups, double Pace = 100, int Rated = 0);
-public record CycleResult(int Cycle, double Elapsed, double Workload);
+    double? Contribution, string Method, IReadOnlyList<DurationGroup> Groups, double Pace = 100, int Rated = 0, bool Concurrent = false);
+/// <summary>Concurrent (v2.3): eşzamanlı (iç iş) adımların çevrimdeki süresi (sn); iş yükünün içindedir, geçen süreye eklenmez.</summary>
+public record CycleResult(int Cycle, double Elapsed, double Workload, double Concurrent = 0);
 
 public static class Analysis
 {
@@ -187,6 +223,7 @@ public static class Analysis
     {
         var settings = study.Settings;
         settings.Validate();
+        var inner = StudyRules.ConcurrentSteps(study);
         return study.Observations.GroupBy(x => x.Step).OrderBy(g => g.Key).Select(group =>
         {
             var values = group.Where(x => !x.Excluded && x.EndMs > x.StartMs)
@@ -217,18 +254,21 @@ public static class Analysis
                     : valid.Aggregate(0d, (sum, x) => sum + (x.EndMs - x.StartMs) * R(x)) / valid.Aggregate(0d, (sum, x) => sum + (x.EndMs - x.StartMs));
             }
             double? normal = basis * pace / 100;
-            double? standard = normal / (1 - settings.Allowance / 100);
+            double? standard = normal is double nv ? settings.WithAllowance(nv) : null;
             int every = Math.Max(1, study.Frequency.GetValueOrDefault(group.Key, 1));
             return new StepResult(group.Key, n, group.Count() - n, mean, median,
                 n == 0 ? null : values[0] / 1000d, n == 0 ? null : values[^1] / 1000d,
                 sd, t, error, error is null ? "Hesaplanamıyor" : error <= settings.TargetError ? "Yeterli" : "Yetersiz",
                 basis, normal, standard, every, standard / every,
-                settings.RepeatedLow ? repeated is null ? "Tekrar yok; ortalamayı seçebilirsiniz" : "Tekrarlanan düşük süre" : "Ortalama", groups, pace, rated);
+                settings.RepeatedLow ? repeated is null ? "Tekrar yok; ortalamayı seçebilirsiniz" : "Tekrarlanan düşük süre" : "Ortalama", groups, pace, rated,
+                inner.Contains(group.Key));
         }).ToList();
     }
 
-    public static IReadOnlyList<CycleResult> Cycles(Study study) =>
-        study.Observations.Where(x => !x.Excluded && x.EndMs > x.StartMs)
+    public static IReadOnlyList<CycleResult> Cycles(Study study)
+    {
+        var inner = StudyRules.ConcurrentSteps(study);
+        return study.Observations.Where(x => !x.Excluded && x.EndMs > x.StartMs)
         .GroupBy(x => x.Cycle).OrderBy(g => g.Key).Select(group =>
         {
             long total = 0, end = 0;
@@ -237,6 +277,8 @@ public static class Analysis
                 total += Math.Max(0, row.EndMs - Math.Max(end, row.StartMs));
                 end = Math.Max(end, row.EndMs);
             }
-            return new CycleResult(group.Key, total / 1000d, group.Sum(x => x.Seconds));
+            return new CycleResult(group.Key, total / 1000d, group.Sum(x => x.Seconds),
+                group.Where(x => inner.Contains(x.Step)).Sum(x => x.Seconds));
         }).ToList();
+    }
 }

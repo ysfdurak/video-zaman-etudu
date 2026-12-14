@@ -59,7 +59,7 @@ test("Excel özeti: takt satırları, tempo ve açıklama sütunları; not sütu
   assert.equal(sheets[1].rows[0].at(-1), "Not");
   const sum = new Map(sheets[0].rows.filter((r) => r.length === 2).map((r) => [r[0], r[1]]));
   assert.equal(sum.get("Takt süresi (sn)"), 20);
-  assert.ok(Math.abs(sum.get("Gereken operatör (standart ÷ takt)") - 16.8235 / 20) < 0.001);
+  assert.ok(Math.abs(sum.get("Gereken operatör (standart ÷ takt)") - 14.2353 / 20) < 0.001, "eşzamanlı Tarama operatör süresine girmez");
   const en = reportSheets(st, new Date(2026, 10, 15), "en");
   assert.ok(en[0].rows.some((r) => r[0] === "Takt load (%)"));
 });
