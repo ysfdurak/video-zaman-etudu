@@ -83,9 +83,10 @@ test("hat dengeleme: istasyon yükleri, darboğaz, denge verimi, en az operatör
 test("otomatik dengeleme: sıra korunur, takt dolunca yeni istasyon", () => {
   const st = demo();
   st.Takt = 10;
-  assert.deepEqual([...autoBalance(st).entries()], [["Hazırlık", "1"], ["Toplama", "1"], ["Tarama", "2"], ["Paketleme", "2"], ["Bekleme", "2"], ["Seyrek kontrol", "2"]]);
+  // v2.3: Tarama eşzamanlı (iç iş): yük eklemez, bulunduğu istasyonda kalır.
+  assert.deepEqual([...autoBalance(st).entries()], [["Hazırlık", "1"], ["Toplama", "1"], ["Tarama", "1"], ["Paketleme", "2"], ["Bekleme", "2"], ["Seyrek kontrol", "2"]]);
   st.Takt = 9;
-  assert.deepEqual([...autoBalance(st).values()], ["1", "2", "3", "3", "3", "3"], "2,59 + 6,90 > 9: Toplama yeni istasyona");
+  assert.deepEqual([...autoBalance(st).values()], ["1", "2", "2", "3", "3", "3"], "2,59 + 6,90 > 9: Toplama yeni istasyona");
   assert.equal(autoBalance({ ...st, Takt: null }).size, 0);
 });
 

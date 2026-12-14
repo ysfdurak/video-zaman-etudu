@@ -1,6 +1,6 @@
 // Desktop/StudyExport.cs karşılığı: aynı sayfalar, sütunlar ve ayar satırları.
 // Türkçe (varsayılan) çıktı masaüstüyle birebir aynıdır; İngilizce seçildiğinde başlıklar ve metin değerleri çevrilir.
-import { analyzeSteps, analyzeCycles, seconds, videoLabel, VERSION, INFO_FIELDS, inProcessOrder, totalStandard, studyCycleSpread, deriveSteps, ALLOWANCE_PARTS, matchingParts, requiredObservations, hasModule, sufficiencyCounts } from "./core.js";
+import { analyzeSteps, analyzeCycles, seconds, videoLabel, VERSION, INFO_FIELDS, inProcessOrder, totalStandard, studyCycleSpread, deriveSteps, ALLOWANCE_PARTS, matchingParts, requiredObservations, hasModule, sufficiencyCounts, allowanceMethod, concurrentSteps } from "./core.js";
 import { workbook } from "./xlsx.js";
 import { outliers, lineBalance, standardWork, improvements, analyzeSampling } from "./advanced.js";
 import { t, result } from "./i18n.js";
@@ -44,21 +44,24 @@ export function reportSheets(study, now = new Date(), lang = "tr") {
       result(r.Sufficiency, lang), r.Base, r.Normal, r.Standard, int(r.Every), r.Contribution, result(r.Method, lang)]);
     for (const g of r.Groups) groups.push([r.Step, g.Seconds, int(g.Count)]);
   }
-  const cycles = [head("x.cycles")];
-  for (const c of analyzeCycles(study)) cycles.push([int(c.Cycle), c.Elapsed, c.Workload]);
+  // v2.3: eşzamanlı adım varsa Çevrimler sayfasına "Eşzamanlı iş (sn)" sütunu eklenir (yoksa sayfa eskisiyle aynı).
+  const inner = concurrentSteps(study).size > 0;
+  const cycles = [[...head("x.cycles"), ...(inner ? [tx("x.cycles.concurrent")] : [])]];
+  for (const c of analyzeCycles(study)) cycles.push([int(c.Cycle), c.Elapsed, c.Workload, ...(inner ? [c.Concurrent] : [])]);
 
   const s = study.Settings;
   const config = [head("x.settings"),
     [tx("x.s.name"), study.Name], [tx("x.s.code"), study.Code], [tx("x.s.video"), videoLabel(study)],
     [tx("x.s.raw"), int(study.Observations.length)], [tx("x.s.excluded"), int(study.Observations.filter((x) => x.Excluded).length)],
-    [tx("x.s.pace"), s.Pace], [tx("x.s.allowance"), s.Allowance], [tx("x.s.confidence"), s.Confidence], [tx("x.s.target"), s.TargetError],
+    [tx("x.s.pace"), s.Pace], [tx("x.s.allowance"), s.Allowance], [tx("x.s.allowanceMethod"), tx("x.alm." + allowanceMethod(s))],
+    [tx("x.s.confidence"), s.Confidence], [tx("x.s.target"), s.TargetError],
     [tx("x.s.method"), tx(s.RepeatedLow ? "x.s.methodRepeated" : "x.s.methodMean")], [tx("x.s.group"), int(s.GroupMs)],
     [tx("x.s.stable"), yesNo(s.Stable)], [tx("x.s.guide"), int(s.Stable ? 5 : 10)],
     [tx("x.s.exported"), formatDate(now, lang)], [tx("x.s.version"), `${VERSION} (${tx("x.s.edition")})`]];
 
   // v1.5: ilk sayfa özet (yalnız tarayıcı sürümü). Diğer sayfalar masaüstüyle aynı kalır.
   const rows = inProcessOrder(study, analyzeSteps(study));
-  const { Total: total } = totalStandard(rows);
+  const { Total: total, Concurrent: concurrentTotal } = totalStandard(rows);
   const spread = studyCycleSpread(study);
   const defs = new Map(deriveSteps(study).map((x) => [x.Name, x]));
   const byClass = new Map(); let all = 0;
@@ -72,7 +75,8 @@ export function reportSheets(study, now = new Date(), lang = "tr") {
   const summary = [head("x.summary"),
     [tx("x.s.name"), study.Name], [tx("x.s.code"), study.Code], ...statusRows(study, lang),
     ...INFO_FIELDS.filter((k) => study.Info?.[k]).map((k) => [tx("info." + k), study.Info[k]]),
-    [tx("x.o.total"), total], [tx("x.o.rate"), total ? 3600 / total : null],
+    [tx("x.o.total"), total], ...(concurrentTotal !== null ? [[tx("x.o.concurrent"), concurrentTotal]] : []),
+    [tx("x.o.rate"), total ? 3600 / total : null],
     ...(study.Takt ? [[tx("x.o.takt"), study.Takt], [tx("x.o.load"), total ? (total / study.Takt) * 100 : null], [tx("x.o.operators"), total ? total / study.Takt : null]] : []),
     [tx("x.o.cycles"), int(spread.Count)], [tx("x.o.cv"), spread.Variation],
     [tx("x.o.insufficient"), int(sufficiencyCounts(rows).Insufficient)],
@@ -81,15 +85,17 @@ export function reportSheets(study, now = new Date(), lang = "tr") {
     ...(balance.MinOperators !== null && hasModule(study, "Balance") ? [[tx("x.o.minOps"), int(balance.MinOperators)]] : []),
     [tx("x.o.notComputable"), int(sufficiencyCounts(rows).NotComputable)],
     ...[...byClass.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => [tx("x.o.share") + " " + k, (v / all) * 100]),
-    [tx("x.s.pace"), s.Pace], [tx("x.s.allowance"), s.Allowance],
+    [tx("x.s.pace"), s.Pace], [tx("x.s.allowance"), s.Allowance], [tx("x.s.allowanceMethod"), tx("x.alm." + allowanceMethod(s))],
     ...ALLOWANCE_PARTS.filter((k) => matchingParts(study.AllowanceParts, s.Allowance)[k] !== undefined)
       .map((k) => [`${tx("x.o.al")} ${tx("al." + k)}`, matchingParts(study.AllowanceParts, s.Allowance)[k]]),
     [],
     head("x.o.steps")];
   for (const r of rows)
     summary.push([r.Step, defs.get(r.Step)?.Classification ?? "", int(r.Count), r.Pace, r.Standard, int(r.Every), r.Contribution,
-      total && r.Contribution !== null ? (r.Contribution / total) * 100 : null, result(r.Sufficiency, lang),
-      r.Sufficiency === "Yetersiz" ? int(requiredObservations(r, s)) : null, defs.get(r.Step)?.Note ?? ""]);
+      total && r.Contribution !== null && !r.Concurrent ? (r.Contribution / total) * 100 : null, result(r.Sufficiency, lang),
+      r.Sufficiency === "Yetersiz" ? int(requiredObservations(r, s)) : null,
+      // v2.3: eşzamanlı adımın payı boş; açıklama sütununda "Eşzamanlı (iç iş), eklenmedi"
+      [r.Concurrent ? tx("x.o.concNote") : "", defs.get(r.Step)?.Note ?? ""].filter(Boolean).join(" · ")]);
 
   // v1.8 sayfaları (eski sayfaların ardından).
   const extra = [];

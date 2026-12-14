@@ -47,6 +47,13 @@ Otomatik uçtan uca test Chrome'da 48 adımı kapsadı. Kendi bilgisayarında ş
 - [ ] Sayfayı kapatıp aç: etütler ve ayarlar duruyor. Chrome/Edge'de video için yalnız izin soruluyor; Firefox/Safari'de video yeniden seçiliyor.
 - [ ] Gizli pencerede açınca kapatıldığında etütlerin silineceği bilinmeli (tarayıcı davranışı).
 
+## v2.3: eşzamanlı (iç iş) adım ve pay yöntemi
+- [ ] Demo etüdü aç → Hazırlık: Tarama satırında "Eşzamanlı (iç iş)" işaretli.
+- [ ] Analiz → Özet: "Çevrim başına standart süre 14,235 sn", altında "Standart = Normal ÷ (1 − %15,0)" ve "Eşzamanlı iş: 2,588 sn, diğer adımların içinde, eklenmedi".
+- [ ] Analiz → Çevrimler: "Eşzamanlı iş (sn)" sütunu 2,000; altında "İş yükü − eşzamanlı iş = ölçülen geçen süre" açıklaması.
+- [ ] Analiz ayarları → Pay yöntemi "Normal sürenin yüzdesi" seçilince özet 13,915 sn ve formül "× (1 + %15,0)" olur. Yeni açılan etütte bu yöntem seçili gelir.
+- [ ] Excel: Özet sayfasında "Eşzamanlı iş" ve "Pay yöntemi" satırları, Çevrimler sayfasında "Eşzamanlı iş (sn)" sütunu.
+
 ## Sonuç
 | Kriter | Durum (Geçti / Kaldı / Doğrulanmadı) | Not |
 |---|---|---|

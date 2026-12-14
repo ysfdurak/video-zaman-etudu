@@ -123,6 +123,8 @@ public partial class MainWindow
             : L.T("balance.none"));
         if (b.MinOperators is int n) parts.Add(L.T("balance.minOps", ("n", n), ("takt", L.Num(study.Takt ?? 0))));
         if (b.OverTakt.Count > 0) parts.Add(L.T("balance.over", ("list", string.Join(", ", b.OverTakt.Select(StationLabel)))));
+        var innerSteps = rows.Where(r => r.Concurrent).Select(r => r.Step).ToList();
+        if (innerSteps.Count > 0) parts.Add(L.T("balance.concurrent", ("steps", string.Join(", ", innerSteps))));
         balanceSummary.Text = string.Join(" ", parts);
         yamazumiBox.Children.Clear();
         if (b.Stations.Count > 0)
@@ -144,7 +146,7 @@ public partial class MainWindow
         Cell(head, 2, Ui.Text(L.T("th.r.contribution"), 12.5, true)); Cell(head, 3, Ui.Text(L.T("th.station"), 12.5, true));
         balanceRows.Children.Add(head);
         var defs = study.Steps.GroupBy(x => x.Name).ToDictionary(g => g.Key, g => g.First());
-        foreach (var r in rows.Where(r => r.Contribution is not null))
+        foreach (var r in rows.Where(r => r.Contribution is not null && !r.Concurrent))
         {
             var line = new Grid();
             foreach (var w in new[] { 3, 1, 1.2, 1.4 }) line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(w, GridUnitType.Star) });
@@ -162,7 +164,7 @@ public partial class MainWindow
         if (work.Rows.Count > 0)
             workBox.Children.Add(Ui.Box(Ui.Stack(
                 Ui.Text($"{L.T("chart.work")} · {L.T("work.summary", ("op", Sec(work.Operator)), ("total", Sec(work.Total)))}", 13.5, true),
-                Charts.WorkChart(work.Rows.Select(r => new GanttRow(r.Step, r.Type, L.T("type." + r.Type), r.Start, r.End, L.Num3(r.Seconds))).ToList(),
+                Charts.WorkChart(work.Rows.Select(r => new GanttRow(r.Step + (r.Concurrent ? $" ({L.T("concurrent.short")})" : ""), r.Type, L.T("type." + r.Type), r.Start, r.End, L.Num3(r.Seconds))).ToList(),
                     ChartWidth, study.Takt, L.T("chart.takt", ("v", Sec(study.Takt))), work.Total, AxisFormat),
                 Ui.Hint(string.Join("    ", StudyRules.WorkTypes.Select(k => (k switch { "Manual" => "━", "Machine" => "╍", "Walk" => "┅", _ => "┈" }) + " " + L.T("type." + k)))))));
         else workBox.Children.Add(Ui.Hint(L.T("work.empty")));

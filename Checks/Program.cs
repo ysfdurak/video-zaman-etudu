@@ -89,7 +89,14 @@ if (args.Length >= 1)
         Near(demoCycles[i].Cycle, i + 1);
         Near(demoCycles[i].Elapsed, 10 + i);
         Near(demoCycles[i].Workload, 12 + i);
+        // v2.3: Tarama eşzamanlı (iç iş): iş yükü − eşzamanlı = geçen süre
+        Near(demoCycles[i].Concurrent, 2);
     }
+    // v2.3: eşzamanlı Tarama toplama girmez; demo uzlaşır: ortalama çevrim 11 sn × 1,10 ÷ 0,85 (pay yöntemi alanı yok → eski kural)
+    if (demo.Settings.AllowanceMethod is not null || demo.Settings.Method != "shift") throw new Exception("Demo paketi eski pay yöntemiyle kalmalı.");
+    if (!steps["Tarama"].Concurrent) throw new Exception("Demo: Tarama eşzamanlı olmalı.");
+    Near(StudyRules.TotalStandard(steps.Values).Total!.Value, 11 * 1.10 / .85);
+    Near(StudyRules.ConcurrentStandard(steps.Values)!.Value, 2 * 1.10 / .85);
     Console.WriteLine("Sentetik depo etüdü kabul kontrolleri geçti.");
 }
 

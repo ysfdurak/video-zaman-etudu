@@ -129,5 +129,32 @@
   ],
   "Frequency": {
     "Seyrek kontrol": 3
-  }
+  },
+  "Steps": [
+    {
+      "Name": "Hazırlık",
+      "Classification": "SVA"
+    },
+    {
+      "Name": "Toplama",
+      "Classification": "VA"
+    },
+    {
+      "Name": "Tarama",
+      "Classification": "SVA",
+      "Concurrent": true
+    },
+    {
+      "Name": "Paketleme",
+      "Classification": "VA"
+    },
+    {
+      "Name": "Bekleme",
+      "Classification": "NVA"
+    },
+    {
+      "Name": "Seyrek kontrol",
+      "Classification": "SVA"
+    }
+  ]
 }

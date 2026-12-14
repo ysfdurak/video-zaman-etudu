@@ -71,7 +71,39 @@ export function build() {
       Modules: study.Modules, Status: study.Status, ApprovedBy: study.ApprovedBy, ApprovedAt: study.ApprovedAt,
       CopiedSteps: copySteps(study)
     },
-    Sampling: sampling()
+    Sampling: sampling(),
+    V23: v23()
+  };
+}
+
+/**
+ * v2.3: eşzamanlı (iç iş) adım ve pay yöntemi. Demo paketinde Tarama eşzamanlıdır; burada pay yöntemi
+ * "normal" (× (1 + p)) seçilir, istasyon ve israf eklenir. Legacy: demo olduğu gibi (alan yok → ÷ (1 − p)).
+ */
+function v23() {
+  const st = importPackage(demoBytes());
+  st.Settings = { ...st.Settings, AllowanceMethod: "normal" };
+  st.Steps = st.Steps.map((x) => ({ ...x, ...({ "Hazırlık": { Station: "1" }, "Toplama": { Station: "1" }, "Tarama": { Station: "1", Waste: "Overprocessing" }, "Paketleme": { Station: "2" }, "Seyrek kontrol": { Station: "2" } }[x.Name] ?? {}) }));
+  st.Takt = 12;
+  const text = exportPackage(st);
+  const study = importPackage(enc.encode(text));
+  const rows = inProcessOrder(study, analyzeSteps(study));
+  const total = totalStandard(rows);
+  const legacy = importPackage(demoBytes());
+  const legacyTotal = totalStandard(analyzeSteps(legacy));
+  return {
+    Package: text,
+    Expected: {
+      AllowanceMethod: study.Settings.AllowanceMethod,
+      Steps: rows.map((r) => ({ Step: r.Step, Standard: r.Standard, Contribution: r.Contribution, Concurrent: r.Concurrent })),
+      Total: total.Total, Concurrent: total.Concurrent, Incomplete: total.Incomplete,
+      Cycles: analyzeCycles(study),
+      Balance: (({ Stations, Unassigned, ...rest }) => ({ ...rest, Stations: Stations.map((x) => ({ Station: x.Station, Load: x.Load, Steps: x.Steps.map((y) => y.Step) })), Unassigned: Unassigned.map((y) => y.Step) }))(lineBalance(study)),
+      AutoBalance: Object.fromEntries(autoBalance(study, 10)),
+      StandardWork: standardWork(study),
+      Improvements: improvements(study),
+      Legacy: { AllowanceMethod: legacy.Settings.AllowanceMethod ?? null, Total: legacyTotal.Total, Concurrent: legacyTotal.Concurrent }
+    }
   };
 }
 

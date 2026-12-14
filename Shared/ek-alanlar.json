@@ -80,10 +80,10 @@
    ]
   },
   "Compare": {
-   "Before": 16.823529411764707,
+   "Before": 14.235294117647058,
    "After": 17.441904761904762,
-   "Diff": 0.618375350140056,
-   "DiffPercent": 3.6756576756576753,
+   "Diff": 3.2066106442577045,
+   "DiffPercent": 22.52577725304999,
    "Rows": [
     {
      "Step": "Hazırlık",
@@ -259,35 +259,40 @@
      "Type": "Manual",
      "Start": 0,
      "End": 2.5142857142857147,
-     "Seconds": 2.5142857142857147
+     "Seconds": 2.5142857142857147,
+     "Concurrent": false
     },
     {
      "Step": "Toplama",
      "Type": "Walk",
      "Start": 2.5142857142857147,
      "End": 9.975238095238094,
-     "Seconds": 7.46095238095238
+     "Seconds": 7.46095238095238,
+     "Concurrent": false
     },
     {
      "Step": "Tarama",
      "Type": "Machine",
      "Start": 9.975238095238094,
      "End": 12.489523809523808,
-     "Seconds": 2.5142857142857147
+     "Seconds": 2.5142857142857147,
+     "Concurrent": false
     },
     {
      "Step": "Paketleme",
      "Type": "Manual",
      "Start": 9.975238095238094,
      "End": 14.089523809523808,
-     "Seconds": 4.114285714285715
+     "Seconds": 4.114285714285715,
+     "Concurrent": false
     },
     {
      "Step": "Seyrek kontrol",
      "Type": "Manual",
      "Start": 14.089523809523808,
      "End": 14.927619047619046,
-     "Seconds": 0.8380952380952382
+     "Seconds": 0.8380952380952382,
+     "Concurrent": false
     }
    ],
    "Operator": 14.927619047619046,
@@ -421,6 +426,178 @@
     "SVA": 0,
     "NVA": 28.07017543859649,
     "": 14.035087719298245
+   }
+  }
+ },
+ "V23": {
+  "Package": "{\"Kind\":\"video-zaman-etudu\",\"Version\":1,\"Name\":\"Sentetik depo etüdü\",\"Code\":\"DEMO-01\",\"VideoName\":\"sentetik-depo-etudu.mp4\",\"Settings\":{\"Confidence\":95,\"TargetError\":5,\"Pace\":110,\"Allowance\":15,\"RepeatedLow\":false,\"GroupMs\":100,\"Stable\":false,\"AllowanceMethod\":\"normal\"},\"Observations\":[{\"StartMs\":0,\"EndMs\":2000,\"Seconds\":2,\"Step\":\"Hazırlık\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":2000,\"EndMs\":7000,\"Seconds\":5,\"Step\":\"Toplama\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":5000,\"EndMs\":7000,\"Seconds\":2,\"Step\":\"Tarama\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":7000,\"EndMs\":10000,\"Seconds\":3,\"Step\":\"Paketleme\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":10000,\"EndMs\":12000,\"Seconds\":2,\"Step\":\"Bekleme\",\"Classification\":\"NVA\",\"Excluded\":true,\"Cycle\":1},{\"StartMs\":12000,\"EndMs\":14000,\"Seconds\":2,\"Step\":\"Hazırlık\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":14000,\"EndMs\":20000,\"Seconds\":6,\"Step\":\"Toplama\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":18000,\"EndMs\":20000,\"Seconds\":2,\"Step\":\"Tarama\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":20000,\"EndMs\":23000,\"Seconds\":3,\"Step\":\"Paketleme\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":23000,\"EndMs\":25000,\"Seconds\":2,\"Step\":\"Hazırlık\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":25000,\"EndMs\":30000,\"Seconds\":5,\"Step\":\"Toplama\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":28000,\"EndMs\":30000,\"Seconds\":2,\"Step\":\"Tarama\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":30000,\"EndMs\":33000,\"Seconds\":3,\"Step\":\"Paketleme\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":33000,\"EndMs\":35000,\"Seconds\":2,\"Step\":\"Seyrek kontrol\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":3}],\"Frequency\":{\"Seyrek kontrol\":3},\"Steps\":[{\"Name\":\"Hazırlık\",\"Classification\":\"SVA\",\"Station\":\"1\"},{\"Name\":\"Toplama\",\"Classification\":\"VA\",\"Station\":\"1\"},{\"Name\":\"Tarama\",\"Classification\":\"SVA\",\"Station\":\"1\",\"Waste\":\"Overprocessing\",\"Concurrent\":true},{\"Name\":\"Paketleme\",\"Classification\":\"VA\",\"Station\":\"2\"},{\"Name\":\"Bekleme\",\"Classification\":\"NVA\"},{\"Name\":\"Seyrek kontrol\",\"Classification\":\"SVA\",\"Station\":\"2\"}],\"Takt\":12}",
+  "Expected": {
+   "AllowanceMethod": "normal",
+   "Steps": [
+    {
+     "Step": "Hazırlık",
+     "Standard": 2.53,
+     "Contribution": 2.53,
+     "Concurrent": false
+    },
+    {
+     "Step": "Toplama",
+     "Standard": 6.746666666666665,
+     "Contribution": 6.746666666666665,
+     "Concurrent": false
+    },
+    {
+     "Step": "Tarama",
+     "Standard": 2.53,
+     "Contribution": 2.53,
+     "Concurrent": true
+    },
+    {
+     "Step": "Paketleme",
+     "Standard": 3.7949999999999995,
+     "Contribution": 3.7949999999999995,
+     "Concurrent": false
+    },
+    {
+     "Step": "Bekleme",
+     "Standard": null,
+     "Contribution": null,
+     "Concurrent": false
+    },
+    {
+     "Step": "Seyrek kontrol",
+     "Standard": 2.53,
+     "Contribution": 0.8433333333333333,
+     "Concurrent": false
+    }
+   ],
+   "Total": 13.915,
+   "Concurrent": 2.53,
+   "Incomplete": false,
+   "Cycles": [
+    {
+     "Cycle": 1,
+     "Elapsed": 10,
+     "Workload": 12,
+     "Concurrent": 2
+    },
+    {
+     "Cycle": 2,
+     "Elapsed": 11,
+     "Workload": 13,
+     "Concurrent": 2
+    },
+    {
+     "Cycle": 3,
+     "Elapsed": 12,
+     "Workload": 14,
+     "Concurrent": 2
+    }
+   ],
+   "Balance": {
+    "Total": 13.915,
+    "Max": 9.276666666666666,
+    "Bottleneck": "1",
+    "Efficiency": 75,
+    "Loss": 25,
+    "MinOperators": 2,
+    "OverTakt": [],
+    "Stations": [
+     {
+      "Station": "1",
+      "Load": 9.276666666666666,
+      "Steps": [
+       "Hazırlık",
+       "Toplama"
+      ]
+     },
+     {
+      "Station": "2",
+      "Load": 4.638333333333333,
+      "Steps": [
+       "Paketleme",
+       "Seyrek kontrol"
+      ]
+     }
+    ],
+    "Unassigned": []
+   },
+   "AutoBalance": {
+    "Hazırlık": "1",
+    "Toplama": "1",
+    "Tarama": "1",
+    "Paketleme": "2",
+    "Bekleme": "2",
+    "Seyrek kontrol": "2"
+   },
+   "StandardWork": {
+    "Rows": [
+     {
+      "Step": "Hazırlık",
+      "Type": "Manual",
+      "Start": 0,
+      "End": 2.53,
+      "Seconds": 2.53,
+      "Concurrent": false
+     },
+     {
+      "Step": "Toplama",
+      "Type": "Manual",
+      "Start": 2.53,
+      "End": 9.276666666666666,
+      "Seconds": 6.746666666666665,
+      "Concurrent": false
+     },
+     {
+      "Step": "Tarama",
+      "Type": "Manual",
+      "Start": 6.727925925925925,
+      "End": 9.257925925925925,
+      "Seconds": 2.53,
+      "Concurrent": true
+     },
+     {
+      "Step": "Paketleme",
+      "Type": "Manual",
+      "Start": 9.276666666666666,
+      "End": 13.071666666666665,
+      "Seconds": 3.7949999999999995,
+      "Concurrent": false
+     },
+     {
+      "Step": "Seyrek kontrol",
+      "Type": "Manual",
+      "Start": 13.071666666666665,
+      "End": 13.915,
+      "Seconds": 0.8433333333333333,
+      "Concurrent": false
+     }
+    ],
+    "Operator": 13.915,
+    "Total": 13.915
+   },
+   "Improvements": [
+    {
+     "Step": "Tarama",
+     "Classification": "SVA",
+     "Waste": "Overprocessing",
+     "Idea": "",
+     "Contribution": 2.53,
+     "Share": null
+    },
+    {
+     "Step": "Bekleme",
+     "Classification": "NVA",
+     "Waste": "",
+     "Idea": "",
+     "Contribution": null,
+     "Share": null
+    }
+   ],
+   "Legacy": {
+    "AllowanceMethod": null,
+    "Total": 14.235294117647058,
+    "Concurrent": 2.588235294117647
    }
   }
  }
