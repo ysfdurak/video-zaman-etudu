@@ -3,8 +3,12 @@ using MathNet.Numerics.Distributions;
 
 namespace VideoZamanEtudu;
 
-public record CycleSpreadRow(int Cycle, double Elapsed, double Workload, double? DiffPercent, bool Outlier);
-public record CycleSpreadResult(double? Mean, double? Deviation, double? Variation, IReadOnlyList<CycleSpreadRow> Rows);
+public record CycleSpreadRow(int Cycle, double Elapsed, double Workload, double? DiffPercent, bool Outlier, bool Incomplete = false);
+public record CycleSpreadResult(double? Mean, double? Deviation, double? Variation, IReadOnlyList<CycleSpreadRow> Rows)
+{
+    /// <summary>Ortalamaya giren (tam) çevrim sayısı.</summary>
+    public int Count => Rows.Count(r => !r.Incomplete);
+}
 public record CompareRow(string Step, double? Before, double? After, double? Diff, double? DiffPercent);
 public record Comparison(IReadOnlyList<CompareRow> Rows, double? Before, double? After, double? Diff, double? DiffPercent);
 public record ResumePoint(int Step, int Cycle, long? At);
@@ -211,18 +215,47 @@ public static class StudyRules
         return rows.OrderBy(r => Rank(r.Step)).ToList();
     }
 
-    /// <summary>Çevrim değişkenliği: ortalama, standart sapma ve ortalamadan %20'den fazla sapan çevrimler (en az 3 çevrimde).</summary>
-    public static CycleSpreadResult CycleSpread(IReadOnlyList<CycleResult> cycles, double limitPercent = 20)
+    /// <summary>
+    /// Çevrim değişkenliği: ortalama, standart sapma ve ortalamadan %20'den fazla sapan çevrimler (en az 3 çevrimde).
+    /// incomplete: yarım kalan çevrimler (IncompleteCycles); listede kalır ama ortalamaya ve sapmaya girmez.
+    /// </summary>
+    public static CycleSpreadResult CycleSpread(IReadOnlyList<CycleResult> cycles, double limitPercent = 20, IReadOnlyCollection<int>? incomplete = null)
     {
-        int n = cycles.Count;
-        double? mean = n > 0 ? cycles.Sum(c => c.Elapsed) / n : null;
-        double? sd = n > 1 ? Math.Sqrt(cycles.Sum(c => Math.Pow(c.Elapsed - mean!.Value, 2)) / (n - 1)) : null;
+        var skip = new HashSet<int>(incomplete ?? Array.Empty<int>());
+        var used = cycles.Where(c => !skip.Contains(c.Cycle)).ToList();
+        int n = used.Count;
+        double? mean = n > 0 ? used.Sum(c => c.Elapsed) / n : null;
+        double? sd = n > 1 ? Math.Sqrt(used.Sum(c => Math.Pow(c.Elapsed - mean!.Value, 2)) / (n - 1)) : null;
         var rows = cycles.Select(c =>
         {
+            if (skip.Contains(c.Cycle)) return new CycleSpreadRow(c.Cycle, c.Elapsed, c.Workload, null, false, true);
             double? diff = mean is double m && m != 0 ? (c.Elapsed - m) / m * 100 : null;
             return new CycleSpreadRow(c.Cycle, c.Elapsed, c.Workload, diff, diff is double d && n > 2 && Math.Abs(d) > limitPercent);
         }).ToList();
         return new CycleSpreadResult(mean, sd, sd is null || mean is null or 0d ? null : sd / mean * 100, rows);
+    }
+
+    /// <summary>
+    /// Yarım kalan son çevrim: her çevrimde yapılan (sıklığı 1) ve önceki bütün çevrimlerde ölçülmüş bir adım
+    /// son çevrimde yoksa son çevrim yarımdır. En az iki çevrim gerekir. Web/js/core.js › incompleteCycles ile aynı kural.
+    /// </summary>
+    public static IReadOnlyList<int> IncompleteCycles(Study study, IReadOnlyList<CycleResult> cycles)
+    {
+        if (cycles.Count < 2) return Array.Empty<int>();
+        var stepsOf = cycles.ToDictionary(c => c.Cycle, _ => new HashSet<string>());
+        foreach (var o in study.Observations)
+            if (!o.Excluded && o.EndMs > o.StartMs && stepsOf.TryGetValue(o.Cycle, out var set)) set.Add(o.Step);
+        int last = cycles[cycles.Count - 1].Cycle;
+        var earlier = cycles.Take(cycles.Count - 1).Select(c => stepsOf[c.Cycle]).ToList();
+        var required = earlier[0].Where(step => Math.Max(1, study.Frequency.GetValueOrDefault(step, 1)) == 1 && earlier.All(s => s.Contains(step)));
+        return required.Any(step => !stepsOf[last].Contains(step)) ? new[] { last } : Array.Empty<int>();
+    }
+
+    /// <summary>Etüdün çevrim değişkenliği: yarım kalan son çevrim ortalamanın dışında (Web: studyCycleSpread).</summary>
+    public static CycleSpreadResult StudyCycleSpread(Study study, double limitPercent = 20)
+    {
+        var cycles = Analysis.Cycles(study);
+        return CycleSpread(cycles, limitPercent, IncompleteCycles(study, cycles));
     }
 
     /// <summary>Çevrim başına standart süre (katkıların toplamı) ve standardı hesaplanamayan ölçülmüş adım var mı.</summary>

@@ -205,19 +205,96 @@ export function inProcessOrder(study, rows) {
   return [...rows].sort((a, b) => rank(a.Step) - rank(b.Step));
 }
 
-/** Çevrim değişkenliği: ortalama, standart sapma ve ortalamadan %20'den fazla sapan çevrimler. */
-export function cycleSpread(cycles, limitPercent = 20) {
-  const values = cycles.map((c) => c.Elapsed);
+/**
+ * Çevrim değişkenliği: ortalama, standart sapma ve ortalamadan %20'den fazla sapan çevrimler.
+ * incomplete: yarım kalan çevrimler (incompleteCycles); listede kalır ama ortalamaya ve sapmaya girmez.
+ */
+export function cycleSpread(cycles, limitPercent = 20, incomplete = []) {
+  const skip = new Set(incomplete);
+  const values = cycles.filter((c) => !skip.has(c.Cycle)).map((c) => c.Elapsed);
   const n = values.length;
   const mean = n ? values.reduce((s, v) => s + v, 0) / n : null;
   const sd = n > 1 ? Math.sqrt(values.reduce((s, v) => s + (v - mean) ** 2, 0) / (n - 1)) : null;
   return {
-    Mean: mean, Deviation: sd, Variation: sd === null || !mean ? null : (sd / mean) * 100,
+    Mean: mean, Deviation: sd, Variation: sd === null || !mean ? null : (sd / mean) * 100, Count: n,
     Rows: cycles.map((c) => {
+      if (skip.has(c.Cycle)) return { ...c, DiffPercent: null, Outlier: false, Incomplete: true };
       const diff = mean ? ((c.Elapsed - mean) / mean) * 100 : null;
-      return { ...c, DiffPercent: diff, Outlier: diff !== null && n > 2 && Math.abs(diff) > limitPercent };
+      return { ...c, DiffPercent: diff, Outlier: diff !== null && n > 2 && Math.abs(diff) > limitPercent, Incomplete: false };
     })
   };
+}
+
+/**
+ * Yarım kalan son çevrim: her çevrimde yapılan (sıklığı 1) ve önceki bütün çevrimlerde ölçülmüş bir adım
+ * son çevrimde yoksa son çevrim yarımdır (ör. video bitti, yalnız ilk adım ölçüldü). En az iki çevrim gerekir;
+ * kapsam dışı ve süresiz kayıtlar sayılmaz. Core/StudyRules.cs › IncompleteCycles ile aynı kural.
+ */
+export function incompleteCycles(study, cycles = analyzeCycles(study)) {
+  if (cycles.length < 2) return [];
+  const stepsOf = new Map(cycles.map((c) => [c.Cycle, new Set()]));
+  for (const o of study.Observations) if (!o.Excluded && o.EndMs > o.StartMs) stepsOf.get(o.Cycle)?.add(o.Step);
+  const last = cycles[cycles.length - 1].Cycle;
+  const earlier = cycles.slice(0, -1).map((c) => stepsOf.get(c.Cycle));
+  const every = (step) => Math.max(1, study.Frequency?.has(step) ? study.Frequency.get(step) : 1);
+  const required = [...earlier[0]].filter((step) => every(step) === 1 && earlier.every((s) => s.has(step)));
+  return required.some((step) => !stepsOf.get(last).has(step)) ? [last] : [];
+}
+
+/** Etüdün çevrim değişkenliği: yarım kalan son çevrim ortalamanın dışında. */
+export function studyCycleSpread(study, limitPercent = 20) {
+  const cycles = analyzeCycles(study);
+  return cycleSpread(cycles, limitPercent, incompleteCycles(study, cycles));
+}
+
+/** Yeterlilik sayımı: yetersiz ve hesaplanamayan (ölçümü olan) adımlar. Liste, Analiz ve Excel aynı sayımı kullanır. */
+export function sufficiencyCounts(rows) {
+  return {
+    Insufficient: rows.filter((r) => r.Sufficiency === "Yetersiz").length,
+    NotComputable: rows.filter((r) => r.Sufficiency === "Hesaplanamıyor" && r.Count > 0).length
+  };
+}
+
+/** Konumu kapsayan kayıt (başlangıç dahil, bitiş hariç); yoksa null. */
+export const recordAt = (observations, ms) => observations.find((o) => o.StartMs <= ms && ms < o.EndMs) ?? null;
+/** (a, b) aralığıyla çakışan, en erken başlayan kayıt; uç uca değen kayıt çakışmaz. Yoksa null. */
+export const overlappingRecord = (observations, a, b) =>
+  [...observations].sort((x, y) => x.StartMs - y.StartMs).find((o) => o.StartMs < b && o.EndMs > a) ?? null;
+
+/** Kayıt düzeltmede izin verilen en büyük çevrim: şu ana kadarki en büyük çevrim + 1. */
+export const editableCycleMax = (observations) => Math.max(0, ...observations.map((o) => o.Cycle)) + 1;
+
+/** Kullanılmayan etüt kodu: "PW-03" → "PW-03 (2)", "PW-03 (3)"… (içe almada "ikisini de tut"). */
+export function freeCode(code, studies) {
+  const used = new Set(studies.map((s) => s.Code));
+  let i = 2;
+  while (used.has(`${code} (${i})`)) i++;
+  return `${code} (${i})`;
+}
+
+/**
+ * Analiz ayarlarında ilk geçersiz alan: { field, key } (field: ayar adı, key: i18n anahtarı); hepsi geçerliyse null.
+ * validateSettings ile aynı sınırlar; arayüz hangi alanın yanlış olduğunu işaretlemek için kullanır.
+ */
+export function settingsFieldError(s) {
+  if (!(Number.isFinite(s.Confidence) && s.Confidence > 0 && s.Confidence < 100)) return { field: "Confidence", key: "set.err.confidence" };
+  if (!(Number.isFinite(s.TargetError) && s.TargetError > 0)) return { field: "TargetError", key: "set.err.target" };
+  if (!(Number.isFinite(s.Pace) && s.Pace > 0)) return { field: "Pace", key: "set.err.pace" };
+  if (!(Number.isFinite(s.Allowance) && s.Allowance >= 0 && s.Allowance < 100)) return { field: "Allowance", key: "set.err.allowance" };
+  if (!(Number.isInteger(s.GroupMs) && s.GroupMs > 0)) return { field: "GroupMs", key: "int.invalid" };
+  return null;
+}
+
+/** Konum metni → ms: "d:ss,SSS", "s:dd:ss.SSS" ya da saniye ("24,5"). Geçersizse ValidationError. */
+export function parseTime(text, name) {
+  const bad = () => new ValidationError(`${name} geçerli bir konum olmalı.`, "msg.timeInvalid", { name });
+  const parts = String(text).trim().split(":");
+  if (parts.length > 3 || parts.some((p) => p.trim() === "")) throw bad();
+  let sec;
+  try { sec = parseNumber(parts.pop(), name); } catch { throw bad(); }
+  const units = parts.map((p) => (/^\d+$/.test(p.trim()) ? Number(p) : NaN));
+  if (units.some(Number.isNaN) || sec < 0 || (units.length && (sec >= 60 || units.slice(1).some((m) => m >= 60)))) throw bad();
+  return Math.round((units.reduce((acc, v) => acc * 60 + v, 0) * 60 + sec) * 1000);
 }
 
 /** Çevrim başına standart süre (katkıların toplamı) ve eksik adım var mı. */
@@ -247,7 +324,8 @@ export function compareStudies(before, after) {
   }
   const tb = totalStandard(a).Total, ta = totalStandard(b).Total;
   return {
-    Rows: rows, Before: tb, After: ta,
+    // Common: iki etütte de standardı olan adım sayısı; 0 ise toplam farkı anlamsızdır (arayüz uyarır).
+    Rows: rows, Before: tb, After: ta, Common: rows.filter((r) => r.Before !== null && r.After !== null).length,
     Diff: tb !== null && ta !== null ? ta - tb : null,
     DiffPercent: tb && ta !== null ? ((ta - tb) / tb) * 100 : null
   };

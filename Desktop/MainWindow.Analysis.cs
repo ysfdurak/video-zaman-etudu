@@ -317,8 +317,8 @@ public partial class MainWindow
         suppressSelection = false;
         if (selected != null && previous != selected.Step) FillStepSettings(selected);
         groups.ItemsSource = selected?.Groups.Select(g => new GroupRow(L.Num3(g.Seconds), g.Count.ToString())).ToList();
-        var spread = StudyRules.CycleSpread(Analysis.Cycles(study));
-        cycles.ItemsSource = spread.Rows.Select(c => new CycleRow(c.Cycle.ToString(), L.Num3(c.Elapsed), L.Num3(c.Workload), (c.Outlier ? "⚠ " : "") + L.Pct(c.DiffPercent, 0, true))).ToList();
+        var spread = StudyRules.StudyCycleSpread(study);
+        cycles.ItemsSource = spread.Rows.Select(c => new CycleRow(c.Cycle.ToString(), L.Num3(c.Elapsed), L.Num3(c.Workload), c.Incomplete ? L.T("cycles.incomplete") : (c.Outlier ? "⚠ " : "") + L.Pct(c.DiffPercent, 0, true))).ToList();
         RenderSummary(study, rows);
         RenderCharts();
         RenderAdvanced(study, rows, selected);
@@ -341,11 +341,11 @@ public partial class MainWindow
         if (missing) totalDetails.Add(L.T("summary.incomplete"));
         totalDetails.Add(basis);
         cards.Add((L.T("summary.total"), L.Seconds(total), totalDetails));
-        cards.Add((L.T("summary.rate"), total > 0 ? L.T("summary.rateUnit", ("n", L.Num(3600 / total.Value, 1))) : "—", Array.Empty<string>()));
+        cards.Add((L.T("summary.rate"), total > 0 ? L.T("summary.rateUnit", ("n", L.Num(3600 / total.Value, 0))) : "—", Array.Empty<string>()));
         if (study.Takt is double takt && total > 0)
         {
             double load = total.Value / takt * 100;
-            cards.Add((L.T("summary.takt"), L.T(load <= 100 ? "summary.taktOk" : "summary.taktOver", ("p", L.Pct(load))),
+            cards.Add((L.T("summary.takt"), L.T(load <= 100 ? "summary.taktOk" : "summary.taktOver", ("p", L.Pct(load)), ("over", L.Pct(load - 100))),
                 new[] { L.T("summary.taktDetail", ("std", L.Num3(total)), ("takt", L.Num3(takt))), L.T("summary.operators", ("n", L.Num(total.Value / takt, 2))) }));
         }
         var bad = rows.Where(r => r.Sufficiency == "Yetersiz").ToList();
@@ -354,10 +354,11 @@ public partial class MainWindow
         if (na > 0) details.Add(L.T("summary.na", ("k", na)));
         // Hesaplanamayan adım varken "Tüm adımlar yeterli" denmez.
         cards.Add((L.T("summary.sufficiency"), bad.Count > 0 ? L.T("summary.need", ("k", bad.Count)) : na > 0 ? L.T("summary.undecided") : L.T("summary.allOk"), details));
-        var spread = StudyRules.CycleSpread(Analysis.Cycles(study));
+        var spread = StudyRules.StudyCycleSpread(study);
         if (spread.Rows.Count > 1)
-            cards.Add((L.T("summary.cycles"), L.T("summary.cyclesValue", ("n", spread.Rows.Count), ("cv", L.Pct(spread.Variation, 1))),
-                spread.Rows.Where(c => c.Outlier).Select(c => L.T("summary.outlier", ("c", c.Cycle), ("d", L.Pct(c.DiffPercent, 0, true)))).ToList()));
+            cards.Add((L.T("summary.cycles"), L.T("summary.cyclesValue", ("n", spread.Count), ("cv", L.Pct(spread.Variation, 1))),
+                spread.Rows.Where(c => c.Outlier).Select(c => L.T("summary.outlier", ("c", c.Cycle), ("d", L.Pct(c.DiffPercent, 0, true))))
+                    .Concat(spread.Rows.Where(c => c.Incomplete).Select(c => L.T("summary.cycleIncomplete", ("c", c.Cycle)))).ToList()));
         var byClass = new Dictionary<string, long>();
         long all = 0;
         foreach (var o in study.Observations.Where(o => !o.Excluded && o.EndMs > o.StartMs))
@@ -395,7 +396,7 @@ public partial class MainWindow
         var study = current;
         if (study == null) return list;
         var rows = StudyRules.InProcessOrder(study, Analysis.Steps(study));
-        var spread = StudyRules.CycleSpread(Analysis.Cycles(study));
+        var spread = StudyRules.StudyCycleSpread(study);
         string unit = L.Lang == "tr" ? "sn" : "s";
         var defs = study.Steps.GroupBy(x => x.Name).ToDictionary(g => g.Key, g => g.First().Classification);
         string ClassOf(string step) => defs.TryGetValue(step, out var c) ? c :
@@ -409,7 +410,7 @@ public partial class MainWindow
             list.Add(Frame(L.T("chart.steps"), Charts.StepChart(stepData, width, c => c.Length > 0 ? c : L.T("summary.noClass"))));
         if (spread.Rows.Count > 1)
             list.Add(Frame(L.T("chart.cycles"), Charts.CycleChart(
-                spread.Rows.Select(c => new CycleBar(c.Cycle.ToString(), c.Elapsed, c.Outlier, L.Num3(c.Elapsed) + " " + unit)).ToList(),
+                spread.Rows.Select(c => new CycleBar(c.Cycle.ToString(), c.Elapsed, c.Outlier, L.Num3(c.Elapsed) + " " + unit + (c.Incomplete ? " · " + L.T("cycles.incomplete") : ""))).ToList(),
                 width, spread.Mean, L.T("chart.mean", ("v", L.Num3(spread.Mean) + " " + unit)), L.T("th.c.cycle"),
                 v => v.ToString(v < 10 ? "0.#" : "0", L.Culture))));
         return list;
@@ -497,8 +498,11 @@ public partial class MainWindow
             var c = StudyRules.Compare(studyList[before.SelectedIndex], studyList[after.SelectedIndex]);
             table.ItemsSource = c.Rows.Select(r => new CompareViewRow(r.Step, L.Num3(r.Before), L.Num3(r.After),
                 r.Diff is double d ? (d > 0 ? "+" : "") + L.Num3(d) : "", L.Pct(r.DiffPercent, 1, true))).ToList();
-            string Rate(double? x) => x > 0 ? L.Num(3600 / x.Value, 1) : "—";
-            summaryText.Text = c.Before is not null && c.After is not null
+            string Rate(double? x) => x > 0 ? L.Num(3600 / x.Value, 0) : "—";
+            // Ortak adım yoksa iki toplamın farkı anlamsızdır: yüzde başlığı yerine uyarı.
+            bool common = c.Rows.Any(r => r.Before is not null && r.After is not null);
+            summaryText.Text = !common ? L.T("compare.noCommon")
+                : c.Before is not null && c.After is not null
                 ? L.T("compare.result", ("before", L.Seconds(c.Before)), ("after", L.Seconds(c.After)), ("d", L.Pct(c.DiffPercent, 1, true)), ("rb", Rate(c.Before)), ("ra", Rate(c.After)))
                 : L.T("compare.incomplete");
         }

@@ -487,7 +487,7 @@ public partial class MainWindow
         if (current == null) return;
         var s = current.Settings;
         settingsSummary.Text = " · " + (current.IsSampling
-            ? L.T("set.summarySampling", ("conf", L.Num(s.Confidence)), ("err", current.SampleError is double e ? L.Num(e) : L.T("set.auto")))
+            ? L.T("set.summarySampling", ("conf", L.Num(s.Confidence)), ("err", current.SampleError is double e ? L.Num(e) : L.T("set.autoValue", ("e", L.Num(5)))))
             : L.T("set.summary", ("conf", L.Num(s.Confidence)), ("target", L.Num(s.TargetError)), ("pace", L.Num(s.Pace)), ("al", L.Num(s.Allowance)),
                 ("takt", current.Takt is double t ? L.T("set.takt", ("takt", L.Num(t))) : "")));
     }

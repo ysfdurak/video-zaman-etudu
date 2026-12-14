@@ -425,7 +425,7 @@ public partial class MainWindow
             return;
         }
         nowLive.Visibility = Visibility.Visible;
-        nowLive.Text = now > start ? L.T("now.live", ("s", L.Num3((now - start) / 1000d))) : L.T("now.liveBehind");
+        nowLive.Text = now > start ? L.T("now.live", ("s", L.Num3((now - start) / 1000d))) : L.T(now == start ? "now.liveAtStart" : "now.liveBehind");
         if (total > 0 && width > 0 && now > start)
         {
             liveSegment.Visibility = Visibility.Visible;
@@ -552,7 +552,8 @@ public partial class MainWindow
             UpdateLive(now);
             return;
         }
-        if (now <= start) throw Error("msg.behindStart", ("s", L.Num3(start / 1000d)));
+        if (now == start) throw Error("msg.atStart", ("s", L.Num3(start / 1000d)));
+        if (now < start) throw Error("msg.behindStart", ("s", L.Num3(start / 1000d)));
         bool excluded = excludedNext.IsChecked == true;
         AddObservation(start, now);
         anchor = now;

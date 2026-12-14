@@ -78,6 +78,20 @@ internal static class V2Checks
         Check("Çevrim değişkenliği ve %20 sapma (tam %20 sapma işaretlenmez)", () => Same(spread.Mean, 12.5) && spread.Rows.Single(r => r.Outlier).Cycle == 4);
         Check("İki çevrimde sapma işaretlenmez", () =>
             StudyRules.CycleSpread(new[] { new CycleResult(1, 10, 10), new CycleResult(2, 30, 30) }).Rows.All(r => !r.Outlier));
+
+        // Yarım kalan son çevrim (Web/tests/inceleme.test.mjs ile aynı örnek): 3 tam çevrim + 4. çevrimin yalnız ilk adımı.
+        long[] marks = { 0, 1500, 4700, 5500, 7500, 9200, 12200, 13100, 15300, 16700, 20300, 21000, 23100 };
+        string[] names = { "Pick pallet", "Wrap", "Label", "Move to dock" };
+        var partial = new Study { Observations = Enumerable.Range(0, 12).Select(i => R(marks[i], marks[i + 1], names[i % 4], i / 4 + 1)).ToList() };
+        partial.Observations.Add(R(24000, 25500, "Pick pallet", 4));
+        var partialSpread = StudyRules.StudyCycleSpread(partial);
+        Check("Yarım son çevrim ortalamaya girmez, işaretlenmez", () =>
+            StudyRules.IncompleteCycles(partial, Analysis.Cycles(partial)).SequenceEqual(new[] { 4 }) &&
+            partialSpread.Count == 3 && Same(partialSpread.Mean, 7.7) &&
+            partialSpread.Rows.Single(r => r.Cycle == 4) is { Incomplete: true, Outlier: false, DiffPercent: null } &&
+            partialSpread.Rows.All(r => !r.Outlier));
+        partial.Observations.RemoveAt(partial.Observations.Count - 1);
+        Check("Tam son çevrim yarım sayılmaz", () => StudyRules.IncompleteCycles(partial, Analysis.Cycles(partial)).Count == 0);
     }
 
     private static void Flow()
