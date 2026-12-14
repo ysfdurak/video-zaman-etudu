@@ -63,8 +63,8 @@
       <p class="hint"><span data-i18n="demo.before">İlk kez mi deniyorsunuz?</span> <button id="demo" class="link" data-i18n="demo.button">Demo etüdü aç</button> <span data-i18n="demo.after">— sentetik depo videosu ve hazır ölçümlerle analiz ekranını hemen görün.</span></p>
       <div class="row">
         <label class="field"><span data-i18n="field.studyType">Etüt türü</span><select id="new-type"><option value="" data-i18n="studyType.time">Zaman etüdü</option><option value="sampling" data-i18n="studyType.sampling">İş örneklemesi</option></select></label>
-        <label class="field"><span data-i18n="field.name">Etüt adı</span><input id="new-name" type="text" size="28" autocomplete="off"></label>
-        <label class="field"><span data-i18n="field.code">Etüt kodu</span><input id="new-code" type="text" size="14" autocomplete="off"></label>
+        <label class="field"><span data-i18n="field.name">Etüt adı</span><input id="new-name" type="text" size="28" maxlength="120" autocomplete="off"></label>
+        <label class="field"><span data-i18n="field.code">Etüt kodu</span><input id="new-code" type="text" size="14" maxlength="40" autocomplete="off"></label>
       </div>
       <div class="row">
         <label class="field grow"><span data-i18n="field.video">Video dosyası</span><input id="new-video" type="text" readonly placeholder="Video seçilmedi" data-i18n-attr="placeholder:placeholder.video"></label>
@@ -98,8 +98,9 @@
         <button id="observer" data-i18n="btn.observer">İki gözlemci karşılaştır…</button>
         <button id="delete" class="danger gap-left" data-i18n="btn.delete">Seçili etüdü sil…</button>
       </div>
+      <p id="create-error" class="error" role="alert" hidden></p>
       <p id="studies-status" class="status" role="status" aria-live="polite" hidden></p>
-      <p class="hint" data-i18n="studies.hint">Satıra tıklayarak seçin, çift tıklayarak açın. Dışa aktarma, karşılaştırma ve silme seçili etüt üzerinde çalışır.</p>
+      <p id="studies-hint" class="hint" data-i18n="studies.hint">Satıra tıklayarak seçin, çift tıklayarak açın. Dışa aktarma, karşılaştırma ve silme seçili etüt üzerinde çalışır.</p>
       <div tabindex="0" class="table-wrap tall">
         <table id="studies" class="grid" aria-label="Kayıtlı etütler" data-i18n-attr="aria-label:studies.label">
           <thead><tr><th data-i18n="th.code">Kod</th><th data-i18n="th.name">Etüt adı</th><th data-i18n="th.where">İstasyon · operatör</th><th data-i18n="th.count">Ölçüm</th><th data-i18n="th.cycles">Çevrim</th><th data-i18n="th.state">Yeterlilik</th><th data-i18n="th.status">Durum</th><th data-i18n="th.video">Video</th><th data-i18n="th.updated">Son düzenleme</th></tr></thead>
@@ -115,12 +116,13 @@
       <div class="time-only">
         <h2 class="section-title" data-i18n="h.steps">Adımlar</h2>
         <p class="hint" data-i18n="setup.stepsHint">Süreç sırasıyla yazın. Ad değişikliği kayıtlara da yansır. “Bitiş anı”, adımın bittiğini gösteren olaydır (ör. ürün kutuya bırakılınca).</p>
-        <div tabindex="0" class="table-wrap">
+        <div tabindex="0" class="table-wrap step-table-wrap">
           <table id="step-table" class="grid editor" aria-label="Adım listesi" data-i18n-attr="aria-label:setup.tableLabel">
             <thead><tr><th>#</th><th data-i18n="th.r.step">Adım</th><th data-i18n="th.class">Sınıf</th><th class="mod-Work" data-i18n="field.workType">Tür</th><th data-i18n="field.stepNote">Bitiş anı / açıklama</th><th class="mod-Ideas" data-i18n="field.waste">İsraf</th><th class="mod-Ideas" data-i18n="field.idea">İyileştirme fikri</th><th data-i18n="th.count">Ölçüm</th><th data-i18n="setup.thActions">İşlem</th></tr></thead>
             <tbody></tbody>
           </table>
         </div>
+        <label class="check"><input id="class-to-records" type="checkbox" checked> <span data-i18n="setup.classToRecords">Adımın sınıfı değişince ölçülmüş kayıtlarının sınıfını da değiştir</span></label>
         <div class="row add-step">
           <label class="field grow"><span data-i18n="field.newStep">Yeni adım</span><input id="setup-new-step" type="text" autocomplete="off" data-i18n-attr="placeholder:placeholder.newStep"></label>
           <label class="field"><span data-i18n="field.class">Sınıf</span><select id="setup-new-step-class"><option value="" data-i18n="class.none">—</option><option>VA</option><option>SVA</option><option>NVA</option></select></label>
@@ -163,7 +165,7 @@
             <button id="relink" data-i18n="btn.relink">Videoyu yeniden seç</button>
           </div>
           <div class="legend" id="segment-legend" aria-hidden="true"></div>
-          <p class="hint" data-i18n="shortcuts">Kısayollar</p>
+          <p class="hint" id="shortcuts" data-i18n="shortcuts">Kısayollar</p>
         </div>
         <div class="measure-side">
           <div id="sampling-side" hidden>
@@ -260,6 +262,13 @@
               <label class="check"><input id="row-excluded" type="checkbox"> <span data-i18n="check.excluded">Kapsam dışı</span></label>
               <label class="field"><span data-i18n="field.rating">Tempo puanı %</span><input id="row-rating" type="text" size="4" inputmode="decimal" autocomplete="off" data-i18n-attr="placeholder:placeholder.rating"></label>
               <label class="field grow"><span data-i18n="field.rowNote">Not</span><input id="row-note" type="text" maxlength="200" autocomplete="off" data-i18n-attr="placeholder:placeholder.rowNote"></label>
+            </div>
+            <div class="row row-times">
+              <label class="field"><span data-i18n="th.start">Başlangıç</span><input id="row-start" type="text" size="9" autocomplete="off" inputmode="decimal"></label>
+              <button id="row-start-now" type="button" data-i18n="btn.atPosition" data-i18n-attr="aria-label:btn.startAtPosition">Videodaki konumu al</button>
+              <label class="field"><span data-i18n="th.end">Bitiş</span><input id="row-end" type="text" size="9" autocomplete="off" inputmode="decimal"></label>
+              <button id="row-end-now" type="button" data-i18n="btn.atPosition" data-i18n-attr="aria-label:btn.endAtPosition">Videodaki konumu al</button>
+              <span class="hint" data-i18n="row.timesHint">Biçim: d:ss,SSS ya da saniye. Değişiklik “Kaydı güncelle” ile uygulanır.</span>
             </div>
             <div class="row">
               <button id="edit-row" class="primary" data-i18n="btn.editRow">Kaydı güncelle</button>
@@ -406,6 +415,7 @@
         <h2 class="section-title" data-i18n="h.balance">Hat dengeleme (Yamazumi)</h2>
         <p class="hint" data-i18n="balance.hint">Adımları istasyonlara ya da operatörlere atayın. Çubuk = istasyon yükü (çevrim başına standart süre); kesikli çizgi takt. Takt girildiyse otomatik dağıtım süreç sırasını koruyarak doldurur.</p>
         <div class="row">
+          <label class="field inline"><span data-i18n="field.takt">Takt süresi (sn)</span><input id="balance-takt" type="text" size="6" inputmode="decimal" data-i18n-attr="placeholder:placeholder.takt"></label>
           <button id="auto-balance" data-i18n="btn.autoBalance">Takta göre otomatik dağıt</button>
           <button id="clear-balance" class="link" data-i18n="btn.clearBalance">İstasyonları temizle</button>
         </div>
@@ -449,7 +459,8 @@
       <pre id="dialog-pre" hidden></pre>
       <div class="row end">
         <button id="dialog-no" value="no" hidden data-i18n="dialog.no">Hayır</button>
-        <button id="dialog-yes" value="yes" class="primary">Tamam</button>
+        <button id="dialog-alt" value="alt" hidden></button>
+        <button id="dialog-yes" value="yes" class="primary" data-i18n="dialog.ok">Tamam</button>
       </div>
     </form>
   </dialog>

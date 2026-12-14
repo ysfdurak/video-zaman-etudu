@@ -134,9 +134,11 @@ async def main():
         check("işaretleyince toplu düzenleyici", await page.is_visible("#bulk-editor") and "2 kayıt seçili" in await page.inner_text("#bulk-title"))
         await page.click("#bulk-apply"); text = await close_dialog()
         check("alan girilmezse uyarır", "alan girilmedi" in text, text)
-        await page.select_option("#bulk-class", "NVA"); await page.fill("#bulk-cycle", "5"); await page.click("#bulk-apply"); await page.wait_for_timeout(200)
+        await page.fill("#bulk-cycle", "99999"); await page.click("#bulk-apply"); text = await close_dialog()
+        check("uzak çevrim numarası reddedilir (en büyük çevrim + 1)", "Çevrim 1 ile 3 arasında" in text, text)
+        await page.select_option("#bulk-class", "NVA"); await page.fill("#bulk-cycle", "3"); await page.click("#bulk-apply"); await page.wait_for_timeout(200)
         r0, r1 = [await page.locator("#observations tbody tr").nth(i).inner_text() for i in (0, 1)]
-        check("toplu sınıf ve çevrim", "NVA" in r0 and "NVA" in r1 and "\t5\t" in r0 and "2 kayıt güncellendi" in await status(), r0)
+        check("toplu sınıf ve çevrim", "NVA" in r0 and "NVA" in r1 and "\t3\t" in r0 and "2 kayıt güncellendi" in await status(), r0)
         await page.fill("#bulk-cycle", "1"); await page.select_option("#bulk-class", "SVA"); await page.locator("#observations tbody tr").nth(1).locator("input[type=checkbox]").uncheck()
         await page.click("#bulk-apply"); await page.wait_for_timeout(150)
         await page.locator("#observations tbody tr").nth(1).locator("input[type=checkbox]").check(); await page.locator("#observations tbody tr").nth(0).locator("input[type=checkbox]").uncheck()
@@ -204,7 +206,7 @@ async def main():
 
         # 9 Liste ve önce / sonra
         await page.click("#tab-0"); await page.click("#demo"); await page.wait_for_timeout(2000)
-        check("etüt kaldığı yerden açılır", "Kaldığınız yerdesiniz: 00:00:35.000" in await status() and await now() == "Hazırlık · çevrim 4", await status())
+        check("etüt kaldığı yerden açılır", "Kaldığınız yerdesiniz: 00:00:35,000" in await status() and await now() == "Hazırlık · çevrim 4", await status())
         chip = await page.locator("#steps .step-chip").nth(1).inner_text()
         check("adım düğmesinde yeterlilik göstergesi", "3/21" in chip, chip)
         await page.locator("#video").click(); await page.keyboard.press("x"); await page.wait_for_timeout(100)
