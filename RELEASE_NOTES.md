@@ -1,3 +1,9 @@
+# v2.2.8 (Windows) · tarayıcı v1.10.5 · Video İş Etüdü — Geri bildirim ver
+
+- Üstte **Geri bildirim ver** düğmesi: pencere üç soru sorar, e-posta programını ya da GitHub'da konu açmayı açar, adresi kopyalar. Uygulama hiçbir veri göndermez; etüt, video ya da kayıt eklenmez.
+- Kurum ayarı: `VideoZamanEtudu.exe` yanına ya da `%LOCALAPPDATA%\VideoZamanEtudu` klasörüne `geri-bildirim.json` → `{"adres": "kalite@kurum.example"}` kurumun adresine yönlendirir (GitHub düğmesi gizlenir), `{"kapali": true}` düğmeyi kaldırır.
+- Tarayıcı sürümü resmî demo dışında (kurum sunucusu, yerel kopya) ortak ölçüm yerine aynı ağ isteği göndermeyen düğmeyi gösterir; ayarı `index.html`'deki `<meta name="geri-bildirim">` etiketinde.
+
 # v2.2.7 (Windows) · Video İş Etüdü — çalışma zamanı .NET 10
 
 - Çalışma zamanı .NET 10 (LTS); .NET 8 desteği 10 Kasım 2026'da bitti. Windows paketi çalışma zamanını kendi içinde taşıdığı için (ayrı .NET kurulumu gerekmez) eski paket artık güvenlik yaması almayan .NET 8'i içeriyordu; yeni pakette desteği Kasım 2028'e kadar sürecek .NET 10 var. Hesaplar, `.vzetud` paket biçimi ve ekranlar değişmedi.
