@@ -15,6 +15,8 @@ public record Comparison(IReadOnlyList<CompareRow> Rows, double? Before, double?
 public record ResumePoint(int Step, int Cycle, long? At);
 /// <summary>Onaydan önce sorulan adım: Kind "insufficient" (Required: yaklaşık gereken gözlem) ya da "na" (hesaplanamıyor).</summary>
 public record ApprovalIssue(string Step, string Kind, int Count, int? Required);
+/// <summary>Kapsam dışı bırakılmış kayıtlar (tarayıcıdaki outOfScope): süre (ms), adımlar ve ölçülen bütün süre (ms).</summary>
+public record OutOfScopeResult(long Ms, long AllMs, IReadOnlyList<string> Steps);
 
 /// <summary>
 /// v2 kuralları: tarayıcı sürümündeki Web/js/core.js (v1.5–v1.7) işlevlerinin C# karşılığı.
@@ -342,6 +344,50 @@ public static class StudyRules
     {
         var by = (value ?? "").Trim();
         return by.Length > 80 ? by[..80] : by;
+    }
+
+    /// <summary>
+    /// Kapsam dışı bırakılmış kayıtların süresi, adımları (ilk görülme sırasıyla) ve ölçülen bütün süre (tarayıcıdaki outOfScope).
+    /// "Ölçülen süre sınıflara göre" kartı kapsam dışını saymaz; kaybolmasın diye ayrıca gösterilir (inceleme C19).
+    /// </summary>
+    public static OutOfScopeResult OutOfScope(Study study)
+    {
+        long ms = 0, all = 0;
+        var steps = new List<string>();
+        foreach (var o in study.Observations.Where(o => o.EndMs > o.StartMs))
+        {
+            all += o.EndMs - o.StartMs;
+            if (!o.Excluded) continue;
+            ms += o.EndMs - o.StartMs;
+            if (!steps.Contains(o.Step)) steps.Add(o.Step);
+        }
+        return new OutOfScopeResult(ms, all, steps);
+    }
+
+    /// <summary>Bir adımın kapsam dışı bırakılmış kayıtlarının toplam süresi (sn); yoksa null.</summary>
+    public static double? StepOutOfScopeSeconds(Study study, string step)
+    {
+        long ms = study.Observations.Where(o => o.Step == step && o.Excluded && o.EndMs > o.StartMs).Sum(o => o.EndMs - o.StartMs);
+        return ms > 0 ? ms / 1000d : null;
+    }
+
+    /// <summary>İlk video adı (inceleme C51): yalnız dosya adı, en çok 260 karakter; bugünkü adla aynıysa boş (tarayıcıdaki cleanOriginalVideoName).</summary>
+    public static string CleanOriginalVideoName(string? value, string current = "")
+    {
+        var name = (value ?? "").Trim().Replace('\\', '/').Split('/')[^1];
+        if (name.Length > 260) name = name[..260];
+        return name.Length > 0 && !string.Equals(name, current, StringComparison.OrdinalIgnoreCase) ? name : "";
+    }
+
+    /// <summary>Videoyu yeniden bağlarken ilk adı korur: ilk farklı bağlamada eski ad saklanır, ilk ada dönülünce silinir.</summary>
+    public static void RelinkVideo(Study study, string path)
+    {
+        string before = study.VideoLabel;
+        string picked = System.IO.Path.GetFileName(path);
+        string original = study.OriginalVideoName.Length > 0 ? study.OriginalVideoName
+            : before.Length > 0 && !string.Equals(before, picked, StringComparison.OrdinalIgnoreCase) ? before : "";
+        study.Video = path;
+        study.OriginalVideoName = CleanOriginalVideoName(original, picked);
     }
 
     /// <summary>Kaldığı yerden devam: son geçerli kaydın ardındaki adım ve çevrim; video son kaydın bitişine gider.</summary>

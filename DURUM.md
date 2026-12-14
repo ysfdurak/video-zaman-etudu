@@ -5,12 +5,12 @@ Her sürümde ya da doğrulamada güncellenir; `tools/durum-kontrol.mjs` CI'da t
 
 | Alan | Değer |
 |---|---|
-| **Sürüm** | 2.2.7 |
-| **Son doğrulama** | 2026-12-08 · DURUM çelişkisi giderildi (Son doğrulama Windows dışa aktarımının denendiğini, Bilinen sınır denenmediğini söylüyordu; 2 Aralık Windows 11 denemesi esas); ortak ajan (gezgin, telefon, erişilebilirlik, dosya) 0 bulgu · önceki: 2026-12-02 · Windows 11'de Excel ve PDF dışa aktarımı elle denendi; GitHub proje denetim kaydı (GH-001…038) gözden geçirmesi, CI yeşil |
+| **Sürüm** | 2.3.0 (Windows) · tarayıcı 1.11.0; etiketlenmedi, Windows paketi henüz yayımlanmadı |
+| **Son doğrulama** | 2026-12-14 · kullanıcı gözüyle inceleme bulguları (C1–C51) düzeltildi: tarayıcı testleri (`npm test`), Chrome uçtan uca (`Web/tests/e2e_chrome.py`), C# denetimleri; Windows öz-denemesi CI'da. Elle Windows denemesi `docs/WINDOWS_KONTROL_LISTESI.md` v2.3 bölümleriyle yapılmadı · önceki: 2026-12-08 · DURUM çelişkisi giderildi; 2026-12-02 · Windows 11'de Excel ve PDF dışa aktarımı elle denendi |
 | **Test** | `npm test` (bağımsız istatistik referansları) + .NET eşdeğerlik denetimi |
 | **Demo** | https://zaman-etudu.ysfdurak.com/ |
 | **Yayın** | Cloudflare Workers (statik varlık, `cf-derleme.yml`); Windows paketi `windows.yml` |
-| **Bilinen sınır** | Yöntem (performans katsayısı, pay oranları) iş etüdü uzmanınca incelenmedi; aynı video iki kişiye bağımsız ölçtürülmedi. |
-| **Sonraki adım** | Uzman incelemesi ve aynı kısa videonun iki kişiye bağımsız ölçümü (kullanıcı). |
+| **Bilinen sınır** | Yöntem (performans katsayısı, pay oranları) iş etüdü uzmanınca incelenmedi; aynı video iki kişiye bağımsız ölçtürülmedi. Onaylı etüt hâlâ değiştirilebiliyor (yalnız uyarı notu) ve kapsam dışı NVA sınıf payına girmiyor: ikisi kullanıcı kararı bekliyor. |
+| **Sonraki adım** | Onaylı etüt değişince ne olacağı ve kapsam dışı sürenin paylara katılıp katılmayacağı için karar (kullanıcı); Windows v2.3.0 elle denemesi ve etiket; uzman incelemesi ve aynı kısa videonun iki kişiye bağımsız ölçümü. |
 
 Commit bilgisi bilerek bu tabloda yok: belge kendi commit'ini yazamaz; doğrulanan commit, CI çalıştırmasının özetinde görünür.

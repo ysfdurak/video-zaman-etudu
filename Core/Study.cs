@@ -171,6 +171,8 @@ public sealed class Study
     public string ApprovedBy { get; set; } = "";
     /// <summary>Onay tarihi (yyyy-MM-dd).</summary>
     public string ApprovedAt { get; set; } = "";
+    /// <summary>v2.3: farklı adlı video bağlandıysa ilk video adı (inceleme C51); yoksa boş.</summary>
+    public string OriginalVideoName { get; set; } = "";
     public bool HasModule(string module) => Modules is null || Modules.Contains(module);
 }
 

@@ -7,7 +7,8 @@ import {
   cleanRating, cleanCategories, cleanSampleError, WORK_TYPES, WASTES,
   MODULES, hasModule, cleanModules, copySteps, observerAgreement, toRecord, fromRecord,
   sufficiencyCounts, recordAt, overlappingRecord, editableCycleMax, freeCode, settingsFieldError, parseTime,
-  approvalIssues, approverName, newStudySettings, allowanceMethod, cleanAllowanceMethod, concurrentSteps
+  approvalIssues, approverName, newStudySettings, allowanceMethod, cleanAllowanceMethod, concurrentSteps,
+  outOfScope, relinkVideoName
 } from "./core.js";
 import { outliers, histogram, lineBalance, autoBalance, standardWork, improvements, analyzeSampling, randomMoment, stepFrame } from "./advanced.js";
 import { stepChart, cycleChart, CLASS_COLORS, histogramChart, yamazumiChart, workChart, samplingChart } from "./charts.js";
@@ -235,11 +236,14 @@ function updateHeader() {
 
 // ------------------------------------------------------------ çalışmalar
 
+/** Video adı; farklı adlı video bağlandıysa ilk ad da yazılır (inceleme C51). */
+const videoWithOriginal = (s) => videoLabel(s) + (s.OriginalVideoName ? ` (${t("video.originalShort", { name: s.OriginalVideoName })})` : "");
+
 async function reloadStudies() {
   state.studies = await store.readAll();
   renderTable("studies", state.studies,
     (s) => [txt(s.Code), txt(s.Name), txt([s.Info?.Station, s.Info?.Operator].filter(Boolean).join(" · ")),
-      num(s.Observations.length), num(new Set(s.Observations.map((o) => o.Cycle)).size || ""), txt(studyState(s)), txt(statusLabel(s)), txt(videoLabel(s)), txt(fmtDate(s.Updated))],
+      num(s.Observations.length), num(new Set(s.Observations.map((o) => o.Cycle)).size || ""), txt(studyState(s)), txt(statusLabel(s)), txt(videoWithOriginal(s)), txt(fmtDate(s.Updated))],
     {
       isSelected: (s) => s.Id === state.selectedStudyId,
       onSelect: (s) => { state.selectedStudyId = s.Id; reloadStudiesView(); },
@@ -619,11 +623,12 @@ on("relink", async () => {
   if (!picked) return;
   const expected = videoLabel(study);
   const differs = expected && picked.file.name !== expected ? t("relink.differs", { name: picked.file.name }) : "";
-  const note = expected ? t("relink.note", { name: expected }) : "";
+  const note = expected ? t("relink.note", { name: expected }) + (study.OriginalVideoName ? t("relink.original", { name: study.OriginalVideoName }) : "") : "";
   if (study.Observations.length > 0 && !(await ask(t("relink.confirm", { note, differs }), t("title.relink")))) return;
   // Ölçüm yokken de farklı adlı dosya için sorulur (beklenen ad sessizce değişmesin).
   if (study.Observations.length === 0 && differs && !(await ask(t("relink.differsOnly", { name: picked.file.name, expected }), t("title.relink")))) return;
-  study.Video = picked.file.name;
+  // İlk ad korunur: farklı adlı video bağlanınca beklenen adın yerine geçer ama ilk ad kaybolmaz (C51).
+  relinkVideoName(study, picked.file.name);
   attachVideo(study, picked.file);
   if (picked.handle) await store.saveHandle(study.Id, picked.handle);
   await save();
@@ -1654,7 +1659,12 @@ function renderSummary(study, rows) {
   }
   const outs = outliers(study).reduce((sum, g) => sum + g.Rows.length, 0);
   if (outs) card(t("summary.outliersLabel"), t("summary.outliers", { n: outs }), [t("summary.outliersDetail")]);
-  if (all > 0) card(t("summary.classes"), [...byClass.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => (getLang() === "tr" ? `${k} %${Math.round((v / all) * 100)}` : `${k} ${Math.round((v / all) * 100)}%`)).join(" · "));
+  // Kapsam dışı süre sınıf dağılımına girmez; kaybolmasın diye kartın altında ayrıca yazılır (C19).
+  const out = outOfScope(study);
+  const share = (v, of) => (getLang() === "tr" ? `%${Math.round((v / of) * 100)}` : `${Math.round((v / of) * 100)}%`);
+  const outLine = out.Ms > 0 ? [t("summary.outOfScope", { s: sec(out.Ms / 1000), p: share(out.Ms, out.AllMs), steps: out.Steps.join(", ") })] : [];
+  if (all > 0) card(t("summary.classes"), [...byClass.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${share(v, all)}`).join(" · "), outLine);
+  else if (out.Ms > 0) card(t("summary.classes"), t("summary.allOutOfScope"), outLine);
 }
 
 /** Grafikler: adım katkıları (süreç sırası, sınıf rengi) ve çevrim süreleri. Tablolar aynı verinin metin görünümüdür. */
@@ -1893,7 +1903,7 @@ function renderObserver() {
   if (!c.Checked) { const li = document.createElement("li"); li.textContent = t("obs.allOk"); $("observer-defs").append(li); }
 }
 /** Demo: aynı sentetik videonun ikinci gözlemci ölçümü. B, Hazırlık adımını terminali eline aldığında bitiriyor (0,7 sn sonra);
- *  A için bitiş anı yazılmamış. Diğer sınırlarda ±0,05 sn el titremesi. Etüt kodu DEMO-01-B; varsa yeniden oluşturulmaz. */
+ *  A, Hazırlık bitişini etiket yapıştırılınca tanımlıyor (iki tanım farklı). Diğer sınırlarda ±0,05 sn el titremesi. Etüt kodu DEMO-01-B; varsa yeniden oluşturulmaz. */
 on("observer-demo", async () => {
   const demo = DEMOS[getLang()];
   let a = state.studies.find((s) => s.Code === demo.code && s.ExpectedVideoName === demo.videoName);
@@ -2274,7 +2284,9 @@ function renderAdvanced(study, rows, selected) {
   } else { const p = document.createElement("p"); p.className = "hint"; p.textContent = t("work.empty"); wb.append(p); }
 
   // İyileştirme
-  renderTable("ideas", improvements(study), (x) => [txt(x.Step), txt(x.Classification), txt(x.Waste ? t("waste." + x.Waste) : ""), txt(x.Idea), num(fmt3(x.Contribution)),
+  renderTable("ideas", improvements(study), (x) => [txt(x.Step), txt(x.Classification), txt(x.Waste ? t("waste." + x.Waste) : ""), txt(x.Idea),
+    // Katkısı olmayan (bütün kayıtları kapsam dışı) adım boş görünmez: ölçülen kapsam dışı süre yazılır (C19).
+    x.Contribution === null && x.OutOfScope !== null ? txt(t("ideas.outOfScope", { s: sec(x.OutOfScope) })) : num(fmt3(x.Contribution)),
     num(x.Share === null ? "" : pct(x.Share, 1).replace(/^[+]/, ""))], { empty: t("ideas.empty") });
 
   // Kartlar: veri hemen, kareler istekle.

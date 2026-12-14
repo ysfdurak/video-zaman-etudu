@@ -49,6 +49,8 @@ public partial class MainWindow
         Guard(ApplyStep);
     }
 
+    internal IReadOnlyList<string> TestIdeaContributions => (ideasGrid.ItemsSource as IEnumerable<IdeaRow>)?.Select(r => r.Contribution).ToList() ?? new List<string>();
+
     internal List<(string Label, string Value, IReadOnlyList<string> Details)> TestCards() =>
         current == null ? new() : SummaryCards(current, StudyRules.InProcessOrder(current, Analysis.Steps(current)));
 

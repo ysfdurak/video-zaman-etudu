@@ -30,7 +30,7 @@
 <body>
   <header class="top">
     <div class="top-row">
-      <h1 id="header">VİDEO İŞ ETÜDÜ <span class="sep">/</span> Çalışmalar</h1>
+      <h1 id="header">VİDEO İŞ ETÜDÜ <span class="sep">/</span> Etütler</h1>
       <span class="top-links"><button id="tour-open" class="link" data-i18n="tour.open">Kısa tur</button>
       <button id="lang-switch" class="link lang" lang="en" data-i18n="lang.switch" data-i18n-attr="title:lang.switchTitle">English</button></span>
     </div>
@@ -39,8 +39,8 @@
 
   <nav class="tabs-nav" aria-label="Bölümler" data-i18n-attr="aria-label:tabs.label">
   <div class="tabs" role="tablist" aria-label="Bölümler" data-i18n-attr="aria-label:tabs.label">
-    <button role="tab" id="tab-0" aria-controls="panel-0" aria-selected="true" data-i18n="tab.0">1 Çalışmalar</button>
-    <button role="tab" id="tab-1" aria-controls="panel-1" aria-selected="false" disabled data-i18n="tab.1">2 Hazırlık</button>
+    <button role="tab" id="tab-0" aria-controls="panel-0" aria-selected="true" data-i18n="tab.0">1 Etütler</button>
+    <button role="tab" id="tab-1" aria-controls="panel-1" aria-selected="false" disabled data-i18n="tab.1">2 Tanım</button>
     <button role="tab" id="tab-2" aria-controls="panel-2" aria-selected="false" disabled data-i18n="tab.2">3 Ölçüm</button>
     <button role="tab" id="tab-3" aria-controls="panel-3" aria-selected="false" disabled data-i18n="tab.3">4 Analiz</button>
     <button role="tab" id="tab-4" aria-controls="panel-4" aria-selected="false" disabled data-i18n="tab.4">5 İyileştirme</button>
@@ -50,15 +50,15 @@
   <main>
     <!-- 1 Çalışmalar -->
     <section id="panel-0" role="tabpanel" aria-labelledby="tab-0">
-      <p data-i18n="home.lead">Yeni etüt oluştur veya kayıtlı bir etüdü aç.</p>
+      <p data-i18n="home.lead">Yeni etüt oluşturun veya kayıtlı bir etüdü açın.</p>
       <div id="start-choice" class="start-choice" hidden>
         <button id="start-demo" class="start-card primary-card"><b data-i18n="start.demo.title">Hazır sonucu gör</b><span data-i18n="start.demo.text">Sentetik bir depo etüdü açılır; standart süre, yeterlilik ve grafikler hazır gelir.</span></button>
-        <button id="start-own" class="start-card"><b data-i18n="start.own.title">Kendin ölç</b><span data-i18n="start.own.text">Videonu seç, iş adımlarını tanımla, çevrimleri ölç. Video bilgisayarından çıkmaz.</span></button>
+        <button id="start-own" class="start-card"><b data-i18n="start.own.title">Kendiniz ölçün</b><span data-i18n="start.own.text">Videonuzu seçin, iş adımlarını tanımlayın, çevrimleri ölçün. Video bilgisayarınızdan çıkmaz.</span></button>
       </div>
-      <p id="start-import" class="hint" hidden><span data-i18n="start.import.lead">Kayıtlı etüdün ya da yedeğin mi var?</span> <button id="start-import-btn" class="link" data-i18n="start.import.btn">İçe al…</button></p>
+      <p id="start-import" class="hint" hidden><span data-i18n="start.import.lead">Kayıtlı etüdünüz ya da yedeğiniz mi var?</span> <button id="start-import-btn" class="link" data-i18n="start.import.btn">İçe al…</button></p>
       <p id="resume-last" class="resume" hidden><button id="resume-last-btn" class="primary"></button></p>
       <div id="home-work">
-      <ol class="how" aria-label="Nasıl çalışır" data-i18n-attr="aria-label:how.label"><li data-i18n-html="how.1"><b>Etüdü başlat:</b> ad ve kod gir, videonu seç. Video bilgisayarından çıkmaz.</li><li data-i18n-html="how.2"><b>Hazırla ve ölç:</b> Hazırlık sekmesinde adımları sırasıyla yaz ya da başka etütten al. Ölçüm sekmesinde videoyu oynat, her adım bittiğinde <b>Enter</b>’a bas; sıradaki adım ve çevrim kendiliğinden ilerler.</li><li data-i18n-html="how.3"><b>Analiz et ve paylaş:</b> standart süreyi gör, etüdü onayla, <b>Çıktı al</b> ile Excel ya da PDF rapor indir.</li></ol>
+      <ol class="how" aria-label="Nasıl çalışır" data-i18n-attr="aria-label:how.label"><li data-i18n-html="how.1"><b>Etüdü başlatın:</b> ad ve kod girin, videonuzu seçin. Video bilgisayarınızdan çıkmaz.</li><li data-i18n-html="how.2"><b>Tanımlayın ve ölçün:</b> Tanım sekmesinde adımları sırasıyla yazın ya da başka etütten alın. Ölçüm sekmesinde videoyu oynatın, her adım bittiğinde <b>Enter</b>’a basın; sıradaki adım ve çevrim kendiliğinden ilerler.</li><li data-i18n-html="how.3"><b>Analiz edin ve paylaşın:</b> standart süreyi görün, etüdü onaylayın, <b>Çıktı al</b> ile Excel ya da PDF rapor indirin.</li></ol>
       <p class="note" data-i18n-html="home.note">Etütler yalnızca bu tarayıcıda saklanır. Tarayıcı verilerini temizlemek etütleri de siler; düzenli olarak <b>Tümünü yedekle</b> ile .zip yedeği alın.</p>
       <p class="hint"><span data-i18n="demo.before">İlk kez mi deniyorsunuz?</span> <button id="demo" class="link" data-i18n="demo.button">Demo etüdü aç</button> <span data-i18n="demo.after">— sentetik depo videosu ve hazır ölçümlerle analiz ekranını hemen görün.</span></p>
       <div class="row">
@@ -76,7 +76,7 @@
           <label class="check"><input type="checkbox" value="Work"> <span data-i18n="mod.Work">Standart iş tablosu</span></label>
           <label class="check"><input type="checkbox" value="Ideas"> <span data-i18n="mod.Ideas">İsraf ve iyileştirme fikirleri</span></label>
           <label class="check"><input type="checkbox" value="Cards"> <span data-i18n="mod.Cards">Adım kartları (görsel talimat)</span></label>
-          <p class="hint" data-i18n="mod.hint">Seçilenler “İyileştirme” sekmesinde açılır. Sonradan Hazırlık sekmesinden değiştirilebilir.</p>
+          <p class="hint" data-i18n="mod.hint">Seçilenler “İyileştirme” sekmesinde açılır. Sonradan Tanım sekmesinden değiştirilebilir.</p>
         </fieldset>
       <details class="more" id="new-more">
         <summary data-i18n="new.more">Adımlar ve etüt bilgileri (isteğe bağlı, sonra da girilebilir)</summary>
@@ -89,8 +89,8 @@
         <div class="row info-row" id="new-info"></div>
       </details>
       <div class="row">
-        <button id="create" class="primary" data-i18n="btn.create">Yeni çalışma başlat</button>
-        <button id="open" data-i18n="btn.open">Seçili çalışmayı aç</button>
+        <button id="create" class="primary" data-i18n="btn.create">Yeni etüt başlat</button>
+        <button id="open" data-i18n="btn.open">Seçili etüdü aç</button>
         <button id="import" class="gap-left" data-i18n="btn.import">Etüdü içe al…</button>
         <button id="export" data-i18n="btn.export">Seçili etüdü dışa aktar…</button>
         <button id="backup" data-i18n="btn.backup">Tümünü yedekle (.zip)</button>
@@ -136,7 +136,7 @@
           <label class="check"><input type="checkbox" value="Work"> <span data-i18n="mod.Work">Standart iş tablosu</span></label>
           <label class="check"><input type="checkbox" value="Ideas"> <span data-i18n="mod.Ideas">İsraf ve iyileştirme fikirleri</span></label>
           <label class="check"><input type="checkbox" value="Cards"> <span data-i18n="mod.Cards">Adım kartları (görsel talimat)</span></label>
-          <p class="hint" data-i18n="mod.hint">Seçilenler “İyileştirme” sekmesinde açılır. Sonradan Hazırlık sekmesinden değiştirilebilir.</p>
+          <p class="hint" data-i18n="mod.hint">Seçilenler “İyileştirme” sekmesinde açılır. Sonradan Tanım sekmesinden değiştirilebilir.</p>
         </fieldset>
       </div>
       <p class="hint sampling-only" data-i18n="setup.samplingHint">İş örneklemesinde kategoriler Ölçüm sekmesinde eklenir. Burada etüt bilgilerini girin.</p>
@@ -410,7 +410,7 @@
 
     <!-- 5 İyileştirme -->
     <section id="panel-4" role="tabpanel" aria-labelledby="tab-4" hidden>
-      <p class="lead no-print" data-i18n="improve.lead">Standart süre üzerinden çalışan yalın araçlar. Hangi araçların görüneceğini Hazırlık sekmesinden seçersiniz.</p>
+      <p class="lead no-print" data-i18n="improve.lead">Standart süre üzerinden çalışan yalın araçlar. Hangi araçların görüneceğini Tanım sekmesinden seçersiniz.</p>
       <div id="improve-empty" class="empty-state" hidden>
         <p data-i18n="analysis.emptyLead">Bu etütte henüz ölçüm yok. Önce videoda adımları ölçün; sonuçlar burada görünür.</p>
       </div>
@@ -432,7 +432,7 @@
         </div>
         <div class="subpanel mod-Work" id="sp-work" role="tabpanel" aria-labelledby="st-work" hidden>
         <h2 class="section-title" data-i18n="h.work">Standart iş kombinasyon tablosu</h2>
-        <p class="hint" data-i18n="work.hint">El işi, yürüme ve bekleme arka arkaya; makine işi başladığı andan itibaren paralel ilerler. Adım türünü Hazırlık sekmesindeki adım tablosundan seçin (boşsa el işi).</p>
+        <p class="hint" data-i18n="work.hint">El işi, yürüme ve bekleme arka arkaya; makine işi başladığı andan itibaren paralel ilerler. Adım türünü Tanım sekmesindeki adım tablosundan seçin (boşsa el işi).</p>
         <div class="charts"><figure class="chart wide-chart" id="work-box"></figure></div>
         </div>
         <div class="subpanel mod-Ideas" id="sp-ideas" role="tabpanel" aria-labelledby="st-ideas" hidden>
@@ -520,7 +520,7 @@
       </div>
       <h3 data-i18n="obs.defsTitle">Fark çıkan adımlar: başlangıç ve bitiş tanımı</h3>
       <ul id="observer-defs" class="obs-defs"></ul>
-      <p class="hint" data-i18n="obs.hint">Başlangıç ve bitiş farkı, eşleşen ölçümlerde iki kişinin işaretlediği anlar arasındaki ortalama mutlak farktır. Sürekli zamanlamada bir adım, önceki adımın bitiş anında başlar; bitiş anı Hazırlık sekmesindeki adım listesinde "Bitiş anı / açıklama" alanına yazılır.</p>
+      <p class="hint" data-i18n="obs.hint">Başlangıç ve bitiş farkı, eşleşen ölçümlerde iki kişinin işaretlediği anlar arasındaki ortalama mutlak farktır. Sürekli zamanlamada bir adım, önceki adımın bitiş anında başlar; bitiş anı Tanım sekmesindeki adım listesinde "Bitiş anı / açıklama" alanına yazılır.</p>
       <div class="row end"><button type="button" id="observer-demo" data-i18n="obs.demo">Demo için ikinci gözlemci ölçümü ekle</button><button value="close" class="primary" data-i18n="dialog.close">Kapat</button></div>
     </form>
   </dialog>

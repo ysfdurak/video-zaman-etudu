@@ -26,7 +26,11 @@ async def main():
         page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
         await page.goto(URL + ("&" if "?" in URL else "?") + "lang=tr")
         await page.wait_for_selector("#start-choice:not([hidden])")
-        # ilk giriş sade: iki seçenek kartı ve içe alma satırı; form, düğmeler ve tablo "Kendin ölç" ile açılır
+        # C33/C34/C36: tek terim (Etüt), tek hitap (siz), sekme adı adım adıyla çakışmaz
+        tabs = [await page.inner_text(f"#tab-{i}") for i in range(5)]
+        check("C33/C36 sekme adları", tabs[:2] == ["1 Etütler", "2 Tanım"], str(tabs))
+        check("C34 ilk ekran siz diliyle", "Kendiniz ölçün" in await page.inner_text("#start-own") and "Kayıtlı etüdünüz" in await page.inner_text("#start-import"))
+        # ilk giriş sade: iki seçenek kartı ve içe alma satırı; form, düğmeler ve tablo "Kendiniz ölçün" ile açılır
         check("ilk girişte form ve tablo gizli", await page.locator("#home-work").is_hidden() and await page.locator("#start-import").is_visible())
         # v1.9.3: ilk girişte iki seçenek kartı yön verir; tur boş açılışta kendiliğinden açılmaz, "Kısa tur" ile açılır
         await page.wait_for_timeout(600)
@@ -40,7 +44,7 @@ async def main():
         check("tur bir kez gösterilir, sağ üstten yeniden açılır", await page.locator("#tour[open]").count() == 0)
         await page.click("#tour-open"); check("tur yeniden açılır", await page.locator("#tour[open]").count() == 1); await page.click("#tour-skip")
         await page.click("#start-own"); await page.wait_for_timeout(200)
-        check("Kendin ölç formu ve tabloyu açar", await page.locator("#home-work").is_visible() and await page.locator("#start-import").is_hidden() and await page.evaluate("document.activeElement.id") == "new-name")
+        check("Kendiniz ölçün formu ve tabloyu açar", await page.locator("#home-work").is_visible() and await page.locator("#start-import").is_hidden() and await page.evaluate("document.activeElement.id") == "new-name")
         check("açılış: boş liste mesajı", "Henüz etüt yok" in await page.inner_text("#studies tbody"))
         check("seçim yokken Aç/Dışa aktar/Sil/Karşılaştır kapalı", all([await page.is_disabled(f"#{i}") for i in ["open", "export", "delete", "compare"]]))
         status = lambda: page.inner_text("#status")
@@ -64,9 +68,9 @@ async def main():
         await page.click("#create"); await page.wait_for_function("document.getElementById('status').textContent.includes('Video hazır')")
         check("adımlı yeni etüt ölçüm sekmesinde açılır", await page.get_attribute("#tab-2", "aria-selected") == "true" and not await page.is_hidden("#tab-4"))
         check("yeni etüt adım listesiyle açılır", await page.locator("#steps .step-chip").count() == 3 and await now() == "Hazırlık · çevrim 1")
-        # v1.9: adım tanımları Hazırlık sekmesindeki tablodan
+        # v1.9: adım tanımları Tanım sekmesindeki tablodan
         await page.click("#edit-steps"); await page.wait_for_timeout(150)
-        check("Adımları düzenle Hazırlık sekmesini açar", await page.get_attribute("#tab-1", "aria-selected") == "true" and await page.locator("#step-table tbody tr").count() == 3)
+        check("Adımları düzenle Tanım sekmesini açar", await page.get_attribute("#tab-1", "aria-selected") == "true" and await page.locator("#step-table tbody tr").count() == 3)
         row = lambda i: page.locator("#step-table tbody tr").nth(i)
         await row(0).locator("select").nth(0).select_option("SVA"); await page.wait_for_timeout(120)
         await row(1).locator("select").nth(0).select_option("VA"); await page.wait_for_timeout(120)
@@ -249,17 +253,24 @@ async def main():
         await page.click("#stop"); await page.wait_for_timeout(100)
         await page.click("#tab-1"); await page.wait_for_timeout(200)
         conc = page.locator('#step-table tbody input[type=checkbox][aria-label="Eşzamanlı (iç iş) · Tarama"]')
-        check("Hazırlık: Tarama “Eşzamanlı (iç iş)” işaretli", await conc.count() == 1 and await conc.is_checked())
+        check("Tanım: Tarama “Eşzamanlı (iç iş)” işaretli", await conc.count() == 1 and await conc.is_checked())
+        ends = [await page.locator("#step-table tbody tr").nth(i).locator("input[type=text]").nth(1).input_value() for i in range(6)]
+        check("C47 demo adımlarının bitiş anları dolu", all(ends) and ends[0] == "sipariş etiketi kutuya yapıştırılınca biter", str(ends))
+        check("C48 demo etüt bilgileri dolu", await page.input_value("#info-fields-Operator") == "Operatör A" and await page.input_value("#info-fields-Date") == "2026-11-02")
         await page.click("#tab-3"); await page.click("#st-sum"); await page.wait_for_timeout(300)
         demo_sum = await page.inner_text("#summary")
         check("C1 demo standart süre 14,235 sn (11 × 1,10 ÷ 0,85), eşzamanlı iş ayrı", "14,235 sn" in demo_sum
               and "Eşzamanlı iş: 2,588 sn, diğer adımların içinde, eklenmedi" in demo_sum, demo_sum)
+        check("C19 kapsam dışı Bekleme sınıf kartının altında", "Kapsam dışı (paylara katılmadı): 2,000 sn" in demo_sum and "Bekleme" in demo_sum, demo_sum)
         check("C24 eski demo paketi ÷ (1 − p) ile kalır, formül özette", "Standart = Normal ÷ (1 − %15" in demo_sum and await page.input_value("#allowance-method") == "shift", demo_sum)
         await page.click("#st-cycles"); await page.wait_for_timeout(200)
         crow = await page.locator("#cycles tbody tr").first.inner_text()
         check("C3 çevrimlerde eşzamanlı iş sütunu ve açıklama", "2,000" in crow and await page.is_visible("#cycles-note")
               and "İş yükü − eşzamanlı iş = ölçülen geçen süre" in await page.inner_text("#cycles-note"), crow)
         await page.click("#tab-4"); await page.wait_for_timeout(300)
+        await page.click("#st-ideas"); await page.wait_for_timeout(150)
+        check("C19 kapsam dışı NVA satırı boş değil", "kapsam dışı · 2,000 sn ölçüldü" in await page.inner_text("#ideas"), await page.inner_text("#ideas"))
+        await page.click("#st-work"); await page.wait_for_timeout(150)
         check("C2 standart iş: operatör süresi Taramasız", "Operatör süresi 14,235 sn · çevrim 14,235 sn" in await page.inner_text("#work-box"), await page.inner_text("#work-box"))
         await page.click("#tab-2"); await page.wait_for_timeout(200)
         await page.click("#tab-0")
@@ -286,7 +297,7 @@ async def main():
         async with page.expect_file_chooser() as fc: await page.click("#pick-new-video")
         await (await fc.value).set_files(os.path.join(ROOT, "demo", "sentetik-depo-etudu.mp4"))
         await page.click("#create"); await page.wait_for_timeout(1000)
-        check("adımsız yeni etüt Hazırlık sekmesinde açılır", await page.get_attribute("#tab-1", "aria-selected") == "true")
+        check("adımsız yeni etüt Tanım sekmesinde açılır", await page.get_attribute("#tab-1", "aria-selected") == "true")
         for n in ["Ön adım", "İkinci adım"]:
             await page.fill("#setup-new-step", n); await page.press("#setup-new-step", "Enter"); await page.wait_for_timeout(120)
         await page.press("#setup-new-step", "Enter"); await page.wait_for_timeout(150)
@@ -305,6 +316,16 @@ async def main():
         await page.click("#tab-3"); await page.wait_for_timeout(300)
         check("ölçümsüz analizde boş durum", await page.is_visible("#analysis-empty") and not await page.is_visible("#analysis-body"))
         await page.click("#go-measure"); check("boş durumdan ölçüme geçiş", await page.get_attribute("#tab-2", "aria-selected") == "true")
+        # C51: farklı adlı video bağlanınca sorulur; ilk ad listede ve pakette kalır
+        other = os.path.join(OUT, "farkli-ad.mp4")
+        with open(os.path.join(ROOT, "demo", "sentetik-depo-etudu.mp4"), "rb") as src, open(other, "wb") as dst: dst.write(src.read())
+        async with page.expect_file_chooser() as fc: await page.click("#relink")
+        await (await fc.value).set_files(other); await page.wait_for_timeout(300)
+        text = await close_dialog(); await page.wait_for_timeout(500)
+        check("C51 farklı adlı video sorulur", "farkli-ad.mp4" in text and "sentetik-depo-etudu.mp4" in text, text)
+        await page.click("#tab-0"); await page.wait_for_timeout(200)
+        b1 = await page.locator("#studies tbody tr", has_text="B-1").inner_text()
+        check("C51 listede yeni video ve ilk ad", "farkli-ad.mp4 (ilk: sentetik-depo-etudu.mp4)" in b1, b1)
         # 12 Toplu yedek ve geri yükleme
         await page.click("#tab-0"); await page.wait_for_timeout(200)
         total = await page.locator("#studies tbody tr").count()

@@ -74,6 +74,7 @@ public static class StudyTransfer
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Status { get; init; }
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ApprovedBy { get; init; }
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ApprovedAt { get; init; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? OriginalVideoName { get; init; }
     }
 
     /// <summary>Etüt → paket baytları (UTF-8 JSON). Tarayıcı sürümüyle aynı alan adları ve sıra.</summary>
@@ -104,7 +105,8 @@ public static class StudyTransfer
             Modules = StudyRules.CleanModules(study.Modules),
             Status = StudyRules.CleanStatus(study.Status) is { Length: > 0 } status ? status : null,
             ApprovedBy = StudyRules.CleanStatus(study.Status) == "approved" && (study.ApprovedBy ?? "").Trim() is { Length: > 0 } by ? (by.Length > 80 ? by[..80] : by) : null,
-            ApprovedAt = StudyRules.CleanStatus(study.Status) == "approved" && StudyRules.CleanIsoDate(study.ApprovedAt) is { Length: > 0 } at ? at : null
+            ApprovedAt = StudyRules.CleanStatus(study.Status) == "approved" && StudyRules.CleanIsoDate(study.ApprovedAt) is { Length: > 0 } at ? at : null,
+            OriginalVideoName = StudyRules.CleanOriginalVideoName(study.OriginalVideoName, data.VideoName) is { Length: > 0 } first ? first : null
         };
         var bytes = JsonSerializer.SerializeToUtf8Bytes(output, WriteOptions);
         CheckSize(bytes.Length);
@@ -179,7 +181,8 @@ public static class StudyTransfer
             SampleError = StudyRules.CleanSampleError(root.TryGetProperty("SampleError", out var se) && se.ValueKind == JsonValueKind.Number && se.TryGetDouble(out var sev) ? sev : null),
             Modules = root.TryGetProperty("Modules", out var mods) && mods.ValueKind == JsonValueKind.Array
                 ? StudyRules.CleanModules(mods.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString())) : null,
-            Status = OptionalString(root, "Status"), ApprovedBy = OptionalString(root, "ApprovedBy"), ApprovedAt = OptionalString(root, "ApprovedAt")
+            Status = OptionalString(root, "Status"), ApprovedBy = OptionalString(root, "ApprovedBy"), ApprovedAt = OptionalString(root, "ApprovedAt"),
+            OriginalVideoName = StudyRules.CleanOriginalVideoName(OptionalString(root, "OriginalVideoName"), FileName(data.VideoName))
         };
         StudyRules.CleanApproval(imported);
         return imported;

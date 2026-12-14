@@ -8,7 +8,7 @@ Otomatik kontroller hesaplama ve paket tarafını doğrular. Aşağıdakiler yal
 - [ ] (A11) .NET SDK kurulu olmayan, standart (yönetici olmayan) bir Windows hesabında `VideoZamanEtudu.exe` açılıyor. SmartScreen uyarısı çıkarsa not al (imzasız paket; şirket BT süreci).
 
 ## 1. Demo etüt (A10, A04)
-- [ ] Çalışmalar → **Etüdü içe al…** → `demo/sentetik-depo-etudu.vzetud`. Başlıkta `DEMO-01 · Sentetik depo etüdü` görünüyor.
+- [ ] Etütler → **Etüdü içe al…** → `demo/sentetik-depo-etudu.vzetud`. Başlıkta `DEMO-01 · Sentetik depo etüdü` görünüyor.
 - [ ] Video bağlı değil mesajı ve beklenen dosya adı görünüyor; Analiz sekmesi açılabiliyor.
 - [ ] **Videoyu yeniden seç** → `demo/sentetik-depo-etudu.mp4`. 5. saniyedeki **Tarama** satırına tıklayınca video 00:05.000'e gidiyor.
 - [ ] Analiz: Toplama baz/normal/standart 5,333 / 5,867 / 6,902; Seyrek kontrol katkısı 0,863; çevrim geçen süreleri 10/11/12; iş yükleri 12/13/14; Bekleme n=0, dışarıda=1.
@@ -32,7 +32,7 @@ Otomatik kontroller hesaplama ve paket tarafını doğrular. Aşağıdakiler yal
 - [ ] Aynı paketi iki kez içe al → iki ayrı satır; eskiler duruyor. İçeriği bozulmuş bir dosya (ör. ilk satırı silinmiş) → hata mesajı, yeni satır yok.
 
 ## 5. Silme ve dayanıklılık
-- [ ] Açık olan etüdü sil → onay sorusu; sonrasında Çalışmalar ekranına dönülüyor, diğer sekmeler pasif, video dosyası yerinde.
+- [ ] Açık olan etüdü sil → onay sorusu; sonrasında Etütler ekranına dönülüyor, diğer sekmeler pasif, video dosyası yerinde.
 - [ ] (İsteğe bağlı, uygulama kapalıyken) `%LOCALAPPDATA%\VideoZamanEtudu\studies.sqlite` dosyasını yedekle; bir DB aracıyla bir satırın `data` değerini bozuk metne çevir → uygulama açılıyor, “1 etüt kaydı okunamadı” uyarısı çıkıyor. Sonra yedeği geri koy.
 
 ## 6. Tarayıcı sürümü (Chrome veya Edge; isteğe bağlı Firefox/Safari)
@@ -48,11 +48,20 @@ Otomatik uçtan uca test Chrome'da 48 adımı kapsadı. Kendi bilgisayarında ş
 - [ ] Gizli pencerede açınca kapatıldığında etütlerin silineceği bilinmeli (tarayıcı davranışı).
 
 ## v2.3: eşzamanlı (iç iş) adım ve pay yöntemi
-- [ ] Demo etüdü aç → Hazırlık: Tarama satırında "Eşzamanlı (iç iş)" işaretli.
+- [ ] Demo etüdü aç → Tanım: Tarama satırında "Eşzamanlı (iç iş)" işaretli.
 - [ ] Analiz → Özet: "Çevrim başına standart süre 14,235 sn", altında "Standart = Normal ÷ (1 − %15,0)" ve "Eşzamanlı iş: 2,588 sn, diğer adımların içinde, eklenmedi".
 - [ ] Analiz → Çevrimler: "Eşzamanlı iş (sn)" sütunu 2,000; altında "İş yükü − eşzamanlı iş = ölçülen geçen süre" açıklaması.
 - [ ] Analiz ayarları → Pay yöntemi "Normal sürenin yüzdesi" seçilince özet 13,915 sn ve formül "× (1 + %15,0)" olur. Yeni açılan etütte bu yöntem seçili gelir.
 - [ ] Excel: Özet sayfasında "Eşzamanlı iş" ve "Pay yöntemi" satırları, Çevrimler sayfasında "Eşzamanlı iş (sn)" sütunu.
+
+## v2.3: inceleme kalanları (kapsam dışı süre, ilk video adı, demo bilgileri, Türkçe metinler)
+- [ ] Sekmeler "1 Etütler · 2 Tanım · 3 Ölçüm · 4 Analiz · 5 İyileştirme"; düğmeler "Yeni etüt başlat", "Seçili etüdü aç". Kaldığınız etüde dönün bağlantısı "siz" diliyle.
+- [ ] Demo etüdü aç → Tanım: altı adımın "Bitiş anı / açıklama" alanı dolu (ör. Hazırlık "sipariş etiketi kutuya yapıştırılınca biter"); Etüt bilgileri: Operatör A, Toplama-paketleme masası 1, Gündüz (08:00–16:00), 02.11.2026, Gözlemci A. Etütler listesinde "Toplama-paketleme masası 1 · Operatör A".
+- [ ] Analiz → Özet, "Ölçülen sürenin dağılımı" kartı: "VA %64 · SVA %36", altında "Kapsam dışı (paylara katılmadı): 2,000 sn, ölçülen toplam sürede payı %5 · Bekleme".
+- [ ] İyileştirme → fikirler: Bekleme (NVA) satırında Katkı sütunu "kapsam dışı · 2,000 sn ölçüldü".
+- [ ] Excel: Özet sayfasında "Kapsam dışı süre (sn; paylara katılmadı)" 2 ve "Kapsam dışı / ölçülen toplam süre (%)"; İyileştirme sayfasında "Kapsam dışı ölçülen (sn)" sütunu.
+- [ ] Ölçümsüz yeni etütte **Videoyu yeniden seç** ile adı farklı bir video seç → "beklenenden farklı" sorusu çıkıyor. Evet deyince Etütler listesinde "yeni.mp4 (ilk: eski.mp4)". Etüdü dışa aktarıp içe alınca ilk ad korunuyor; Excel Ayarlar sayfasında "İlk video dosyası".
+- [ ] Demo videosunun başlığı "VİDEO İŞ ETÜDÜ / SENTETİK DEPO DEMOSU" (İngilizcede "VIDEO WORK STUDY / SYNTHETIC WAREHOUSE DEMO").
 
 ## Sonuç
 | Kriter | Durum (Geçti / Kaldı / Doğrulanmadı) | Not |

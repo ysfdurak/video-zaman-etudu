@@ -171,8 +171,9 @@ public partial class MainWindow
 
         // İyileştirme
         var ideas = Advanced.Improvements(study);
+        // Katkısı olmayan (bütün kayıtları kapsam dışı) adım boş görünmez: ölçülen kapsam dışı süre yazılır (C19).
         ideasGrid.ItemsSource = ideas.Select(x => new IdeaRow(x.Step, x.Classification, x.Waste.Length > 0 ? L.T("waste." + x.Waste) : "", x.Idea,
-            L.Num3(x.Contribution), Pct0(x.Share))).ToList();
+            x.Contribution is null && x.OutOfScope is double outside ? L.T("ideas.outOfScope", ("s", Sec(outside))) : L.Num3(x.Contribution), Pct0(x.Share))).ToList();
 
         RenderStory(null);
     }

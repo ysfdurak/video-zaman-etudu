@@ -35,8 +35,8 @@ test("paket: adım listesi ve etüt bilgileri gidip gelir; Windows'un zorunlu al
 });
 
 test("paket: bozuk isteğe bağlı alanlar yok sayılır (Windows da yok sayar), eski paketler açılır", () => {
-  // v2.3'ten beri demo pakette adım listesi var; bu sınama adım listesi olmayan eski paketle yapılır.
-  const { Steps: _s, ...base } = JSON.parse(exportPackage(demo()));
+  // v2.3'ten beri demo pakette adım listesi ve etüt bilgileri var; bu sınama ikisi de olmayan eski paketle yapılır.
+  const { Steps: _s, Info: _i, ...base } = JSON.parse(exportPackage(demo()));
   for (const extra of [{ Steps: "x" }, { Steps: [{ Name: 5 }, null, { Name: "  " }] }, { Info: [1, 2] }, { Info: { Operator: 7 } }]) {
     const st = importPackage(enc(JSON.stringify({ ...base, ...extra })));
     assert.deepEqual(st.Steps, []); assert.deepEqual(st.Info, {});

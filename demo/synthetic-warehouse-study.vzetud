@@ -133,28 +133,42 @@
   "Steps": [
     {
       "Name": "Preparation",
-      "Classification": "SVA"
+      "Classification": "SVA",
+      "Note": "ends when the order label is stuck on the box"
     },
     {
       "Name": "Picking",
-      "Classification": "VA"
+      "Classification": "VA",
+      "Note": "ends when the last item is dropped in the box"
     },
     {
       "Name": "Scanning",
       "Classification": "SVA",
+      "Note": "ends when the last item is scanned (while picking)",
       "Concurrent": true
     },
     {
       "Name": "Packing",
-      "Classification": "VA"
+      "Classification": "VA",
+      "Note": "ends when the box is taped and put on the conveyor"
     },
     {
       "Name": "Waiting",
-      "Classification": "NVA"
+      "Classification": "NVA",
+      "Note": "ends when the next order arrives on the terminal"
     },
     {
       "Name": "Periodic check",
-      "Classification": "SVA"
+      "Classification": "SVA",
+      "Note": "ends when the checklist is ticked"
     }
-  ]
+  ],
+  "Info": {
+    "Operator": "Operator A",
+    "Station": "Pick-and-pack bench 1",
+    "Shift": "Day (08:00–16:00)",
+    "Date": "2026-11-02",
+    "Observer": "Observer A",
+    "Note": "Synthetic demo video; operator, station and date are examples."
+  }
 }

@@ -16,7 +16,7 @@ Kullanıcı videodaki iş adımlarının başlangıç/bitişini işaretler; prog
 | `Desktop/StudyExport.cs` | Excel çıktısı (ClosedXML); ilk sayfa Özet, başlıklar arayüz dilinde | |
 | `Core/StudyRules.cs` | v2 kuralları: adım listesi, süreç sırası, temizleme, tolerans kalemleri, çevrim değişkenliği, karşılaştırma, gereken n, devam noktası, ölçüm sırası (`MeasureFlow`) | Tarayıcıdaki `core.js` v1.5–v1.7 işlevlerinin C# karşılığı; arayüzsüz test edilir |
 | `Core/StudyBackup.cs` | Toplu yedek (.zip) yazma ve geri yükleme planı | Tarayıcı yedeğiyle aynı biçim |
-| `Desktop/MainWindow*.cs` | Arayüz: `MainWindow.xaml.cs` (genel, dil, Çalışmalar), `.Measure.cs` (ölçüm), `.Analysis.cs` (analiz, grafik, karşılaştırma) | Dosya başına bir bölüm |
+| `Desktop/MainWindow*.cs` | Arayüz: `MainWindow.xaml.cs` (genel, dil, Etütler), `.Measure.cs` (ölçüm), `.Analysis.cs` (analiz, grafik, karşılaştırma) | Dosya başına bir bölüm |
 | `Desktop/Metinler.cs`, `Metinler.json` | TR/EN metinler, sayı/yüzde/saat biçimi; JSON tarayıcı sözlüğünden üretilir | İki sürüm aynı ifadeyi kullansın |
 | `Desktop/Charts.cs`, `PrintReport.cs`, `Ui.cs` | WPF grafikleri, yazdırma belgesi, arayüz yapı taşları | |
 | `Web/js/advanced.js`, `Core/Advanced.cs` | v1.8/v2.1 ileri analizler (aykırı değer, histogram, hat dengeleme, standart iş, iyileştirme, iş örneklemesi, adım karesi) | Saf işlevler, iki tarafta aynı |
@@ -111,8 +111,8 @@ Hesaplar `Web/js/advanced.js` ve `Core/Advanced.cs` içindedir. `Shared/ek-alanl
 
 | Sekme | Ne yapılır | Kod (tarayıcı / Windows) |
 |---|---|---|
-| 1 Çalışmalar | Yeni etüt, aç, içe/dışa al, yedek, karşılaştır, durum sütunu | `app.js` başı / `MainWindow.xaml.cs` |
-| 2 Hazırlık | Adım tablosu, etüdün kapsamı, etüt bilgileri, başka etütten adım | `renderStepTable` / `MainWindow.Setup.cs` |
+| 1 Etütler | Yeni etüt, aç, içe/dışa al, yedek, karşılaştır, durum sütunu | `app.js` başı / `MainWindow.xaml.cs` |
+| 2 Tanım | Adım tablosu, etüdün kapsamı, etüt bilgileri, başka etütten adım | `renderStepTable` / `MainWindow.Setup.cs` |
 | 3 Ölçüm | Video, adım düğmeleri, Başla/Ölç, kayıt tablosu, toplu düzenleme, Gelişmiş | `app.js` ölçüm / `MainWindow.Measure.cs` |
 | 4 Analiz | Durum ve onay, Çıktı al, katlı ayarlar, alt sekmeler | `refreshAnalysis` / `MainWindow.Analysis.cs` |
 | 5 İyileştirme | Seçili yalın araçlar, her biri bir alt sekme | `renderAdvanced` / `MainWindow.Advanced.cs` |
@@ -147,7 +147,8 @@ Hesaplar `Web/js/advanced.js` ve `Core/Advanced.cs` içindedir. `Shared/ek-alanl
 - Kısayol X: "Sonraki kayıt kapsam dışı".
 
 - **Sık sorulabilecek: Neden araçlar varsayılan kapalı?** Çoğu etüt yalnız standart süre içindir. Yeni kullanıcı önce sade ekranı görür; ihtiyaç olunca araç tek tıkla açılır.
-- **Neden Hazırlık ayrı sekme?** Adım tanımları ölçümden önce ve bir kez yapılır. Ölçüm sırasında araçlar dikkati dağıtıyor ve yanlışlıkla değiştiriliyordu. Ölçerken beklenmeyen bir adım için hızlı "Adım ekle" kutusu Ölçüm'de kaldı.
+- **Sekmenin adı neden "Tanım", "Hazırlık" değil? (inceleme C33, C34, C36)** Sekmenin eski adı "Hazırlık"tı; depo süreçlerinde "Hazırlık" çok sık bir adım adı olduğundan (demoda da ilk adım) "1 Hazırlık" adım düğmesi ile "2 Hazırlık" sekmesi karışıyordu (inceleme C36). İngilizcedeki "Setup"ın karşılığı "Kurulum" Windows kurulumuyla karışacağı için "Tanım" seçildi. Türkçe arayüzde etüt için tek terim ("Etüt", "çalışma" değil) ve tek hitap ("siz") kullanılır; `Web/tests/v24.test.mjs` bunu denetler.
+- **Neden Tanım ayrı sekme?** Adım tanımları ölçümden önce ve bir kez yapılır. Ölçüm sırasında araçlar dikkati dağıtıyor ve yanlışlıkla değiştiriliyordu. Ölçerken beklenmeyen bir adım için hızlı "Adım ekle" kutusu Ölçüm'de kaldı.
 
 ## 4. Formüller (sorulursa)
 - Süre (sn) = (bitiş ms − başlangıç ms) / 1000
@@ -158,12 +159,15 @@ Hesaplar `Web/js/advanced.js` ve `Core/Advanced.cs` içindedir. `Shared/ek-alanl
   - `normal` — pay normal sürenin yüzdesi: Standart = Normal × (1 + tolerans / 100). **Yeni etütlerin varsayılanı.**
   - `shift` — pay vardiyanın yüzdesi: Standart = Normal ÷ (1 − tolerans / 100).
   - Alan yoksa (v2.3'ten önce açılmış ya da alanı olmayan paketten içe alınmış etüt) `shift` sayılır: eski etütlerin sonucu değişmez. Alan pakete yalnız seçilmişse yazılır; bozuk değer yok sayılır (paket reddedilmez). Kullanılan formül Özet kartında, yazdırmada ve Excel'de (Özet ve Ayarlar sayfası, "Pay yöntemi") yazar.
-- **Eşzamanlı (iç iş) adım** (v2.3, `StepDef.Concurrent`): Hazırlık'ta işaretlenen adım başka bir adımın içinde yapılır (demoda toplarken tarama). Süresi ölçülür; adım tablosunda standardı ve katkısı görünür ama
+- **Eşzamanlı (iç iş) adım** (v2.3, `StepDef.Concurrent`): Tanım sekmesinde işaretlenen adım başka bir adımın içinde yapılır (demoda toplarken tarama). Süresi ölçülür; adım tablosunda standardı ve katkısı görünür ama
   çevrim başına standart süreye, saatlik kapasiteye, takt/operatör hesabına, hat dengeleme yüküne, iyileştirme payına ve standart iş **operatör süresine** eklenmez. Ayrı satırda gösterilir: "Eşzamanlı iş: x sn, diğer adımların içinde, eklenmedi" (Özet kartı, Excel Özet, Çevrimler sayfasında "Eşzamanlı iş (sn)" sütunu). Kayıtları başka kayıtların içinde olabilir; üst üste kayıt uyarısı bu adım için çıkmaz.
 - Standart iş tablosunda eşzamanlı adım "ev sahibi" adımın çubuğunun içinde çizilir: kayıtlarının aynı çevrimde en çok örtüştüğü adım ev sahibidir, başlangıç = ev sahibi başlangıcı + (ortalama göreli başlangıç × ev sahibi süresi). Örtüşen kayıt yoksa 0'dan başlar.
 - Çevrim geçen süresi = aralıkların **birleşimi** (çakışma bir kez, boşluk hiç sayılmaz); iş yükü = sürelerin toplamı. Çevrimler tablosu eşzamanlı süreyi ayrı sütunda gösterir; iş yükü − eşzamanlı iş = geçen süre ise açıklama, değilse "üst üste binen kayıt var" uyarısı çıkar.
 - Demo örneği: Toplama 5, 6, 5 sn → ortalama 5,333 → normal 5,333 × 1,10 = 5,867 → standart 5,867 / 0,85 = 6,902 (demo paketi pay yöntemi alanı taşımaz, yani ÷ (1 − p)).
 - Demo uzlaşması: Tarama eşzamanlı olduğundan çevrim başına standart süre = ortalama çevrim 11 sn × 1,10 ÷ 0,85 = **14,235 sn** (önceden Tarama eklendiği için 16,824 sn idi). Aynı demo × (1 + p) ile 11 × 1,10 × 1,15 = 13,915 sn verir.
+
+- **Kapsam dışı süre** (v2.3, inceleme C19): "Ölçülen sürenin dağılımı" yalnız kapsam içi kayıtlardan hesaplanır. Kapsam dışı kayıtların toplamı, adımları ve ölçülen bütün süreye oranı kartın altında ayrı satırda yazılır (`core.js › outOfScope`, `StudyRules.OutOfScope`). İyileştirme fikirlerinde katkısı olmayan (bütün kayıtları kapsam dışı) adımın satırında ölçülen kapsam dışı süre görünür (`Improvement.OutOfScope`). Hesaplar değişmez; yalnız gösterim. Kapsam dışının paylara katılıp katılmayacağı ayrı bir yöntem kararıdır.
+- **İlk video adı** (v2.3, inceleme C51): Etüde adı farklı bir video bağlanınca beklenen ad yenisi olur, ilk ad `OriginalVideoName` alanında saklanır (ikinci değişimde de ilk ad kalır, ilk ada dönülünce silinir). Pakete isteğe bağlı alan olarak yazılır; bozuksa yok sayılır, eski sürümler bilmez ve atlar. Liste "yeni.mp4 (ilk: eski.mp4)", Excel Ayarlar "İlk video dosyası" gösterir. Ölçüm yokken de farklı adlı video için sorulur (iki sürümde).
 
 ## 5. Sık sorulabilecek sorular
 - **Neden video pakete girmiyor?** Boyut ve gizlilik: video şirket içi onaylı kanaldan ayrıca paylaşılır, paket sadece ölçümleri taşır.

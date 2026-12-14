@@ -1,7 +1,7 @@
 // v1.8 ileri analizler (masaüstü karşılığı: Core/Advanced.cs). Hepsi saf işlevdir; ekran ve Excel aynı sonucu kullanır.
 // Aykırı değer (IQR), dağılım (histogram), hat dengeleme (Yamazumi), standart iş kombinasyon tablosu,
 // iyileştirme listesi, iş örneklemesi ve adım karesi.
-import { analyzeSteps, inProcessOrder, deriveSteps, studentInv, concurrentSteps, stepOrder } from "./core.js";
+import { analyzeSteps, inProcessOrder, deriveSteps, studentInv, concurrentSteps, stepOrder, stepOutOfScopeSeconds } from "./core.js";
 
 const dur = (o) => o.EndMs - o.StartMs;
 const valid = (o) => !o.Excluded && o.EndMs > o.StartMs;
@@ -167,7 +167,9 @@ export function improvements(study) {
     .map((r) => {
       const d = defs.get(r.Step);
       return { Step: r.Step, Classification: d.Classification, Waste: d.Waste ?? "", Idea: d.Idea ?? "",
-        Contribution: r.Contribution, Share: total > 0 && r.Contribution !== null && !r.Concurrent ? (r.Contribution / total) * 100 : null };
+        Contribution: r.Contribution, Share: total > 0 && r.Contribution !== null && !r.Concurrent ? (r.Contribution / total) * 100 : null,
+        // Kapsam dışı bırakılan ölçülen süre (sn): katkısı boş kalan NVA adımında satır boş görünmesin (inceleme C19)
+        OutOfScope: stepOutOfScopeSeconds(study, r.Step) };
     });
 }
 

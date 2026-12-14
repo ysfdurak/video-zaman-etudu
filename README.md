@@ -13,9 +13,9 @@ Video üzerinden iş adımlarını ölçen, standart süreyi hesaplayan ve sonu�
 | Ölçüm akışı | Adım listesi, 1–9 tuşları, otomatik çevrim, geri al; gezinmek ölçümü kesmez (v2.0) | Aynısı (v1.5) |
 | Analiz ekleri | Grafikler, çevrim değişkenliği, etüt bilgileri, önce/sonra, adım açıklaması, kayıt notu, adım temposu, takt, yazdır/PDF, tolerans kalemleri, toplu yedek, kaldığı yerden devam, kayıt süzgeci (v2.0) | Aynısı (v1.5–v1.7) |
 | İleri analiz (v2.1 / v1.8) | Kayıt başına tempo, dağılım ve aykırı değer, hat dengeleme (Yamazumi), standart iş kombinasyon tablosu, iyileştirme fikirleri (7 israf), adım kartları (storyboard), iş örneklemesi, yan yana önce/sonra video | Aynısı |
-| Sade düzen (v2.2 / v1.9) | Beş sekme: Çalışmalar · Hazırlık · Ölçüm · Analiz · İyileştirme; analizde alt sekmeler, tek "Çıktı al" menüsü; etüdün kapsamı (yalın araçlar seçime göre), adımları başka etütten alma, toplu kayıt düzenleme, etüt durumu ve onay, kısa tur | Aynısı |
+| Sade düzen (v2.2 / v1.9) | Beş sekme: Etütler · Tanım · Ölçüm · Analiz · İyileştirme; analizde alt sekmeler, tek "Çıktı al" menüsü; etüdün kapsamı (yalın araçlar seçime göre), adımları başka etütten alma, toplu kayıt düzenleme, etüt durumu ve onay, kısa tur | Aynısı |
 
-Windows **v2.2.3** ile tarayıcı **v1.10.4** aynı özelliklere sahiptir; iki fark var: tarayıcı v1.9.x çevrimdışı çalışmayı ekler (Windows zaten internet gerektirmez), tarayıcı v1.10 **iki gözlemci karşılaştırmasını** ekler (aynı videoyu iki kişi ölçer, fark çıkan adımda başlangıç/bitiş tanımı gösterilir; Windows'ta yok). Bir sürümde kaydedilen etüt ve **Tümünü yedekle** ile alınan .zip yedeği diğerinde açılır. Yeni alanları taşıyan paketler eski Windows v1.2'de de açılır; v1.2 bu alanları görmez ve adım temposu yerine genel tempoyu kullanır.
+Windows **v2.3.0** ile tarayıcı **v1.11.0** aynı özelliklere sahiptir; iki fark var: tarayıcı v1.9.x çevrimdışı çalışmayı ekler (Windows zaten internet gerektirmez), tarayıcı v1.10 **iki gözlemci karşılaştırmasını** ekler (aynı videoyu iki kişi ölçer, fark çıkan adımda başlangıç/bitiş tanımı gösterilir; Windows'ta yok). Bir sürümde kaydedilen etüt ve **Tümünü yedekle** ile alınan .zip yedeği diğerinde açılır. Yeni alanları taşıyan paketler eski Windows v1.2'de de açılır; v1.2 bu alanları görmez ve adım temposu yerine genel tempoyu kullanır.
 
 Eşdeğerlik `Shared/esdeger-ornekler.json` ile sınanır: 61 hesap örneği, 175 t değeri ve 86 paket kabul/ret senaryosu hem C# (`Checks`) hem JavaScript (`Web/tests`) tarafında aynı sonucu vermek zorundadır. v2 alanları (adım listesi, notlar, adım temposu, takt, tolerans kalemleri, karşılaştırma) için `Shared/ek-alanlar.json` aynı işi görür: tarayıcı çekirdeği üretir, C# aynı paketi bayt bayt aynı metinle yazmak ve aynı sonuçları bulmak zorundadır.
 
@@ -94,12 +94,12 @@ Etiket komutu yerine GitHub'da **Actions → Derleme ve kontroller → Run workf
 
 ### Akış (tarayıcı v1.9, Windows v2.2)
 
-Sekmeler işin sırasını izler: **1 Çalışmalar → 2 Hazırlık → 3 Ölçüm → 4 Analiz → 5 İyileştirme**. İlk açılışta kısa bir tur bunu anlatır; sağ üstteki **Kısa tur** ile yeniden açılır.
+Sekmeler işin sırasını izler: **1 Etütler → 2 Tanım → 3 Ölçüm → 4 Analiz → 5 İyileştirme**. İlk açılışta kısa bir tur bunu anlatır; sağ üstteki **Kısa tur** ile yeniden açılır.
 
-1. **Çalışmalar:** Ad ve kod yaz, videoyu seç.
+1. **Etütler:** Ad ve kod yaz, videoyu seç.
    - Standart sürenin yanında kullanacağın araçları işaretle: hat dengeleme, standart iş, israf ve fikirler, adım kartları. Hiçbirini seçmezsen ekranlar sade kalır; sonradan değiştirilebilir.
    - İstersen **Adımlar ve etüt bilgileri** bölümünde adımları yaz ya da **Adımları şu etütten al** ile benzer bir etütten getir.
-   - **Yeni çalışma başlat**.
+   - **Yeni etüt başlat**.
 2. **Hazırlık:** Adım tablosunda her adımın adını, sınıfını (VA/SVA/NVA) ve **bitiş anını** (Ölç'e ne zaman basılacağı) yaz. Kapsamda seçtiysen tür, israf ve fikir de buradadır. Sıra ▲▼ ile değişir. **Başka etütten al…** başka bir etüdün adım listesini getirir. Operatör, istasyon ve vardiya gibi etüt bilgileri de burada.
 3. **Ölçüm:** Videoyu adımın başına getir ve **Başla**'ya bas. Adım bitince **Ölç** (Enter): kayıt eklenir, sıradaki adım seçilir. Son adımdan sonra çevrim kendiliğinden 1 artar. Zaman çizgisinde gezinmek ölçümü kesmez.
    - Araya giren bir bekleme için o adımı seç (ya da hızlıca ekle), **Sonraki kayıt kapsam dışı**'yı işaretle ve Ölç'e bas. İşaret kalkar, sıra önceki adıma döner.
@@ -112,7 +112,7 @@ Sekmeler işin sırasını izler: **1 Çalışmalar → 2 Hazırlık → 3 Ölç
    - İş bitince **Etüt durumu**nu Tamamlandı ya da Onaylandı yap (onaylayan ve tarih).
    - **Çıktı al** menüsünden Excel, Yazdır/PDF, adım kartları ya da t tablosu.
 5. **İyileştirme:** Kapsamda seçtiğin yalın araçlar burada: hat dengeleme, standart iş, fikirler, adım kartları.
-6. İyileştirmeden sonra aynı işi yeniden ölç. **Çalışmalar → Önce / sonra karşılaştır…** iki etüdün adım ve toplam farkını gösterir.
+6. İyileştirmeden sonra aynı işi yeniden ölç. **Etütler → Önce / sonra karşılaştır…** iki etüdün adım ve toplam farkını gösterir.
 
 ### Windows sürümü (v2.2)
 
@@ -142,7 +142,7 @@ Kısayollar imleç bir metin kutusundayken çalışmaz; önce videoya ya da tabl
 
 ### Etüt silme
 
-**Çalışmalar** ekranında etüdü seçip **Seçili etüdü sil…** düğmesine bas. Etüt ve ölçümleri yalnızca bu bilgisayardaki kayıttan silinir; video dosyasına dokunulmaz. İşlem geri alınamaz, gerekirse önce dışa aktar.
+**Etütler** ekranında etüdü seçip **Seçili etüdü sil…** düğmesine bas. Etüt ve ölçümleri yalnızca bu bilgisayardaki kayıttan silinir; video dosyasına dokunulmaz. İşlem geri alınamaz, gerekirse önce dışa aktar.
 
 Tekrarlı baz süre yönteminde süreler en yakın grup aralığına yuvarlanır. En sık grubun ham süre ortalaması baz alınır. Eşitlikte düşük ortalamalı grup seçilir. Hiç tekrar yoksa baz süre boş gösterilir ve ortalama yöntemi seçilebilir. %95 güven ve ±%5 hata varsayılandır. Toyota esinli 5/10 gözlem sayısı pratik rehberdir. İstatistiksel yeterlilik ayrı hesaplanır. Tempo manuel girilir. Westinghouse seçeneği doğrulanmış puan tablosu sağlandığında uygulanabilir.
 
@@ -157,7 +157,7 @@ Tam liste için [Windows kontrol listesi](docs/WINDOWS_KONTROL_LISTESI.md); kodu
 
 ## Bir etüdü başka bilgisayara taşıma
 
-1. **Çalışmalar** ekranında bir kayıt seç ve **Seçili etüdü dışa aktar…** düğmesiyle `.vzetud` dosyası oluştur.
+1. **Etütler** ekranında bir kayıt seç ve **Seçili etüdü dışa aktar…** düğmesiyle `.vzetud` dosyası oluştur.
 2. Alıcı uygulamada **Etüdü içe al…** düğmesiyle paketi seçer. Etüt, kodu mevcut bir kayıtla aynı olsa bile ayrı bir çalışma olarak eklenir.
 3. Alıcı ölçümleri ve analizi video olmadan inceleyebilir. Ölçüm yapmak için **Videoyu yeniden seç** düğmesiyle aynı videoyu kendi bilgisayarından bağlar. Video gerekiyorsa ayrıca paylaşılmalıdır.
 

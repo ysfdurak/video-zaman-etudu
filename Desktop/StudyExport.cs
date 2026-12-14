@@ -63,6 +63,13 @@ internal static class StudyExport
         summary.Add(new object?[] { Tx("x.o.notComputable"), rows.Count(r => r.Sufficiency == "Hesaplanamıyor" && r.Count > 0) });
         foreach (var (k, v) in byClass.OrderByDescending(x => x.Value))
             summary.Add(new object?[] { Tx("x.o.share") + " " + k, (double)v / all * 100 });
+        // C19: kapsam dışı süre paylara girmez; ayrı satırda (yoksa satır yok, tarayıcıyla aynı)
+        var outside = StudyRules.OutOfScope(study);
+        if (outside.Ms > 0)
+        {
+            summary.Add(new object?[] { Tx("x.o.outOfScope"), outside.Ms / 1000d });
+            summary.Add(new object?[] { Tx("x.o.outOfScopeShare"), (double)outside.Ms / outside.AllMs * 100 });
+        }
         summary.Add(new object?[] { Tx("x.s.pace"), s.Pace });
         summary.Add(new object?[] { Tx("x.s.allowance"), s.Allowance });
         summary.Add(new object?[] { Tx("x.s.allowanceMethod"), Tx("x.alm." + s.Method) });
@@ -132,6 +139,9 @@ internal static class StudyExport
             (Tx("x.s.name"), study.Name),
             (Tx("x.s.code"), study.Code),
             (Tx("x.s.video"), study.VideoLabel),
+        }.Concat(study.OriginalVideoName.Length > 0 ? new (string Name, object? Value)[] { (Tx("x.s.originalVideo"), study.OriginalVideoName) } : Array.Empty<(string Name, object? Value)>())
+        .Concat(new (string Name, object? Value)[]
+        {
             (Tx("x.s.raw"), study.Observations.Count),
             (Tx("x.s.excluded"), study.Observations.Count(x => x.Excluded)),
             (Tx("x.s.pace"), s.Pace),
@@ -145,7 +155,7 @@ internal static class StudyExport
             (Tx("x.s.guide"), s.Stable ? 5 : 10),
             (Tx("x.s.exported"), lang == "tr" ? DateTime.Now.ToString("dd.MM.yyyy HH:mm") : DateTime.Now.ToString("yyyy-MM-dd HH:mm")),
             (Tx("x.s.version"), $"{version} ({Tx("x.s.edition")})")
-        };
+        }).ToArray();
         for (int i = 0; i < info.Length; i++) Row(config, i + 2, info[i].Name, info[i].Value);
         // v2.1 sayfaları (eski sayfaların ardından).
         var work = Advanced.StandardWork(study);
@@ -174,7 +184,7 @@ internal static class StudyExport
             for (int i = 0; i < ideas.Count; i++)
             {
                 var x = ideas[i];
-                Row(sheet, i + 2, x.Step, x.Classification, x.Waste.Length > 0 ? Tx("waste." + x.Waste) : "", x.Idea, x.Contribution, x.Share);
+                Row(sheet, i + 2, x.Step, x.Classification, x.Waste.Length > 0 ? Tx("waste." + x.Waste) : "", x.Idea, x.Contribution, x.Share, x.OutOfScope);
             }
         }
         Finish(workbook, path);
@@ -236,10 +246,13 @@ internal static class StudyExport
         var info = new (string, object?)[]
         {
             (Tx("x.s.name"), study.Name), (Tx("x.s.code"), study.Code), (Tx("x.s.video"), study.VideoLabel),
+        }.Concat(study.OriginalVideoName.Length > 0 ? new (string, object?)[] { (Tx("x.s.originalVideo"), study.OriginalVideoName) } : Array.Empty<(string, object?)>())
+        .Concat(new (string, object?)[]
+        {
             (Tx("x.s.confidence"), study.Settings.Confidence), (Tx("x.s.sampleError"), r.Error),
             (Tx("x.s.exported"), lang == "tr" ? DateTime.Now.ToString("dd.MM.yyyy HH:mm") : DateTime.Now.ToString("yyyy-MM-dd HH:mm")),
             (Tx("x.s.version"), $"{version} ({Tx("x.s.edition")})")
-        };
+        }).ToArray();
         for (int i = 0; i < info.Length; i++) Row(config, i + 2, info[i].Item1, info[i].Item2);
         Finish(workbook, path);
     }

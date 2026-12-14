@@ -155,6 +155,13 @@ internal static class SelfTest
         Check("özet kartları (standart, kapasite, takt, yeterlilik, çevrim, dağılım)", window.TestSummaryCards == 6, window.TestSummaryCards.ToString());
         Check("iki grafik", window.TestCharts == 2, window.TestCharts.ToString());
         var cards = window.TestCards();
+        // C19: kapsam dışı Bekleme sınıf kartının altında ayrıca yazılır (demoda 2 sn)
+        var classCard = cards.FirstOrDefault(c => c.Label == L.T("summary.classes"));
+        Check("C19 sınıf kartında kapsam dışı süre", classCard.Details?.Any(d => d.Contains(L.Seconds(2)) && d.Contains(study.Steps[4].Name)) == true,
+            string.Join(" | ", classCard.Details ?? Array.Empty<string>()));
+        // C47/C48: demo etüdünde bitiş anları ve etüt bilgileri dolu
+        Check("C47/C48 demo bitiş anları ve etüt bilgileri dolu", study.Steps.Take(6).All(x => !string.IsNullOrWhiteSpace(x.Note)) && StudyRules.InfoFields.All(k => study.Info.ContainsKey(k)),
+            string.Join(",", study.Info.Keys));
         Check("standart süre kartında tolerans dökümü", cards.Count > 0 && cards[0].Details.Any(d => d.Contains(PrintReport.PartName("Personal") + " 5")), string.Join(" | ", cards.FirstOrDefault().Details ?? Array.Empty<string>()));
         // v2.2: durum ve onay; C11: Onaylayan adı olmadan onaylanmaz, alanın altında ileti çıkar
         window.TestStatus_(2, "");
@@ -185,6 +192,8 @@ internal static class SelfTest
         Check("v2.1 otomatik dengeleme: istasyonlar ve Yamazumi", study.Steps.Count(x => x.Station != null) >= 4 && window.TestYamazumi == 1, window.TestBalanceSummary);
         Check("v2.1 standart iş tablosu çizilir", window.TestWork == 1);
         Check("v2.1 iyileştirme listesi (fikir + NVA)", window.TestIdeas == 2, window.TestIdeas.ToString());
+        Check("C19 kapsam dışı NVA satırında ölçülen süre", window.TestIdeaContributions.Contains(L.T("ideas.outOfScope", ("s", L.Seconds(2)))),
+            string.Join(" | ", window.TestIdeaContributions));
         Check("v2.1 kayıt temposu tabloya yansır", Analysis.Steps(study).First(r => r.Step == study.Steps[1].Name).Rated == 1);
         window.TestLoadStory();
         Pump(500);
