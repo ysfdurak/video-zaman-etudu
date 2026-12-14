@@ -63,6 +63,15 @@ internal static class V2Checks
             StudyRules.CleanInfo(new Dictionary<string, string> { ["Operator"] = " Ali ", ["Foo"] = "x", ["Shift"] = " " }) is { Count: 1 } i && i["Operator"] == "Ali");
         Check("Kayıt notu boşsa null", () => new Observation { Note = "  " }.Note is null && new Observation { Note = " a " }.Note == "a");
 
+        // C11: onaydan önce sorulacak adımlar (tarayıcıdaki approvalIssues ile aynı)
+        var approval = new Study { Observations = new() { R(0, 1000, "A", 1), R(1000, 3000, "A", 2), R(3000, 6000, "A", 3), R(6000, 7000, "B", 1),
+            R(7000, 9000, "C", 1), R(9000, 11000, "C", 2), R(11000, 13000, "C", 3) } };
+        Check("C11 onay sorusu: yetersiz ve hesaplanamayan adımlar", () => StudyRules.ApprovalIssues(approval) is { Count: 2 } a &&
+            a[0] is { Step: "A", Kind: "insufficient", Count: 3, Required: > 3 } && a[1] is { Step: "B", Kind: "na", Count: 1, Required: null });
+        Check("C11 ölçümsüz etütte onay sorusu yok", () => StudyRules.ApprovalIssues(new Study()).Count == 0);
+        Check("C11 onaylayan adı kırpılır", () => StudyRules.ApproverName("  M. Yıldız ") == "M. Yıldız" && StudyRules.ApproverName("  ") == "" &&
+            StudyRules.ApproverName(null) == "" && StudyRules.ApproverName(new string('x', 100)).Length == 80);
+
         var study = new Study { Settings = new Settings { Pace = 100 }, Observations = new() { R(0, 1000, "A"), R(0, 2000, "B") } };
         study.StepPace["A"] = 120;
         var rows = Analysis.Steps(study).ToDictionary(r => r.Step);
@@ -78,6 +87,20 @@ internal static class V2Checks
         Check("Çevrim değişkenliği ve %20 sapma (tam %20 sapma işaretlenmez)", () => Same(spread.Mean, 12.5) && spread.Rows.Single(r => r.Outlier).Cycle == 4);
         Check("İki çevrimde sapma işaretlenmez", () =>
             StudyRules.CycleSpread(new[] { new CycleResult(1, 10, 10), new CycleResult(2, 30, 30) }).Rows.All(r => !r.Outlier));
+
+        // Yarım kalan son çevrim (Web/tests/inceleme.test.mjs ile aynı örnek): 3 tam çevrim + 4. çevrimin yalnız ilk adımı.
+        long[] marks = { 0, 1500, 4700, 5500, 7500, 9200, 12200, 13100, 15300, 16700, 20300, 21000, 23100 };
+        string[] names = { "Pick pallet", "Wrap", "Label", "Move to dock" };
+        var partial = new Study { Observations = Enumerable.Range(0, 12).Select(i => R(marks[i], marks[i + 1], names[i % 4], i / 4 + 1)).ToList() };
+        partial.Observations.Add(R(24000, 25500, "Pick pallet", 4));
+        var partialSpread = StudyRules.StudyCycleSpread(partial);
+        Check("Yarım son çevrim ortalamaya girmez, işaretlenmez", () =>
+            StudyRules.IncompleteCycles(partial, Analysis.Cycles(partial)).SequenceEqual(new[] { 4 }) &&
+            partialSpread.Count == 3 && Same(partialSpread.Mean, 7.7) &&
+            partialSpread.Rows.Single(r => r.Cycle == 4) is { Incomplete: true, Outlier: false, DiffPercent: null } &&
+            partialSpread.Rows.All(r => !r.Outlier));
+        partial.Observations.RemoveAt(partial.Observations.Count - 1);
+        Check("Tam son çevrim yarım sayılmaz", () => StudyRules.IncompleteCycles(partial, Analysis.Cycles(partial)).Count == 0);
     }
 
     private static void Flow()

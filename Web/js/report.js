@@ -1,6 +1,6 @@
 // Desktop/StudyExport.cs karşılığı: aynı sayfalar, sütunlar ve ayar satırları.
 // Türkçe (varsayılan) çıktı masaüstüyle birebir aynıdır; İngilizce seçildiğinde başlıklar ve metin değerleri çevrilir.
-import { analyzeSteps, analyzeCycles, seconds, videoLabel, VERSION, INFO_FIELDS, inProcessOrder, totalStandard, cycleSpread, deriveSteps, ALLOWANCE_PARTS, matchingParts, requiredObservations, hasModule } from "./core.js";
+import { analyzeSteps, analyzeCycles, seconds, videoLabel, VERSION, INFO_FIELDS, inProcessOrder, totalStandard, studyCycleSpread, deriveSteps, ALLOWANCE_PARTS, matchingParts, requiredObservations, hasModule, sufficiencyCounts } from "./core.js";
 import { workbook } from "./xlsx.js";
 import { outliers, lineBalance, standardWork, improvements, analyzeSampling } from "./advanced.js";
 import { t, result } from "./i18n.js";
@@ -38,7 +38,8 @@ export function reportSheets(study, now = new Date(), lang = "tr") {
 
   const steps = [head("x.steps")];
   const groups = [head("x.groups")];
-  for (const r of analyzeSteps(study)) {
+  // Süreç sırası (Özet sayfası ve ekranla aynı).
+  for (const r of inProcessOrder(study, analyzeSteps(study))) {
     steps.push([r.Step, int(r.Count), int(r.Excluded), r.Mean, r.Median, r.Min, r.Max, r.Deviation, r.CriticalT, r.ErrorPercent,
       result(r.Sufficiency, lang), r.Base, r.Normal, r.Standard, int(r.Every), r.Contribution, result(r.Method, lang)]);
     for (const g of r.Groups) groups.push([r.Step, g.Seconds, int(g.Count)]);
@@ -58,7 +59,7 @@ export function reportSheets(study, now = new Date(), lang = "tr") {
   // v1.5: ilk sayfa özet (yalnız tarayıcı sürümü). Diğer sayfalar masaüstüyle aynı kalır.
   const rows = inProcessOrder(study, analyzeSteps(study));
   const { Total: total } = totalStandard(rows);
-  const spread = cycleSpread(analyzeCycles(study));
+  const spread = studyCycleSpread(study);
   const defs = new Map(deriveSteps(study).map((x) => [x.Name, x]));
   const byClass = new Map(); let all = 0;
   for (const o of study.Observations) {
@@ -73,12 +74,12 @@ export function reportSheets(study, now = new Date(), lang = "tr") {
     ...INFO_FIELDS.filter((k) => study.Info?.[k]).map((k) => [tx("info." + k), study.Info[k]]),
     [tx("x.o.total"), total], [tx("x.o.rate"), total ? 3600 / total : null],
     ...(study.Takt ? [[tx("x.o.takt"), study.Takt], [tx("x.o.load"), total ? (total / study.Takt) * 100 : null], [tx("x.o.operators"), total ? total / study.Takt : null]] : []),
-    [tx("x.o.cycles"), int(spread.Rows.length)], [tx("x.o.cv"), spread.Variation],
-    [tx("x.o.insufficient"), int(rows.filter((r) => r.Sufficiency === "Yetersiz").length)],
+    [tx("x.o.cycles"), int(spread.Count)], [tx("x.o.cv"), spread.Variation],
+    [tx("x.o.insufficient"), int(sufficiencyCounts(rows).Insufficient)],
     ...(outCount ? [[tx("x.o.outliers"), int(outCount)]] : []),
     ...(balance.Stations.length && hasModule(study, "Balance") ? [[tx("x.o.eff"), balance.Efficiency], [tx("x.o.bottleneck"), balance.Bottleneck]] : []),
     ...(balance.MinOperators !== null && hasModule(study, "Balance") ? [[tx("x.o.minOps"), int(balance.MinOperators)]] : []),
-    [tx("x.o.notComputable"), int(rows.filter((r) => r.Sufficiency === "Hesaplanamıyor" && r.Count > 0).length)],
+    [tx("x.o.notComputable"), int(sufficiencyCounts(rows).NotComputable)],
     ...[...byClass.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => [tx("x.o.share") + " " + k, (v / all) * 100]),
     [tx("x.s.pace"), s.Pace], [tx("x.s.allowance"), s.Allowance],
     ...ALLOWANCE_PARTS.filter((k) => matchingParts(study.AllowanceParts, s.Allowance)[k] !== undefined)
@@ -94,7 +95,8 @@ export function reportSheets(study, now = new Date(), lang = "tr") {
   const extra = [];
   const work = standardWork(study);
   if (work.Rows.length && hasModule(study, "Work")) extra.push({ name: tx("x.sheet.work"), rows: [head("x.work"),
-    ...work.Rows.map((r, i) => [int(i + 1), r.Step, tx("type." + r.Type), r.Start, r.End, r.Seconds])] });
+    // Tür girilmemiş adım el işi sayılır; bu, sayfada "(varsayılan)" diye belirtilir.
+    ...work.Rows.map((r, i) => [int(i + 1), r.Step, defs.get(r.Step)?.Type ? tx("type." + r.Type) : tx("type.ManualDefault"), r.Start, r.End, r.Seconds])] });
   if (balance.Stations.length && hasModule(study, "Balance")) extra.push({ name: tx("x.sheet.balance"), rows: [head("x.balance"),
     ...balance.Stations.flatMap((st) => st.Steps.map((p, i) => [st.Station, p.Step, p.Classification, p.Contribution, i === 0 ? st.Load : null])),
     ...balance.Unassigned.map((p) => [tx("balance.unassigned"), p.Step, p.Classification, p.Contribution, null])] });

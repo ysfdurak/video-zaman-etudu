@@ -2,10 +2,12 @@
 import {
   newStudy, newObservation, seconds, videoLabel, analyzeSteps, analyzeCycles, studentInv, validateSettings,
   exportPackage, importPackage, suggestedFileName, parseNumber, parsePositiveInt, EXTENSION,
-  INFO_FIELDS, cleanInfo, cleanSteps, deriveSteps, inProcessOrder, cycleSpread, totalStandard, compareStudies, cleanTakt, stepOrder, VERSION, requiredObservations,
+  INFO_FIELDS, cleanInfo, cleanSteps, deriveSteps, inProcessOrder, studyCycleSpread, totalStandard, compareStudies, cleanTakt, stepOrder, VERSION, requiredObservations,
   ALLOWANCE_PARTS, cleanAllowanceParts, allowanceSum,
   cleanRating, cleanCategories, cleanSampleError, WORK_TYPES, WASTES,
-  MODULES, hasModule, cleanModules, copySteps, observerAgreement, toRecord, fromRecord
+  MODULES, hasModule, cleanModules, copySteps, observerAgreement, toRecord, fromRecord,
+  sufficiencyCounts, recordAt, overlappingRecord, editableCycleMax, freeCode, settingsFieldError, parseTime,
+  approvalIssues, approverName
 } from "./core.js";
 import { outliers, histogram, lineBalance, autoBalance, standardWork, improvements, analyzeSampling, randomMoment, stepFrame } from "./advanced.js";
 import { stepChart, cycleChart, CLASS_COLORS, histogramChart, yamazumiChart, workChart, samplingChart } from "./charts.js";
@@ -57,7 +59,8 @@ const fmtDate = (iso) => {
 };
 const fmtClock = (ms) => {
   const t = Math.max(0, Math.round(ms));
-  return `${pad(Math.floor(t / 3600000))}:${pad(Math.floor(t / 60000) % 60)}:${pad(Math.floor(t / 1000) % 60)}.${pad(t % 1000, 3)}`;
+  // Ondalık ayırıcı tablodakiyle aynı: Türkçede virgül.
+  return `${pad(Math.floor(t / 3600000))}:${pad(Math.floor(t / 60000) % 60)}:${pad(Math.floor(t / 1000) % 60)}${getLang() === "tr" ? "," : "."}${pad(t % 1000, 3)}`;
 };
 
 /** Tablodaki konum: d:ss,SSS (saat varsa s:dd:ss,SSS). */
@@ -79,19 +82,25 @@ const dialog = $("dialog");
 let dialogOpen = false;
 
 function showDialog(text, { confirm = false, pre = null, title = t("app.title") } = {}) {
+  return openDialog(text, { pre, title, yes: confirm ? t("dialog.yes") : t("dialog.ok"), no: confirm ? t("dialog.no") : null }).then((v) => v === "yes");
+}
+/** İletişim kutusu: yes (birincil), isteğe bağlı alt ve no düğmeleri; seçilen düğmenin değeri döner (Esc: ""). */
+function openDialog(text, { pre = null, title = t("app.title"), yes, alt = null, no = null, focus = "yes" }) {
   $("dialog-title").textContent = title;
   $("dialog-text").textContent = text;
   $("dialog-pre").hidden = pre === null;
   $("dialog-pre").textContent = pre ?? "";
-  $("dialog-no").hidden = !confirm;
-  $("dialog-yes").textContent = confirm ? t("dialog.yes") : t("dialog.ok");
-  $("dialog-no").textContent = t("dialog.no");
+  $("dialog-no").hidden = no === null;
+  $("dialog-no").textContent = no ?? "";
+  $("dialog-alt").hidden = alt === null;
+  $("dialog-alt").textContent = alt ?? "";
+  $("dialog-yes").textContent = yes;
   dialog.returnValue = "";
   dialogOpen = true;
   dialog.showModal();
-  $("dialog-yes").focus();
+  $("dialog-" + focus).focus();
   return new Promise((resolve) => {
-    dialog.addEventListener("close", () => { dialogOpen = false; resolve(dialog.returnValue === "yes"); }, { once: true });
+    dialog.addEventListener("close", () => { dialogOpen = false; resolve(dialog.returnValue); }, { once: true });
   });
 }
 const ask = (text, title) => showDialog(text, { confirm: true, title });
@@ -240,6 +249,9 @@ async function reloadStudies() {
   const none = !selectedStudy();
   for (const id of ["open", "export", "delete"]) $(id).disabled = none;
   $("compare").disabled = state.studies.length < 2;
+  // Hiç etüt yokken etüt satırı işlemleri gizlenir (yalnız oluştur ve içe al kalır).
+  for (const id of ["open", "export", "backup", "compare", "observer", "delete"]) $(id).hidden = state.studies.length === 0;
+  $("studies-hint").hidden = state.studies.length === 0;
   fillStepSources($("new-steps-from"), null);
   // Son açılan etüde dönüş bağlantısı (etüt açık değilken).
   let lastId = null;
@@ -280,12 +292,12 @@ function fillStepSources(select, exceptId, withNone = true) {
   return list;
 }
 const reloadStudiesView = () => reloadStudies();
-/** Listede kısa durum: ölçüm yok / tüm adımlar yeterli / k adım yetersiz. */
+/** Listede kısa durum: ölçüm yok / tüm adımlar yeterli / k adım yetersiz · m adım hesaplanamıyor (Analiz ve Excel ile aynı sayım). */
 function studyState(study) {
   if (study.Observations.length === 0) return t("state.empty");
-  const rows = analyzeSteps(study);
-  const bad = rows.filter((r) => r.Sufficiency !== "Yeterli" && r.Count > 0).length;
-  return bad ? t("state.need", { k: bad }) : t("state.ok");
+  const { Insufficient: bad, NotComputable: na } = sufficiencyCounts(analyzeSteps(study));
+  if (!bad && !na) return t("state.ok");
+  return [bad ? t("state.need", { k: bad }) : "", na ? t("state.na", { k: na }) : ""].filter(Boolean).join(" · ");
 }
 const selectedStudy = () => state.studies.find((s) => s.Id === state.selectedStudyId) ?? null;
 
@@ -327,11 +339,23 @@ on("pick-new-video", async () => {
   if (!picked) return;
   state.newVideo = picked;
   $("new-video").value = picked.file.name;
+  $("new-video").removeAttribute("aria-invalid"); $("new-video").classList.remove("invalid");
 });
+
+/** Yeni etüt formunda eksik alanlar: alan işaretlenir (aria-invalid), formun altında hangi alanların eksik olduğu yazılır. */
+const CREATE_FIELDS = [["new-name", "field.name"], ["new-code", "field.code"], ["new-video", "field.video"]];
+function markCreateMissing(missing) {
+  for (const [id] of CREATE_FIELDS) { $(id).removeAttribute("aria-invalid"); $(id).classList.remove("invalid"); }
+  for (const id of missing) { $(id).setAttribute("aria-invalid", "true"); $(id).classList.add("invalid"); }
+  setStatusText("create-error", missing.length ? t("msg.createMissingList", { list: CREATE_FIELDS.filter(([id]) => missing.includes(id)).map(([, k]) => t(k)).join(", ") }) : "");
+}
+for (const id of ["new-name", "new-code"]) $(id).addEventListener("input", () => { if ($(id).value.trim()) { $(id).removeAttribute("aria-invalid"); $(id).classList.remove("invalid"); } });
 
 on("create", async () => {
   const name = $("new-name").value.trim(), code = $("new-code").value.trim();
-  if (!name || !code || !state.newVideo) throw new Error(t("msg.createMissing"));
+  const missing = [!name && "new-name", !code && "new-code", !state.newVideo && "new-video"].filter(Boolean);
+  markCreateMissing(missing);
+  if (missing.length) { $(missing[0] === "new-video" ? "pick-new-video" : missing[0]).focus(); return; }
   const lines = $("new-steps").value.split("\n").map((x) => ({ Name: x, Classification: "" }));
   const info = readInfo("new-info");
   const sampling = $("new-type").value === "sampling";
@@ -394,7 +418,17 @@ on("import", async () => {
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (isZip(bytes)) return restoreBackup(bytes);
   const study = importPackage(bytes);
-  if (!(await ask(t("msg.importConfirm", { name: study.Name, code: study.Code }), t("title.import")))) return;
+  // Aynı kodlu etüt varsa: değiştir / ikisini de tut (kod sonuna sıra no eklenir) / vazgeç.
+  const same = state.studies.find((s) => s.Code === study.Code);
+  if (same) {
+    const choice = await openDialog(t("msg.importDuplicate", { code: same.Code, name: same.Name }), { title: t("title.import"),
+      yes: t("import.keepBoth", { code: freeCode(study.Code, state.studies) }), alt: t("import.replace"), no: t("dialog.cancel"), focus: "yes" });
+    if (choice === "alt") {
+      study.Id = same.Id; // aynı kayıt: bağlı video ve liste yeri korunur
+      if (state.current?.Id === same.Id) closeStudy();
+    } else if (choice === "yes") study.Code = freeCode(study.Code, state.studies);
+    else return;
+  } else if (!(await ask(t("msg.importConfirm", { name: study.Name, code: study.Code }), t("title.import")))) return;
   await store.save(study);
   requestPersistence();
   await openStudy(study);
@@ -478,6 +512,7 @@ async function openStudy(study) {
   $("cycle").value = String(point.cycle);
   $("excluded").checked = false;
   document.body.classList.toggle("sampling-study", isSampling());
+  syncShortcuts();
   $("sampling-side").hidden = !isSampling();
   $("time-side").hidden = isSampling();
   renderSteps();
@@ -560,10 +595,10 @@ async function loadVideo() {
   if (!attached && (await attachDemoVideo(study))) attached = state.videos.get(study.Id);
   if (!attached) {
     const expected = videoLabel(study);
-    setStatus(expected ? t("status.noVideoExpected", { name: expected }) : t("status.noVideo"));
+    if (expected) say("status.noVideoExpected", { name: expected }); else say("status.noVideo");
     return;
   }
-  setStatus(t("status.opening"));
+  say("status.opening");
   video.src = attached.url;
   video.load();
 }
@@ -585,6 +620,8 @@ on("relink", async () => {
   const differs = expected && picked.file.name !== expected ? t("relink.differs", { name: picked.file.name }) : "";
   const note = expected ? t("relink.note", { name: expected }) : "";
   if (study.Observations.length > 0 && !(await ask(t("relink.confirm", { note, differs }), t("title.relink")))) return;
+  // Ölçüm yokken de farklı adlı dosya için sorulur (beklenen ad sessizce değişmesin).
+  if (study.Observations.length === 0 && differs && !(await ask(t("relink.differsOnly", { name: picked.file.name, expected }), t("title.relink")))) return;
   study.Video = picked.file.name;
   attachVideo(study, picked.file);
   if (picked.handle) await store.saveHandle(study.Id, picked.handle);
@@ -600,13 +637,13 @@ video.addEventListener("loadedmetadata", () => {
   state.ready = Number.isFinite(video.duration) && video.duration > 0;
   timeline.disabled = !state.ready;
   if (state.ready) timeline.max = String(Math.max(1, Math.round(video.duration * 1000)));
-  setStatus(state.ready ? (isSampling() ? t("s.ready") : state.current?.Steps.length ? t("status.ready") : t("status.addSteps")) : t("status.noDuration"));
+  say(state.ready ? (isSampling() ? "s.ready" : state.current?.Steps.length ? "status.ready" : "status.addSteps") : "status.noDuration");
   if (state.ready && state.resumeAt !== null && state.resumeAt !== undefined) {
     const at = Math.min(state.resumeAt, Math.round(video.duration * 1000));
     state.resumeAt = null;
     setPosition(at);
     const step = currentStep();
-    if (step) setStatus(t("status.resume", { at: fmtClock(at), step: step.Name, cycle: cycleValue() }));
+    if (step) say("status.resume", { at: () => fmtClock(at), step: step.Name, cycle: cycleValue() });
   }
   renderSegments();
 });
@@ -615,7 +652,7 @@ video.addEventListener("error", () => {
   state.ready = false;
   timeline.disabled = true;
   stopMeasure();
-  setStatus(t("status.videoError"));
+  say("status.videoError");
 });
 video.addEventListener("ended", () => { pause(); updatePosition(); });
 // v1.5: konum değişikliği ardışık ölçümü kesmez. Kullanıcı adım sınırını zaman çizgisinde arayıp Ölç’e basabilir;
@@ -657,7 +694,7 @@ function setPosition(ms) {
 function seek(ms) {
   setPosition(ms);
   if (state.anchor !== null)
-    setStatus(t(ms > state.anchor ? "status.measuring" : "status.nudgeBehind", { s: fmt3(state.anchor / 1000) }));
+    say(ms > state.anchor ? "status.measuring" : ms === state.anchor ? "status.atStart" : "status.nudgeBehind", { s: ((a) => () => fmt3(a / 1000))(state.anchor) });
 }
 
 /** İnce konumlama: en fazla 1 sn, videoyu duraklatır. */
@@ -668,7 +705,7 @@ function nudge(deltaMs) {
   const target = Math.max(0, Math.min(positionMs() + delta, Number(timeline.max)));
   setPosition(target);
   if (state.anchor !== null && target <= state.anchor)
-    setStatus(t("status.nudgeBehind", { s: fmt3(state.anchor / 1000) }));
+    say(target === state.anchor ? "status.atStart" : "status.nudgeBehind", { s: ((a) => () => fmt3(a / 1000))(state.anchor) });
 }
 
 on("play", play);
@@ -678,10 +715,17 @@ on("forward", () => nudge(100));
 
 // ------------------------------------------------------------ ölçüm
 
-function setStatus(text) { $("status").textContent = text; }
+/** Ölçüm durumu satırı. say(anahtar, değerler) dil değişince yeniden çevrilebilsin diye anahtarı da saklar. */
+function setStatus(text, memo = null) { $("status").textContent = text; state.statusMemo = memo; }
+function say(key, params = {}) {
+  // İşlev olan değerler (sayı biçimleri) her çizimde yeniden biçimlenir: dil değişince ondalık ayırıcı da değişir.
+  const values = Object.fromEntries(Object.entries(params).map(([k, v]) => [k, typeof v === "function" ? v() : v]));
+  setStatus(t(key, values), { key, params });
+}
 
 function stopMeasure() {
   state.anchor = null;
+  state.overlapOk = false; // çakışma onayı yalnız o ölçüm oturumu için
   if ($("now-live")) $("now-live").hidden = true;
   $("measure").textContent = t("btn.start");
   $("measure").classList.remove("on");
@@ -755,7 +799,7 @@ function updateLive(now) {
   const el = $("now-live");
   if (state.anchor === null) { el.hidden = true; return; }
   el.hidden = false;
-  el.textContent = t(now > state.anchor ? "now.live" : "now.liveBehind", { s: fmt3(Math.max(0, now - state.anchor) / 1000) });
+  el.textContent = t(now > state.anchor ? "now.live" : now === state.anchor ? "now.liveAtStart" : "now.liveBehind", { s: fmt3(Math.max(0, now - state.anchor) / 1000) });
 }
 
 /** Elle adım seçimi. Önceki adım hatırlanır: araya giren kapsam dışı kayıttan sonra sıra oraya döner. */
@@ -789,7 +833,7 @@ async function addStep(inputId, classId, { quiet = false } = {}) {
     state.stepIndex = steps().length - 1;
   }
   await saveSteps();
-  if (state.ready && state.anchor === null) setStatus(t("status.ready"));
+  if (state.ready && state.anchor === null) say("status.ready");
 }
 on("add-step", () => addStep("new-step", "new-step-class"));
 on("setup-add-step", async () => { await addStep("setup-new-step", "setup-new-step-class"); $("setup-new-step").focus(); });
@@ -827,9 +871,11 @@ function renderStepTable() {
   }
   const counts = new Map();
   for (const o of state.current.Observations) counts.set(o.Step, (counts.get(o.Step) ?? 0) + 1);
+  // Telefonda satır kart olur; her hücre sütun adını data-label ile taşır (CSS ::before).
+  const heads = [...$("step-table").tHead.rows[0].cells].map((th) => th.textContent);
   list.forEach((st, i) => {
     const tr = body.insertRow();
-    const cell = (el, cls = "") => { const td = tr.insertCell(); if (cls) td.className = cls; td.append(el); return el; };
+    const cell = (el, cls = "") => { const td = tr.insertCell(); td.dataset.label = heads[td.cellIndex] ?? ""; if (cls) td.className = cls; td.append(el); return el; };
     cell(document.createTextNode(String(i + 1)), "num");
     // Kaydetme adım nesnelerini yeniler (cleanSteps); bu yüzden adım her seferinde sırasından okunur.
     const cur = () => steps()[i];
@@ -875,7 +921,8 @@ function renderStepTable() {
 /** Ad değişikliği kayıtlara, sıklığa ve adım temposuna da yansır. */
 async function renameStep(st, input) {
   const next = input.value.trim();
-  if (!next || next === st.Name) { input.value = st.Name; return; }
+  if (!next) { input.value = st.Name; throw new Error(t("msg.stepEmpty")); }
+  if (next === st.Name) { input.value = st.Name; return; }
   if (steps().some((x) => x !== st && x.Name === next)) { input.value = st.Name; throw new Error(t("msg.stepExists", { step: next })); }
   const old = st.Name;
   st.Name = next;
@@ -890,8 +937,9 @@ async function setStepClass(target, value) {
   const name = target.Name;
   await saveSteps({ table: false });
   const st = steps().find((x) => x.Name === name);
+  // Kayıtlar da güncellensin mi: her değişiklikte sormak yerine tablonun altındaki tek seçenek (varsayılan açık).
   const others = state.current.Observations.filter((o) => o.Step === st.Name && o.Classification !== st.Classification);
-  if (others.length && (await ask(t("msg.stepClassExisting", { n: others.length, step: st.Name, cls: st.Classification || "—" }), t("title.stepClass")))) {
+  if (others.length && $("class-to-records").checked) {
     for (const o of others) o.Classification = st.Classification;
     refreshObservations();
     await save();
@@ -912,7 +960,8 @@ on("step-frame", async () => {
   if (!st) throw new Error(t("msg.noSteps"));
   st.FrameMs = positionMs();
   await saveSteps({ table: false });
-  setStatus(t("status.frameSet", { step: st.Name, at: fmtClock(st.FrameMs) }));
+  const frame = st.FrameMs;
+  say("status.frameSet", { step: st.Name, at: () => fmtClock(frame) });
 });
 
 // ---- Hazırlık: kapsam (modüller)
@@ -955,7 +1004,7 @@ on("copy-steps", async () => {
     : [...current, ...copied.filter((c) => !current.some((x) => x.Name === c.Name))];
   state.stepIndex = 0;
   await saveSteps();
-  setStatus(t("copy.done", { n: copied.length, source: `${src.Code} · ${src.Name}` }));
+  say("copy.done", { n: copied.length, source: `${src.Code} · ${src.Name}` });
 });
 
 // ---- çevrim
@@ -972,19 +1021,39 @@ $("excluded").addEventListener("change", updateNow);
 
 // ---- ölçüm
 
+const recordText = (o) => ({ step: o.Step, cycle: o.Cycle, from: fmtTime(o.StartMs), to: fmtTime(o.EndMs) });
+
 async function measure() {
   requireVideo();
   if (!currentStep()) throw new Error(t("msg.noSteps"));
   const now = positionMs();
   if (state.anchor === null) {
+    // Ölçülmüş bir aralığın içinden başlamak üst üste kayıt üretir: sor (ya da son kaydın sonuna git).
+    const inside = recordAt(state.current.Observations, now);
+    if (inside) {
+      const end = Math.max(...state.current.Observations.map((o) => o.EndMs));
+      const choice = await openDialog(t("msg.overlapStart", recordText(inside)), { title: t("title.overlap"),
+        yes: t("overlap.here"), alt: t("overlap.toEnd", { at: fmtTime(end) }), no: t("dialog.cancel"), focus: "alt" });
+      if (choice === "alt") { pause(); setPosition(Math.min(end, Number(timeline.max))); say("status.movedToEnd", { at: () => fmtClock(end) }); return; }
+      if (choice !== "yes") return;
+      state.overlapOk = true;
+    }
     state.anchor = now;
     $("measure").textContent = t("btn.measure");
     $("measure").classList.add("on");
-    setStatus(t("status.started", { s: fmt3(now / 1000) }));
+    say("status.started", { s: () => fmt3(now / 1000) });
     updateLiveSegment(now);
     return;
   }
-  if (now <= state.anchor) throw new Error(t("msg.behindStart", { s: fmt3(state.anchor / 1000) }));
+  if (now === state.anchor) throw new Error(t("msg.atStart", { s: fmt3(state.anchor / 1000) }));
+  if (now < state.anchor) throw new Error(t("msg.behindStart", { s: fmt3(state.anchor / 1000) }));
+  const hit = state.overlapOk ? null : overlappingRecord(state.current.Observations, state.anchor, now);
+  if (hit) {
+    const anchor = state.anchor;
+    if ((await openDialog(t("msg.overlapEnd", recordText(hit)), { title: t("title.overlap"), yes: t("overlap.add"), no: t("dialog.cancel"), focus: "no" })) !== "yes") return;
+    if (state.anchor !== anchor) return; // bu arada ölçüm durduruldu ya da değişti
+    state.overlapOk = true;
+  }
   // Kayıt eşzamanlı eklenir, çapa hemen ilerler; diske yazma arkadan gelir.
   const excluded = $("excluded").checked;
   const saving = addObservation(state.anchor, now);
@@ -1018,7 +1087,8 @@ function advance() {
 function markStart() {
   requireVideo();
   state.selectedStart = positionMs();
-  setStatus(t("status.markStart", { s: fmt3(state.selectedStart / 1000) }));
+  const at = state.selectedStart;
+  say("status.markStart", { s: () => fmt3(at / 1000) });
 }
 
 async function addMarked() {
@@ -1046,7 +1116,7 @@ function addObservation(start, end) {
   $("excluded").checked = false;
   refreshObservations();
   updateNow();
-  setStatus(t(row.Excluded ? "status.savedExcluded" : "status.saved", { step: row.Step, s: fmt3(seconds(row)), cycle }));
+  say(row.Excluded ? "status.savedExcluded" : "status.saved", { step: row.Step, s: () => fmt3(seconds(row)), cycle });
   return save();
 }
 
@@ -1055,7 +1125,7 @@ async function undoLast() {
   if (!state.current) return;
   let last;
   while ((last = state.undo.pop()) && !state.current.Observations.includes(last.row)) { /* silinmiş kayıtları atla */ }
-  if (!last) { setStatus(t("status.nothingToUndo")); return; }
+  if (!last) { say("status.nothingToUndo"); return; }
   state.current.Observations.splice(state.current.Observations.indexOf(last.row), 1);
   if (state.selectedRow === last.row) selectRow(null);
   state.stepIndex = last.stepIndex;
@@ -1063,12 +1133,12 @@ async function undoLast() {
   if (state.anchor !== null && state.anchor === last.row.EndMs) state.anchor = last.row.StartMs;
   renderSteps();
   refreshObservations();
-  setStatus(t("status.undone", { step: last.row.Step, s: fmt3(seconds(last.row)) }));
+  say("status.undone", { step: last.row.Step, s: () => fmt3(seconds(last.row)) });
   await save();
 }
 
 on("measure", measure);
-on("stop", () => { if (state.anchor !== null) { stopMeasure(); setStatus(t("status.stopped")); } });
+on("stop", () => { if (state.anchor !== null) { stopMeasure(); say("status.stopped"); } });
 on("undo", undoLast);
 on("mark-start", markStart);
 on("add-marked", addMarked);
@@ -1085,7 +1155,29 @@ function selectRow(row) {
     $("row-excluded").checked = row.Excluded;
     $("row-note").value = row.Note ?? "";
     $("row-rating").value = cleanRating(row.Rating) === null ? "" : fmtNum(row.Rating);
+    $("row-start").value = fmtTime(row.StartMs);
+    $("row-end").value = fmtTime(row.EndMs);
   }
+}
+
+/** Seçili kaydın başlangıç/bitiş alanları değiştiyse yeni değerler (doğrulanmış); değişmediyse null. */
+function readRowTimes(row) {
+  const startText = $("row-start").value, endText = $("row-end").value;
+  if (startText === fmtTime(row.StartMs) && endText === fmtTime(row.EndMs)) return null;
+  const start = parseTime(startText, t("th.start")), end = parseTime(endText, t("th.end"));
+  if (end <= start) throw new Error(t("msg.endAfterStart"));
+  if (state.ready && end > Number(timeline.max)) throw new Error(t("msg.timeAfterVideo", { at: fmtTime(Number(timeline.max)) }));
+  return { start, end };
+}
+for (const [id, target] of [["row-start-now", "row-start"], ["row-end-now", "row-end"]])
+  on(id, () => { requireVideo(); $(target).value = fmtTime(positionMs()); });
+
+/** Kayıt düzeltmede çevrim: 1 ile (en büyük çevrim + 1) arası; uzak bir numara ayrı, tek kayıtlık çevrim açar. */
+function editCycle(text) {
+  const cycle = parsePositiveInt(text, t("name.cycle"));
+  const max = editableCycleMax(state.current.Observations);
+  if (cycle > max) throw new Error(t("msg.cycleRange", { max }));
+  return cycle;
 }
 
 on("edit-row", async () => {
@@ -1093,7 +1185,10 @@ on("edit-row", async () => {
   if (!row) return;
   const name = $("row-step").value.trim();
   if (!name) throw new Error(t("msg.stepEmpty"));
-  row.Cycle = parsePositiveInt($("row-cycle").value, t("name.cycle"));
+  const cycle = editCycle($("row-cycle").value);
+  const times = readRowTimes(row);
+  row.Cycle = cycle;
+  if (times) { row.StartMs = times.start; row.EndMs = times.end; }
   row.Step = name;
   row.Classification = $("row-class").value;
   row.Excluded = $("row-excluded").checked;
@@ -1103,7 +1198,7 @@ on("edit-row", async () => {
   if (rating !== null) row.Rating = rating; else delete row.Rating;
   if (!steps().some((x) => x.Name === name)) { steps().push({ Name: name, Classification: row.Classification }); renderSteps(); }
   refreshObservations();
-  setStatus(t("status.rowUpdated", { step: row.Step }));
+  say("status.rowUpdated", { step: row.Step });
   await save();
 });
 
@@ -1131,7 +1226,7 @@ on("bulk-apply", async () => {
   if (!rows.length) return;
   const name = $("bulk-step").value.trim(), cycleText = $("bulk-cycle").value.trim(), ratingText = $("bulk-rating").value.trim();
   const cls = $("bulk-class").value, ex = $("bulk-excluded").value;
-  const cycle = cycleText ? parsePositiveInt(cycleText, t("name.cycle")) : null;
+  const cycle = cycleText ? editCycle(cycleText) : null;
   const rating = ratingText ? readRating(ratingText) : null;
   if (!name && cycle === null && rating === null && cls === "keep" && ex === "keep") throw new Error(t("bulk.nothing"));
   for (const o of rows) {
@@ -1141,10 +1236,12 @@ on("bulk-apply", async () => {
     if (ex !== "keep") o.Excluded = ex === "yes";
     if (rating !== null) o.Rating = rating;
   }
-  if (name && !steps().some((x) => x.Name === name)) { steps().push({ Name: name, Classification: cls === "keep" ? "" : cls }); state.current.Steps = cleanSteps(steps()); renderSteps(); }
+  // Yeni adım, taşınan kayıtların sınıfını alır (hepsi aynı sınıftaysa).
+  const moved = new Set(rows.map((o) => o.Classification));
+  if (name && !steps().some((x) => x.Name === name)) { steps().push({ Name: name, Classification: cls !== "keep" ? cls : moved.size === 1 ? [...moved][0] : "" }); state.current.Steps = cleanSteps(steps()); renderSteps(); }
   clearBulkFields();
   refreshObservations();
-  setStatus(t("bulk.done", { n: rows.length }));
+  say("bulk.done", { n: rows.length });
   await save();
 });
 on("bulk-delete", async () => {
@@ -1155,7 +1252,7 @@ on("bulk-delete", async () => {
   if (state.checked.has(state.selectedRow)) selectRow(null);
   state.checked.clear();
   refreshObservations();
-  setStatus(t("bulk.deleted", { n: rows.length }));
+  say("bulk.deleted", { n: rows.length });
   await save();
 });
 on("bulk-clear", () => { state.checked.clear(); refreshObservations(); });
@@ -1288,7 +1385,7 @@ window.addEventListener("keydown", (e) => {
     case " ": action = () => (video.paused ? play() : pause()); break;
     case "Enter": action = measure; break;
     case "Escape":
-      action = () => { if (state.anchor !== null) { stopMeasure(); setStatus(t("status.stopped")); } };
+      action = () => { if (state.anchor !== null) { stopMeasure(); say("status.stopped"); } };
       break;
     case "x": case "X": action = () => { $("excluded").checked = !$("excluded").checked; updateNow(); }; break;
     case "+": action = () => setCycle(cycleValue() + 1); break;
@@ -1311,6 +1408,7 @@ function loadSettings() {
   const s = state.current?.Settings;
   if (!s) return;
   $("takt").value = state.current.Takt === null || state.current.Takt === undefined ? "" : fmtNum(state.current.Takt);
+  $("balance-takt").value = $("takt").value;
   $("sample-error").value = state.current.SampleError === null || state.current.SampleError === undefined ? "" : fmtNum(state.current.SampleError);
   $("confidence").value = fmtNum(s.Confidence);
   $("target").value = fmtNum(s.TargetError);
@@ -1331,43 +1429,59 @@ function updateSettingsSummary() {
   if (!st) return;
   const s = st.Settings;
   $("settings-summary").textContent = isSampling()
-    ? t("set.summarySampling", { conf: fmtNum(s.Confidence), err: st.SampleError === null || st.SampleError === undefined ? t("set.auto") : fmtNum(st.SampleError) })
+    ? t("set.summarySampling", { conf: fmtNum(s.Confidence), err: st.SampleError === null || st.SampleError === undefined ? t("set.autoValue", { e: fmtNum(5) }) : fmtNum(st.SampleError) })
     : t("set.summary", { conf: fmtNum(s.Confidence), target: fmtNum(s.TargetError), pace: fmtNum(s.Pace), al: fmtNum(s.Allowance),
       takt: st.Takt ? t("set.takt", { takt: fmtNum(st.Takt) }) : "" });
+}
+
+/** Ayar alanı hatası: hangi alanın yanlış olduğu işaretlenir (aria-invalid) ve ileti alanın adını söyler. */
+const SETTING_FIELDS = ["confidence", "target", "pace", "allowance", "group-ms", "takt", "sample-error", ...ALLOWANCE_PARTS.map((k) => "al-" + k)];
+function fieldError(id, message) { const e = new Error(message); e.field = id; return e; }
+function settingNumber(id, name) {
+  try { return parseNumber($(id).value, name); } catch (error) { throw fieldError(id, errorText(error)); }
 }
 
 /** Ayarlar alan değiştikçe uygulanır; geçersiz değer ekranda gösterilir, önceki geçerli ayar kalır. */
 async function applySettings() {
   if (!state.current) return;
   $("settings-error").hidden = true;
+  for (const id of SETTING_FIELDS) { $(id).removeAttribute("aria-invalid"); $(id).removeAttribute("aria-describedby"); $(id).classList.remove("invalid"); }
+  let groupMs;
+  try { groupMs = parsePositiveInt($("group-ms").value, t("name.group")); } catch (error) { throw fieldError("group-ms", errorText(error)); }
   const settings = {
-    Confidence: parseNumber($("confidence").value, t("name.confidence")), TargetError: parseNumber($("target").value, t("name.target")),
-    Pace: parseNumber($("pace").value, t("name.pace")), Allowance: parseNumber($("allowance").value, t("name.allowance")),
-    RepeatedLow: $("method").value === "1", GroupMs: parsePositiveInt($("group-ms").value, t("name.group")),
+    Confidence: settingNumber("confidence", t("name.confidence")), TargetError: settingNumber("target", t("name.target")),
+    Pace: settingNumber("pace", t("name.pace")), Allowance: settingNumber("allowance", t("name.allowance")),
+    RepeatedLow: $("method").value === "1", GroupMs: groupMs,
     Stable: $("stable").checked
   };
+  const FIELD_ID = { Confidence: "confidence", TargetError: "target", Pace: "pace", Allowance: "allowance", GroupMs: "group-ms" };
+  const before = settingsFieldError(settings);
+  if (before && before.field !== "Allowance") throw fieldError(FIELD_ID[before.field], t(before.key, { name: t("name.group") }));
   // Kalem girildiyse toplam tolerans kalemlerden gelir.
   const parts = {};
   for (const k of ALLOWANCE_PARTS) {
     const text = $("al-" + k).value.trim();
     if (text === "") continue;
-    const v = parseNumber(text, t("al." + k));
-    if (v < 0 || v >= 100) throw new Error(t("msg.partInvalid", { name: t("al." + k) }));
+    const v = settingNumber("al-" + k, t("al." + k));
+    if (v < 0 || v >= 100) throw fieldError("al-" + k, t("msg.partInvalid", { name: t("al." + k) }));
     if (v > 0) parts[k] = v;
   }
   if (Object.keys(parts).length) settings.Allowance = allowanceSum(parts);
+  if (settingsFieldError(settings)?.field === "Allowance")
+    throw fieldError(Object.keys(parts).length ? "al-" + Object.keys(parts)[0] : "allowance", t("set.err.allowance"));
   validateSettings(settings);
   const taktText = $("takt").value.trim();
-  const takt = taktText === "" ? null : cleanTakt(parseNumber(taktText, t("name.takt")));
-  if (taktText !== "" && takt === null) throw new Error(t("msg.taktInvalid"));
+  const takt = taktText === "" ? null : cleanTakt(settingNumber("takt", t("name.takt")));
+  if (taktText !== "" && takt === null) throw fieldError("takt", t("msg.taktInvalid"));
   const errText = $("sample-error").value.trim();
-  const sampleError = errText === "" ? null : cleanSampleError(parseNumber(errText, t("field.sampleError")));
-  if (errText !== "" && sampleError === null) throw new Error(t("msg.sampleErrorInvalid"));
+  const sampleError = errText === "" ? null : cleanSampleError(settingNumber("sample-error", t("field.sampleError")));
+  if (errText !== "" && sampleError === null) throw fieldError("sample-error", t("msg.sampleErrorInvalid"));
   state.current.Settings = settings;
   state.current.Takt = takt;
   state.current.SampleError = sampleError;
   state.current.AllowanceParts = cleanAllowanceParts(parts);
   $("allowance").value = fmtNum(settings.Allowance);
+  if ($("balance-takt")) $("balance-takt").value = $("takt").value;
   syncAllowanceField();
   updateSettingsSummary();
   await save();
@@ -1375,7 +1489,13 @@ async function applySettings() {
 }
 async function applySettingsInline() {
   try { await applySettings(); }
-  catch (error) { $("settings-error").textContent = errorText(error); $("settings-error").hidden = false; $("settings-box").open = true; }
+  catch (error) {
+    // Yanlış alan işaretlenir; sonuçların hâlâ son geçerli ayarlarla hesaplandığı söylenir.
+    if (error?.field) { $(error.field).setAttribute("aria-invalid", "true"); $(error.field).setAttribute("aria-describedby", "settings-error"); $(error.field).classList.add("invalid"); }
+    $("settings-error").textContent = errorText(error) + " " + t("set.err.kept", { summary: $("settings-summary").textContent });
+    $("settings-error").hidden = false; $("settings-box").open = true;
+    if (error?.field?.startsWith("al-")) $("allowance-parts").open = true;
+  }
 }
 for (const id of ["confidence", "target", "pace", "allowance", "group-ms", "method", "stable", "takt", "sample-error", ...ALLOWANCE_PARTS.map((k) => "al-" + k)])
   $(id).addEventListener("change", applySettingsInline);
@@ -1419,8 +1539,8 @@ function refreshAnalysis() {
       empty: t("analysis.empty")
     });
   if (selected && previous !== selected.Step) fillStepSettings(selected);
-  const spread = cycleSpread(analyzeCycles(study));
-  renderTable("cycles", spread.Rows, (c) => [num(c.Cycle), num(fmt3(c.Elapsed)), num(fmt3(c.Workload)), num((c.Outlier ? "⚠ " : "") + pct(c.DiffPercent))]);
+  const spread = studyCycleSpread(study);
+  renderTable("cycles", spread.Rows, (c) => [num(c.Cycle), num(fmt3(c.Elapsed)), num(fmt3(c.Workload)), num(c.Incomplete ? t("cycles.incomplete") : (c.Outlier ? "⚠ " : "") + pct(c.DiffPercent))]);
   renderCharts(study, rows, spread);
   renderTable("groups", selected?.Groups ?? [], (g) => [num(fmt3(g.Seconds)), num(g.Count)], { empty: t("groups.empty") });
   renderSummary(study, rows);
@@ -1456,10 +1576,10 @@ function renderSummary(study, rows) {
   const basis = t("summary.basis", { pace: pct(study.Settings.Pace).replace(/^[+]/, ""), al: pct(study.Settings.Allowance, 1).replace(/^[+]/, "") }) +
     (Object.keys(parts).length ? " (" + ALLOWANCE_PARTS.filter((k) => parts[k] !== undefined).map((k) => `${t("al." + k).replace(/ ?%$/, "")} ${fmtNum(parts[k])}`).join(" + ") + ")" : "");
   card(t("summary.total"), total !== null ? `${fmt3(total)} ${getLang() === "tr" ? "sn" : "s"}` : "—", [...(missing ? [t("summary.incomplete")] : []), basis]);
-  card(t("summary.rate"), total > 0 ? t("summary.rateUnit", { n: (3600 / total).toLocaleString(locale(), { maximumFractionDigits: 1 }) }) : "—");
+  card(t("summary.rate"), total > 0 ? t("summary.rateUnit", { n: (3600 / total).toLocaleString(locale(), { maximumFractionDigits: 0 }) }) : "—");
   if (study.Takt && total > 0) {
     const load = (total / study.Takt) * 100;
-    card(t("summary.takt"), t(load <= 100 ? "summary.taktOk" : "summary.taktOver", { p: pct(load, 0).replace(/^[+]/, "") }),
+    card(t("summary.takt"), t(load <= 100 ? "summary.taktOk" : "summary.taktOver", { p: pct(load, 0).replace(/^[+]/, ""), over: pct(load - 100, 0).replace(/^[+]/, "") }),
       [t("summary.taktDetail", { std: fmt3(total), takt: fmt3(study.Takt) }), t("summary.operators", { n: (total / study.Takt).toLocaleString(locale(), { maximumFractionDigits: 2 }) })]);
   }
   const settings = study.Settings;
@@ -1482,10 +1602,11 @@ function renderSummary(study, rows) {
       smalls[i].replaceWith(b);
     });
   }
-  const spread = cycleSpread(analyzeCycles(study));
+  const spread = studyCycleSpread(study);
   if (spread.Rows.length > 1)
-    card(t("summary.cycles"), t("summary.cyclesValue", { n: spread.Rows.length, cv: pct(spread.Variation, 1).replace(/^[+]/, "") }),
-      spread.Rows.filter((c) => c.Outlier).map((c) => t("summary.outlier", { c: c.Cycle, d: pct(c.DiffPercent) })));
+    card(t("summary.cycles"), t("summary.cyclesValue", { n: spread.Count, cv: pct(spread.Variation, 1).replace(/^[+]/, "") }),
+      [...spread.Rows.filter((c) => c.Outlier).map((c) => t("summary.outlier", { c: c.Cycle, d: pct(c.DiffPercent) })),
+        ...spread.Rows.filter((c) => c.Incomplete).map((c) => t("summary.cycleIncomplete", { c: c.Cycle }))]);
   const byClass = new Map();
   let all = 0;
   for (const o of study.Observations) {
@@ -1510,7 +1631,7 @@ function renderCharts(study, rows, spread) {
   const stepData = rows.filter((r) => r.Contribution !== null).map((r) => ({ label: r.Step, value: r.Contribution, cls: cls.get(r.Step) ?? classOf(study, r.Step), text: fmt3(r.Contribution) + " " + unit }));
   if (stepData.length) box.append(figure(t("chart.steps"), stepChart(stepData, { width, classLabel: (c) => c || t("summary.noClass") })));
   if (spread.Rows.length > 1)
-    box.append(figure(t("chart.cycles"), cycleChart(spread.Rows.map((c) => ({ label: String(c.Cycle), value: c.Elapsed, outlier: c.Outlier, text: fmt3(c.Elapsed) + " " + unit })),
+    box.append(figure(t("chart.cycles"), cycleChart(spread.Rows.map((c) => ({ label: String(c.Cycle), value: c.Elapsed, outlier: c.Outlier, incomplete: c.Incomplete, text: fmt3(c.Elapsed) + " " + unit + (c.Incomplete ? " · " + t("cycles.incomplete") : "") })),
       { width, mean: spread.Mean, meanLabel: t("chart.mean", { v: fmt3(spread.Mean) + " " + unit }), axis: t("th.c.cycle"),
         format: (v) => v.toLocaleString(locale(), { maximumFractionDigits: v < 10 ? 1 : 0 }) })));
 }
@@ -1561,28 +1682,60 @@ async function saveInfo() {
 function loadStatus() {
   const s = state.current;
   if (!s) return;
+  approvalError(null);
   $("study-status").value = s.Status || "";
   $("approved-by").value = s.ApprovedBy || "";
   $("approved-at").value = s.ApprovedAt ? s.ApprovedAt.slice(0, 10) : "";
   const approved = s.Status === "approved";
-  for (const el of document.querySelectorAll(".approval")) el.hidden = !approved;
+  showApprovalFields(approved);
   $("approved-note").hidden = !approved;
   if (approved) $("approved-note").textContent = t("approved.note", { detail: statusLabel(s) });
 }
+const showApprovalFields = (show) => { for (const el of document.querySelectorAll(".approval")) el.hidden = !show; };
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+/** Onaylayan alanı hatası: alan işaretlenir (aria-invalid) ve iletisi alanın altında yazılır; null temizler. */
+function approvalError(key) {
+  const input = $("approved-by");
+  setStatusText("approved-by-error", key ? t(key) : "");
+  input.classList.toggle("invalid", !!key);
+  if (key) input.setAttribute("aria-invalid", "true"); else input.removeAttribute("aria-invalid");
+}
+/**
+ * C11: "Onaylandı" için Onaylayan adı zorunlu; ad yazılana kadar durum kaydedilmez (alan işaretlenir).
+ * Yetersiz ya da hesaplanamayan adım varsa onaydan önce bu adımlar adıyla sorulur; kullanıcı onaylarsa kaydedilir.
+ */
 async function saveStatus() {
   const s = state.current;
   if (!s) return;
-  s.Status = $("study-status").value;
-  if (s.Status === "approved") {
-    s.ApprovedBy = $("approved-by").value.trim().slice(0, 80);
-    // Tarih boşsa bugün.
-    if (!$("approved-at").value) { const d = new Date(); $("approved-at").value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
+  const status = $("study-status").value;
+  if (status === "approved") {
+    const by = approverName($("approved-by").value);
+    if (!$("approved-at").value) $("approved-at").value = s.ApprovedAt ? s.ApprovedAt.slice(0, 10) : today();
+    if (!by) {
+      showApprovalFields(true);
+      if (s.Status === "approved") { $("approved-by").value = s.ApprovedBy; approvalError("approval.nameKept"); }
+      else { approvalError("approval.needName"); if (document.activeElement !== $("approved-at")) $("approved-by").focus(); }
+      return;
+    }
+    if (s.Status !== "approved") {
+      const issues = approvalIssues(s);
+      if (issues.length) {
+        const list = issues.map((x) => "• " + (x.Kind === "insufficient"
+          ? t("approval.insufficient", { step: x.Step, c: x.Count, n: x.Required })
+          : t("approval.na", { step: x.Step, c: x.Count }))).join("\n");
+        const choice = await openDialog(t("approval.confirm") + "\n\n" + list, { title: t("title.approve"), yes: t("approval.yes"), no: t("dialog.cancel"), focus: "no" });
+        if (choice !== "yes") { loadStatus(); return; }
+      }
+    }
+    s.Status = "approved";
+    s.ApprovedBy = by;
     s.ApprovedAt = $("approved-at").value;
-  } else { s.ApprovedBy = ""; s.ApprovedAt = ""; }
+  } else { s.Status = status; s.ApprovedBy = ""; s.ApprovedAt = ""; }
   loadStatus();
   await save();
   await reloadStudies();
 }
+$("approved-by").addEventListener("input", () => { if ($("approved-by").value.trim()) approvalError(null); });
 for (const id of ["study-status", "approved-by", "approved-at"]) on(id, saveStatus, "change");
 
 // ------------------------------------------------------------ v1.9: Çıktı al menüsü
@@ -1626,7 +1779,7 @@ on("compare", async () => {
   if (state.studies.length < 2) throw new Error(t("msg.compareNeedTwo"));
   const before = selectedStudy() ?? state.studies[0];
   const fill = (id, selected) => {
-    $(id).replaceChildren(...state.studies.map((s) => Object.assign(document.createElement("option"), { value: s.Id, textContent: `${s.Code} · ${s.Name}`, selected: s.Id === selected })));
+    $(id).replaceChildren(...state.studies.map((s) => Object.assign(document.createElement("option"), { value: s.Id, textContent: `${s.Code} · ${s.Name} · ${fmtDate(s.Updated)}`, selected: s.Id === selected })));
   };
   fill("compare-before", before.Id);
   fill("compare-after", state.studies.find((s) => s.Id !== before.Id).Id);
@@ -1644,8 +1797,10 @@ function renderComparison() {
   const c = compareStudies(a, b);
   const unit = getLang() === "tr" ? "sn" : "s";
   renderTable("compare-table", c.Rows, (r) => [txt(r.Step), num(fmt3(r.Before)), num(fmt3(r.After)), num(r.Diff === null ? "" : (r.Diff > 0 ? "+" : "") + fmt3(r.Diff)), num(pct(r.DiffPercent, 1))], { empty: t("analysis.empty") });
-  const rate = (x) => (x ? (3600 / x).toLocaleString(locale(), { maximumFractionDigits: 1 }) : "—");
-  $("compare-summary").textContent = c.Before !== null && c.After !== null
+  const rate = (x) => (x ? (3600 / x).toLocaleString(locale(), { maximumFractionDigits: 0 }) : "—");
+  // Ortak adım yoksa iki toplamın farkı anlamsızdır: yüzde başlığı yerine uyarı.
+  $("compare-summary").textContent = !c.Common ? t("compare.noCommon")
+    : c.Before !== null && c.After !== null
     ? t("compare.result", { before: fmt3(c.Before) + " " + unit, after: fmt3(c.After) + " " + unit, d: pct(c.DiffPercent, 1), rb: rate(c.Before), ra: rate(c.After) })
     : t("compare.incomplete");
   fillCompareSteps(a, b);
@@ -1824,6 +1979,9 @@ function renderLanguage() {
     renderStepTable();
     loadStatus();
     applyModules();
+    syncShortcuts();
+    // Ölçüm durumu satırı yeni dilde yeniden yazılır (sayılar eski dilin biçiminde kalabilir).
+    if (state.statusMemo) say(state.statusMemo.key, state.statusMemo.params);
     if (activeTab === TAB.analysis || activeTab === TAB.improve) guard(refreshAnalysis);
   }
   const url = new URL(location.href);
@@ -1834,6 +1992,8 @@ function renderLanguage() {
 // ------------------------------------------------------------ v1.8: kayıt temposu, örnekleme, ileri analiz
 
 const isSampling = () => state.current?.StudyType === "sampling";
+/** Ölçüm sekmesindeki kısayol listesi etüt türüne göre (iş örneklemesinin kısayolları farklı). */
+const syncShortcuts = () => { $("shortcuts").textContent = t(isSampling() ? "s.shortcuts" : "shortcuts"); };
 
 /** Tempo puanı alanı: boş → null; geçersiz → hata. */
 function readRating(text) {
@@ -1847,6 +2007,9 @@ function readRating(text) {
 /** Yeni etüt formu: örneklemede adımlar yerine kategoriler. */
 function syncNewType() {
   const sampling = $("new-type").value === "sampling";
+  // İş örneklemesinde standart süre araçları ve adım kaynağı yoktur.
+  $("new-modules").hidden = sampling;
+  $("new-steps-from").closest(".row").hidden = sampling;
   $("new-steps-label").textContent = t(sampling ? "field.newCategories" : "field.newSteps");
   $("new-steps").placeholder = t(sampling ? "placeholder.newCategories" : "placeholder.newSteps");
 }
@@ -1905,7 +2068,7 @@ async function recordSample(index) {
   const sample = { AtMs: at, Category: cat.Name };
   study.Samples.push(sample);
   state.sampleUndo = [...(state.sampleUndo ?? []), sample];
-  setStatus(t("s.saved", { cat: cat.Name, at: fmtClock(at) }));
+  say("s.saved", { cat: cat.Name, at: () => fmtClock(at) });
   renderSampling();
   await save();
 }
@@ -1914,9 +2077,9 @@ async function undoSample() {
   const study = state.current;
   let last;
   while ((last = state.sampleUndo?.pop()) && !study.Samples.includes(last)) { /* silinmişleri atla */ }
-  if (!last) { setStatus(t("s.nothing")); return; }
+  if (!last) { say("s.nothing"); return; }
   study.Samples.splice(study.Samples.indexOf(last), 1);
-  setStatus(t("s.undone", { cat: last.Category, at: fmtClock(last.AtMs) }));
+  say("s.undone", { cat: last.Category, at: () => fmtClock(last.AtMs) });
   renderSampling();
   await save();
 }
@@ -2058,7 +2221,9 @@ function renderAdvanced(study, rows, selected) {
   wb.replaceChildren();
   if (w.Rows.length) {
     const cap = document.createElement("figcaption"); cap.textContent = `${t("chart.work")} · ${t("work.summary", { op: sec(w.Operator), total: sec(w.Total) })}`;
-    wb.append(cap, workChart(w.Rows.map((r) => ({ label: r.Step, type: r.Type, typeLabel: t("type." + r.Type), start: r.Start, end: r.End, text: fmt3(r.Seconds) })),
+    const every = new Map(rows.map((r) => [r.Step, r.Every]));
+    // Seyrek adım çubuğu çevrim başına payı gösterir; adına sıklığı eklenir (ör. "her 3 çevrimde").
+    wb.append(cap, workChart(w.Rows.map((r) => ({ label: every.get(r.Step) > 1 ? t("work.every", { step: r.Step, n: every.get(r.Step) }) : r.Step, type: r.Type, typeLabel: t("type." + r.Type), start: r.Start, end: r.End, text: fmt3(r.Seconds) })),
       { width: chartWidth(wb), takt: study.Takt, taktLabel: t("chart.takt", { v: sec(study.Takt ?? 0) }), total: w.Total,
         format: (v) => v.toLocaleString(locale(), { maximumFractionDigits: v < 10 ? 1 : 0 }) }));
     const legend = document.createElement("p");
@@ -2085,9 +2250,15 @@ async function setStation(step, value) {
   refreshAnalysis();
 }
 
+// Hat dengelemede takt burada da girilebilir (Analiz ayarlarındaki alanla aynı değer).
+$("balance-takt").addEventListener("change", () => guard(async () => {
+  $("takt").value = $("balance-takt").value;
+  await applySettingsInline();
+  if (!$("settings-error").hidden) await showDialog($("settings-error").textContent);
+}));
 on("auto-balance", async () => {
   const study = state.current;
-  if (!(study.Takt > 0)) throw new Error(t("balance.needTakt"));
+  if (!(study.Takt > 0)) { $("balance-takt").focus(); throw new Error(t("balance.needTaktHere")); }
   study.Steps = deriveSteps(study).map((x) => ({ ...x }));
   for (const [step, station] of autoBalance(study)) {
     let st = study.Steps.find((x) => x.Name === step);
@@ -2142,7 +2313,9 @@ function renderStory(withFrames) {
     const h = document.createElement("h3"); h.textContent = `${i + 1}. ${name}`;
     const meta = document.createElement("p");
     meta.className = "story-meta";
-    meta.textContent = [def.Classification, def.Type ? t("type." + def.Type) : "", r?.Standard !== null && r?.Standard !== undefined ? sec(r.Standard) : ""].filter(Boolean).join(" · ");
+    // Seyrek adımda süre bir kez yapılışın süresidir; çevrim başına payı ayrıca yazılır.
+    const std = r?.Standard !== null && r?.Standard !== undefined ? (r.Every > 1 ? t("story.every", { s: sec(r.Standard), n: r.Every, c: sec(r.Contribution) }) : sec(r.Standard)) : "";
+    meta.textContent = [def.Classification, def.Type ? t("type." + def.Type) : "", std].filter(Boolean).join(" · ");
     card.append(canvas, h, meta);
     for (const [text, cls] of [[def.Note ? t("now.note", { note: def.Note }) : "", ""], [def.Waste ? `${t("field.waste")}: ${t("waste." + def.Waste)}` : "", "story-waste"], [def.Idea ? `${t("field.idea")}: ${def.Idea}` : "", "story-idea"]]) {
       if (!text) continue;
@@ -2260,7 +2433,7 @@ function stepDetail(row, need) {
   for (const o of obs) {
     const tr = document.createElement("tr"); if (o.Excluded) tr.className = "excluded";
     const go = document.createElement("button"); go.type = "button"; go.className = "link"; go.textContent = t("step.open");
-    go.addEventListener("click", () => { dlg.close(); selectTab(TAB.measure); if (state.ready) seek(o.StartMs); else setStatus(t("step.noVideo")); });
+    go.addEventListener("click", () => { dlg.close(); selectTab(TAB.measure); if (state.ready) seek(o.StartMs); else say("step.noVideo"); });
     for (const v of [String(o.Cycle ?? "—"), fmt3(seconds(o)), (o.Excluded ? t("step.excluded") : t("step.included")) + (o.Note ? " · " + o.Note : "")]) { const td = document.createElement("td"); td.textContent = v; tr.append(td); }
     const td = document.createElement("td"); td.append(go); tr.append(td); tbl.append(tr);
   }

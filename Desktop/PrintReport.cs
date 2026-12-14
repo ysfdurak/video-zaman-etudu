@@ -82,10 +82,10 @@ internal static class PrintReport
                 L.Result(r.Sufficiency), L.Num3(r.Base), L.Num(r.Pace) + (study.StepPace.ContainsKey(r.Step) ? " *" : ""), L.Num3(r.Normal), L.Num3(r.Standard),
                 r.Every.ToString(), L.Num3(r.Contribution) }).ToList(), firstWide: true));
 
-        var spread = StudyRules.CycleSpread(Analysis.Cycles(study));
+        var spread = StudyRules.StudyCycleSpread(study);
         doc.Blocks.Add(Heading(L.T("h.cycles")));
         doc.Blocks.Add(TableOf(content * 0.7, new[] { L.T("th.c.cycle"), L.T("th.c.elapsed"), L.T("th.c.workload"), L.T("th.c.diff") },
-            spread.Rows.Select(c => new[] { c.Cycle.ToString(), L.Num3(c.Elapsed), L.Num3(c.Workload), (c.Outlier ? "⚠ " : "") + L.Pct(c.DiffPercent, 0, true) }).ToList()));
+            spread.Rows.Select(c => new[] { c.Cycle.ToString(), L.Num3(c.Elapsed), L.Num3(c.Workload), c.Incomplete ? L.T("cycles.incomplete") : (c.Outlier ? "⚠ " : "") + L.Pct(c.DiffPercent, 0, true) }).ToList()));
 
         Foot(doc, study);
         dialog.PrintDocument(((IDocumentPaginatorSource)doc).DocumentPaginator, $"{study.Code} · {L.T("app.title")}");

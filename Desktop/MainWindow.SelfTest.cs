@@ -67,8 +67,11 @@ public partial class MainWindow
     internal void TestStatus_(int index, string by)
     {
         approvedBy.Text = by;
-        studyStatus.SelectedIndex = index;
+        // Seçim değişmiyorsa (ör. adsız onay reddedildikten sonra) kaydetme elle tetiklenir (arayüzde LostFocus).
+        if (studyStatus.SelectedIndex == index) Guard(SaveStatus);
+        else studyStatus.SelectedIndex = index;
     }
+    internal string TestApprovalError => approvedByError.Visibility == Visibility.Visible ? approvedByError.Text : "";
     internal void TestBulk(int count, string cls, string cycle)
     {
         observations.SelectedItems.Clear();

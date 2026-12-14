@@ -19,7 +19,7 @@ internal static class StudyExport
         // Özet
         var rows = StudyRules.InProcessOrder(study, Analysis.Steps(study));
         var (total, _) = StudyRules.TotalStandard(rows);
-        var spread = StudyRules.CycleSpread(Analysis.Cycles(study));
+        var spread = StudyRules.StudyCycleSpread(study);
         var defs = StudyRules.DeriveSteps(study).GroupBy(x => x.Name).ToDictionary(g => g.Key, g => g.First());
         var byClass = new Dictionary<string, long>();
         long all = 0;
@@ -46,7 +46,7 @@ internal static class StudyExport
             summary.Add(new object?[] { Tx("x.o.load"), total > 0 ? total / takt * 100 : null });
             summary.Add(new object?[] { Tx("x.o.operators"), total > 0 ? total / takt : null });
         }
-        summary.Add(new object?[] { Tx("x.o.cycles"), spread.Rows.Count });
+        summary.Add(new object?[] { Tx("x.o.cycles"), spread.Count });
         summary.Add(new object?[] { Tx("x.o.cv"), spread.Variation });
         summary.Add(new object?[] { Tx("x.o.insufficient"), rows.Count(r => r.Sufficiency == "Yetersiz") });
         int outCount = Advanced.Outliers(study).Sum(g => g.Rows.Count);
@@ -105,7 +105,8 @@ internal static class StudyExport
 
         index = 2;
         int groupIndex = 2;
-        foreach (var row in Analysis.Steps(study))
+        // Süreç sırası (Özet sayfası ve ekranla aynı).
+        foreach (var row in StudyRules.InProcessOrder(study, Analysis.Steps(study)))
         {
             Row(steps, index++, row.Step, row.Count, row.Excluded, row.Mean, row.Median, row.Min, row.Max,
                 row.Deviation, row.CriticalT, row.ErrorPercent, L.Result(row.Sufficiency, lang), row.Base, row.Normal, row.Standard,
@@ -145,7 +146,7 @@ internal static class StudyExport
             for (int i = 0; i < work.Rows.Count; i++)
             {
                 var r = work.Rows[i];
-                Row(sheet, i + 2, i + 1, r.Step, Tx("type." + r.Type), r.Start, r.End, r.Seconds);
+                Row(sheet, i + 2, i + 1, r.Step, defs.GetValueOrDefault(r.Step)?.Type is { Length: > 0 } ? Tx("type." + r.Type) : Tx("type.ManualDefault"), r.Start, r.End, r.Seconds);
             }
         }
         if (balance.Stations.Count > 0 && study.HasModule("Balance"))

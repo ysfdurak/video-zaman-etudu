@@ -134,9 +134,11 @@ async def main():
         check("işaretleyince toplu düzenleyici", await page.is_visible("#bulk-editor") and "2 kayıt seçili" in await page.inner_text("#bulk-title"))
         await page.click("#bulk-apply"); text = await close_dialog()
         check("alan girilmezse uyarır", "alan girilmedi" in text, text)
-        await page.select_option("#bulk-class", "NVA"); await page.fill("#bulk-cycle", "5"); await page.click("#bulk-apply"); await page.wait_for_timeout(200)
+        await page.fill("#bulk-cycle", "99999"); await page.click("#bulk-apply"); text = await close_dialog()
+        check("uzak çevrim numarası reddedilir (en büyük çevrim + 1)", "Çevrim 1 ile 3 arasında" in text, text)
+        await page.select_option("#bulk-class", "NVA"); await page.fill("#bulk-cycle", "3"); await page.click("#bulk-apply"); await page.wait_for_timeout(200)
         r0, r1 = [await page.locator("#observations tbody tr").nth(i).inner_text() for i in (0, 1)]
-        check("toplu sınıf ve çevrim", "NVA" in r0 and "NVA" in r1 and "\t5\t" in r0 and "2 kayıt güncellendi" in await status(), r0)
+        check("toplu sınıf ve çevrim", "NVA" in r0 and "NVA" in r1 and "\t3\t" in r0 and "2 kayıt güncellendi" in await status(), r0)
         await page.fill("#bulk-cycle", "1"); await page.select_option("#bulk-class", "SVA"); await page.locator("#observations tbody tr").nth(1).locator("input[type=checkbox]").uncheck()
         await page.click("#bulk-apply"); await page.wait_for_timeout(150)
         await page.locator("#observations tbody tr").nth(1).locator("input[type=checkbox]").check(); await page.locator("#observations tbody tr").nth(0).locator("input[type=checkbox]").uncheck()
@@ -180,7 +182,26 @@ async def main():
         # v1.9: durum ve onay
         await page.select_option("#study-status", "approved"); await page.wait_for_timeout(200)
         check("onayda tarih bugün", len(await page.input_value("#approved-at")) == 10 and await page.is_visible("#approved-by"))
-        await page.fill("#approved-by", "M. Yıldız"); await page.press("#approved-by", "Tab"); await page.wait_for_timeout(200)
+        # C11: Onaylayan boşken onaylanmaz; alan işaretlenir ve altında ileti çıkar
+        check("C11 adsız onay: alan iletisi, alan işaretli, odakta", await page.is_visible("#approved-by-error") and "Onaylayan" in await page.inner_text("#approved-by-error")
+              and await page.get_attribute("#approved-by", "aria-invalid") == "true" and await page.evaluate("document.activeElement.id") == "approved-by"
+              and await page.locator("#approved-note").is_hidden(), await page.inner_text("#approved-by-error"))
+        await page.click("#tab-0"); await page.wait_for_timeout(200)
+        check("C11 adsız onay kaydedilmez (listede Onaylandı yok)", "Onaylandı" not in await page.locator("#studies tbody tr", has_text="TP-01").inner_text())
+        await page.click("#tab-3"); await page.wait_for_timeout(200)
+        # Yetersiz/hesaplanamayan adımlar adıyla sorulur; Vazgeç taslağa döndürür
+        await page.select_option("#study-status", "approved"); await page.fill("#approved-by", "M. Yıldız"); await page.press("#approved-by", "Tab"); await page.wait_for_timeout(250)
+        asked = await page.locator("#dialog[open]").count() == 1
+        text = await page.inner_text("#dialog-text") if asked else ""
+        check("C11 onaydan önce yetersiz adımlar adıyla sorulur", asked and "Yine de onaylansın mı?" in text and "• Toplama: yetersiz" in text and "• Paketleme: hesaplanamıyor" in text, text)
+        if asked: await page.click("#dialog-no"); await page.wait_for_timeout(200)
+        check("C11 Vazgeç: durum taslakta kalır", await page.input_value("#study-status") == "" and await page.locator("#approved-by").is_hidden())
+        await page.select_option("#study-status", "approved"); await page.fill("#approved-by", "M. Yıldız"); await page.press("#approved-by", "Tab"); await page.wait_for_timeout(250)
+        await close_dialog()
+        check("C11 onaydan sonra durum onaylı (Ölçüm sekmesindeki not)", await page.evaluate("!document.getElementById('approved-note').hidden") and "M. Yıldız" in await page.text_content("#approved-note") and await page.locator("#approved-by-error").is_hidden(), await page.text_content("#approved-note"))
+        # Onaylıyken adı silmek onayı bozmaz: önceki ad geri yazılır, ileti çıkar
+        await page.fill("#approved-by", ""); await page.press("#approved-by", "Tab"); await page.wait_for_timeout(200)
+        check("C11 onaylıyken boş ad: önceki ad geri, ileti", await page.input_value("#approved-by") == "M. Yıldız" and await page.is_visible("#approved-by-error"), await page.inner_text("#approved-by-error"))
         await page.click("#st-dist"); await page.wait_for_timeout(200)
         check("histogram çizilir", await page.locator("#hist-box svg").count() == 1)
         check("aykırı yokken bilgi", "Aykırı kayıt yok" in await page.inner_text("#outliers"))
@@ -204,7 +225,7 @@ async def main():
 
         # 9 Liste ve önce / sonra
         await page.click("#tab-0"); await page.click("#demo"); await page.wait_for_timeout(2000)
-        check("etüt kaldığı yerden açılır", "Kaldığınız yerdesiniz: 00:00:35.000" in await status() and await now() == "Hazırlık · çevrim 4", await status())
+        check("etüt kaldığı yerden açılır", "Kaldığınız yerdesiniz: 00:00:35,000" in await status() and await now() == "Hazırlık · çevrim 4", await status())
         chip = await page.locator("#steps .step-chip").nth(1).inner_text()
         check("adım düğmesinde yeterlilik göstergesi", "3/21" in chip, chip)
         await page.locator("#video").click(); await page.keyboard.press("x"); await page.wait_for_timeout(100)

@@ -324,8 +324,12 @@ public partial class MainWindow : Window
         if (study.Observations.Count == 0) return L.T("state.empty");
         try
         {
-            int bad = Analysis.Steps(study).Count(r => r.Sufficiency != "Yeterli" && r.Count > 0);
-            return bad > 0 ? L.T("state.need", ("k", bad)) : L.T("state.ok");
+            // Analiz ve Excel ile aynı sayım: yetersiz ve hesaplanamayan adımlar ayrı.
+            var rows = Analysis.Steps(study);
+            int bad = rows.Count(r => r.Sufficiency == "Yetersiz");
+            int na = rows.Count(r => r.Sufficiency == "Hesaplanamıyor" && r.Count > 0);
+            if (bad == 0 && na == 0) return L.T("state.ok");
+            return string.Join(" · ", new[] { bad > 0 ? L.T("state.need", ("k", bad)) : "", na > 0 ? L.T("state.na", ("k", na)) : "" }.Where(x => x.Length > 0));
         }
         catch (ArgumentException) { return ""; }
     }
