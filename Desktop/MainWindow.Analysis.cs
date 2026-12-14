@@ -19,6 +19,9 @@ public partial class MainWindow
     private readonly TextBox groupMs = Ui.Input(70);
     private readonly TextBox takt = Ui.Input(90);
     private readonly ComboBox method = new() { Width = 250, MinHeight = 28 };
+    /// <summary>v2.3 pay yöntemi: 0 = normal sürenin yüzdesi (× (1 + p)), 1 = vardiyanın yüzdesi (÷ (1 − p)).</summary>
+    private readonly ComboBox allowanceMethod = new() { Width = 250, MinHeight = 28 };
+    private readonly TextBlock cyclesNote = Ui.Hint("");
     private readonly CheckBox stable = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 8) };
     private readonly Dictionary<string, TextBox> allowanceParts = new();
     private readonly Expander allowanceBox = new() { Margin = new Thickness(0, 2, 0, 6) };
@@ -45,10 +48,13 @@ public partial class MainWindow
     {
         method.Items.Add(L.T("method.mean"));
         method.Items.Add(L.T("method.repeated"));
+        allowanceMethod.Items.Add(L.T("alm.normal"));
+        allowanceMethod.Items.Add(L.T("alm.shift"));
         stable.Content = L.T("check.stable");
 
         foreach (var box in new[] { confidence, target, pace, allowance, groupMs, takt, sampleError }) box.LostFocus += (_, _) => ApplySettingsInline();
         method.SelectionChanged += (_, _) => { if (!loadingSettings) ApplySettingsInline(); };
+        allowanceMethod.SelectionChanged += (_, _) => { if (!loadingSettings) ApplySettingsInline(); };
         stable.Checked += (_, _) => { if (!loadingSettings) ApplySettingsInline(); };
         stable.Unchecked += (_, _) => { if (!loadingSettings) ApplySettingsInline(); };
 
@@ -84,7 +90,7 @@ public partial class MainWindow
             (L.T("th.r.sufficiency"), "Sufficiency", false), (L.T("th.r.base"), "Base", true), (L.T("th.r.pace"), "Pace", true),
             (L.T("th.r.normal"), "Normal", true), (L.T("th.r.standard"), "Standard", true), (L.T("th.r.every"), "Every", true),
             (L.T("th.r.contribution"), "Contribution", true), (L.T("th.r.method"), "Method", false));
-        Ui.Columns(cycles, (L.T("th.c.cycle"), "Cycle", true), (L.T("th.c.elapsed"), "Elapsed", true), (L.T("th.c.workload"), "Workload", true), (L.T("th.c.diff"), "Diff", true));
+        Ui.Columns(cycles, (L.T("th.c.cycle"), "Cycle", true), (L.T("th.c.elapsed"), "Elapsed", true), (L.T("th.c.workload"), "Workload", true), (L.T("th.c.concurrent"), "Concurrent", true), (L.T("th.c.diff"), "Diff", true));
         Ui.Columns(groups, (L.T("th.g.mean"), "Seconds", true), (L.T("th.g.count"), "Count", true));
         results.MaxHeight = 380;
         cycles.MaxHeight = 260;
@@ -118,7 +124,7 @@ public partial class MainWindow
         void Sub(string key, UIElement content) => analysisTabs.Items.Add(new TabItem { Header = L.T(key), Content = content });
         Sub("sub.sum", Ui.Stack(Ui.Title(L.T("h.results")), summary, charts, Ui.Help(L.T("help.analysis.title"), L.T("help.analysis.body"))));
         Sub("sub.steps", Ui.Stack(Ui.Title(L.T("h.stepTable")), stepSettings, results, Ui.Text(L.T("h.groups"), 14, true), groups));
-        Sub("sub.cycles", Ui.Stack(Ui.Title(L.T("h.cycles")), Ui.Hint(L.T("cycles.hint")), cycles));
+        Sub("sub.cycles", Ui.Stack(Ui.Title(L.T("h.cycles")), Ui.Hint(L.T("cycles.hint")), cycles, cyclesNote));
         Sub("sub.dist", BuildDistSection());
         analysisTabs.SelectionChanged += (_, e) => { if (ReferenceEquals(e.Source, analysisTabs) && current != null) Guard(RefreshAnalysis); };
         analysisBody.Children.Add(analysisTabs);
@@ -141,7 +147,7 @@ public partial class MainWindow
         settingsBox.Header = settingsHead;
         settingsBox.Content = Ui.Stack(
             Ui.Row(Ui.Field(L.T("field.confidence"), confidence), T(Ui.Field(L.T("field.target"), target)), T(Ui.Field(L.T("field.pace"), pace)),
-                T(Ui.Field(L.T("field.allowance"), allowance)), T(Ui.Field(L.T("field.group"), groupMs)), T(Ui.Field(L.T("field.method"), method)),
+                T(Ui.Field(L.T("field.allowance"), allowance)), T(Ui.Field(L.T("field.allowanceMethod"), allowanceMethod)), T(Ui.Field(L.T("field.group"), groupMs)), T(Ui.Field(L.T("field.method"), method)),
                 T(Ui.Field(L.T("field.takt"), Ui.WithPlaceholder(takt, L.T("placeholder.takt")))), T(stable), sampleErrorField),
             T(allowanceBox));
         var page = Ui.Stack(
@@ -186,6 +192,7 @@ public partial class MainWindow
         allowance.Text = L.Num(s.Allowance, 6);
         groupMs.Text = s.GroupMs.ToString();
         method.SelectedIndex = s.RepeatedLow ? 1 : 0;
+        allowanceMethod.SelectedIndex = s.Method == "normal" ? 0 : 1;
         stable.IsChecked = s.Stable;
         takt.Text = current.Takt is double t ? L.Num(t, 6) : "";
         sampleError.Text = current.SampleError is double se ? L.Num(se, 6) : "";
@@ -207,7 +214,9 @@ public partial class MainWindow
         {
             Confidence = Number(confidence.Text, "name.confidence"), TargetError = Number(target.Text, "name.target"),
             Pace = Number(pace.Text, "name.pace"), Allowance = Number(allowance.Text, "name.allowance"),
-            GroupMs = PositiveInt(groupMs.Text, "name.group"), RepeatedLow = method.SelectedIndex == 1, Stable = stable.IsChecked == true
+            GroupMs = PositiveInt(groupMs.Text, "name.group"), RepeatedLow = method.SelectedIndex == 1, Stable = stable.IsChecked == true,
+            // v2.3: pay yöntemi açıkça saklanır (seçim yapılınca eski etüt de seçilen yönteme geçer)
+            AllowanceMethod = allowanceMethod.SelectedIndex switch { 0 => "normal", 1 => "shift", _ => current.Settings.AllowanceMethod }
         };
         // Kalem girildiyse toplam tolerans kalemlerden gelir.
         var parts = new Dictionary<string, double>();
@@ -310,7 +319,7 @@ public partial class MainWindow
         var view = rows.Select(r => new ResultRow(r, r.Step, r.Count.ToString(), r.Excluded.ToString(), L.Num3(r.Mean), L.Num3(r.Median), L.Num3(r.Min), L.Num3(r.Max),
             L.Num3(r.Deviation), L.Num3(r.CriticalT), L.Num3(r.ErrorPercent), L.Result(r.Sufficiency), L.Num3(r.Base),
             L.Num(r.Pace) + (study.StepPace.ContainsKey(r.Step) ? " *" : ""), L.Num3(r.Normal), L.Num3(r.Standard), r.Every.ToString(),
-            L.Num3(r.Contribution), L.Result(r.Method))).ToList();
+            L.Num3(r.Contribution) + (r.Concurrent ? $" ({L.T("concurrent.short")})" : ""), L.Result(r.Method))).ToList();
         suppressSelection = true;
         results.ItemsSource = view;
         results.SelectedItem = view.FirstOrDefault(v => v.Source.Step == selectedResult);
@@ -318,13 +327,32 @@ public partial class MainWindow
         if (selected != null && previous != selected.Step) FillStepSettings(selected);
         groups.ItemsSource = selected?.Groups.Select(g => new GroupRow(L.Num3(g.Seconds), g.Count.ToString())).ToList();
         var spread = StudyRules.StudyCycleSpread(study);
-        cycles.ItemsSource = spread.Rows.Select(c => new CycleRow(c.Cycle.ToString(), L.Num3(c.Elapsed), L.Num3(c.Workload), c.Incomplete ? L.T("cycles.incomplete") : (c.Outlier ? "⚠ " : "") + L.Pct(c.DiffPercent, 0, true))).ToList();
+        cycles.ItemsSource = spread.Rows.Select(c => new CycleRow(c.Cycle.ToString(), L.Num3(c.Elapsed), L.Num3(c.Workload),
+            c.Concurrent > 0 ? L.Num3(c.Concurrent) : "—", c.Incomplete ? L.T("cycles.incomplete") : (c.Outlier ? "⚠ " : "") + L.Pct(c.DiffPercent, 0, true))).ToList();
+        cyclesNote.Text = CycleNote(study, spread.Rows);
+        cyclesNote.Visibility = cyclesNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         RenderSummary(study, rows);
         RenderCharts();
         RenderAdvanced(study, rows, selected);
         var notes = new List<string> { L.T(study.Settings.Stable ? "guide.stable" : "guide.general") + " " + L.T("guide.tail") };
         if (study.Settings.Allowance == 0 && rows.Count > 0) notes.Add(L.T("guide.noAllowance"));
         analysisStatus.Text = string.Join(" ", notes);
+    }
+
+    /// <summary>
+    /// v2.3 (C3): iş yükü ile ölçülen geçen süre arasındaki fark açıklanır (tarayıcı: renderCycleNote). Eşzamanlı adımların
+    /// süresi farkı kapatıyorsa açıklama, kapatmıyorsa (üst üste kayıt) uyarı.
+    /// </summary>
+    internal static string CycleNote(Study study, IEnumerable<CycleSpreadRow> rows)
+    {
+        var list = rows.ToList();
+        var inner = StudyRules.ConcurrentSteps(study);
+        var notes = new List<string>();
+        if (inner.Count > 0 && list.Any(c => c.Concurrent > 0))
+            notes.Add(L.T("cycles.explain", ("steps", string.Join(", ", StudyRules.StepOrder(study).Where(inner.Contains)))));
+        int overlap = list.Count(c => c.Workload - c.Concurrent > c.Elapsed + 1e-6);
+        if (overlap > 0) notes.Add(L.T("cycles.overlap", ("k", overlap)));
+        return string.Join(" ", notes);
     }
 
     /// <summary>Özet kartları: ekranda ve yazdırmada aynı içerik.</summary>
@@ -340,6 +368,9 @@ public partial class MainWindow
         var totalDetails = new List<string>();
         if (missing) totalDetails.Add(L.T("summary.incomplete"));
         totalDetails.Add(basis);
+        // v2.3: kullanılan pay formülü ve eşzamanlı (iç iş) süre
+        totalDetails.Add(L.T("formula." + s.Method, ("al", L.Pct(s.Allowance, 1))));
+        if (StudyRules.ConcurrentStandard(rows) is double inner) totalDetails.Add(L.T("summary.concurrent", ("s", L.Seconds(inner))));
         cards.Add((L.T("summary.total"), L.Seconds(total), totalDetails));
         cards.Add((L.T("summary.rate"), total > 0 ? L.T("summary.rateUnit", ("n", L.Num(3600 / total.Value, 0))) : "—", Array.Empty<string>()));
         if (study.Takt is double takt && total > 0)
@@ -401,7 +432,7 @@ public partial class MainWindow
         var defs = study.Steps.GroupBy(x => x.Name).ToDictionary(g => g.Key, g => g.First().Classification);
         string ClassOf(string step) => defs.TryGetValue(step, out var c) ? c :
             study.Observations.Where(o => o.Step == step && o.Classification != "").GroupBy(o => o.Classification).OrderByDescending(g => g.Count()).Select(g => g.Key).FirstOrDefault() ?? "";
-        var stepData = rows.Where(r => r.Contribution is not null)
+        var stepData = rows.Where(r => r.Contribution is not null && !r.Concurrent)
             .Select(r => new StepBar(r.Step, r.Contribution!.Value, ClassOf(r.Step), L.Num3(r.Contribution) + " " + unit)).ToList();
         UIElement Frame(string title, UIElement chart) => framed
             ? Ui.Box(Ui.Stack(Ui.Text(title, 13.5, true), chart))

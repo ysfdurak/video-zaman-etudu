@@ -63,6 +63,30 @@ internal static class V2Checks
             StudyRules.CleanInfo(new Dictionary<string, string> { ["Operator"] = " Ali ", ["Foo"] = "x", ["Shift"] = " " }) is { Count: 1 } i && i["Operator"] == "Ali");
         Check("Kayıt notu boşsa null", () => new Observation { Note = "  " }.Note is null && new Observation { Note = " a " }.Note == "a");
 
+        // v2.3: pay yöntemi (Web/tests/v23.test.mjs ile aynı örnekler)
+        var one = new Study { Observations = new() { R(0, 10000, "A") } };
+        one.Settings = new Settings { Allowance = 15, AllowanceMethod = "normal" };
+        Check("v2.3 pay yöntemi: normal sürenin yüzdesi × (1 + p)", () => Same(Analysis.Steps(one)[0].Standard, 11.5));
+        one.Settings = new Settings { Allowance = 15, AllowanceMethod = "shift" };
+        Check("v2.3 pay yöntemi: vardiyanın yüzdesi ÷ (1 − p)", () => Same(Analysis.Steps(one)[0].Standard, 10 / 0.85));
+        one.Settings = new Settings { Allowance = 15 };
+        Check("v2.3 pay yöntemi: alan yok = eski kural", () => one.Settings.Method == "shift" && Same(Analysis.Steps(one)[0].Standard, 10 / 0.85));
+        Check("v2.3 pay yöntemi: geçersiz değer atılır, yeni etüt normal", () =>
+            new Settings { AllowanceMethod = "garip" }.AllowanceMethod is null && Settings.ForNewStudy().Method == "normal" && new Settings().Method == "shift");
+        Check("v2.3 eşzamanlı: yalnız true tutulur", () =>
+            StudyRules.CleanSteps(new[] { new StepDef { Name = "A", Concurrent = true }, new StepDef { Name = "B", Concurrent = false } }) is [{ Concurrent: true }, { Concurrent: null }]);
+        var inner = new Study
+        {
+            Steps = new() { new StepDef { Name = "Toplama" }, new StepDef { Name = "Tarama", Concurrent = true } },
+            Observations = new() { R(2000, 7000, "Toplama"), R(5000, 7000, "Tarama") }
+        };
+        var innerRows = Analysis.Steps(inner);
+        Check("v2.3 eşzamanlı: toplama girmez, ayrı toplam, çevrimde ayrı süre", () =>
+            Same(StudyRules.TotalStandard(innerRows).Total, 5) && Same(StudyRules.ConcurrentStandard(innerRows), 2) &&
+            Analysis.Cycles(inner).Single() is { Elapsed: 5d, Workload: 7d, Concurrent: 2d } &&
+            StudyRules.StudyCycleSpread(inner).Rows.Single().Concurrent == 2d);
+        Check("v2.3 eşzamanlı: ev sahibi adım ve göreli başlangıç", () => Advanced.ConcurrentHost(inner, "Tarama") is { Host: "Toplama", Offset: 0.6 });
+
         // C11: onaydan önce sorulacak adımlar (tarayıcıdaki approvalIssues ile aynı)
         var approval = new Study { Observations = new() { R(0, 1000, "A", 1), R(1000, 3000, "A", 2), R(3000, 6000, "A", 3), R(6000, 7000, "B", 1),
             R(7000, 9000, "C", 1), R(9000, 11000, "C", 2), R(11000, 13000, "C", 3) } };
@@ -151,6 +175,16 @@ internal static class V2Checks
             StudyTransfer.ImportBytes(System.Text.Encoding.UTF8.GetBytes(badFrame)).Steps is [{ Name: "A", FrameMs: null, Type: null, Station: "1" }]);
         Check("v2.1: tempo puanı sınırları", () => new Observation { Rating = 0 }.Rating is null && new Observation { Rating = 301 }.Rating is null && new Observation { Rating = 95 }.Rating == 95);
         var withNote = json.Replace("\"Cycle\":1}", "\"Cycle\":1,\"Note\":5}");
+        Check("v2.3: pay yöntemi alanı yoksa yazılmaz", () => !json.Contains("AllowanceMethod"));
+        foreach (var bad in new[] { "5", "\"yuzde\"", "null", "true" })
+        {
+            var withMethod = json.Replace("\"Stable\":false}", "\"Stable\":false,\"AllowanceMethod\":" + bad + "}");
+            Check("v2.3: bozuk pay yöntemi paketi reddettirmez: " + bad, () => withMethod != json &&
+                StudyTransfer.ImportBytes(System.Text.Encoding.UTF8.GetBytes(withMethod)).Settings is { AllowanceMethod: null, Method: "shift" });
+        }
+        var badConcurrent = json[..^1] + ",\"Steps\":[{\"Name\":\"A\",\"Classification\":\"VA\",\"Concurrent\":\"evet\"}]}";
+        Check("v2.3: metin eşzamanlı değeri yok sayılır, adım kalır", () =>
+            StudyTransfer.ImportBytes(System.Text.Encoding.UTF8.GetBytes(badConcurrent)).Steps is [{ Name: "A", Concurrent: null }]);
         Check("Metin olmayan kayıt notu yok sayılır", () => withNote != json && StudyTransfer.ImportBytes(System.Text.Encoding.UTF8.GetBytes(withNote)).Observations[0].Note is null);
         Check("Hata iletilerinde çeviri anahtarı var", () =>
         {
@@ -245,6 +279,7 @@ internal static class V2Checks
         Check("Ortak paket: etüt bilgileri, adım açıklamaları, takt", () =>
             study.Info["Operator"] == "A. Kaya" && study.Steps[0].Note == "kutu masaya konunca biter" && study.Takt == 18.5);
         V21Shared(root, study);
+        if (root.TryGetProperty("V23", out var v23)) V23Shared(v23);
         if (demoPath == null) return;
         var plain = StudyTransfer.Import(demoPath);
         Check("Ortak: adım listesi olmayan demoda çıkarılan adımlar", () =>
@@ -261,6 +296,62 @@ internal static class V2Checks
             cmp.Rows.Count == ec.GetProperty("Rows").GetArrayLength() &&
             cmp.Rows.Zip(ec.GetProperty("Rows").EnumerateArray()).All(p => p.First.Step == p.Second.GetProperty("Step").GetString() &&
                 Same(p.First.Before, Num(p.Second.GetProperty("Before"))) && Same(p.First.After, Num(p.Second.GetProperty("After")))));
+    }
+
+    /// <summary>v2.3 (tarayıcı v2.3): eşzamanlı (iç iş) adım ve pay yöntemi — Tools/EkAlanlar/uret.mjs › v23().</summary>
+    private static void V23Shared(JsonElement v23)
+    {
+        string package = v23.GetProperty("Package").GetString()!;
+        var e = v23.GetProperty("Expected");
+        var study = StudyTransfer.ImportBytes(System.Text.Encoding.UTF8.GetBytes(package));
+        Check("v2.3 ortak: C# aynı paketi aynı metinle yazar (AllowanceMethod, Concurrent)", () => System.Text.Encoding.UTF8.GetString(StudyTransfer.ExportBytes(study)) == package);
+        Check("v2.3 ortak: pay yöntemi okunur", () => study.Settings.AllowanceMethod == e.GetProperty("AllowanceMethod").GetString());
+        var rows = StudyRules.InProcessOrder(study, Analysis.Steps(study));
+        Check("v2.3 ortak: adım standartları, katkılar ve eşzamanlı işareti", () =>
+            rows.Count == e.GetProperty("Steps").GetArrayLength() &&
+            rows.Zip(e.GetProperty("Steps").EnumerateArray()).All(p => p.First.Step == p.Second.GetProperty("Step").GetString() &&
+                Same(p.First.Standard, Num(p.Second.GetProperty("Standard"))) && Same(p.First.Contribution, Num(p.Second.GetProperty("Contribution"))) &&
+                p.First.Concurrent == p.Second.GetProperty("Concurrent").GetBoolean()));
+        var (total, incomplete) = StudyRules.TotalStandard(rows);
+        Check("v2.3 ortak: çevrim standardı eşzamanlı işi içermez, eşzamanlı toplam ayrı", () =>
+            Same(total, Num(e.GetProperty("Total"))) && incomplete == e.GetProperty("Incomplete").GetBoolean() &&
+            Same(StudyRules.ConcurrentStandard(rows), Num(e.GetProperty("Concurrent"))));
+        var cycles = Analysis.Cycles(study);
+        Check("v2.3 ortak: çevrimlerde eşzamanlı süre", () =>
+            cycles.Count == e.GetProperty("Cycles").GetArrayLength() &&
+            cycles.Zip(e.GetProperty("Cycles").EnumerateArray()).All(p => p.First.Cycle == p.Second.GetProperty("Cycle").GetInt32() &&
+                Same(p.First.Elapsed, p.Second.GetProperty("Elapsed").GetDouble()) && Same(p.First.Workload, p.Second.GetProperty("Workload").GetDouble()) &&
+                Same(p.First.Concurrent, p.Second.GetProperty("Concurrent").GetDouble())));
+        var b = Advanced.LineBalance(study);
+        var eb = e.GetProperty("Balance");
+        Check("v2.3 ortak: hat dengeleme eşzamanlı adımı yüke katmaz", () =>
+            Same(b.Total, Num(eb.GetProperty("Total"))) && Same(b.Max, Num(eb.GetProperty("Max"))) && Same(b.Efficiency, Num(eb.GetProperty("Efficiency"))) &&
+            b.MinOperators == eb.GetProperty("MinOperators").GetInt32() &&
+            b.Stations.Zip(eb.GetProperty("Stations").EnumerateArray()).All(p => p.First.Station == p.Second.GetProperty("Station").GetString() &&
+                Same(p.First.Load, p.Second.GetProperty("Load").GetDouble()) &&
+                p.First.Steps.Select(x => x.Step).SequenceEqual(p.Second.GetProperty("Steps").EnumerateArray().Select(x => x.GetString()!))));
+        Check("v2.3 ortak: otomatik dengeleme (takt 10)", () =>
+            Advanced.AutoBalance(study, 10).SequenceEqual(e.GetProperty("AutoBalance").EnumerateObject().Select(p => (p.Name, p.Value.GetString()!))));
+        var w = Advanced.StandardWork(study);
+        var ew = e.GetProperty("StandardWork");
+        Check("v2.3 ortak: standart iş (eşzamanlı adım ev sahibinin içinde, operatör süresine eklenmez)", () =>
+            Same(w.Operator, ew.GetProperty("Operator").GetDouble()) && Same(w.Total, ew.GetProperty("Total").GetDouble()) &&
+            w.Rows.Count == ew.GetProperty("Rows").GetArrayLength() &&
+            w.Rows.Zip(ew.GetProperty("Rows").EnumerateArray()).All(p => p.First.Step == p.Second.GetProperty("Step").GetString() &&
+                Same(p.First.Start, p.Second.GetProperty("Start").GetDouble()) && Same(p.First.End, p.Second.GetProperty("End").GetDouble()) &&
+                p.First.Concurrent == p.Second.GetProperty("Concurrent").GetBoolean()));
+        var imp = Advanced.Improvements(study);
+        Check("v2.3 ortak: iyileştirme payı (eşzamanlı adımda boş)", () =>
+            imp.Count == e.GetProperty("Improvements").GetArrayLength() &&
+            imp.Zip(e.GetProperty("Improvements").EnumerateArray()).All(p => p.First.Step == p.Second.GetProperty("Step").GetString() &&
+                Same(p.First.Share, Num(p.Second.GetProperty("Share")))));
+        var legacy = e.GetProperty("Legacy");
+        var old = StudyTransfer.ImportBytes(System.Text.Encoding.UTF8.GetBytes(package.Replace(",\"AllowanceMethod\":\"normal\"", "")));
+        var oldRows = Analysis.Steps(old);
+        Check("v2.3 ortak: pay yöntemi olmayan etüt eski kuralla (÷ (1 − p)) hesaplanır", () =>
+            legacy.GetProperty("AllowanceMethod").ValueKind == JsonValueKind.Null && old.Settings.Method == "shift" &&
+            Same(StudyRules.TotalStandard(oldRows).Total, Num(legacy.GetProperty("Total"))) &&
+            Same(StudyRules.ConcurrentStandard(oldRows), Num(legacy.GetProperty("Concurrent"))));
     }
 
     /// <summary>v2.1 (tarayıcı v1.8): kayıt temposu, aykırı değer, histogram, hat dengeleme, standart iş, iyileştirme, kare, iş örneklemesi.</summary>

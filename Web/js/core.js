@@ -28,6 +28,24 @@ export function newSettings() {
   return { Confidence: 95, TargetError: 5, Pace: 100, Allowance: 0, RepeatedLow: false, GroupMs: 100, Stable: false };
 }
 
+/**
+ * v2.3 pay yöntemi (Settings.AllowanceMethod, isteğe bağlı):
+ *  "normal" — pay normal sürenin yüzdesi: Standart = Normal × (1 + p)  (yeni etütlerin varsayılanı)
+ *  "shift"  — pay vardiyanın yüzdesi:     Standart = Normal ÷ (1 − p)
+ * Alan yoksa (eski ya da içe alınan etüt) "shift" sayılır; böylece eski etütlerin sonucu değişmez.
+ * Core/Study.cs › Settings.AllowanceMethod ile aynı kural.
+ */
+export const ALLOWANCE_METHODS = ["normal", "shift"];
+export const cleanAllowanceMethod = (v) => (ALLOWANCE_METHODS.includes(v) ? v : null);
+export const allowanceMethod = (settings) => cleanAllowanceMethod(settings?.AllowanceMethod) ?? "shift";
+/** Normal süreye payı uygular. */
+export const withAllowance = (normal, settings) =>
+  allowanceMethod(settings) === "normal" ? normal * (1 + settings.Allowance / 100) : normal / (1 - settings.Allowance / 100);
+/** Standart ÷ normal oranı (ör. %15: × 1,15 ya da × 1,176). */
+export const allowanceFactor = (settings) => withAllowance(1, settings);
+/** Yeni açılan etüdün ayarları: pay normal sürenin yüzdesi. */
+export const newStudySettings = () => ({ ...newSettings(), AllowanceMethod: "normal" });
+
 export function newObservation(fields = {}) {
   return { StartMs: 0, EndMs: 0, Step: "Adım", Classification: "", Excluded: false, Cycle: 1, ...fields };
 }
@@ -92,7 +110,9 @@ export function cleanSteps(steps) {
       ...(station ? { Station: station } : {}),
       ...(WASTES.includes(st.Waste) ? { Waste: st.Waste } : {}),
       ...(idea ? { Idea: idea } : {}),
-      ...(st.FrameMs !== null && st.FrameMs !== undefined && st.FrameMs !== "" && Number.isSafeInteger(frame) && frame >= 0 && frame <= MAX_MS ? { FrameMs: frame } : {})
+      ...(st.FrameMs !== null && st.FrameMs !== undefined && st.FrameMs !== "" && Number.isSafeInteger(frame) && frame >= 0 && frame <= MAX_MS ? { FrameMs: frame } : {}),
+      // v2.3: eşzamanlı (iç iş) adım — başka adımların içinde yapılır, operatör süresine eklenmez
+      ...(st.Concurrent === true ? { Concurrent: true } : {})
     });
     if (out.length >= MAX_STEPS) break;
   }
@@ -190,6 +210,14 @@ export function deriveSteps(study) {
   });
 }
 
+/**
+ * v2.3 eşzamanlı (iç iş) adımlar: adım listesinde Concurrent işaretli adların kümesi.
+ * Bu adımların süresi ölçülür ve ayrı gösterilir; çevrim başına standart süreye, kapasiteye, hat dengelemeye
+ * ve standart iş operatör süresine eklenmez. Kayıtları başka kayıtların içinde olabilir (üst üste uyarısı yok).
+ */
+export const concurrentSteps = (study) => new Set((study?.Steps ?? []).filter((x) => x.Concurrent === true).map((x) => x.Name));
+export const isConcurrent = (study, step) => concurrentSteps(study).has(step);
+
 /** Süreç sırası: adım listesindeki sıra, listede olmayanlar ölçümdeki ilk görülme sırasıyla sonda. */
 export function stepOrder(study) {
   const names = deriveSteps(study).map((x) => x.Name);
@@ -269,10 +297,11 @@ export function approvalIssues(study) {
 export const approverName = (value) => String(value ?? "").trim().slice(0, 80);
 
 /** Konumu kapsayan kayıt (başlangıç dahil, bitiş hariç); yoksa null. */
-export const recordAt = (observations, ms) => observations.find((o) => o.StartMs <= ms && ms < o.EndMs) ?? null;
-/** (a, b) aralığıyla çakışan, en erken başlayan kayıt; uç uca değen kayıt çakışmaz. Yoksa null. */
-export const overlappingRecord = (observations, a, b) =>
-  [...observations].sort((x, y) => x.StartMs - y.StartMs).find((o) => o.StartMs < b && o.EndMs > a) ?? null;
+export const recordAt = (observations, ms, skip = new Set()) => observations.find((o) => !skip.has(o.Step) && o.StartMs <= ms && ms < o.EndMs) ?? null;
+/** (a, b) aralığıyla çakışan, en erken başlayan kayıt; uç uca değen kayıt çakışmaz. Yoksa null.
+ * skip: bu adımların kayıtları sayılmaz (v2.3: eşzamanlı adımlar başka kayıtların içinde olabilir). */
+export const overlappingRecord = (observations, a, b, skip = new Set()) =>
+  [...observations].sort((x, y) => x.StartMs - y.StartMs).find((o) => !skip.has(o.Step) && o.StartMs < b && o.EndMs > a) ?? null;
 
 /** Kayıt düzeltmede izin verilen en büyük çevrim: şu ana kadarki en büyük çevrim + 1. */
 export const editableCycleMax = (observations) => Math.max(0, ...observations.map((o) => o.Cycle)) + 1;
@@ -310,10 +339,19 @@ export function parseTime(text, name) {
   return Math.round((units.reduce((acc, v) => acc * 60 + v, 0) * 60 + sec) * 1000);
 }
 
-/** Çevrim başına standart süre (katkıların toplamı) ve eksik adım var mı. */
+/**
+ * Çevrim başına standart süre (katkıların toplamı) ve eksik adım var mı.
+ * Eşzamanlı (iç iş) adımlar toplama girmez; katkıları Concurrent olarak ayrıca döner (yoksa null).
+ */
 export function totalStandard(rows) {
-  const withStd = rows.filter((r) => r.Contribution !== null);
-  return { Total: withStd.length ? withStd.reduce((s, r) => s + r.Contribution, 0) : null, Incomplete: rows.some((r) => r.Contribution === null && r.Count > 0) };
+  const own = rows.filter((r) => !r.Concurrent);
+  const withStd = own.filter((r) => r.Contribution !== null);
+  const inner = rows.filter((r) => r.Concurrent && r.Contribution !== null);
+  return {
+    Total: withStd.length ? withStd.reduce((s, r) => s + r.Contribution, 0) : null,
+    Incomplete: own.some((r) => r.Contribution === null && r.Count > 0),
+    Concurrent: inner.length ? inner.reduce((s, r) => s + r.Contribution, 0) : null
+  };
 }
 
 /**
@@ -498,6 +536,7 @@ const collator = new Intl.Collator("tr");
 export function analyzeSteps(study) {
   const settings = study.Settings;
   validateSettings(settings);
+  const inner = concurrentSteps(study);
   const byStep = new Map();
   for (const row of study.Observations) {
     if (!byStep.has(row.Step)) byStep.set(row.Step, []);
@@ -539,7 +578,7 @@ export function analyzeSteps(study) {
       else pace = valid.reduce((sum, x) => sum + (x.EndMs - x.StartMs) * r(x), 0) / valid.reduce((sum, x) => sum + (x.EndMs - x.StartMs), 0);
     }
     const normal = basis === null ? null : basis * pace / 100;
-    const standard = normal === null ? null : normal / (1 - settings.Allowance / 100);
+    const standard = normal === null ? null : withAllowance(normal, settings);
     const every = Math.max(1, study.Frequency.has(key) ? study.Frequency.get(key) : 1);
     return {
       Step: key, Count: n, Excluded: group.length - n, Mean: mean, Median: median, Pace: pace, Rated: rated,
@@ -549,12 +588,15 @@ export function analyzeSteps(study) {
       Base: basis, Normal: normal, Standard: standard, Every: every,
       Contribution: standard === null ? null : standard / every,
       Method: settings.RepeatedLow ? (repeated === null ? "Tekrar yok; ortalamayı seçebilirsiniz" : "Tekrarlanan düşük süre") : "Ortalama",
-      Groups: groups
+      Groups: groups, Concurrent: inner.has(key)
     };
   });
 }
 
+/** Çevrimler: ölçülen geçen süre (kayıtların birleşimi), iş yükü (kayıt sürelerinin toplamı) ve
+ * v2.3: Concurrent = eşzamanlı (iç iş) adımların bu çevrimdeki süresi; iş yükünün içindedir, geçen süreye eklenmez. */
 export function analyzeCycles(study) {
+  const inner = concurrentSteps(study);
   const byCycle = new Map();
   for (const row of study.Observations) {
     if (row.Excluded || row.EndMs <= row.StartMs) continue;
@@ -568,7 +610,8 @@ export function analyzeCycles(study) {
       total += Math.max(0, row.EndMs - Math.max(end, row.StartMs));
       end = Math.max(end, row.EndMs);
     }
-    return { Cycle: cycle, Elapsed: total / 1000, Workload: group.reduce((s, x) => s + seconds(x), 0) };
+    return { Cycle: cycle, Elapsed: total / 1000, Workload: group.reduce((s, x) => s + seconds(x), 0),
+      Concurrent: group.filter((x) => inner.has(x.Step)).reduce((s, x) => s + seconds(x), 0) };
   });
 }
 
@@ -628,7 +671,9 @@ export function exportPackage(study) {
     Kind: data.Kind, Version: data.Version, Name: data.Name, Code: data.Code, VideoName: data.VideoName,
     Settings: {
       Confidence: data.Settings.Confidence, TargetError: data.Settings.TargetError, Pace: data.Settings.Pace,
-      Allowance: data.Settings.Allowance, RepeatedLow: data.Settings.RepeatedLow, GroupMs: data.Settings.GroupMs, Stable: data.Settings.Stable
+      Allowance: data.Settings.Allowance, RepeatedLow: data.Settings.RepeatedLow, GroupMs: data.Settings.GroupMs, Stable: data.Settings.Stable,
+      // v2.3: pay yöntemi yalnız seçilmişse yazılır (yoksa eski kural ÷ (1 − p))
+      ...(cleanAllowanceMethod(data.Settings.AllowanceMethod) ? { AllowanceMethod: cleanAllowanceMethod(data.Settings.AllowanceMethod) } : {})
     },
     Observations: data.Observations.map((o) => ({
       StartMs: o.StartMs, EndMs: o.EndMs, Seconds: seconds(o), Step: o.Step, Classification: o.Classification, Excluded: o.Excluded, Cycle: o.Cycle,
@@ -664,6 +709,11 @@ function readSettings(node) {
   const s = newSettings();
   const fields = { Confidence: readDouble, TargetError: readDouble, Pace: readDouble, Allowance: readDouble, RepeatedLow: readBool, GroupMs: readInt32, Stable: readBool };
   for (const [name, read] of Object.entries(fields)) if (obj.has(name)) s[name] = read(obj.get(name));
+  // v2.3 pay yöntemi: isteğe bağlı, hoşgörüyle okunur (bozuksa yok sayılır = eski kural)
+  if (obj.has("AllowanceMethod")) {
+    const m = obj.get("AllowanceMethod");
+    if (typeof m === "string" && cleanAllowanceMethod(m)) s.AllowanceMethod = m;
+  }
   return s;
 }
 
@@ -768,6 +818,12 @@ export function toRecord(study) {
   return { ...study, Frequency: [...study.Frequency.entries()], StepPace: [...cleanStepPace(study.StepPace).entries()] };
 }
 
+/** Kayıttaki ayarlar: eksik alanlar varsayılandan; geçersiz pay yöntemi atılır (yoksa eski kural). */
+function cleanSettingsRecord(value) {
+  const { AllowanceMethod, ...rest } = { ...newSettings(), ...value };
+  return cleanAllowanceMethod(AllowanceMethod) ? { ...rest, AllowanceMethod } : rest;
+}
+
 export function fromRecord(record) {
   if (!record || typeof record.Id !== "string" || typeof record.Name !== "string" || typeof record.Code !== "string" ||
       !Array.isArray(record.Observations) || !record.Settings || !Array.isArray(record.Frequency))
@@ -775,7 +831,7 @@ export function fromRecord(record) {
   return {
     Id: record.Id, Name: record.Name, Code: record.Code, Video: String(record.Video ?? ""),
     ExpectedVideoName: String(record.ExpectedVideoName ?? ""), Updated: String(record.Updated ?? ""),
-    Observations: record.Observations.map((o) => newObservation(o)), Settings: { ...newSettings(), ...record.Settings },
+    Observations: record.Observations.map((o) => newObservation(o)), Settings: cleanSettingsRecord(record.Settings),
     Frequency: new Map(record.Frequency),
     Steps: cleanSteps(record.Steps), Info: cleanInfo(record.Info),
     StepPace: cleanStepPace(new Map(Array.isArray(record.StepPace) ? record.StepPace : [])), Takt: cleanTakt(record.Takt),

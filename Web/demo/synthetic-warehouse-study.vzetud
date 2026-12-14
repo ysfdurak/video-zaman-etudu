@@ -129,5 +129,32 @@
   ],
   "Frequency": {
     "Periodic check": 3
-  }
+  },
+  "Steps": [
+    {
+      "Name": "Preparation",
+      "Classification": "SVA"
+    },
+    {
+      "Name": "Picking",
+      "Classification": "VA"
+    },
+    {
+      "Name": "Scanning",
+      "Classification": "SVA",
+      "Concurrent": true
+    },
+    {
+      "Name": "Packing",
+      "Classification": "VA"
+    },
+    {
+      "Name": "Waiting",
+      "Classification": "NVA"
+    },
+    {
+      "Name": "Periodic check",
+      "Classification": "SVA"
+    }
+  ]
 }

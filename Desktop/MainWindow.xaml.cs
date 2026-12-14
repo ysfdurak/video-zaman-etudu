@@ -18,7 +18,7 @@ public sealed record SamplingViewRow(string Category, string Class, string Count
 public sealed record ResultRow(StepResult Source, string Step, string Count, string Excluded, string Mean, string Median, string Min, string Max,
     string Deviation, string CriticalT, string ErrorPercent, string Sufficiency, string Base, string Pace, string Normal, string Standard,
     string Every, string Contribution, string Method);
-public sealed record CycleRow(string Cycle, string Elapsed, string Workload, string Diff);
+public sealed record CycleRow(string Cycle, string Elapsed, string Workload, string Concurrent, string Diff);
 public sealed record GroupRow(string Seconds, string Count);
 public sealed record CompareViewRow(string Step, string Before, string After, string Diff, string DiffPercent);
 
@@ -345,6 +345,8 @@ public partial class MainWindow : Window
         var study = new Study
         {
             Name = newName.Text.Trim(), Code = newCode.Text.Trim(), Video = newVideo.Text,
+            // v2.3: yeni etütte pay normal sürenin yüzdesi (× (1 + p)); eski ve içe alınan etütler kendi yöntemiyle kalır.
+            Settings = Settings.ForNewStudy(),
             StudyType = sampling ? "sampling" : "",
             Steps = sampling ? new() : StudyRules.CleanSteps(fromSource.Concat(lines.Where(l => !fromSource.Any(x => x.Name == l.Name)))),
             Modules = sampling ? null : StudyRules.CleanModules(newModuleBoxes.Where(p => p.Value.IsChecked == true).Select(p => p.Key)),

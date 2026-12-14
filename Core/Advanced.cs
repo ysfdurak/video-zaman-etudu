@@ -8,7 +8,9 @@ public record BalanceStep(string Step, double Contribution, string Classificatio
 public record BalanceStation(string Station, double Load, IReadOnlyList<BalanceStep> Steps);
 public record BalanceResult(IReadOnlyList<BalanceStation> Stations, IReadOnlyList<BalanceStep> Unassigned, double? Total, double? Max,
     string? Bottleneck, double? Efficiency, double? Loss, int? MinOperators, IReadOnlyList<string> OverTakt);
-public record WorkRow(string Step, string Type, double Start, double End, double Seconds);
+public record WorkRow(string Step, string Type, double Start, double End, double Seconds, bool Concurrent = false);
+/// <summary>v2.3: eşzamanlı adımın ev sahibi adımı ve onun kaydı içindeki ortalama göreli başlangıcı (0–1).</summary>
+public record ConcurrentPlace(string Host, double Offset);
 public record StandardWorkResult(IReadOnlyList<WorkRow> Rows, double Operator, double Total);
 public record Improvement(string Step, string Classification, string Waste, string Idea, double? Contribution, double? Share);
 public record SamplingRow(string Category, string Classification, int Count, double? Share, double? Half, double? Low, double? High, int? Required);
@@ -69,7 +71,8 @@ public static class Advanced
     public static BalanceResult LineBalance(Study study, double? takt = null)
     {
         takt ??= study.Takt;
-        var rows = Rows(study).Where(r => r.Contribution is not null).ToList();
+        // v2.3: eşzamanlı (iç iş) adımlar istasyon yüküne girmez.
+        var rows = Rows(study).Where(r => r.Contribution is not null && !r.Concurrent).ToList();
         var defs = StudyRules.DeriveSteps(study).GroupBy(x => x.Name).ToDictionary(g => g.Key, g => g.First());
         var stations = new List<(string Station, double Load, List<BalanceStep> Steps)>();
         var unassigned = new List<BalanceStep>();
@@ -106,7 +109,7 @@ public static class Advanced
         double load = 0;
         foreach (var r in Rows(study))
         {
-            double c = r.Contribution ?? 0;
+            double c = r.Concurrent ? 0 : r.Contribution ?? 0;
             if (load > 0 && load + c > takt.Value + 1e-9) { station++; load = 0; }
             result.Add((r.Step, station.ToString()));
             load += c;
@@ -114,35 +117,82 @@ public static class Advanced
         return result;
     }
 
-    /// <summary>Standart iş kombinasyon tablosu: el/yürüme/bekleme ardışık, makine işi paralel; süre = katkı.</summary>
+    /// <summary>
+    /// v2.3: eşzamanlı adımın yeri. Her geçerli kaydı için aynı çevrimde en çok örtüştüğü eşzamanlı olmayan kayıt bulunur;
+    /// en sık örtüşülen adım ev sahibidir (eşitlikte süreç sırasında önce gelen). Offset: ev sahibi kaydı içindeki göreli
+    /// başlangıcın ortalaması (0–1). Örtüşen kayıt yoksa null. Web: concurrentHost.
+    /// </summary>
+    public static ConcurrentPlace? ConcurrentHost(Study study, string step)
+    {
+        var inner = StudyRules.ConcurrentSteps(study);
+        var rows = study.Observations.Where(Valid).OrderBy(o => o.StartMs).ThenBy(o => o.EndMs).ToList();
+        var pairs = new Dictionary<string, List<double>>();
+        foreach (var o in rows.Where(x => x.Step == step))
+        {
+            Observation? best = null;
+            long bestOverlap = 0;
+            foreach (var h in rows)
+            {
+                if (h.Cycle != o.Cycle || inner.Contains(h.Step)) continue;
+                long overlap = Math.Min(o.EndMs, h.EndMs) - Math.Max(o.StartMs, h.StartMs);
+                if (overlap > bestOverlap) { best = h; bestOverlap = overlap; }
+            }
+            if (best is null) continue;
+            double ratio = Math.Min(1, Math.Max(0, (o.StartMs - best.StartMs) / (double)Dur(best)));
+            if (!pairs.TryGetValue(best.Step, out var list)) pairs[best.Step] = list = new List<double>();
+            list.Add(ratio);
+        }
+        if (pairs.Count == 0) return null;
+        var order = StudyRules.StepOrder(study).Where(pairs.ContainsKey).ToList();
+        string host = order.Aggregate((a, b) => pairs[b].Count > pairs[a].Count ? b : a);
+        double sum = 0;
+        foreach (var v in pairs[host]) sum += v;
+        return new ConcurrentPlace(host, sum / pairs[host].Count);
+    }
+
+    /// <summary>
+    /// Standart iş kombinasyon tablosu: el/yürüme/bekleme ardışık, makine işi paralel; süre = katkı.
+    /// v2.3: eşzamanlı (iç iş) adım operatör süresine eklenmez; ev sahibi adımın çubuğunda ölçülen göreli yerinden başlar.
+    /// </summary>
     public static StandardWorkResult StandardWork(Study study)
     {
         var defs = StudyRules.DeriveSteps(study).GroupBy(x => x.Name).ToDictionary(g => g.Key, g => g.First());
         double cursor = 0, end = 0;
-        var rows = new List<WorkRow>();
-        foreach (var r in Rows(study).Where(r => r.Contribution is not null))
+        var rows = Rows(study).Where(r => r.Contribution is not null).ToList();
+        var placed = new Dictionary<string, WorkRow>();
+        foreach (var r in rows.Where(r => !r.Concurrent))
         {
             string type = defs.GetValueOrDefault(r.Step)?.Type is { Length: > 0 } t ? t : "Manual";
             double start = cursor, finish = start + r.Contribution!.Value;
             if (type != "Machine") cursor = finish;
             end = Math.Max(end, finish);
-            rows.Add(new WorkRow(r.Step, type, start, finish, r.Contribution.Value));
+            placed[r.Step] = new WorkRow(r.Step, type, start, finish, r.Contribution.Value);
         }
-        return new StandardWorkResult(rows, cursor, Math.Max(end, cursor));
+        foreach (var r in rows.Where(r => r.Concurrent))
+        {
+            string type = defs.GetValueOrDefault(r.Step)?.Type is { Length: > 0 } t ? t : "Manual";
+            var place = ConcurrentHost(study, r.Step);
+            double start = place is not null && placed.TryGetValue(place.Host, out var host) ? host.Start + place.Offset * host.Seconds : 0;
+            double finish = start + r.Contribution!.Value;
+            end = Math.Max(end, finish);
+            placed[r.Step] = new WorkRow(r.Step, type, start, finish, r.Contribution.Value, true);
+        }
+        return new StandardWorkResult(rows.Select(r => placed[r.Step]).ToList(), cursor, Math.Max(end, cursor));
     }
 
     /// <summary>İsraf türü ya da fikri girilmiş adımlar ve NVA adımlar; pay = katkı ÷ çevrim standardı.</summary>
     public static IReadOnlyList<Improvement> Improvements(Study study)
     {
         var rows = Rows(study);
-        double total = rows.Aggregate(0d, (s, r) => s + (r.Contribution ?? 0));
+        // v2.3: pay operatörün çevrim standardına göredir; eşzamanlı adım bu toplama girmez, payı boş kalır.
+        double total = rows.Aggregate(0d, (s, r) => s + (r.Concurrent ? 0 : r.Contribution ?? 0));
         var defs = StudyRules.DeriveSteps(study).GroupBy(x => x.Name).ToDictionary(g => g.Key, g => g.First());
         return rows.Where(r => defs.TryGetValue(r.Step, out var d) && (d.Waste != null || d.Idea != null || d.Classification == "NVA"))
             .Select(r =>
             {
                 var d = defs[r.Step];
                 return new Improvement(r.Step, d.Classification, d.Waste ?? "", d.Idea ?? "", r.Contribution,
-                    total > 0 && r.Contribution is double c ? c / total * 100 : null);
+                    total > 0 && r.Contribution is double c && !r.Concurrent ? c / total * 100 : null);
             }).ToList();
     }
 

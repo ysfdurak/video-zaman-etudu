@@ -3,7 +3,8 @@ using MathNet.Numerics.Distributions;
 
 namespace VideoZamanEtudu;
 
-public record CycleSpreadRow(int Cycle, double Elapsed, double Workload, double? DiffPercent, bool Outlier, bool Incomplete = false);
+/// <summary>Concurrent (v2.3): eşzamanlı (iç iş) adımların çevrimdeki süresi (sn).</summary>
+public record CycleSpreadRow(int Cycle, double Elapsed, double Workload, double? DiffPercent, bool Outlier, bool Incomplete = false, double Concurrent = 0);
 public record CycleSpreadResult(double? Mean, double? Deviation, double? Variation, IReadOnlyList<CycleSpreadRow> Rows)
 {
     /// <summary>Ortalamaya giren (tam) çevrim sayısı.</summary>
@@ -56,7 +57,7 @@ public static class StudyRules
         CleanSteps(DeriveSteps(source).Select(x => new StepDef
         {
             Name = x.Name, Classification = x.Classification, Note = x.Note, Type = x.Type,
-            Station = x.Station, Waste = x.Waste, Idea = x.Idea
+            Station = x.Station, Waste = x.Waste, Idea = x.Idea, Concurrent = x.Concurrent
         }));
     public const int MaxText = 200;
     public const int MaxSteps = 50;
@@ -137,7 +138,8 @@ public static class StudyRules
                 Station = station,
                 Waste = Wastes.Contains(step.Waste) ? step.Waste : null,
                 Idea = CleanNote(step.Idea),
-                FrameMs = step.FrameMs is long f && f >= 0 && f <= MaxMs ? f : null
+                FrameMs = step.FrameMs is long f && f >= 0 && f <= MaxMs ? f : null,
+                Concurrent = step.Concurrent == true ? true : null
             });
             if (result.Count >= MaxSteps) break;
         }
@@ -230,9 +232,9 @@ public static class StudyRules
         double? sd = n > 1 ? Math.Sqrt(used.Sum(c => Math.Pow(c.Elapsed - mean!.Value, 2)) / (n - 1)) : null;
         var rows = cycles.Select(c =>
         {
-            if (skip.Contains(c.Cycle)) return new CycleSpreadRow(c.Cycle, c.Elapsed, c.Workload, null, false, true);
+            if (skip.Contains(c.Cycle)) return new CycleSpreadRow(c.Cycle, c.Elapsed, c.Workload, null, false, true, c.Concurrent);
             double? diff = mean is double m && m != 0 ? (c.Elapsed - m) / m * 100 : null;
-            return new CycleSpreadRow(c.Cycle, c.Elapsed, c.Workload, diff, diff is double d && n > 2 && Math.Abs(d) > limitPercent);
+            return new CycleSpreadRow(c.Cycle, c.Elapsed, c.Workload, diff, diff is double d && n > 2 && Math.Abs(d) > limitPercent, false, c.Concurrent);
         }).ToList();
         return new CycleSpreadResult(mean, sd, sd is null || mean is null or 0d ? null : sd / mean * 100, rows);
     }
@@ -260,13 +262,27 @@ public static class StudyRules
         return CycleSpread(cycles, limitPercent, IncompleteCycles(study, cycles));
     }
 
-    /// <summary>Çevrim başına standart süre (katkıların toplamı) ve standardı hesaplanamayan ölçülmüş adım var mı.</summary>
+    /// <summary>
+    /// Çevrim başına standart süre (katkıların toplamı) ve standardı hesaplanamayan ölçülmüş adım var mı.
+    /// v2.3: eşzamanlı (iç iş) adımlar toplama girmez (ayrı toplam: ConcurrentStandard). Web: totalStandard.
+    /// </summary>
     public static (double? Total, bool Incomplete) TotalStandard(IEnumerable<StepResult> rows)
     {
-        var list = rows.ToList();
+        var list = rows.Where(r => !r.Concurrent).ToList();
         var with = list.Where(r => r.Contribution is not null).ToList();
         return (with.Count > 0 ? with.Sum(r => r.Contribution!.Value) : null, list.Any(r => r.Contribution is null && r.Count > 0));
     }
+
+    /// <summary>v2.3: eşzamanlı (iç iş) adımların katkı toplamı (sn/çevrim); eşzamanlı adım yoksa null. Web: totalStandard().Concurrent.</summary>
+    public static double? ConcurrentStandard(IEnumerable<StepResult> rows)
+    {
+        var inner = rows.Where(r => r.Concurrent && r.Contribution is not null).ToList();
+        return inner.Count > 0 ? inner.Sum(r => r.Contribution!.Value) : null;
+    }
+
+    /// <summary>v2.3: adım listesinde eşzamanlı (iç iş) işaretli adlar. Web: concurrentSteps.</summary>
+    public static HashSet<string> ConcurrentSteps(Study study) =>
+        (study.Steps ?? new()).Where(x => x.Concurrent == true).Select(x => x.Name).ToHashSet();
 
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
 

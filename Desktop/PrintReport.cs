@@ -84,8 +84,10 @@ internal static class PrintReport
 
         var spread = StudyRules.StudyCycleSpread(study);
         doc.Blocks.Add(Heading(L.T("h.cycles")));
-        doc.Blocks.Add(TableOf(content * 0.7, new[] { L.T("th.c.cycle"), L.T("th.c.elapsed"), L.T("th.c.workload"), L.T("th.c.diff") },
-            spread.Rows.Select(c => new[] { c.Cycle.ToString(), L.Num3(c.Elapsed), L.Num3(c.Workload), c.Incomplete ? L.T("cycles.incomplete") : (c.Outlier ? "⚠ " : "") + L.Pct(c.DiffPercent, 0, true) }).ToList()));
+        doc.Blocks.Add(TableOf(content * 0.85, new[] { L.T("th.c.cycle"), L.T("th.c.elapsed"), L.T("th.c.workload"), L.T("th.c.concurrent"), L.T("th.c.diff") },
+            spread.Rows.Select(c => new[] { c.Cycle.ToString(), L.Num3(c.Elapsed), L.Num3(c.Workload), c.Concurrent > 0 ? L.Num3(c.Concurrent) : "—", c.Incomplete ? L.T("cycles.incomplete") : (c.Outlier ? "⚠ " : "") + L.Pct(c.DiffPercent, 0, true) }).ToList()));
+        if (MainWindow.CycleNote(study, spread.Rows) is { Length: > 0 } cycleNote)
+            doc.Blocks.Add(new Paragraph(new Run(cycleNote)) { Foreground = Ui.Soft, FontSize = 11 });
 
         Foot(doc, study);
         dialog.PrintDocument(((IDocumentPaginatorSource)doc).DocumentPaginator, $"{study.Code} · {L.T("app.title")}");

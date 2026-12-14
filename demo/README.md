@@ -20,11 +20,13 @@ Elle denemek için:
 | Seyrek kontrol | Her 3 çevrimde bir, 0,863 standart sn/çevrim |
 | Çevrimlerin ölçülen geçen süresi | 10 / 11 / 12 sn |
 | Çevrimlerin toplam iş yükü | 12 / 13 / 14 sn |
+| Eşzamanlı iş (Tarama) | 2 / 2 / 2 sn; 2,588 standart sn/çevrim, toplama eklenmez |
+| Çevrim başına standart süre | 14,235 sn (= 11 sn ortalama çevrim × 1,10 ÷ 0,85) |
 
-Analiz ayarları %110 tempo ve %15 toleranstır. Tarama her çevrimde toplam iş yüküne iki saniye ekler. Aynı zaman dilimi toplamayla çakıştığı için geçen süreye ikinci kez eklenmez.
+Analiz ayarları %110 tempo ve %15 toleranstır. Paket pay yöntemi alanı taşımaz; bu yüzden eski kural (Standart = Normal ÷ (1 − p)) uygulanır, Özet kartı formülü yazar. Tarama adım listesinde **Eşzamanlı (iç iş)** işaretlidir: toplamanın içinde yapılır, süresi ölçülür ve ayrı gösterilir ama standart süreye, kapasiteye, hat dengelemeye ve standart iş operatör süresine eklenmez. Çevrimler tablosunda iş yükü − eşzamanlı iş = ölçülen geçen süre.
 
 ## English demo
 
-`synthetic-warehouse-study.vzetud` and `synthetic-warehouse-study.mp4` are the same study with English step names (Preparation, Picking, Scanning, Packing, Waiting, Periodic check) and an English-labelled video. Timestamps, settings and results are identical to the Turkish demo (Picking standard time 6.902 s, periodic check 0.863 s/cycle). The browser version opens it with **Open demo study** when the interface is in English; the Windows version can import it as well.
+`synthetic-warehouse-study.vzetud` and `synthetic-warehouse-study.mp4` are the same study with English step names (Preparation, Picking, Scanning, Packing, Waiting, Periodic check) and an English-labelled video. Timestamps, settings and results are identical to the Turkish demo (Picking standard time 6.902 s, periodic check 0.863 s/cycle; Scanning is marked "Concurrent (internal work)", so the standard time per cycle is 14.235 s = 11 s mean cycle × 1.10 ÷ 0.85). The browser version opens it with **Open demo study** when the interface is in English; the Windows version can import it as well.
 
 Videolar `Tools/DemoVideo/demo_video.py` ile üretilir (`tr` veya `en`). Bir demo dosyası değişirse `Web/demo/` kopyasını da güncelle; test ikisinin aynı olduğunu denetler.

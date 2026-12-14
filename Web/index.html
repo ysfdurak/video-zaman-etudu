@@ -118,7 +118,7 @@
         <p class="hint" data-i18n="setup.stepsHint">Süreç sırasıyla yazın. Ad değişikliği kayıtlara da yansır. “Bitiş anı”, adımın bittiğini gösteren olaydır (ör. ürün kutuya bırakılınca).</p>
         <div tabindex="0" class="table-wrap step-table-wrap">
           <table id="step-table" class="grid editor" aria-label="Adım listesi" data-i18n-attr="aria-label:setup.tableLabel">
-            <thead><tr><th>#</th><th data-i18n="th.r.step">Adım</th><th data-i18n="th.class">Sınıf</th><th class="mod-Work" data-i18n="field.workType">Tür</th><th data-i18n="field.stepNote">Bitiş anı / açıklama</th><th class="mod-Ideas" data-i18n="field.waste">İsraf</th><th class="mod-Ideas" data-i18n="field.idea">İyileştirme fikri</th><th data-i18n="th.count">Ölçüm</th><th data-i18n="setup.thActions">İşlem</th></tr></thead>
+            <thead><tr><th>#</th><th data-i18n="th.r.step">Adım</th><th data-i18n="th.class">Sınıf</th><th class="mod-Work" data-i18n="field.workType">Tür</th><th data-i18n="field.concurrent" data-i18n-attr="title:concurrent.hint">Eşzamanlı (iç iş)</th><th data-i18n="field.stepNote">Bitiş anı / açıklama</th><th class="mod-Ideas" data-i18n="field.waste">İsraf</th><th class="mod-Ideas" data-i18n="field.idea">İyileştirme fikri</th><th data-i18n="th.count">Ölçüm</th><th data-i18n="setup.thActions">İşlem</th></tr></thead>
             <tbody></tbody>
           </table>
         </div>
@@ -323,6 +323,7 @@
         <label class="field time-only"><span data-i18n="field.target">Hedef hata %</span><input id="target" type="text" size="5" inputmode="decimal"></label>
         <label class="field time-only"><span data-i18n="field.pace">Tempo %</span><input id="pace" type="text" size="5" inputmode="decimal"></label>
         <label class="field time-only"><span data-i18n="field.allowance">Tolerans %</span><input id="allowance" type="text" size="5" inputmode="decimal"></label>
+        <label class="field time-only"><span data-i18n="field.allowanceMethod">Pay yöntemi</span><select id="allowance-method"><option value="normal" data-i18n="alm.normal">Normal sürenin yüzdesi: × (1 + p)</option><option value="shift" data-i18n="alm.shift">Vardiyanın yüzdesi: ÷ (1 − p)</option></select></label>
         <label class="field time-only"><span data-i18n="field.group">Grup (ms)</span><input id="group-ms" type="text" size="5" inputmode="numeric"></label>
         <label class="field time-only"><span data-i18n="field.method">Baz süre yöntemi</span><select id="method"><option value="0" data-i18n="method.mean">Aritmetik ortalama</option><option value="1" data-i18n="method.repeated">En çok tekrar eden en küçük süre</option></select></label>
         <label class="field time-only"><span data-i18n="field.takt">Takt süresi (sn)</span><input id="takt" type="text" size="6" inputmode="decimal" data-i18n-attr="placeholder:placeholder.takt"></label>
@@ -380,8 +381,9 @@
         <h2 class="section-title" data-i18n="h.cycles">Çevrimler</h2>
         <p class="hint" data-i18n="cycles.hint">Her çevrimin ölçülen geçen süresi ve iş yükü. ⚠ ortalamadan belirgin sapan çevrimi gösterir.</p>
         <div tabindex="0" class="table-wrap">
-          <table id="cycles" class="grid" aria-label="Çevrimler" data-i18n-attr="aria-label:h.cycles"><thead><tr><th data-i18n="th.c.cycle">Çevrim</th><th data-i18n="th.c.elapsed">Ölçülen geçen süre (sn)</th><th data-i18n="th.c.workload">İş yükü (sn)</th><th data-i18n="th.c.diff">Ortalamadan fark</th></tr></thead><tbody></tbody></table>
+          <table id="cycles" class="grid" aria-label="Çevrimler" data-i18n-attr="aria-label:h.cycles"><thead><tr><th data-i18n="th.c.cycle">Çevrim</th><th data-i18n="th.c.elapsed">Ölçülen geçen süre (sn)</th><th data-i18n="th.c.workload">İş yükü (sn)</th><th data-i18n="th.c.concurrent">Eşzamanlı iş (sn)</th><th data-i18n="th.c.diff">Ortalamadan fark</th></tr></thead><tbody></tbody></table>
         </div>
+        <p class="hint" id="cycles-note" hidden></p>
         </div>
         <div class="subpanel" id="sp-dist" role="tabpanel" aria-labelledby="st-dist" hidden>
         <h2 class="section-title" data-i18n="h.dist">Dağılım ve aykırı değerler</h2>
