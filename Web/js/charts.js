@@ -69,10 +69,15 @@ export function cycleChart(data, { mean, meanLabel, axis, width = 640, format = 
     const x = left + i * slot + (slot - bw) / 2;
     const g = el("g", { class: "bar" });
     g.append(el("title", {}, `${axis} ${d.label} · ${d.text}${d.outlier ? " · ⚠" : ""}`));
-    g.append(el("rect", { x, y: yOf(d.value), width: bw, height: Math.max(1, top + plotH - yOf(d.value)), rx: 3, fill: d.outlier ? "#eb6834" : "#2a78d6" }));
+    // Yarım kalan çevrim (ortalamaya girmez) gri ve kesik kenarlı çizilir.
+    g.append(el("rect", { x, y: yOf(d.value), width: bw, height: Math.max(1, top + plotH - yOf(d.value)), rx: 3, fill: d.incomplete ? "#c9d2d8" : d.outlier ? "#eb6834" : "#2a78d6",
+      ...(d.incomplete ? { stroke: SOFT, "stroke-dasharray": "3 2" } : {}) }));
     if (i % labelEvery === 0) g.append(el("text", { x: x + bw / 2, y: top + plotH + 14, "text-anchor": "middle", fill: SOFT, "font-size": 11 }, d.label));
     const tag = (d.outlier ? "⚠ " : "") + (showValues ? format(d.value) : "");
-    if (tag) g.append(el("text", { x: x + bw / 2, y: yOf(d.value) - 4, "text-anchor": "middle", fill: INK, "font-size": 10.5, stroke: "#fff", "stroke-width": 3, "paint-order": "stroke" }, tag));
+    // Değer yazısı ortalama çizgisinin üstüne denk geliyorsa çizginin üstüne alınır (çizgi yazıyı kesmesin).
+    let ty = yOf(d.value) - 4;
+    if (mean && Math.abs(ty - 4 - yOf(mean)) < 8) ty = Math.min(ty, yOf(mean)) - 6;
+    if (tag) g.append(el("text", { x: x + bw / 2, y: ty, "text-anchor": "middle", fill: INK, "font-size": 10.5, stroke: "#fff", "stroke-width": 3, "paint-order": "stroke" }, tag));
     svg.append(g);
   });
   if (mean) {
@@ -154,7 +159,7 @@ export function yamazumiChart(stations, { width = 640, takt = null, taktLabel = 
       const g = el("g", { class: "bar" });
       g.append(el("title", {}, `${s.label} · ${p.label} · ${format(p.value)}${p.cls ? " · " + classLabel(p.cls) : ""}`));
       g.append(el("rect", { x, y: y1, width: bw, height: Math.max(1, y0 - y1 - 2), rx: 2, fill: CLASS_COLORS[p.cls] ?? CLASS_COLORS[""] }));
-      if (y0 - y1 > 16 && bw > 44) g.append(el("text", { x: x + bw / 2, y: (y0 + y1) / 2 + 3, "text-anchor": "middle", fill: "#fff", "font-size": 10 }, truncate(p.label, Math.floor(bw / 6.5))));
+      if (y0 - y1 > 16 && bw > 44) g.append(el("text", { x: x + bw / 2, y: (y0 + y1) / 2 + 3, "text-anchor": "middle", fill: "#fff", "font-size": 9.5 }, truncate(p.label, Math.floor(bw / 5.4))));
       svg.append(g);
       acc += p.value;
     }

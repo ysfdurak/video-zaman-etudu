@@ -358,3 +358,29 @@ button, select { min-height: 36px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+/* İnceleme düzeltmeleri (Aralık 2026) */
+/* Uzun, boşluksuz etüt adı başlığı ve sayfayı genişletmesin. */
+.top-row h1 { min-width: 0; overflow-wrap: anywhere; }
+dialog select, .field select { max-width: 100%; }
+/* Hatalı alan: kırmızı çerçeve (aria-invalid ile birlikte). */
+input.invalid, select.invalid { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
+/* Küçük hedefler: üst bağlantılar ve seçim kutuları en az 24 px. */
+.top-links button.link { min-height: 24px; padding: 2px 4px; }
+.check input[type=checkbox], .check input[type=radio] { width: 20px; height: 20px; margin: 2px; }
+.row-times { align-items: flex-end; }
+@media (max-width: 520px) {
+  /* Telefonda sekmeler kaydırılmaz, iki satıra iner: beşinci sekme ekran dışında kalmaz. */
+  .tabs { flex-wrap: wrap; overflow-x: visible; }
+  .tabs button { padding: 8px 10px; }
+}
+@media (max-width: 640px) {
+  /* Hazırlık adım tablosu telefonda kart: her alanın adı üstünde. */
+  #step-table thead { display: none; }
+  #step-table, #step-table tbody, #step-table tr, #step-table td { display: block; width: auto; }
+  #step-table tr { border: 1px solid var(--line); border-radius: var(--radius); padding: 6px 8px; margin: 0 0 8px; }
+  #step-table td { border: 0; padding: 3px 0; white-space: normal; text-align: left; }
+  #step-table td[data-label]::before { content: attr(data-label); display: block; font-size: 12px; color: var(--ink-soft); }
+  #step-table input, #step-table select { width: 100%; box-sizing: border-box; }
+  .step-table-wrap { max-height: none; border: 0; background: none; }
+}
