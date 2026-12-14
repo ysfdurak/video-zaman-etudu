@@ -78,6 +78,12 @@ public partial class MainWindow : Window
         tour.Click += (_, _) => Guard(ShowTour);
         var links = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top };
         links.Children.Add(tour);
+        if (!ReadFeedbackSettings().Off)
+        {
+            var feedback = new Button { Content = L.T("fb.button"), Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Top };
+            feedback.Click += (_, _) => Guard(ShowFeedback);
+            links.Children.Add(feedback);
+        }
         links.Children.Add(lang);
         DockPanel.SetDock(links, Dock.Right);
         top.Children.Add(links);

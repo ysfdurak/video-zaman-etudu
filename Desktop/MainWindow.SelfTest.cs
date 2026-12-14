@@ -11,6 +11,7 @@ public partial class MainWindow
     internal static string? TestDemoDirectory;
     /// <summary>Doluysa iletiler kutu açmadan buraya yazılır ve sorular "evet" sayılır.</summary>
     internal static Action<string>? TestLog;
+    internal void TestShowFeedback() => ShowFeedback();
 
     internal void TestGuard(Action action) => Guard(action);
     internal void TestOpenDemo() => Guard(OpenDemo);
