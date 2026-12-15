@@ -63,6 +63,15 @@ Otomatik uçtan uca test Chrome'da 48 adımı kapsadı. Kendi bilgisayarında ş
 - [ ] Ölçümsüz yeni etütte **Videoyu yeniden seç** ile adı farklı bir video seç → "beklenenden farklı" sorusu çıkıyor. Evet deyince Etütler listesinde "yeni.mp4 (ilk: eski.mp4)". Etüdü dışa aktarıp içe alınca ilk ad korunuyor; Excel Ayarlar sayfasında "İlk video dosyası".
 - [ ] Demo videosunun başlığı "VİDEO İŞ ETÜDÜ / SENTETİK DEPO DEMOSU" (İngilizcede "VIDEO WORK STUDY / SYNTHETIC WAREHOUSE DEMO").
 
+## v2.3.1: onaylı etüt değişince Taslak'a döner (C12)
+- [ ] Demo etüdü aç → Analiz: durum "Onaylandı", Onaylayan "M. Yıldız". Ölçüm sekmesindeki not: "Standart süreyi değiştiren ilk değişiklikten önce sorulur…".
+- [ ] Ölçüm: bir kaydı seç, yalnız Notunu değiştir → Güncelle: soru **çıkmıyor**, durum Onaylandı kalıyor.
+- [ ] Aynı kaydın "Kapsam dışı" kutusunu değiştir → Güncelle: "Onay kaldırılsın mı?" sorusu, metinde "(kapsam dışı işareti değişti)". **Hayır** → kayıt ve durum değişmedi.
+- [ ] Yeniden Güncelle → **Evet**: durum Taslak, Onaylayan ve tarih boş, Ölçüm sekmesindeki onay notu kayboldu. Analiz → Etüt bilgileri → Not alanının sonunda "Onay kaldırıldı: <bugün>, M. Yıldız, neden: kapsam dışı işareti değişti".
+- [ ] İkinci bir değişiklikte (ör. kaydı sil) soru yeniden çıkmıyor.
+- [ ] Yeniden onayla, Ayarlar → Tolerans % değiştir: "(pay değişti)" sorusu; Hayır deyince alan eski değere dönüyor.
+- [ ] Excel: Özet sayfasında Not satırında kayıt var, "Onaylayan" satırı yok. Dışa aktar → içe al: not korunuyor, durum Taslak.
+
 ## Sonuç
 | Kriter | Durum (Geçti / Kaldı / Doğrulanmadı) | Not |
 |---|---|---|

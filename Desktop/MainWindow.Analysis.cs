@@ -235,6 +235,15 @@ public partial class MainWindow
         string errText = sampleError.Text.Trim();
         double? errValue = errText.Length == 0 ? null : StudyRules.CleanSampleError(Number(errText, "field.sampleError"));
         if (errText.Length > 0 && errValue is null) throw Error("msg.sampleErrorInvalid");
+        // C12: standart süreyi etkileyen ayar ya da pay değiştiyse onaylı etütte önce sorulur; vazgeçilirse alanlar geri yüklenir.
+        var old = current.Settings;
+        bool settingsChanged = old.Confidence != settings.Confidence || old.TargetError != settings.TargetError || old.Pace != settings.Pace
+            || old.RepeatedLow != settings.RepeatedLow || old.GroupMs != settings.GroupMs || old.Stable != settings.Stable;
+        var newParts = StudyRules.CleanAllowanceParts(parts);
+        var oldParts = StudyRules.CleanAllowanceParts(current.AllowanceParts);
+        bool allowanceChanged = old.Allowance != settings.Allowance || old.Method != settings.Method
+            || newParts.Count != oldParts.Count || newParts.Any(p => !oldParts.TryGetValue(p.Key, out var ov) || ov != p.Value);
+        if ((settingsChanged || allowanceChanged) && !AllowChange(settingsChanged ? "settings" : "allowance")) { LoadSettings(); return; }
         current.Settings = settings;
         current.Takt = taktValue;
         current.SampleError = errValue;
@@ -278,15 +287,20 @@ public partial class MainWindow
     private void ApplyStep()
     {
         if (current == null || selectedResult is not string step) return;
-        current.Frequency[step] = PositiveInt(every.Text, "name.frequency");
+        int everyValue = PositiveInt(every.Text, "name.frequency");
         string text = stepPace.Text.Trim();
-        if (text.Length == 0) current.StepPace.Remove(step);
-        else
+        double? paceValue = null;
+        if (text.Length > 0)
         {
             double value = Number(text, "name.stepPace");
             if (!(value > 0 && value <= 300)) throw Error("msg.stepPaceInvalid");
-            current.StepPace[step] = value;
+            paceValue = value;
         }
+        bool changed = current.Frequency.GetValueOrDefault(step, 1) != everyValue
+            || (current.StepPace.TryGetValue(step, out var oldPace) ? (double?)oldPace : null) != paceValue;
+        if (changed && !AllowChange("settings")) { RefreshAnalysis(); return; }
+        current.Frequency[step] = everyValue;
+        if (paceValue is double p) current.StepPace[step] = p; else current.StepPace.Remove(step);
         Save();
         RefreshAnalysis();
     }

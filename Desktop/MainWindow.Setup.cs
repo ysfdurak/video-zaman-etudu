@@ -247,6 +247,7 @@ public partial class MainWindow
         var st = StepList[index];
         bool? v = value ? true : null;
         if (st.Concurrent == v) return;
+        if (StepUsed(st.Name) && !AllowChange("step")) { RenderStepTable(); return; }
         st.Concurrent = v;
         SaveSteps(table: false);
         RefreshAnalysis();
@@ -257,6 +258,7 @@ public partial class MainWindow
         if (current == null || index < 0 || index >= StepList.Count) return;
         var st = StepList[index];
         if (st.Classification == cls) return;
+        if (StepUsed(st.Name) && !AllowChange("step")) { RenderStepTable(); return; }
         st.Classification = cls;
         string name = st.Name;
         SaveSteps(table: false);
@@ -278,6 +280,7 @@ public partial class MainWindow
         if (next.Length == 0 || next == st.Name) { box.Text = st.Name; return; }
         if (StepList.Any(x => x != st && x.Name == next)) { box.Text = st.Name; throw Error("msg.stepExists", ("step", next)); }
         string old = st.Name;
+        if (StepUsed(old) && !AllowChange("step")) { box.Text = old; return; }
         st.Name = next;
         foreach (var o in current.Observations.Where(o => o.Step == old)) o.Step = next;
         if (current.Frequency.Remove(old, out int every)) current.Frequency[next] = every;
@@ -285,6 +288,9 @@ public partial class MainWindow
         RefreshObservations();
         SaveSteps();
     }
+
+    /// <summary>Adımın kaydı var mı (C12: kaydı olmayan adımın değişikliği standart süreyi etkilemez, onay korunur).</summary>
+    private bool StepUsed(string name) => current?.Observations.Any(o => o.Step == name) == true;
 
     private void MoveStepAt(int i, int delta)
     {
@@ -302,6 +308,7 @@ public partial class MainWindow
         var st = StepList[i];
         int used = current.Observations.Count(o => o.Step == st.Name);
         if (!Ask(used > 0 ? L.T("msg.stepRemoveUsed", ("step", st.Name), ("n", used)) : L.T("msg.stepRemove", ("step", st.Name)), L.T("title.stepRemove"))) return;
+        if (used > 0 && !AllowChange("step")) return;
         StepList.RemoveAt(i);
         if (flow.Index > i) flow.Index--;
         SaveSteps();
@@ -365,6 +372,8 @@ public partial class MainWindow
     private void CopyStepsFrom(Study source, bool replace)
     {
         if (current == null) return;
+        // Değiştir kipinde ölçülmüş adımların tanımı (sınıf, eşzamanlı) değişebilir.
+        if (replace && current.Observations.Count > 0 && !AllowChange("step")) return;
         var copied = StudyRules.CopySteps(source);
         var measured = current.Observations.Select(o => o.Step).ToHashSet();
         var list = StepList;
@@ -459,6 +468,24 @@ public partial class MainWindow
         ShowApprovalFields(approved);
         approvedNote.Text = approved ? L.T("approved.note", ("detail", StatusLabel(current))) : "";
         approvedNoteBox.Visibility = approved ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>
+    /// C12 (tarayıcıdaki allowChange): onaylı etütte standart süreyi etkileyen değişiklikten önce bir kez sorulur. Onaylanırsa
+    /// onay kaldırılır (durum Taslak, onaylayan ve tarih boşalır, etüt notuna kayıt düşer) ve true döner; vazgeçilirse false
+    /// döner ve çağıran hiçbir şeyi değiştirmez. Etüt onaylı değilse sormadan true döner.
+    /// </summary>
+    private bool AllowChange(string reason)
+    {
+        if (current == null || current.Status != "approved") return true;
+        string why = L.T("unapprove.reason." + reason);
+        if (!Ask(L.T("unapprove.ask", ("detail", StatusLabel(current)), ("reason", why)), L.T("title.unapprove"), warning: true, kind: "unapprove")) return false;
+        string by = current.ApprovedBy.Length > 0 ? current.ApprovedBy : "—";
+        StudyRules.RevokeApproval(current, L.T("unapprove.entry", ("date", Day(DateTime.Today.ToString("yyyy-MM-dd", Invariant))), ("by", by), ("reason", why)));
+        LoadStatus();
+        LoadInfo();
+        SetStatus(L.T("unapprove.done"));
+        return true;
     }
 
     private void ShowApprovalFields(bool show)
@@ -629,6 +656,7 @@ public partial class MainWindow
         string cls = (bulkClass.SelectedItem as ComboBoxItem)?.Tag as string ?? "keep";
         string ex = Ui.TagOf(bulkExcluded);
         if (name.Length == 0 && cycle is null && rating is null && cls == "keep" && ex.Length == 0) throw Error("bulk.nothing");
+        if (!AllowChange(name.Length > 0 || cycle is not null || rating is not null || cls != "keep" ? "recordEdit" : "excluded")) return;
         foreach (var o in bulkSelection)
         {
             if (name.Length > 0) o.Step = name;
@@ -657,6 +685,7 @@ public partial class MainWindow
         if (current == null || bulkSelection.Count == 0) return;
         int n = bulkSelection.Count;
         if (!Ask(L.T("bulk.deleteConfirm", ("n", n)), L.T("title.deleteRow"))) return;
+        if (!AllowChange("recordDelete")) return;
         current.Observations.RemoveAll(o => bulkSelection.Contains(o));
         if (selectedRow != null && bulkSelection.Contains(selectedRow)) SelectRow(null);
         bulkSelection.Clear();

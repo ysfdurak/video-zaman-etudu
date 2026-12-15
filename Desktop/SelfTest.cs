@@ -229,6 +229,40 @@ internal static class SelfTest
         var cmp = StudyRules.Compare(plain, study);
         Check("önce/sonra: tolerans ve takt değişince fark hesaplanır", cmp.Diff is double d && d != 0, L.Num3(cmp.Diff));
 
+        // C12 (kullanıcı kararı B): onaylı etütte standart süreyi etkileyen ilk değişiklikten önce bir kez sorulur.
+        // Vazgeçilirse hiçbir şey değişmez; devam edilirse durum Taslak'a döner ve etüt notuna kayıt düşer.
+        window.TestSelectTab(2);
+        Pump(300);
+        var row0 = study.Observations.OrderBy(o => o.StartMs).ThenBy(o => o.EndMs).First();
+        bool ex0 = row0.Excluded;
+        string note0 = study.Info.GetValueOrDefault("Note", "");
+        string why = L.T("unapprove.reason.excluded");
+        window.TestDecline.Add("unapprove");
+        window.TestToggleExcluded(0);
+        Pump(200);
+        Check("C12 onaylı etütte değişiklikten önce sorulur; Vazgeç hiçbir şeyi değiştirmez",
+            Log.Any(l => l.Contains("SORU (hayır)") && l.Contains(why)) && study.Status == "approved" && study.ApprovedBy == "M. Yıldız"
+            && row0.Excluded == ex0 && study.Info.GetValueOrDefault("Note", "") == note0, $"{study.Status}/{row0.Excluded}");
+        window.TestDecline.Clear();
+        window.TestToggleExcluded(0);
+        Pump(200);
+        string entry = L.T("unapprove.entry", ("date", DateTime.Today.ToString(lang == "tr" ? "dd.MM.yyyy" : "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)), ("by", "M. Yıldız"), ("reason", why));
+        Check("C12 devam edilince onay kalkar: Taslak, onaylayan ve tarih boş, not etüt notunda",
+            study is { Status: "", ApprovedBy: "", ApprovedAt: "" } && row0.Excluded != ex0 && study.Info.GetValueOrDefault("Note", "") == (note0.Length > 0 ? note0 + " | " : "") + entry
+            && window.TestInfoNote == study.Info["Note"] && !window.TestApprovedNoteVisible, study.Info.GetValueOrDefault("Note", ""));
+        int asked = Log.Count(l => l.Contains("SORU"));
+        window.TestToggleExcluded(0);
+        Pump(200);
+        Check("C12 Taslak etütte ikinci değişiklikte yeniden sorulmaz", Log.Count(l => l.Contains("SORU")) == asked && row0.Excluded == ex0);
+        string cx = Path.Combine(outDirectory, $"{lang}-onay-kaldirildi.xlsx");
+        StudyExport.Write(study, cx, lang);
+        using (var book = new XLWorkbook(cx))
+        {
+            var rows = book.Worksheet(1).RowsUsed().Select(r => (r.Cell(1).GetString(), r.Cell(2).GetString())).ToList();
+            Check("C12 Excel özetinde onay kaldırma kaydı, onaylayan satırı yok",
+                rows.Any(r => r.Item1 == L.TIn(lang, "info.Note") && r.Item2.EndsWith(entry)) && !rows.Any(r => r.Item1 == L.TIn(lang, "x.s.approvedBy")));
+        }
+
         // v2.2: toplu kayıt düzenleme (Ctrl/Shift ile çoklu seçim)
         window.TestSelectTab(2);
         Pump(300);

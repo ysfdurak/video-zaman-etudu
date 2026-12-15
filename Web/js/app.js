@@ -7,7 +7,7 @@ import {
   cleanRating, cleanCategories, cleanSampleError, WORK_TYPES, WASTES,
   MODULES, hasModule, cleanModules, copySteps, observerAgreement, toRecord, fromRecord,
   sufficiencyCounts, recordAt, overlappingRecord, editableCycleMax, freeCode, settingsFieldError, parseTime,
-  approvalIssues, approverName, newStudySettings, allowanceMethod, cleanAllowanceMethod, concurrentSteps,
+  approvalIssues, approverName, revokeApproval, newStudySettings, allowanceMethod, cleanAllowanceMethod, concurrentSteps,
   outOfScope, relinkVideoName
 } from "./core.js";
 import { outliers, histogram, lineBalance, autoBalance, standardWork, improvements, analyzeSampling, randomMoment, stepFrame } from "./advanced.js";
@@ -906,6 +906,7 @@ function renderStepTable() {
     conc.setAttribute("aria-label", `${t("field.concurrent")} · ${st.Name}`);
     conc.addEventListener("change", () => guard(async () => {
       const target = cur();
+      if (stepUsed(target.Name) && !(await allowChange("step"))) { conc.checked = target.Concurrent === true; return; }
       if (conc.checked) target.Concurrent = true; else delete target.Concurrent;
       await saveSteps({ table: false });
       refreshAnalysis();
@@ -940,6 +941,7 @@ async function renameStep(st, input) {
   if (next === st.Name) { input.value = st.Name; return; }
   if (steps().some((x) => x !== st && x.Name === next)) { input.value = st.Name; throw new Error(t("msg.stepExists", { step: next })); }
   const old = st.Name;
+  if (stepUsed(old) && !(await allowChange("step"))) { input.value = old; return; }
   st.Name = next;
   for (const o of state.current.Observations) if (o.Step === old) o.Step = next;
   for (const map of [state.current.Frequency, state.current.StepPace])
@@ -947,7 +949,10 @@ async function renameStep(st, input) {
   refreshObservations();
   await saveSteps();
 }
+/** Adımın kaydı var mı (C12: kaydı olmayan adımın değişikliği standart süreyi etkilemez, onay korunur). */
+const stepUsed = (name) => state.current.Observations.some((o) => o.Step === name);
 async function setStepClass(target, value) {
+  if (target.Classification !== value && stepUsed(target.Name) && !(await allowChange("step"))) { renderStepTable(); return; }
   target.Classification = value;
   const name = target.Name;
   await saveSteps({ table: false });
@@ -964,6 +969,7 @@ async function removeStep(i) {
   const st = steps()[i];
   const used = state.current.Observations.filter((o) => o.Step === st.Name).length;
   if (!(await ask(used ? t("msg.stepRemoveUsed", { step: st.Name, n: used }) : t("msg.stepRemove", { step: st.Name }), t("title.stepRemove")))) return;
+  if (used && !(await allowChange("step"))) return;
   steps().splice(i, 1);
   if (state.stepIndex > i) state.stepIndex--;
   await saveSteps();
@@ -1012,6 +1018,8 @@ on("copy-steps", async () => {
   if (!src) return;
   const copied = copySteps(src);
   const replace = document.querySelector('input[name="copy-mode"]:checked')?.value === "replace";
+  // Değiştir kipinde ölçülmüş adımların tanımı (sınıf, eşzamanlı) değişebilir.
+  if (replace && state.current.Observations.length && !(await allowChange("step"))) return;
   const measured = new Set(state.current.Observations.map((o) => o.Step));
   const current = steps();
   state.current.Steps = replace
@@ -1072,6 +1080,11 @@ async function measure() {
     if (state.anchor !== anchor) return; // bu arada ölçüm durduruldu ya da değişti
     state.overlapOk = true;
   }
+  // C12: onaylı etütte ilk kayıttan önce bir kez sorulur (vazgeçilirse ölçüm sürer, kayıt eklenmez).
+  if (state.current.Status === "approved") {
+    const anchor = state.anchor;
+    if (!(await allowChange("measure")) || state.anchor !== anchor) return;
+  }
   // Kayıt eşzamanlı eklenir, çapa hemen ilerler; diske yazma arkadan gelir.
   const excluded = $("excluded").checked;
   const saving = addObservation(state.anchor, now);
@@ -1113,7 +1126,10 @@ async function addMarked() {
   requireVideo();
   if (state.selectedStart === null) throw new Error(t("msg.markFirst"));
   if (!currentStep()) throw new Error(t("msg.noSteps"));
-  const saving = addObservation(state.selectedStart, positionMs());
+  const start = state.selectedStart, end = positionMs();
+  if (end <= start) throw new Error(t("msg.endAfterStart"));
+  if (!(await allowChange("recordAdd"))) return;
+  const saving = addObservation(start, end);
   state.selectedStart = null;
   await saving;
 }
@@ -1144,6 +1160,7 @@ async function undoLast() {
   let last;
   while ((last = state.undo.pop()) && !state.current.Observations.includes(last.row)) { /* silinmiş kayıtları atla */ }
   if (!last) { say("status.nothingToUndo"); return; }
+  if (!(await allowChange("recordDelete"))) { state.undo.push(last); return; }
   state.current.Observations.splice(state.current.Observations.indexOf(last.row), 1);
   if (state.selectedRow === last.row) selectRow(null);
   state.stepIndex = last.stepIndex;
@@ -1205,6 +1222,11 @@ on("edit-row", async () => {
   if (!name) throw new Error(t("msg.stepEmpty"));
   const cycle = editCycle($("row-cycle").value);
   const times = readRowTimes(row);
+  const rating = readRating($("row-rating").value);
+  // C12: yalnız not değiştiyse onay korunur; kapsam dışı işareti tek başına değiştiyse nedeni ayrı yazılır.
+  const edited = times !== null || row.Cycle !== cycle || row.Step !== name || row.Classification !== $("row-class").value || cleanRating(row.Rating) !== rating;
+  const excludedChanged = row.Excluded !== $("row-excluded").checked;
+  if ((edited || excludedChanged) && !(await allowChange(edited ? "recordEdit" : "excluded"))) { selectRow(row); return; }
   row.Cycle = cycle;
   if (times) { row.StartMs = times.start; row.EndMs = times.end; }
   row.Step = name;
@@ -1212,7 +1234,6 @@ on("edit-row", async () => {
   row.Excluded = $("row-excluded").checked;
   const note = $("row-note").value.trim().slice(0, 200);
   if (note) row.Note = note; else delete row.Note;
-  const rating = readRating($("row-rating").value);
   if (rating !== null) row.Rating = rating; else delete row.Rating;
   if (!steps().some((x) => x.Name === name)) { steps().push({ Name: name, Classification: row.Classification }); renderSteps(); }
   refreshObservations();
@@ -1247,6 +1268,7 @@ on("bulk-apply", async () => {
   const cycle = cycleText ? editCycle(cycleText) : null;
   const rating = ratingText ? readRating(ratingText) : null;
   if (!name && cycle === null && rating === null && cls === "keep" && ex === "keep") throw new Error(t("bulk.nothing"));
+  if (!(await allowChange(name || cycle !== null || rating !== null || cls !== "keep" ? "recordEdit" : "excluded"))) return;
   for (const o of rows) {
     if (name) o.Step = name;
     if (cycle !== null) o.Cycle = cycle;
@@ -1266,6 +1288,7 @@ on("bulk-delete", async () => {
   const rows = [...state.checked];
   if (!rows.length) return;
   if (!(await ask(t("bulk.deleteConfirm", { n: rows.length }), t("title.deleteRow")))) return;
+  if (!(await allowChange("recordDelete"))) return;
   state.current.Observations = state.current.Observations.filter((o) => !state.checked.has(o));
   if (state.checked.has(state.selectedRow)) selectRow(null);
   state.checked.clear();
@@ -1279,6 +1302,7 @@ on("delete-row", async () => {
   const row = state.selectedRow;
   if (!row || !state.current) return;
   if (!(await ask(t("msg.deleteRowConfirm"), t("title.deleteRow")))) return;
+  if (!(await allowChange("recordDelete"))) return;
   state.current.Observations.splice(state.current.Observations.indexOf(row), 1);
   selectRow(null);
   refreshObservations();
@@ -1497,6 +1521,12 @@ async function applySettings() {
   const errText = $("sample-error").value.trim();
   const sampleError = errText === "" ? null : cleanSampleError(settingNumber("sample-error", t("field.sampleError")));
   if (errText !== "" && sampleError === null) throw fieldError("sample-error", t("msg.sampleErrorInvalid"));
+  // C12: standart süreyi etkileyen ayar ya da pay değiştiyse onaylı etütte önce sorulur; vazgeçilirse alanlar geri yüklenir.
+  const old = state.current.Settings;
+  const settingsChanged = ["Confidence", "TargetError", "Pace", "RepeatedLow", "GroupMs", "Stable"].some((k) => old[k] !== settings[k]);
+  const allowanceChanged = old.Allowance !== settings.Allowance || allowanceMethod(old) !== settings.AllowanceMethod
+    || JSON.stringify(cleanAllowanceParts(parts)) !== JSON.stringify(cleanAllowanceParts(state.current.AllowanceParts));
+  if ((settingsChanged || allowanceChanged) && !(await allowChange(settingsChanged ? "settings" : "allowance"))) { loadSettings(); return; }
   state.current.Settings = settings;
   state.current.Takt = takt;
   state.current.SampleError = sampleError;
@@ -1738,6 +1768,24 @@ function loadStatus() {
   $("approved-note").hidden = !approved;
   if (approved) $("approved-note").textContent = t("approved.note", { detail: statusLabel(s) });
 }
+/**
+ * C12: onaylı etütte standart süreyi etkileyen değişiklikten önce bir kez sorulur. Onaylanırsa onay kaldırılır
+ * (durum Taslak, onaylayan ve tarih boşalır, etüt notuna kayıt düşer) ve true döner; vazgeçilirse false döner ve
+ * çağıran hiçbir şeyi değiştirmez. Etüt onaylı değilse sormadan true döner. Windows: MainWindow.AllowChange.
+ */
+async function allowChange(reason) {
+  const s = state.current;
+  if (!s || s.Status !== "approved") return true;
+  const why = t("unapprove.reason." + reason);
+  const choice = await openDialog(t("unapprove.ask", { detail: statusLabel(s), reason: why }),
+    { title: t("title.unapprove"), yes: t("unapprove.yes"), no: t("dialog.cancel"), focus: "no" });
+  if (choice !== "yes" || state.current !== s || s.Status !== "approved") return false;
+  revokeApproval(s, t("unapprove.entry", { date: fmtDay(today()), by: s.ApprovedBy || "—", reason: why }));
+  loadStatus();
+  renderInfoFields("info-fields", s.Info);
+  say("unapprove.done");
+  return true;
+}
 const showApprovalFields = (show) => { for (const el of document.querySelectorAll(".approval")) el.hidden = !show; };
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 /** Onaylayan alanı hatası: alan işaretlenir (aria-invalid) ve iletisi alanın altında yazılır; null temizler. */
@@ -1934,14 +1982,18 @@ on("observer-demo", async () => {
 
 on("apply-step", async () => {
   if (!state.current || state.selectedResult === null) return;
-  state.current.Frequency.set(state.selectedResult, parsePositiveInt($("every").value, t("name.frequency")));
+  const step = state.selectedResult;
+  const every = parsePositiveInt($("every").value, t("name.frequency"));
   const paceText = $("step-pace").value.trim();
-  if (paceText === "") state.current.StepPace.delete(state.selectedResult);
-  else {
-    const pace = parseNumber(paceText, t("name.stepPace"));
+  let pace = null;
+  if (paceText !== "") {
+    pace = parseNumber(paceText, t("name.stepPace"));
     if (!(pace > 0 && pace <= 300)) throw new Error(t("msg.stepPaceInvalid"));
-    state.current.StepPace.set(state.selectedResult, pace);
   }
+  const s = state.current;
+  if (((s.Frequency.get(step) ?? 1) !== every || (s.StepPace.get(step) ?? null) !== pace) && !(await allowChange("settings"))) { refreshAnalysis(); return; }
+  s.Frequency.set(step, every);
+  if (pace === null) s.StepPace.delete(step); else s.StepPace.set(step, pace);
   await save();
   refreshAnalysis();
 });
@@ -2112,6 +2164,7 @@ async function recordSample(index) {
   if (!cat) throw new Error(t("s.noCategory"));
   const at = positionMs();
   if (study.Samples.some((x) => x.AtMs === at)) throw new Error(t("s.duplicate"));
+  if (!(await allowChange("measure"))) return;
   const sample = { AtMs: at, Category: cat.Name };
   study.Samples.push(sample);
   state.sampleUndo = [...(state.sampleUndo ?? []), sample];
@@ -2125,6 +2178,7 @@ async function undoSample() {
   let last;
   while ((last = state.sampleUndo?.pop()) && !study.Samples.includes(last)) { /* silinmişleri atla */ }
   if (!last) { say("s.nothing"); return; }
+  if (!(await allowChange("recordDelete"))) { state.sampleUndo.push(last); return; }
   study.Samples.splice(study.Samples.indexOf(last), 1);
   say("s.undone", { cat: last.Category, at: () => fmtClock(last.AtMs) });
   renderSampling();
@@ -2167,6 +2221,7 @@ on("sample-save", async () => {
 on("sample-delete", async () => {
   const x = state.selectedSample;
   if (!x) return;
+  if (!(await allowChange("recordDelete"))) return;
   state.current.Samples.splice(state.current.Samples.indexOf(x), 1);
   state.selectedSample = null;
   renderSampling();
@@ -2332,6 +2387,7 @@ on("exclude-outliers", async () => {
   const rows = outliers(state.current).flatMap((g) => g.Rows);
   if (!rows.length) return;
   if (!(await ask(t("msg.excludeOutliersConfirm", { n: rows.length }), t("title.excludeOutliers")))) return;
+  if (!(await allowChange("excluded"))) return;
   for (const o of rows) { o.Excluded = true; if (!o.Note) o.Note = t("note.outlier"); }
   refreshObservations();
   await save();

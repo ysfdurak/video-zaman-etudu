@@ -5,7 +5,7 @@ import {
   parseStrict, JsonError, JsonObject, RawNumber, readInt32, readInt64, readDouble, readBool, readString, readObject, readArray
 } from "./strict-json.js";
 
-export const VERSION = "1.11.0";
+export const VERSION = "1.11.1";
 export const EXTENSION = ".vzetud";
 export const CLASSES = ["", "VA", "SVA", "NVA"];
 const FORMAT = "video-zaman-etudu";
@@ -295,6 +295,49 @@ export function approvalIssues(study) {
 }
 /** Onaylayan adı (kırpılmış, en çok 80 karakter); onaylı durum boş adla kaydedilmez. */
 export const approverName = (value) => String(value ?? "").trim().slice(0, 80);
+
+/**
+ * v2.3 (C12): onaylı etütte standart süreyi etkileyen değişikliğin türleri. Arayüz değişiklikten önce bir kez sorar;
+ * onaylanırsa revokeApproval çağrılır. Windows: StudyRules.UnapproveReasons (aynı sıra).
+ */
+export const UNAPPROVE_REASONS = ["measure", "recordAdd", "recordEdit", "recordDelete", "excluded", "step", "settings", "allowance"];
+/** Onay kaldırma kaydının başı (iki dilde); not sınıra gelince önce en eski bu kayıtlar atılır. */
+export const UNAPPROVE_PREFIXES = ["Onay kaldırıldı:", "Approval removed:"];
+const NOTE_SEP = " | ";
+
+/**
+ * Etüt notuna onay kaldırma kaydı ekler; not 200 karakteri geçmez. Sığmazsa önce en eski onay kaldırma kayıtları,
+ * yine sığmazsa kullanıcının notunun sonu ("…" ile) kısaltılır; yeni kayıt her zaman tam kalır.
+ */
+export function appendApprovalNote(note, entry) {
+  const add = String(entry ?? "").trim().slice(0, MAX_INFO);
+  let parts = String(note ?? "").trim() ? String(note).trim().split(NOTE_SEP) : [];
+  const len = () => [...parts, add].join(NOTE_SEP).length;
+  while (len() > MAX_INFO) {
+    const i = parts.findIndex((p) => UNAPPROVE_PREFIXES.some((x) => p.trim().startsWith(x)));
+    if (i < 0) break;
+    parts.splice(i, 1);
+  }
+  if (len() > MAX_INFO) {
+    const room = MAX_INFO - add.length - NOTE_SEP.length - 1;
+    const user = parts.join(NOTE_SEP);
+    parts = room > 0 ? [user.slice(0, room).trimEnd() + "…"] : [];
+  }
+  return [...parts, add].join(NOTE_SEP);
+}
+
+/**
+ * C12: onayı kaldırır. Durum Taslak'a döner, onaylayan ve onay tarihi boşalır, kayıt etüt notuna (Info.Note) düşer;
+ * böylece Excel'de ve pakette görünür. Etüt onaylı değilse hiçbir şey yapmaz ve false döner.
+ */
+export function revokeApproval(study, entry) {
+  if (cleanStatus(study.Status) !== "approved") return false;
+  study.Status = "";
+  study.ApprovedBy = "";
+  study.ApprovedAt = "";
+  study.Info = { ...cleanInfo(study.Info), Note: appendApprovalNote(study.Info?.Note, entry) };
+  return true;
+}
 
 /** Konumu kapsayan kayıt (başlangıç dahil, bitiş hariç); yoksa null. */
 export const recordAt = (observations, ms, skip = new Set()) => observations.find((o) => !skip.has(o.Step) && o.StartMs <= ms && ms < o.EndMs) ?? null;

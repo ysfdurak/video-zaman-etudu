@@ -1,11 +1,12 @@
-// İnceleme kalan maddeleri (Aralık 2026, doğrulanmış bulgular C19, C33, C34, C36, C47, C48, C50, C51).
+// İnceleme kalan maddeleri (Aralık 2026, doğrulanmış bulgular C12, C19, C33, C34, C36, C47, C48, C50, C51).
 // C# tarafı aynı kuralları Checks/V2Checks.cs › Remaining ile, arayüz Desktop/SelfTest.cs ile denetler.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   newStudy, newObservation, importPackage, exportPackage, toRecord, fromRecord, outOfScope, stepOutOfScopeSeconds,
-  relinkVideoName, cleanOriginalVideoName, videoLabel, INFO_FIELDS
+  relinkVideoName, cleanOriginalVideoName, videoLabel, INFO_FIELDS,
+  revokeApproval, appendApprovalNote, UNAPPROVE_REASONS, UNAPPROVE_PREFIXES, analyzeSteps
 } from "../js/core.js";
 import { improvements } from "../js/advanced.js";
 import { reportSheets } from "../js/report.js";
@@ -142,4 +143,99 @@ test("C36: sekme adı hiçbir demo adımının adıyla aynı değil", () => {
     for (const s of load(f).Steps) assert.ok(!tabs.includes(s.Name), `${s.Name} hem sekme hem adım adı`);
   assert.equal(DICT.tr["tab.1"], "2 Tanım");
   assert.ok(!trValues().some(([, v]) => /Hazırlık sekme|Hazırlık’ta|Hazırlıkta/.test(v)), "eski sekme adı metinlerde kaldı");
+});
+
+// ---------------------------------------------------------------- C12 onaylı etüt değişince onay kalkar (kullanıcı kararı B, 14 Ara)
+
+const entry = "Onay kaldırıldı: 14.12.2026, M. Yıldız, neden: kayıt eklendi";
+const approvedDemo = () => Object.assign(demo(), { Status: "approved", ApprovedBy: "M. Yıldız", ApprovedAt: "2026-12-14" });
+
+test("C12: onay kaldırılınca durum Taslak, onaylayan ve tarih boş, kayıt etüt notunun sonunda", () => {
+  const st = approvedDemo();
+  const note = st.Info.Note;
+  assert.ok(note, "demoda etüt notu dolu");
+  assert.equal(revokeApproval(st, entry), true);
+  assert.equal(st.Status, "");
+  assert.equal(st.ApprovedBy, "");
+  assert.equal(st.ApprovedAt, "");
+  assert.equal(st.Info.Note, `${note} | ${entry}`);
+  assert.equal(st.Info.Operator, demo().Info.Operator, "öteki etüt bilgileri korunur");
+  assert.equal(revokeApproval(st, entry), false, "onaylı olmayan etütte ikinci kez çağrılınca bir şey değişmez");
+  assert.equal(st.Info.Note, `${note} | ${entry}`);
+  const done = Object.assign(demo(), { Status: "done" });
+  assert.equal(revokeApproval(done, entry), false);
+  assert.equal(done.Status, "done");
+  assert.equal(done.Info.Note, demo().Info.Note);
+});
+
+test("C12: onay kaldırma hesabı değiştirmez; yalnız durum ve not değişir", () => {
+  const st = approvedDemo();
+  const before = JSON.stringify(analyzeSteps(st));
+  revokeApproval(st, entry);
+  assert.equal(JSON.stringify(analyzeSteps(st)), before);
+});
+
+test("C12: kayıt pakette ve Excel özetinde görünür; paket durumu Taslak", () => {
+  const st = approvedDemo();
+  revokeApproval(st, entry);
+  const json = exportPackage(st);
+  const data = JSON.parse(json);
+  assert.equal(data.Status, undefined, "Taslak pakete yazılmaz");
+  assert.equal(data.ApprovedBy, undefined);
+  assert.ok(data.Info.Note.endsWith(entry));
+  const back = importPackage(enc(json));
+  assert.equal(back.Status, "");
+  assert.ok(back.Info.Note.endsWith(entry));
+  assert.ok(fromRecord(toRecord(back)).Info.Note.endsWith(entry), "yerel kayıt");
+  for (const lang of ["tr", "en"]) {
+    const [summary] = reportSheets(st, new Date(2026, 11, 14), lang);
+    const row = summary.rows.find((r) => r[0] === DICT[lang]["info.Note"]);
+    assert.ok(row && row[1].endsWith(entry), lang);
+    assert.ok(!summary.rows.some((r) => r[0] === DICT[lang]["x.s.approvedBy"]), `${lang}: onaylayan satırı yok`);
+  }
+});
+
+test("C12: not 200 karakteri geçmez; önce en eski onay kaldırma kaydı, sonra kullanıcı notunun sonu kısalır", () => {
+  assert.equal(appendApprovalNote("", entry), entry);
+  assert.equal(appendApprovalNote(undefined, entry), entry);
+  assert.equal(appendApprovalNote("  Kısa not ", entry), `Kısa not | ${entry}`);
+  // C# StudyRules.AppendApprovalNote aynı girdiden aynı metni üretir (Checks/V2Checks.cs › Remaining).
+  const old1 = "Onay kaldırıldı: 01.12.2026, A. Kaya, neden: ayar değişti";
+  const old2 = "Approval removed: 2026-12-02, B. Demir, reason: step changed";
+  const user = "Raf düzeni gece vardiyasında değişti; ölçüm sabah tekrarlandı";
+  assert.ok(`${user} | ${old1} | ${old2} | ${entry}`.length > 200);
+  const kept = appendApprovalNote(`${user} | ${old1} | ${old2}`, entry);
+  assert.equal(kept, `${user} | ${old2} | ${entry}`, "en eski onay kaydı atılır, kullanıcı notu kalır");
+  const long = "a".repeat(190);
+  const cut = appendApprovalNote(long, entry);
+  assert.equal(cut.length, 200);
+  assert.equal(cut, "a".repeat(200 - entry.length - 4) + "… | " + entry);
+  assert.ok(appendApprovalNote(long + " | " + old1, entry).endsWith(" | " + entry));
+  for (let i = 0, n = ""; i < 8; i++) { n = appendApprovalNote(n, entry); assert.ok(n.length <= 200 && n.endsWith(entry)); }
+});
+
+test("C12: değişiklik türleri iki dilde, kayıt metni bilinen başla; C# ile aynı liste", () => {
+  for (const lang of ["tr", "en"]) {
+    for (const r of UNAPPROVE_REASONS) assert.ok(DICT[lang]["unapprove.reason." + r], `${lang}: ${r}`);
+    for (const k of ["title.unapprove", "unapprove.ask", "unapprove.yes", "unapprove.entry", "unapprove.done"]) assert.ok(DICT[lang][k], `${lang}: ${k}`);
+    assert.ok(UNAPPROVE_PREFIXES.some((x) => DICT[lang]["unapprove.entry"].startsWith(x)), `${lang}: kayıt başı`);
+    assert.match(DICT[lang]["unapprove.entry"], /\{date\}.*\{by\}.*\{reason\}/);
+  }
+  const cs = readFileSync(new URL("Core/StudyRules.cs", root), "utf8");
+  const list = (name) => [...cs.match(new RegExp(`${name} = \\{([^}]*)\\}`))[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(list("UnapproveReasons"), UNAPPROVE_REASONS);
+  assert.deepEqual(list("UnapprovePrefixes"), UNAPPROVE_PREFIXES);
+});
+
+test("C12: her değişiklik türü iki sürümde de sorulur (allowChange / AllowChange)", () => {
+  const web = readFileSync(new URL("Web/js/app.js", root), "utf8");
+  const desk = ["Measure", "Setup", "Analysis", "Sampling", "Advanced"].map((f) => readFileSync(new URL(`Desktop/MainWindow.${f}.cs`, root), "utf8")).join("\n");
+  const used = (src, re) => new Set([...src.matchAll(re)].flatMap((m) => [...m[1].matchAll(/"([a-zA-Z]+)"/g)].map((x) => x[1])));
+  const w = used(web, /allowChange\(([^)]*)\)/g), d = used(desk, /AllowChange\(([^)]*)\)/g);
+  for (const r of UNAPPROVE_REASONS) {
+    assert.ok(w.has(r), `tarayıcı: ${r}`);
+    assert.ok(d.has(r), `Windows: ${r}`);
+  }
+  // Onaylı not artık "durumu güncelleyin" demiyor; ilk değişiklikte sorulacağını söylüyor.
+  assert.doesNotMatch(DICT.tr["approved.note"], /durumu güncelleyin/);
 });

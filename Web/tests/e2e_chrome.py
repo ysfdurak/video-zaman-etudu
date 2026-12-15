@@ -209,6 +209,31 @@ async def main():
         # Onaylıyken adı silmek onayı bozmaz: önceki ad geri yazılır, ileti çıkar
         await page.fill("#approved-by", ""); await page.press("#approved-by", "Tab"); await page.wait_for_timeout(200)
         check("C11 onaylıyken boş ad: önceki ad geri, ileti", await page.input_value("#approved-by") == "M. Yıldız" and await page.is_visible("#approved-by-error"), await page.inner_text("#approved-by-error"))
+        # C12 (kullanıcı kararı B): onaylı etütte standart süreyi etkileyen ilk değişiklikten önce bir kez sorulur
+        toplama = lambda: page.locator("#results tbody tr", has_text="Toplama").inner_text()
+        async def step_pace(v):
+            await page.click("#st-steps"); await page.locator("#results tbody tr", has_text="Toplama").click()
+            await page.fill("#step-pace", v); await page.click("#apply-step"); await page.wait_for_timeout(250)
+        await step_pace("95")
+        asked = await page.locator("#dialog[open]").count() == 1
+        text = await page.inner_text("#dialog-text") if asked else ""
+        check("C12 onaylı etütte ayar değişikliğinden önce sorulur", asked and await page.inner_text("#dialog-title") == "Onay kaldırılsın mı?"
+              and "(ayar değişti)" in text and "M. Yıldız" in text and await page.inner_text("#dialog-yes") == "Onayı kaldır ve devam et", text)
+        if asked: await page.click("#dialog-no"); await page.wait_for_timeout(200)
+        check("C12 Vazgeç: onay ve ayar değişmez", await page.input_value("#study-status") == "approved" and "90 *" in await toplama(), await toplama())
+        await step_pace("95")
+        if await page.locator("#dialog[open]").count(): await page.click("#dialog-yes"); await page.wait_for_timeout(300)
+        note = await page.evaluate("document.getElementById('info-fields-Note').value")
+        entry = f"Onay kaldırıldı: {time.strftime('%d.%m.%Y')}, M. Yıldız, neden: ayar değişti"
+        check("C12 devam: Taslak, onaylayan boş, etüt notunda kayıt, ayar uygulandı", await page.input_value("#study-status") == "" and await page.locator("#approved-by").is_hidden()
+              and await page.locator("#approved-note").is_hidden() and note.endswith(entry) and "95 *" in await toplama() and "Onay kaldırıldı" in await status(), note)
+        await step_pace("90")
+        check("C12 Taslak etütte yeniden sorulmaz", await page.locator("#dialog[open]").count() == 0 and "90 *" in await toplama(), await toplama())
+        # Sonraki adımlar onaylı etüdü bekler: yeniden onaylanır (yetersiz adımlar yine sorulur)
+        await page.select_option("#study-status", "approved"); await page.fill("#approved-by", "M. Yıldız"); await page.press("#approved-by", "Tab"); await page.wait_for_timeout(250)
+        await close_dialog()
+        check("C12 yeniden onay, not korunur", await page.input_value("#study-status") == "approved"
+              and (await page.evaluate("document.getElementById('info-fields-Note').value")).endswith(entry))
         await page.click("#st-dist"); await page.wait_for_timeout(200)
         check("histogram çizilir", await page.locator("#hist-box svg").count() == 1)
         check("aykırı yokken bilgi", "Aykırı kayıt yok" in await page.inner_text("#outliers"))
@@ -229,6 +254,9 @@ async def main():
         dl = await d.value; path = os.path.join(OUT, dl.suggested_filename); await dl.save_as(path)
         check("menü tıklamadan sonra kapanır", not await page.is_visible("#excel"))
         check("Excel indirildi", dl.suggested_filename == "TP-01_analiz.xlsx")
+        import zipfile
+        with zipfile.ZipFile(path) as z: xml = "".join(z.read(n).decode("utf-8") for n in z.namelist() if n.endswith(".xml"))
+        check("C12 Excel özetinde onay kaldırma kaydı", "Onay kaldırıldı: " in xml and "neden: ayar değişti" in xml)
 
         # 9 Liste ve önce / sonra
         await page.click("#tab-0"); await page.click("#demo"); await page.wait_for_timeout(2000)
@@ -290,6 +318,7 @@ async def main():
         check("pakette tolerans kalemleri", data.get("AllowanceParts") == {"Personal": 5, "Fatigue": 4} and data["Settings"]["Allowance"] == 9)
         check("C24 pakette pay yöntemi", data["Settings"].get("AllowanceMethod") == "normal", str(data["Settings"]))
         check("pakette durum ve onay", data.get("Status") == "approved" and data.get("ApprovedBy") == "M. Yıldız" and len(data.get("ApprovedAt", "")) == 10 and data.get("Modules") == ["Balance", "Work", "Ideas", "Cards"])
+        check("C12 pakette etüt notunda onay kaldırma kaydı", "Onay kaldırıldı: " in data["Info"].get("Note", "") and "neden: ayar değişti" in data["Info"]["Note"], data["Info"].get("Note", ""))
         check("pakette Steps ve Info", [s["Name"] for s in data["Steps"]][:3] == ["Hazırlık", "Toplama", "Paketleme"] and data["Info"]["Operator"] == "A. Kaya" and data["Version"] == 1)
 
         # 11 Boş etüt: analizde boş durum

@@ -85,6 +85,16 @@ public partial class MainWindow
     }
     internal bool TestBulkVisible => bulkEditor.Visibility == Visibility.Visible;
     internal string TestStudyStatusLabel(Study s) => StatusLabel(s);
+    // C12: kayıt düzenleyicide kapsam dışı işaretini değiştirip Güncelle (onaylı etütte önce sorulur)
+    internal void TestToggleExcluded(int index)
+    {
+        if (current == null) return;
+        SelectRow(current.Observations.OrderBy(o => o.StartMs).ThenBy(o => o.EndMs).ElementAt(index));
+        rowExcluded.IsChecked = rowExcluded.IsChecked != true;
+        Guard(EditRow);
+    }
+    internal string TestInfoNote => infoBoxes.TryGetValue("Note", out var box) ? box.Text : "";
+    internal bool TestApprovedNoteVisible => approvedNoteBox.Visibility == Visibility.Visible;
 
     // v2.2.1
     internal string TestChip(int index) => stepsPanel.Children.OfType<Button>().ElementAtOrDefault(index) is { Content: StackPanel p }
