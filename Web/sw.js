@@ -13,6 +13,7 @@ const FILES = [
   "app.css",
   "js/app.js",
   "js/olcum.js",
+  "js/geri-bildirim.js",
   "js/core.js",
   "js/advanced.js",
   "js/charts.js",

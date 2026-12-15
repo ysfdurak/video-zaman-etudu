@@ -24,6 +24,11 @@ Aralık 2026 kullanıcı gözüyle incelemesinde doğrulanan bulgular (C1–C51)
 **Değişmeyen / karar bekleyen:** Onaylı etüt hâlâ ölçülebiliyor (yalnız not çıkıyor); kapsam dışı NVA'nın sınıf payına katılıp katılmayacağı. İkisi kullanıcı kararı bekliyor.
 
 Testler: `Web/tests/inceleme.test.mjs`, `v23.test.mjs`, `v24.test.mjs`, `Web/tests/e2e_chrome.py`; C# `Checks/V2Checks.cs` (Remaining, V23Shared) ve Windows öz-denemesi. Elle Windows denemesi: `docs/WINDOWS_KONTROL_LISTESI.md` "v2.3" bölümleri.
+# v2.2.8 (Windows) · tarayıcı v1.10.5 · Video İş Etüdü — Geri bildirim ver
+
+- Üstte **Geri bildirim ver** düğmesi: pencere üç soru sorar, e-posta programını ya da GitHub'da konu açmayı açar, adresi kopyalar. Uygulama hiçbir veri göndermez; etüt, video ya da kayıt eklenmez.
+- Kurum ayarı: `VideoZamanEtudu.exe` yanına ya da `%LOCALAPPDATA%\VideoZamanEtudu` klasörüne `geri-bildirim.json` → `{"adres": "kalite@kurum.example"}` kurumun adresine yönlendirir (GitHub düğmesi gizlenir), `{"kapali": true}` düğmeyi kaldırır.
+- Tarayıcı sürümü resmî demo dışında (kurum sunucusu, yerel kopya) ortak ölçüm yerine aynı ağ isteği göndermeyen düğmeyi gösterir; ayarı `index.html`'deki `<meta name="geri-bildirim">` etiketinde.
 
 # v2.2.7 (Windows) · Video İş Etüdü — çalışma zamanı .NET 10
 

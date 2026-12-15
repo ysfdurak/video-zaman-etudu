@@ -24,7 +24,15 @@ export const DESKTOP = {
     "d.filter.excel": "Excel çalışma kitabı",
     "d.filter.all": "Tüm dosyalar",
     "d.autosaved": "otomatik kaydedildi {time}",
-    "d.missingFile": "Uygulamanın yanındaki bir dosya bulunamadı. ZIP'in içinden çalıştırıyorsanız önce ZIP'e sağ tıklayıp “Tümünü ayıkla” deyin ve ayıklanan klasördeki VideoZamanEtudu.exe dosyasını açın. Ayrıntı: {detail}"
+    "d.missingFile": "Uygulamanın yanındaki bir dosya bulunamadı. ZIP'in içinden çalıştırıyorsanız önce ZIP'e sağ tıklayıp “Tümünü ayıkla” deyin ve ayıklanan klasördeki VideoZamanEtudu.exe dosyasını açın. Ayrıntı: {detail}",
+    "fb.button": "Geri bildirim ver", "fb.title": "Geri bildirim ver",
+    "fb.intro": "Video İş Etüdü açık beta aşamasında. Bir hesapta, kuralda ya da metinde hata, eksik bir adım ya da sahadaki pratiğinizle uyuşmayan bir tercih görürseniz bilmek isterim.",
+    "fb.privacy": "Etütleriniz gönderilmez: uygulama hiçbir veri yollamaz; yalnız sizin yazdığınız mesaj kendi e-posta programınızdan ya da GitHub hesabınızdan gider.",
+    "fb.questions": "1. Bir hesapta ya da kuralda hata gördünüz mü? Hangi ekranda, hangi değerlerle?\n2. Eksik bulduğunuz ya da sahadaki pratiğinizle uyuşmayan bir adım var mı?\n3. İşinizde ya da eğitimde kullanır mıydınız, kullanmazsanız neden?",
+    "fb.org": "Görüşünüzü ve karşılaştığınız sorunu kurumunuzdaki sorumluya iletin.",
+    "fb.email": "E-postayla gönder", "fb.github": "GitHub’da konu aç", "fb.copy": "Adresi kopyala", "fb.copied": "Adres kopyalandı",
+    "fb.address": "E-posta programınız açılmazsa adres: {address}", "fb.close": "Kapat", "fb.subject": "Video İş Etüdü geri bildirimi",
+    "fb.version": "Sürüm", "fb.openFailed": "Bağlantı açılamadı. Adresi kopyalayıp e-postanıza yapıştırın: {address}",
   },
   en: {
     "edition": "Windows version · Your video never leaves your computer",
@@ -43,7 +51,15 @@ export const DESKTOP = {
     "d.filter.excel": "Excel workbook",
     "d.filter.all": "All files",
     "d.autosaved": "saved automatically at {time}",
-    "d.missingFile": "A file next to the application is missing. If you are running it from inside the ZIP, right-click the ZIP, choose “Extract all” and open VideoZamanEtudu.exe in the extracted folder. Detail: {detail}"
+    "d.missingFile": "A file next to the application is missing. If you are running it from inside the ZIP, right-click the ZIP, choose “Extract all” and open VideoZamanEtudu.exe in the extracted folder. Detail: {detail}",
+    "fb.button": "Give feedback", "fb.title": "Give feedback",
+    "fb.intro": "Video Work Study is in open beta. If you see an error in a calculation, a rule or a text, a missing step or a choice that does not match your practice in the field, I would like to know.",
+    "fb.privacy": "Your studies are not sent: the app sends no data; only the message you write leaves, from your own email program or GitHub account.",
+    "fb.questions": "1. Did you see an error in a calculation or a rule? On which screen, with which values?\n2. Is there a step you found missing or that does not match your practice in the field?\n3. Would you use it in your work or in training? If not, why not?",
+    "fb.org": "Send your view or the problem you ran into to the person responsible in your organisation.",
+    "fb.email": "Send by email", "fb.github": "Open an issue on GitHub", "fb.copy": "Copy address", "fb.copied": "Address copied",
+    "fb.address": "If your email program does not open, the address is: {address}", "fb.close": "Close", "fb.subject": "Video Work Study feedback",
+    "fb.version": "Version", "fb.openFailed": "The link could not be opened. Copy the address and paste it into your email: {address}",
   }
 };
 

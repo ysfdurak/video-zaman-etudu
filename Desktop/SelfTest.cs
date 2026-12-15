@@ -92,6 +92,11 @@ internal static class SelfTest
         Pump(600);
         Check("pencere açılır, başlık dilde", window.Title == L.T("app.title"), window.Title);
         Shot((FrameworkElement)window.Content, Path.Combine(outDirectory, $"{lang}-0-calismalar.png"));
+        var before = Log.Count;
+        window.TestShowFeedback();
+        var fb = Log.Skip(before).FirstOrDefault(x => x.Contains("feedback")) ?? "";
+        Check("Geri bildirim ver: veri göndermeden e-posta bağlantısı, dile göre adres",
+            fb.Contains("mailto:" + (lang == "en" ? "contact" : "iletisim") + "@ysfdurak.com"), fb.Trim());
 
         window.TestOpenDemo();
         for (int i = 0; i < 40 && !window.TestReady; i++) Pump(150);
