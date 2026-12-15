@@ -559,6 +559,8 @@ public partial class MainWindow
         }
         if (now == start) throw Error("msg.atStart", ("s", L.Num3(start / 1000d)));
         if (now < start) throw Error("msg.behindStart", ("s", L.Num3(start / 1000d)));
+        // C12: onaylı etütte ilk kayıttan önce bir kez sorulur (vazgeçilirse ölçüm sürer, kayıt eklenmez).
+        if (!AllowChange("measure")) return;
         bool excluded = excludedNext.IsChecked == true;
         AddObservation(start, now);
         anchor = now;
@@ -586,7 +588,10 @@ public partial class MainWindow
         RequireVideo();
         if (selectedStart is not long start) throw Error("msg.markFirst");
         if (CurrentStep is null) throw Error("msg.noSteps");
-        AddObservation(start, PositionMs);
+        long end = PositionMs;
+        if (end <= start) throw Error("msg.endAfterStart");
+        if (!AllowChange("recordAdd")) return;
+        AddObservation(start, end);
         selectedStart = null;
     }
 
@@ -620,6 +625,7 @@ public partial class MainWindow
             if (current.Observations.Contains(item.Row)) { last = item; break; }
         }
         if (last is null) { SetStatus(L.T("status.nothingToUndo")); return; }
+        if (!AllowChange("recordDelete")) { undo.Add(last.Value); return; }
         var (row, stepIndex, cycle) = last.Value;
         current.Observations.Remove(row);
         if (selectedRow == row) SelectRow(null);
@@ -653,12 +659,17 @@ public partial class MainWindow
         string name = rowStep.Text.Trim();
         if (name.Length == 0) throw Error("msg.stepEmpty");
         int cycle = PositiveInt(rowCycle.Text, "name.cycle");
+        double? rating = ReadRating(rowRating.Text);
+        // C12: yalnız not değiştiyse onay korunur; kapsam dışı işareti tek başına değiştiyse nedeni ayrı yazılır.
+        bool edited = row.Cycle != cycle || row.Step != name || row.Classification != Ui.ClassOf(rowClass) || row.Rating != rating;
+        bool excludedChanged = row.Excluded != (rowExcluded.IsChecked == true);
+        if ((edited || excludedChanged) && !AllowChange(edited ? "recordEdit" : "excluded")) { SelectRow(row); return; }
         row.Cycle = cycle;
         row.Step = name;
         row.Classification = Ui.ClassOf(rowClass);
         row.Excluded = rowExcluded.IsChecked == true;
         row.Note = rowNote.Text;
-        row.Rating = ReadRating(rowRating.Text);
+        row.Rating = rating;
         if (!StepList.Any(x => x.Name == name)) { StepList.Add(new StepDef { Name = name, Classification = row.Classification }); RenderSteps(); }
         Save();
         RefreshObservations();
@@ -669,6 +680,7 @@ public partial class MainWindow
     {
         if (selectedRow is not Observation row || current == null) return;
         if (!Ask(L.T("msg.deleteRowConfirm"), L.T("title.deleteRow"))) return;
+        if (!AllowChange("recordDelete")) return;
         current.Observations.Remove(row);
         SelectRow(null);
         Save();

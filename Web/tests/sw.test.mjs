@@ -13,7 +13,10 @@ const sw = readFileSync(join(web, "sw.js"), "utf8");
 const files = JSON.parse(sw.match(/const FILES = (\[[\s\S]*?\]);/)[1]);
 
 test("önbellek sürümü uygulama sürümüyle aynı", () => {
-  assert.equal(sw.match(/const CACHE = "vze-([^"]+)"/)[1], VERSION);
+  // Yayına çıkmış sürümde dosyalar değişirse "-2", "-3" eki önbelleği yeniler (açık sekme eski dosyada kalmaz).
+  const [, version, rev] = sw.match(/const CACHE = "vze-(\d+\.\d+\.\d+)(?:-(\d+))?"/) ?? [];
+  assert.equal(version, VERSION);
+  assert.ok(rev === undefined || Number(rev) >= 2, "ek 2'den başlar");
 });
 
 test("önbellek listesi bütün js dosyalarını ve demoları içerir", () => {

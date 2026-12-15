@@ -128,6 +128,7 @@ public partial class MainWindow
         var cat = study.Categories[index];
         long at = PositionMs;
         if (study.Samples.Any(x => x.AtMs == at)) throw Error("s.duplicate");
+        if (!AllowChange("measure")) return;
         var sample = new Sample { AtMs = at, Category = cat.Name };
         study.Samples.Add(sample);
         sampleUndo.Add(sample);
@@ -147,6 +148,7 @@ public partial class MainWindow
             if (current.Samples.Contains(item)) { last = item; break; }
         }
         if (last is null) { SetStatus(L.T("s.nothing")); return; }
+        if (!AllowChange("recordDelete")) { sampleUndo.Add(last); return; }
         current.Samples.Remove(last);
         SetStatus(L.T("s.undone", ("cat", last.Category), ("at", L.Clock(last.AtMs ?? 0))));
         Save();
@@ -199,6 +201,7 @@ public partial class MainWindow
     private void DeleteSample()
     {
         if (selectedSample is null || current == null) return;
+        if (!AllowChange("recordDelete")) return;
         current.Samples.Remove(selectedSample);
         selectedSample = null;
         Save();

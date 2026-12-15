@@ -129,7 +129,9 @@ Hesaplar `Web/js/advanced.js` ve `Core/Advanced.cs` içindedir. `Shared/ek-alanl
 **Durum:**
 - `Status` üç değer alır: `""` (taslak), `done`, `approved`.
 - `ApprovedBy` ve `ApprovedAt` yalnız onaylı etütte yazılır. Durum değişince silinir.
-- Onaylı etüt kilitlenmez. Ölçüm ekranında not çıkar; değişiklik yapan kişi durumu kendisi günceller. Kilit, sahada küçük bir düzeltmeyi bile engellerdi; bu yüzden tercih edilmedi.
+- Onaylı etüt kilitlenmez ama sessizce de değişmez (C12, kullanıcı kararı B, 14 Aralık 2026). Standart süreyi etkileyen ilk değişiklikten önce bir kez sorulur (`allowChange` / `MainWindow.AllowChange`). Evet denince `revokeApproval` / `StudyRules.RevokeApproval` durumu Taslak'a çevirir, onaylayan ve tarihi siler, etüt notuna (`Info.Note`) "Onay kaldırıldı: tarih, onaylayan, neden: tür" yazar. Not zaten Excel'e ve pakete girdiği için paket biçimi değişmedi. Türler: ölçüm, kayıt ekleme/düzeltme/silme, kapsam dışı, adım, ayar, pay (`UNAPPROVE_REASONS`). Yalnız not ya da takt gibi sonucu değiştirmeyen alanlarda sorulmaz.
+- Neden kilit (seçenek A) değil: sahada onaydan sonra fark edilen küçük bir düzeltme (yanlış çevrim numarası, kapsam dışı işareti) için önce onayı kaldırmak akışı keser. Neden yalnız not (seçenek C) değil: onaylı rapordaki sayı ile ekrandaki sayı ayrışır, "Onaylandı" etiketi denetimde güvenilmez olur.
+  > ⚠️ **Sınır:** Not 200 karakterle sınırlı. Sığmazsa önce en eski onay kaldırma kaydı, gerekirse kullanıcı notunun sonu kısaltılır. Ayrı bir "onay geçmişi" alanı istenirse paket biçimine isteğe bağlı alan olarak eklenmeli.
 
 **Toplu düzenleme:** Boş alan "değişmez" demektir. Seçim yalnız görünen kayıtlarda kalır: süzgeç değişince gizlenen kayıt seçimden çıkar, yanlışlıkla değişmez.
 - Tarayıcıda satır başında işaret kutusu vardır.

@@ -222,6 +222,7 @@ public partial class MainWindow
         var rows = Advanced.Outliers(current).SelectMany(g => g.Rows).ToList();
         if (rows.Count == 0) return;
         if (!Ask(L.T("msg.excludeOutliersConfirm", ("n", rows.Count)), L.T("title.excludeOutliers"))) return;
+        if (!AllowChange("excluded")) return;
         foreach (var o in rows) { o.Excluded = true; o.Note ??= L.T("note.outlier"); }
         Save();
         RefreshObservations();

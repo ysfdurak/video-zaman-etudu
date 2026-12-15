@@ -12,6 +12,7 @@ Aralık 2026 kullanıcı gözüyle incelemesinde doğrulanan bulgular (C1–C51)
 **Ölçüm ve kayıt**
 - Ölçülmüş aralığın içinden Başla ya da kayıtla çakışan Ölç sorulur. Kayıt düzeltmede başlangıç/bitiş alanları ve "Videodaki konumu al"; çevrim 1 ile (en büyük + 1) arası.
 - **Onay:** "Onaylandı" Onaylayan adı olmadan kaydedilmez; yetersiz adımlar onaydan önce adıyla sorulur.
+- **Onaylı etüt değişince Taslak'a döner (C12):** Onaylı etütte standart süreyi etkileyen ilk değişiklikten önce bir kez "Onay kaldırılsın mı?" diye sorulur: yeni ölçüm, kayıt ekleme/düzeltme/silme, kapsam dışı işareti, ölçülmüş adımın adı/sınıfı/eşzamanlı işareti ya da silinmesi, ayarlar (güven, hedef hata, tempo, adım sıklığı ve temposu…) ve pay. Evet: durum Taslak'a döner, onaylayan ve onay tarihi silinir, etüt notuna "Onay kaldırıldı: 14.12.2026, M. Yıldız, neden: kayıt eklendi" kaydı düşer (Excel Özet'te ve pakette görünür). Hayır: hiçbir şey değişmez. Yalnız not, takt, istasyon gibi standart süreyi etkilemeyen değişikliklerde sorulmaz. Not 200 karakteri geçerse önce en eski onay kaldırma kaydı atılır. Web ve Windows aynı davranır.
 - **Video yeniden bağlama:** Ölçüm yokken de farklı adlı video için sorulur (Windows'ta da). Adı farklı video bağlanınca ilk ad saklanır: listede "yeni.mp4 (ilk: eski.mp4)", Excel Ayarlar'da "İlk video dosyası", pakette `OriginalVideoName`.
 - Aynı kodla içe almada ikisini de tut / değiştir / vazgeç; geçersiz alanlar alanında işaretlenir.
 
@@ -21,7 +22,7 @@ Aralık 2026 kullanıcı gözüyle incelemesinde doğrulanan bulgular (C1–C51)
 - Demo videoları güncel adla ("VİDEO İŞ ETÜDÜ", "VIDEO WORK STUDY") yeniden üretildi; başlık videonun içine de yazılır ve test betikle karşılaştırır.
 - Telefonda sekmeler iki satır, Tanım adım tablosu kart; dokunma hedefleri en az 24 px.
 
-**Değişmeyen / karar bekleyen:** Onaylı etüt hâlâ ölçülebiliyor (yalnız not çıkıyor); kapsam dışı NVA'nın sınıf payına katılıp katılmayacağı. İkisi kullanıcı kararı bekliyor.
+**Değişmeyen:** Kapsam dışı NVA sınıf payına katılmıyor (kullanıcı kararı: şimdilik ayrı satır). Sonraki sürümde kayıtta iki işaret olacak: "hesaptan çıkar (hata)" ve "standarda girmez, kayıp say" (DURUM.md › Yol haritası).
 
 Testler: `Web/tests/inceleme.test.mjs`, `v23.test.mjs`, `v24.test.mjs`, `Web/tests/e2e_chrome.py`; C# `Checks/V2Checks.cs` (Remaining, V23Shared) ve Windows öz-denemesi. Elle Windows denemesi: `docs/WINDOWS_KONTROL_LISTESI.md` "v2.3" bölümleri.
 # v2.2.8 (Windows) · tarayıcı v1.10.5 · Video İş Etüdü — Geri bildirim ver

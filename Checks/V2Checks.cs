@@ -185,6 +185,37 @@ internal static class V2Checks
         var local = JsonSerializer.Deserialize<Study>(JsonSerializer.Serialize(back))!;
         Check("C51: yerel kayıt ilk adı geri getirir", () => local.OriginalVideoName == "test.mp4");
 
+        // C12 (kullanıcı kararı B): onay kaldırılınca durum Taslak, onaylayan ve tarih boş, kayıt etüt notunun sonunda;
+        // not 200 karakteri geçmez. Beklenen metinler Web/tests/v24.test.mjs ile aynı.
+        const string entry = "Onay kaldırıldı: 14.12.2026, M. Yıldız, neden: kayıt eklendi";
+        const string old1 = "Onay kaldırıldı: 01.12.2026, A. Kaya, neden: ayar değişti";
+        const string old2 = "Approval removed: 2026-12-02, B. Demir, reason: step changed";
+        const string user = "Raf düzeni gece vardiyasında değişti; ölçüm sabah tekrarlandı";
+        Check("C12: boş nota kayıt", () => StudyRules.AppendApprovalNote(null, entry) == entry && StudyRules.AppendApprovalNote("  Kısa not ", entry) == "Kısa not | " + entry);
+        Check("C12: sığmazsa önce en eski onay kaydı atılır, kullanıcı notu kalır", () =>
+            StudyRules.AppendApprovalNote($"{user} | {old1} | {old2}", entry) == $"{user} | {old2} | {entry}");
+        Check("C12: yine sığmazsa kullanıcı notunun sonu kısalır, toplam 200", () =>
+            StudyRules.AppendApprovalNote(new string('a', 190), entry) is { Length: 200 } cut && cut == new string('a', 200 - entry.Length - 4) + "… | " + entry);
+        Check("C12: tekrar tekrar eklenince 200'ü geçmez, son kayıt tam", () =>
+        {
+            string n = "";
+            for (int i = 0; i < 8; i++) { n = StudyRules.AppendApprovalNote(n, entry); if (n.Length > 200 || !n.EndsWith(entry)) return false; }
+            return true;
+        });
+        var ap = new Study { Name = "E", Code = "K", Status = "approved", ApprovedBy = "M. Yıldız", ApprovedAt = "2026-12-14",
+            Info = new() { ["Note"] = "Kısa not", ["Operator"] = "A" }, Observations = new() { R(0, 1000, "A"), R(1000, 2500, "A", cycle: 2) } };
+        double? standard = Analysis.Steps(ap)[0].Standard;
+        Check("C12: onay kaldırılır, hesap değişmez", () => StudyRules.RevokeApproval(ap, entry) &&
+            ap is { Status: "", ApprovedBy: "", ApprovedAt: "" } && ap.Info["Note"] == "Kısa not | " + entry && ap.Info["Operator"] == "A" &&
+            Same(Analysis.Steps(ap)[0].Standard, standard));
+        Check("C12: onaylı olmayan etütte bir şey değişmez", () => !StudyRules.RevokeApproval(ap, entry) && ap.Info["Note"] == "Kısa not | " + entry &&
+            !StudyRules.RevokeApproval(new Study { Status = "done" }, entry));
+        var apJson = System.Text.Encoding.UTF8.GetString(StudyTransfer.ExportBytes(ap));
+        var apBack = StudyTransfer.ImportBytes(System.Text.Encoding.UTF8.GetBytes(apJson));
+        Check("C12: kayıt pakette taşınır, durum Taslak", () => !apJson.Contains("\"Status\"") && !apJson.Contains("ApprovedBy") &&
+            apBack.Status == "" && apBack.Info["Note"].EndsWith(entry));
+        Check("C12: değişiklik türleri tarayıcıyla aynı sırada", () => StudyRules.UnapproveReasons.SequenceEqual(new[] { "measure", "recordAdd", "recordEdit", "recordDelete", "excluded", "step", "settings", "allowance" }));
+
         if (demoPath == null) return;
         var demo = StudyTransfer.Import(demoPath);
         Check("C47: demo adımlarının hepsinde bitiş anı yazılı", () => demo.Steps.Count == 6 && demo.Steps.All(x => !string.IsNullOrWhiteSpace(x.Note)));

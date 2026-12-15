@@ -347,6 +347,57 @@ public static class StudyRules
     }
 
     /// <summary>
+    /// v2.3 (C12): onaylı etütte standart süreyi etkileyen değişikliğin türleri (tarayıcıdaki UNAPPROVE_REASONS, aynı sıra).
+    /// Arayüz değişiklikten önce bir kez sorar; onaylanırsa RevokeApproval çağrılır.
+    /// </summary>
+    public static readonly string[] UnapproveReasons = { "measure", "recordAdd", "recordEdit", "recordDelete", "excluded", "step", "settings", "allowance" };
+    /// <summary>Onay kaldırma kaydının başı (iki dilde); not sınıra gelince önce en eski bu kayıtlar atılır.</summary>
+    public static readonly string[] UnapprovePrefixes = { "Onay kaldırıldı:", "Approval removed:" };
+    private const string NoteSep = " | ";
+
+    /// <summary>
+    /// Etüt notuna onay kaldırma kaydı ekler; not 200 karakteri geçmez (tarayıcıdaki appendApprovalNote). Sığmazsa önce en eski
+    /// onay kaldırma kayıtları, yine sığmazsa kullanıcının notunun sonu ("…" ile) kısaltılır; yeni kayıt her zaman tam kalır.
+    /// </summary>
+    public static string AppendApprovalNote(string? note, string entry)
+    {
+        var add = (entry ?? "").Trim();
+        if (add.Length > MaxText) add = add[..MaxText];
+        var text = (note ?? "").Trim();
+        var parts = text.Length > 0 ? text.Split(NoteSep).ToList() : new List<string>();
+        int Len() => string.Join(NoteSep, parts.Append(add)).Length;
+        while (Len() > MaxText)
+        {
+            int i = parts.FindIndex(p => UnapprovePrefixes.Any(x => p.Trim().StartsWith(x, StringComparison.Ordinal)));
+            if (i < 0) break;
+            parts.RemoveAt(i);
+        }
+        if (Len() > MaxText)
+        {
+            int room = MaxText - add.Length - NoteSep.Length - 1;
+            var user = string.Join(NoteSep, parts);
+            parts = room > 0 ? new List<string> { user[..Math.Min(room, user.Length)].TrimEnd() + "…" } : new List<string>();
+        }
+        return string.Join(NoteSep, parts.Append(add));
+    }
+
+    /// <summary>
+    /// C12: onayı kaldırır (tarayıcıdaki revokeApproval). Durum Taslak'a döner, onaylayan ve onay tarihi boşalır, kayıt etüt
+    /// notuna (Info["Note"]) düşer; böylece Excel'de ve pakette görünür. Etüt onaylı değilse hiçbir şey yapmaz ve false döner.
+    /// </summary>
+    public static bool RevokeApproval(Study study, string entry)
+    {
+        if (CleanStatus(study.Status) != "approved") return false;
+        study.Status = "";
+        study.ApprovedBy = "";
+        study.ApprovedAt = "";
+        var info = CleanInfo(study.Info);
+        info["Note"] = AppendApprovalNote(info.GetValueOrDefault("Note"), entry);
+        study.Info = info;
+        return true;
+    }
+
+    /// <summary>
     /// Kapsam dışı bırakılmış kayıtların süresi, adımları (ilk görülme sırasıyla) ve ölçülen bütün süre (tarayıcıdaki outOfScope).
     /// "Ölçülen süre sınıflara göre" kartı kapsam dışını saymaz; kaybolmasın diye ayrıca gösterilir (inceleme C19).
     /// </summary>

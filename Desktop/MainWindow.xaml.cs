@@ -165,8 +165,12 @@ public partial class MainWindow : Window
         MessageBox.Show(this, text, title ?? L.T("app.title"), MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
-    private bool Ask(string text, string title, bool warning = false)
+    /// <summary>Öz-deneme: kind adıyla gelen soru bu kümede varsa "hayır" cevaplanır (vazgeç yolu denenir).</summary>
+    internal readonly HashSet<string> TestDecline = new();
+
+    private bool Ask(string text, string title, bool warning = false, string kind = "")
     {
+        if (TestLog != null && kind.Length > 0 && TestDecline.Contains(kind)) { TestLog("SORU (hayır): " + text); return false; }
         if (TestLog != null) { TestLog("SORU (evet): " + text); return true; }
         return MessageBox.Show(this, text, title, MessageBoxButton.YesNo, warning ? MessageBoxImage.Warning : MessageBoxImage.Question) == MessageBoxResult.Yes;
     }
