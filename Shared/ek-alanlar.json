@@ -305,7 +305,8 @@
     "Waste": "Motion",
     "Idea": "rafı tezgâha yaklaştır",
     "Contribution": 7.46095238095238,
-    "Share": 42.77601834662006
+    "Share": 42.77601834662006,
+    "OutOfScope": null
    },
    {
     "Step": "Bekleme",
@@ -313,7 +314,8 @@
     "Waste": "Waiting",
     "Idea": "",
     "Contribution": null,
-    "Share": null
+    "Share": null,
+    "OutOfScope": 2
    }
   ],
   "Frames": {
@@ -430,7 +432,7 @@
   }
  },
  "V23": {
-  "Package": "{\"Kind\":\"video-zaman-etudu\",\"Version\":1,\"Name\":\"Sentetik depo etüdü\",\"Code\":\"DEMO-01\",\"VideoName\":\"sentetik-depo-etudu.mp4\",\"Settings\":{\"Confidence\":95,\"TargetError\":5,\"Pace\":110,\"Allowance\":15,\"RepeatedLow\":false,\"GroupMs\":100,\"Stable\":false,\"AllowanceMethod\":\"normal\"},\"Observations\":[{\"StartMs\":0,\"EndMs\":2000,\"Seconds\":2,\"Step\":\"Hazırlık\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":2000,\"EndMs\":7000,\"Seconds\":5,\"Step\":\"Toplama\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":5000,\"EndMs\":7000,\"Seconds\":2,\"Step\":\"Tarama\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":7000,\"EndMs\":10000,\"Seconds\":3,\"Step\":\"Paketleme\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":10000,\"EndMs\":12000,\"Seconds\":2,\"Step\":\"Bekleme\",\"Classification\":\"NVA\",\"Excluded\":true,\"Cycle\":1},{\"StartMs\":12000,\"EndMs\":14000,\"Seconds\":2,\"Step\":\"Hazırlık\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":14000,\"EndMs\":20000,\"Seconds\":6,\"Step\":\"Toplama\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":18000,\"EndMs\":20000,\"Seconds\":2,\"Step\":\"Tarama\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":20000,\"EndMs\":23000,\"Seconds\":3,\"Step\":\"Paketleme\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":23000,\"EndMs\":25000,\"Seconds\":2,\"Step\":\"Hazırlık\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":25000,\"EndMs\":30000,\"Seconds\":5,\"Step\":\"Toplama\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":28000,\"EndMs\":30000,\"Seconds\":2,\"Step\":\"Tarama\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":30000,\"EndMs\":33000,\"Seconds\":3,\"Step\":\"Paketleme\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":33000,\"EndMs\":35000,\"Seconds\":2,\"Step\":\"Seyrek kontrol\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":3}],\"Frequency\":{\"Seyrek kontrol\":3},\"Steps\":[{\"Name\":\"Hazırlık\",\"Classification\":\"SVA\",\"Station\":\"1\"},{\"Name\":\"Toplama\",\"Classification\":\"VA\",\"Station\":\"1\"},{\"Name\":\"Tarama\",\"Classification\":\"SVA\",\"Station\":\"1\",\"Waste\":\"Overprocessing\",\"Concurrent\":true},{\"Name\":\"Paketleme\",\"Classification\":\"VA\",\"Station\":\"2\"},{\"Name\":\"Bekleme\",\"Classification\":\"NVA\"},{\"Name\":\"Seyrek kontrol\",\"Classification\":\"SVA\",\"Station\":\"2\"}],\"Takt\":12}",
+  "Package": "{\"Kind\":\"video-zaman-etudu\",\"Version\":1,\"Name\":\"Sentetik depo etüdü\",\"Code\":\"DEMO-01\",\"VideoName\":\"sentetik-depo-etudu.mp4\",\"Settings\":{\"Confidence\":95,\"TargetError\":5,\"Pace\":110,\"Allowance\":15,\"RepeatedLow\":false,\"GroupMs\":100,\"Stable\":false,\"AllowanceMethod\":\"normal\"},\"Observations\":[{\"StartMs\":0,\"EndMs\":2000,\"Seconds\":2,\"Step\":\"Hazırlık\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":2000,\"EndMs\":7000,\"Seconds\":5,\"Step\":\"Toplama\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":5000,\"EndMs\":7000,\"Seconds\":2,\"Step\":\"Tarama\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":7000,\"EndMs\":10000,\"Seconds\":3,\"Step\":\"Paketleme\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":10000,\"EndMs\":12000,\"Seconds\":2,\"Step\":\"Bekleme\",\"Classification\":\"NVA\",\"Excluded\":true,\"Cycle\":1},{\"StartMs\":12000,\"EndMs\":14000,\"Seconds\":2,\"Step\":\"Hazırlık\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":14000,\"EndMs\":20000,\"Seconds\":6,\"Step\":\"Toplama\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":18000,\"EndMs\":20000,\"Seconds\":2,\"Step\":\"Tarama\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":20000,\"EndMs\":23000,\"Seconds\":3,\"Step\":\"Paketleme\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":23000,\"EndMs\":25000,\"Seconds\":2,\"Step\":\"Hazırlık\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":25000,\"EndMs\":30000,\"Seconds\":5,\"Step\":\"Toplama\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":28000,\"EndMs\":30000,\"Seconds\":2,\"Step\":\"Tarama\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":30000,\"EndMs\":33000,\"Seconds\":3,\"Step\":\"Paketleme\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":33000,\"EndMs\":35000,\"Seconds\":2,\"Step\":\"Seyrek kontrol\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":3}],\"Frequency\":{\"Seyrek kontrol\":3},\"Steps\":[{\"Name\":\"Hazırlık\",\"Classification\":\"SVA\",\"Note\":\"sipariş etiketi kutuya yapıştırılınca biter\",\"Station\":\"1\"},{\"Name\":\"Toplama\",\"Classification\":\"VA\",\"Note\":\"son ürün kutuya bırakılınca biter\",\"Station\":\"1\"},{\"Name\":\"Tarama\",\"Classification\":\"SVA\",\"Note\":\"son ürün okutulunca biter (toplama sürerken)\",\"Station\":\"1\",\"Waste\":\"Overprocessing\",\"Concurrent\":true},{\"Name\":\"Paketleme\",\"Classification\":\"VA\",\"Note\":\"kutu bantlanıp konveyöre bırakılınca biter\",\"Station\":\"2\"},{\"Name\":\"Bekleme\",\"Classification\":\"NVA\",\"Note\":\"sıradaki sipariş terminale düşünce biter\"},{\"Name\":\"Seyrek kontrol\",\"Classification\":\"SVA\",\"Note\":\"kontrol listesi işaretlenince biter\",\"Station\":\"2\"}],\"Info\":{\"Operator\":\"Operatör A\",\"Station\":\"Toplama-paketleme masası 1\",\"Shift\":\"Gündüz (08:00–16:00)\",\"Date\":\"2026-11-02\",\"Observer\":\"Gözlemci A\",\"Note\":\"Sentetik demo videosu; operatör, istasyon ve tarih örnektir.\"},\"Takt\":12}",
   "Expected": {
    "AllowanceMethod": "normal",
    "Steps": [
@@ -583,7 +585,8 @@
      "Waste": "Overprocessing",
      "Idea": "",
      "Contribution": 2.53,
-     "Share": null
+     "Share": null,
+     "OutOfScope": null
     },
     {
      "Step": "Bekleme",
@@ -591,7 +594,8 @@
      "Waste": "",
      "Idea": "",
      "Contribution": null,
-     "Share": null
+     "Share": null,
+     "OutOfScope": 2
     }
    ],
    "Legacy": {

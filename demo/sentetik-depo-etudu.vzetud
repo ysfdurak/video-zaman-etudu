@@ -133,28 +133,42 @@
   "Steps": [
     {
       "Name": "Hazırlık",
-      "Classification": "SVA"
+      "Classification": "SVA",
+      "Note": "sipariş etiketi kutuya yapıştırılınca biter"
     },
     {
       "Name": "Toplama",
-      "Classification": "VA"
+      "Classification": "VA",
+      "Note": "son ürün kutuya bırakılınca biter"
     },
     {
       "Name": "Tarama",
       "Classification": "SVA",
+      "Note": "son ürün okutulunca biter (toplama sürerken)",
       "Concurrent": true
     },
     {
       "Name": "Paketleme",
-      "Classification": "VA"
+      "Classification": "VA",
+      "Note": "kutu bantlanıp konveyöre bırakılınca biter"
     },
     {
       "Name": "Bekleme",
-      "Classification": "NVA"
+      "Classification": "NVA",
+      "Note": "sıradaki sipariş terminale düşünce biter"
     },
     {
       "Name": "Seyrek kontrol",
-      "Classification": "SVA"
+      "Classification": "SVA",
+      "Note": "kontrol listesi işaretlenince biter"
     }
-  ]
+  ],
+  "Info": {
+    "Operator": "Operatör A",
+    "Station": "Toplama-paketleme masası 1",
+    "Shift": "Gündüz (08:00–16:00)",
+    "Date": "2026-11-02",
+    "Observer": "Gözlemci A",
+    "Note": "Sentetik demo videosu; operatör, istasyon ve tarih örnektir."
+  }
 }

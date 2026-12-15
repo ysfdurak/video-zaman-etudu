@@ -16,6 +16,7 @@ internal static class V2Checks
         Rules();
         Flow();
         Transfer();
+        Remaining(demoPath);
         if (demoPath != null) Backup(demoPath);
         if (sharedPath != null) Shared(sharedPath, demoPath);
         Console.WriteLine($"v2 kontrolleri: {pass} geçti, {fail} kaldı.");
@@ -149,6 +150,47 @@ internal static class V2Checks
         s.Observations.Add(R(3500, 4000, "B", 2));
         Check("Devam noktası: son adımdan sonra çevrim artar", () => StudyRules.Resume(s) == new ResumePoint(0, 3, 4000));
         Check("Devam noktası: kayıt yoksa ilk adım, çevrim 1", () => StudyRules.Resume(new Study()) == new ResumePoint(0, 1, null));
+    }
+
+    /// <summary>
+    /// İnceleme kalan maddeleri (tarayıcıdaki Web/tests/v24.test.mjs ile aynı kurallar):
+    /// C19 kapsam dışı süre ayrı gösterilir; C51 farklı adlı video bağlanınca ilk ad korunur ve pakette taşınır;
+    /// C47/C48 demo etüdünde bitiş anları ve etüt bilgileri dolu.
+    /// </summary>
+    private static void Remaining(string? demoPath)
+    {
+        var s = new Study { Name = "E", Code = "K", Observations = new() { R(0, 2000, "A"), R(2000, 3000, "B", excluded: true, cls: "NVA"), R(3000, 4000, "A", cycle: 2) } };
+        Check("C19: kapsam dışı süre, adımları ve ölçülen toplam", () =>
+            StudyRules.OutOfScope(s) is { Ms: 1000, AllMs: 4000 } o && o.Steps.SequenceEqual(new[] { "B" }) &&
+            StudyRules.StepOutOfScopeSeconds(s, "B") == 1 && StudyRules.StepOutOfScopeSeconds(s, "A") is null);
+        s.Steps.Add(new StepDef { Name = "A", Classification = "VA" });
+        s.Steps.Add(new StepDef { Name = "B", Classification = "NVA" });
+        Check("C19: kapsam dışı NVA adımı iyileştirme satırında ölçülen süreyle", () =>
+            Advanced.Improvements(s) is [{ Step: "B", Contribution: null, Share: null, OutOfScope: 1 }]);
+
+        var v = new Study { Name = "E", Code = "K", ExpectedVideoName = "test.mp4", Observations = new() { R(0, 1000, "A") } };
+        StudyRules.RelinkVideo(v, "C:/videolar/test.webm");
+        Check("C51: farklı adlı video bağlanınca ilk ad saklanır", () => v.VideoLabel == "test.webm" && v.OriginalVideoName == "test.mp4");
+        StudyRules.RelinkVideo(v, "C:/videolar/ucuncu.mp4");
+        Check("C51: ikinci değişimde de ilk ad kalır", () => v.VideoLabel == "ucuncu.mp4" && v.OriginalVideoName == "test.mp4");
+        var json = System.Text.Encoding.UTF8.GetString(StudyTransfer.ExportBytes(v));
+        var back = StudyTransfer.ImportBytes(System.Text.Encoding.UTF8.GetBytes(json));
+        Check("C51: ilk ad pakette taşınır ve geri gelir", () =>
+            json.Contains("\"OriginalVideoName\":\"test.mp4\"") && back.ExpectedVideoName == "ucuncu.mp4" && back.OriginalVideoName == "test.mp4");
+        StudyRules.RelinkVideo(v, "C:/videolar/TEST.MP4");
+        Check("C51: ilk ada dönülünce ilk ad silinir, pakete yazılmaz", () =>
+            v.OriginalVideoName == "" && !System.Text.Encoding.UTF8.GetString(StudyTransfer.ExportBytes(v)).Contains("OriginalVideoName"));
+        var bad = json.Replace("\"OriginalVideoName\":\"test.mp4\"", "\"OriginalVideoName\":5");
+        Check("C51: bozuk ilk ad paketi reddettirmez", () => bad != json && StudyTransfer.ImportBytes(System.Text.Encoding.UTF8.GetBytes(bad)).OriginalVideoName == "");
+        var local = JsonSerializer.Deserialize<Study>(JsonSerializer.Serialize(back))!;
+        Check("C51: yerel kayıt ilk adı geri getirir", () => local.OriginalVideoName == "test.mp4");
+
+        if (demoPath == null) return;
+        var demo = StudyTransfer.Import(demoPath);
+        Check("C47: demo adımlarının hepsinde bitiş anı yazılı", () => demo.Steps.Count == 6 && demo.Steps.All(x => !string.IsNullOrWhiteSpace(x.Note)));
+        Check("C48: demo etüt bilgileri dolu", () => StudyRules.InfoFields.All(k => demo.Info.TryGetValue(k, out var x) && x.Length > 0));
+        Check("C19: demoda Bekleme 2 sn kapsam dışı, ölçülen toplamın parçası", () =>
+            StudyRules.OutOfScope(demo) is { Ms: 2000 } o && o.Steps.SequenceEqual(new[] { "Bekleme" }) && o.AllMs > o.Ms);
     }
 
     private static void Transfer()
@@ -399,7 +441,7 @@ internal static class V2Checks
             imp.Count == e.GetProperty("Improvements").GetArrayLength() &&
             imp.Zip(e.GetProperty("Improvements").EnumerateArray()).All(p => p.First.Step == p.Second.GetProperty("Step").GetString() &&
                 p.First.Waste == p.Second.GetProperty("Waste").GetString() && p.First.Idea == p.Second.GetProperty("Idea").GetString() &&
-                Same(p.First.Share, Num(p.Second.GetProperty("Share")))));
+                Same(p.First.Share, Num(p.Second.GetProperty("Share"))) && Same(p.First.OutOfScope, Num(p.Second.GetProperty("OutOfScope")))));
         Check("v2.2 ortak: modüller, durum ve onay", () =>
             study.Modules!.SequenceEqual(e.GetProperty("Modules").EnumerateArray().Select(x => x.GetString()!)) &&
             study.Status == e.GetProperty("Status").GetString() && study.ApprovedBy == e.GetProperty("ApprovedBy").GetString() &&

@@ -400,8 +400,15 @@ public partial class MainWindow
         }
         int outs = Advanced.Outliers(study).Sum(g => g.Rows.Count);
         if (outs > 0) cards.Add((L.T("summary.outliersLabel"), L.T("summary.outliers", ("n", outs)), new[] { L.T("summary.outliersDetail") }));
+        // Kapsam dışı süre sınıf dağılımına girmez; kaybolmasın diye kartın altında ayrıca yazılır (C19, tarayıcıyla aynı).
+        var outside = StudyRules.OutOfScope(study);
+        string[] outLine = outside.Ms > 0
+            ? new[] { L.T("summary.outOfScope", ("s", L.Seconds(outside.Ms / 1000d)), ("p", L.Pct((double)outside.Ms / outside.AllMs * 100)), ("steps", string.Join(", ", outside.Steps))) }
+            : Array.Empty<string>();
         if (all > 0)
-            cards.Add((L.T("summary.classes"), string.Join(" · ", byClass.OrderByDescending(x => x.Value).Select(x => x.Key + " " + L.Pct((double)x.Value / all * 100))), Array.Empty<string>()));
+            cards.Add((L.T("summary.classes"), string.Join(" · ", byClass.OrderByDescending(x => x.Value).Select(x => x.Key + " " + L.Pct((double)x.Value / all * 100))), outLine));
+        else if (outside.Ms > 0)
+            cards.Add((L.T("summary.classes"), L.T("summary.allOutOfScope"), outLine));
         return cards;
     }
 

@@ -1,8 +1,9 @@
 """Sentetik depo demo videosunu (768×432, 24 fps, 35 sn, H.264) Türkçe veya İngilizce üretir.
 
-Kullanım (depo kökünde; Pillow ve ffmpeg gerekir):
+Kullanım (depo kökünde; Pillow ve ffmpeg gerekir). Üretilen dosya iki yere kopyalanır (demo/ ve Web/demo/ aynı olmalı):
     python Tools/DemoVideo/demo_video.py en demo/synthetic-warehouse-study.mp4
-    python Tools/DemoVideo/demo_video.py tr cikti.mp4
+    python Tools/DemoVideo/demo_video.py tr demo/sentetik-depo-etudu.mp4
+    cp demo/*.mp4 Web/demo/
 
 Bölümler demo etüt paketindeki ölçümlerle birebir aynı zamanlardadır; böylece paketteki
 zaman damgaları videodaki adımlarla örtüşür. Tarama/Scanning paralel işi açıklama satırında belirtilir.
@@ -66,7 +67,10 @@ def main(lang, out):
              "note": ImageFont.truetype(FONT, 14), "time": ImageFont.truetype(BOLD, 20)}
     ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
                            "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-profile:v", "high", "-pix_fmt", "yuv420p",
-                           "-movflags", "+faststart", "-map_metadata", "-1", out], stdin=subprocess.PIPE)
+                           "-movflags", "+faststart", "-map_metadata", "-1",
+                           # Başlık videonun içine de yazılır: Web/tests/v24.test.mjs videodaki başlığı bu dosyadaki
+                           # başlıkla karşılaştırır; betik değişip video yeniden üretilmezse test kalır (inceleme C50).
+                           "-metadata", f"title={TEXT[lang]['header']}", out], stdin=subprocess.PIPE)
     for i in range(FPS * DURATION):
         ff.stdin.write(frame(lang, i / FPS, fonts).tobytes())
     ff.stdin.close()

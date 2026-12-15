@@ -303,13 +303,17 @@ public partial class MainWindow : Window
         compareButton.IsEnabled = studyList.Count >= 2;
     }
 
+    /// <summary>Video adı; farklı adlı video bağlandıysa ilk ad da yazılır (C51, tarayıcıyla aynı).</summary>
+    internal static string VideoWithOriginal(Study s) =>
+        s.VideoLabel + (s.OriginalVideoName.Length > 0 ? $" ({L.T("video.originalShort", ("name", s.OriginalVideoName))})" : "");
+
     private void ReloadStudies()
     {
         studyList = store.ReadAll();
         var rows = studyList.Select(s => new StudyRow(s, s.Code, s.Name,
             string.Join(" · ", new[] { s.Info.GetValueOrDefault("Station"), s.Info.GetValueOrDefault("Operator") }.Where(x => !string.IsNullOrEmpty(x))),
             s.Observations.Count.ToString(), s.Observations.Count > 0 ? s.Observations.Select(o => o.Cycle).Distinct().Count().ToString() : "",
-            StudyState(s), StatusLabel(s), s.VideoLabel, L.Date(s.Updated))).ToList();
+            StudyState(s), StatusLabel(s), VideoWithOriginal(s), L.Date(s.Updated))).ToList();
         studies.ItemsSource = rows;
         studies.SelectedItem = rows.FirstOrDefault(r => r.Source.Id == selectedStudyId);
         UpdateStudyButtons();

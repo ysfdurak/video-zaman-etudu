@@ -30,7 +30,8 @@ test("B ilk adımı 0,7 sn geç bitiriyor: iki adım işaretlenir, tanımlar ve 
   assert.ok(Math.abs(r1.EndSigned - 0.7) < 1e-9);
   assert.equal(r1.StartDiff, 0);
   assert.equal(r1.Definition.Prev, null, "ilk adım çevrimin başında başlar");
-  assert.equal(r1.Definition.EndA, "");
+  // v2.3: demoda A'nın bitiş anları yazılı (C47); B ilk adımın bitişini farklı tanımlıyor.
+  assert.equal(r1.Definition.EndA, "sipariş etiketi kutuya yapıştırılınca biter");
   assert.equal(r1.Definition.EndB, "terminal eline alındığında biter");
   assert.equal(r1.Definition.Same, false);
   assert.equal(r2.Status, "check");

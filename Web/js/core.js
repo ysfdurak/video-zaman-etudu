@@ -5,7 +5,7 @@ import {
   parseStrict, JsonError, JsonObject, RawNumber, readInt32, readInt64, readDouble, readBool, readString, readObject, readArray
 } from "./strict-json.js";
 
-export const VERSION = "1.10.5";
+export const VERSION = "1.11.0";
 export const EXTENSION = ".vzetud";
 export const CLASSES = ["", "VA", "SVA", "NVA"];
 const FORMAT = "video-zaman-etudu";
@@ -56,7 +56,7 @@ export function newStudy(fields = {}) {
     Updated: new Date().toISOString(), Observations: [], Settings: newSettings(), Frequency: new Map(),
     Steps: [], Info: {}, StepPace: new Map(), Takt: null, AllowanceParts: {},
     StudyType: "", Categories: [], Samples: [], SampleError: null,
-    Modules: null, Status: "", ApprovedBy: "", ApprovedAt: "", ...fields
+    Modules: null, Status: "", ApprovedBy: "", ApprovedAt: "", OriginalVideoName: "", ...fields
   };
 }
 
@@ -302,6 +302,47 @@ export const recordAt = (observations, ms, skip = new Set()) => observations.fin
  * skip: bu adımların kayıtları sayılmaz (v2.3: eşzamanlı adımlar başka kayıtların içinde olabilir). */
 export const overlappingRecord = (observations, a, b, skip = new Set()) =>
   [...observations].sort((x, y) => x.StartMs - y.StartMs).find((o) => !skip.has(o.Step) && o.StartMs < b && o.EndMs > a) ?? null;
+
+/**
+ * Kapsam dışı bırakılmış kayıtların süresi (ms), adımları (ilk görülme sırasıyla) ve ölçülen bütün sürenin toplamı (ms).
+ * "Ölçülen süre sınıflara göre" kartı kapsam dışını saymaz; kaybolmasın diye ayrıca gösterilir (inceleme C19).
+ */
+export function outOfScope(study) {
+  let ms = 0, all = 0;
+  const steps = [];
+  for (const o of study.Observations) {
+    if (!(o.EndMs > o.StartMs)) continue;
+    all += o.EndMs - o.StartMs;
+    if (!o.Excluded) continue;
+    ms += o.EndMs - o.StartMs;
+    if (!steps.includes(o.Step)) steps.push(o.Step);
+  }
+  return { Ms: ms, AllMs: all, Steps: steps };
+}
+
+/** Bir adımın kapsam dışı bırakılmış kayıtlarının toplam süresi (sn); yoksa null. */
+export function stepOutOfScopeSeconds(study, step) {
+  const ms = study.Observations.filter((o) => o.Step === step && o.Excluded && o.EndMs > o.StartMs).reduce((s, o) => s + (o.EndMs - o.StartMs), 0);
+  return ms > 0 ? ms / 1000 : null;
+}
+
+/**
+ * İlk video adı (inceleme C51): etüde farklı adlı bir video bağlanınca, ilk beklenen ad kaybolmasın diye saklanır.
+ * Yalnız dosya adı, en çok 260 karakter; bugünkü adla aynıysa boş.
+ */
+export const cleanOriginalVideoName = (value, current = "") => {
+  const name = typeof value === "string" ? fileName(value.trim()).slice(0, 260) : "";
+  return name && name !== current ? name : "";
+};
+
+/** Videoyu yeniden bağlarken ilk adı korur: ilk farklı bağlamada eski ad saklanır, ilk ada dönülünce silinir. */
+export function relinkVideoName(study, pickedName) {
+  const before = videoLabel(study);
+  const original = study.OriginalVideoName || (before && before !== pickedName ? before : "");
+  study.Video = pickedName;
+  study.OriginalVideoName = cleanOriginalVideoName(original, pickedName);
+  return study;
+}
 
 /** Kayıt düzeltmede izin verilen en büyük çevrim: şu ana kadarki en büyük çevrim + 1. */
 export const editableCycleMax = (observations) => Math.max(0, ...observations.map((o) => o.Cycle)) + 1;
@@ -696,7 +737,9 @@ export function exportPackage(study) {
     ...(cleanModules(study.Modules) !== null ? { Modules: cleanModules(study.Modules) } : {}),
     ...(cleanStatus(study.Status) ? { Status: cleanStatus(study.Status) } : {}),
     ...(cleanStatus(study.Status) === "approved" && text(study.ApprovedBy, 80) ? { ApprovedBy: text(study.ApprovedBy, 80) } : {}),
-    ...(cleanStatus(study.Status) === "approved" && isoDate(study.ApprovedAt) ? { ApprovedAt: isoDate(study.ApprovedAt) } : {})
+    ...(cleanStatus(study.Status) === "approved" && isoDate(study.ApprovedAt) ? { ApprovedAt: isoDate(study.ApprovedAt) } : {}),
+    // v2.3 / v1.11: farklı adlı video bağlandıysa ilk ad (inceleme C51)
+    ...(cleanOriginalVideoName(study.OriginalVideoName, data.VideoName) ? { OriginalVideoName: cleanOriginalVideoName(study.OriginalVideoName, data.VideoName) } : {})
   });
   const bytes = new TextEncoder().encode(json);
   if (bytes.length <= 0 || bytes.length > MAX_BYTES) throw new PackageError("Etüt paketi boş olamaz ve 32 MB’ı aşamaz.", "pkg.size");
@@ -761,7 +804,8 @@ export function importPackage(bytes) {
       StudyType: readOptional(root, "StudyType"), Categories: readOptional(root, "Categories"),
       Samples: readOptional(root, "Samples"), SampleError: readOptional(root, "SampleError"),
       Modules: readOptional(root, "Modules"), Status: readOptional(root, "Status"),
-      ApprovedBy: readOptional(root, "ApprovedBy"), ApprovedAt: readOptional(root, "ApprovedAt")
+      ApprovedBy: readOptional(root, "ApprovedBy"), ApprovedAt: readOptional(root, "ApprovedAt"),
+      OriginalVideoName: readOptional(root, "OriginalVideoName")
     };
   } catch (error) {
     if (error instanceof PackageError) throw error;
@@ -776,7 +820,7 @@ export function importPackage(bytes) {
     AllowanceParts: matchingParts(data.AllowanceParts, data.Settings.Allowance),
     StudyType: cleanStudyType(data.StudyType), Categories: cleanCategories(data.Categories),
     Samples: cleanSamples(data.Samples), SampleError: cleanSampleError(data.SampleError),
-    ...approval(data)
+    ...approval(data), OriginalVideoName: cleanOriginalVideoName(data.OriginalVideoName, fileName(data.VideoName))
   });
 }
 
@@ -838,7 +882,8 @@ export function fromRecord(record) {
     AllowanceParts: matchingParts(record.AllowanceParts, { ...newSettings(), ...record.Settings }.Allowance),
     StudyType: cleanStudyType(record.StudyType), Categories: cleanCategories(record.Categories),
     Samples: cleanSamples(record.Samples), SampleError: cleanSampleError(record.SampleError),
-    ...approval(record)
+    ...approval(record),
+    OriginalVideoName: cleanOriginalVideoName(record.OriginalVideoName, String(record.Video ?? "") ? fileName(String(record.Video)) : String(record.ExpectedVideoName ?? ""))
   };
 }
 

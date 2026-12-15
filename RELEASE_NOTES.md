@@ -1,3 +1,29 @@
+# v2.3.0 (Windows) · v1.11.0 (tarayıcı) · Video İş Etüdü — eşzamanlı adım, pay yöntemi ve inceleme düzeltmeleri
+
+Aralık 2026 kullanıcı gözüyle incelemesinde doğrulanan bulgular (C1–C51). İki sürüm aynı çekirdeği kullanır; `.vzetud` paket biçimi sürüm 1 olarak kalır, yeni alanlar isteğe bağlıdır ve eski sürümler onları atlar.
+
+**Hesap ve sonuç**
+- **Eşzamanlı (iç iş) adım:** Tanım sekmesinde işaretlenen adım (demoda toplarken tarama) ölçülür, ayrı gösterilir; çevrim standardına, kapasiteye, takta, hat dengelemeye ve standart iş operatör süresine eklenmez. Demo standart süresi 16,824 → 14,235 sn (= 11 sn ortalama çevrim × 1,10 ÷ 0,85).
+- **Pay yöntemi** ayarı: "Normal sürenin yüzdesi" × (1 + p) yeni etütlerde varsayılan; "Vardiyanın yüzdesi" ÷ (1 − p). Ayarı olmayan eski ve içe alınan etütler ÷ (1 − p) ile kalır, sonuçları değişmez. Formül Özet kartında, yazdırmada ve Excel'de.
+- **Yarım son çevrim** ortalamaya, değişkenliğe ve sapma işaretine girmez; listede "yarım" yazar.
+- **Kapsam dışı süre kaybolmaz:** "Ölçülen sürenin dağılımı" kartının altında "Kapsam dışı (paylara katılmadı): 2,000 sn, ölçülen toplam sürede payı %5 · Bekleme"; iyileştirme fikirlerinde katkısı olmayan NVA satırında "kapsam dışı · 2,000 sn ölçüldü"; Excel Özet'te iki satır, İyileştirme sayfasında sütun.
+- Yeterlilik sayımı liste, Analiz ve Excel'de aynı; Excel adım sayfaları süreç sırasında; takt kartı taşmayı yazar; saatlik kapasite tam sayı.
+
+**Ölçüm ve kayıt**
+- Ölçülmüş aralığın içinden Başla ya da kayıtla çakışan Ölç sorulur. Kayıt düzeltmede başlangıç/bitiş alanları ve "Videodaki konumu al"; çevrim 1 ile (en büyük + 1) arası.
+- **Onay:** "Onaylandı" Onaylayan adı olmadan kaydedilmez; yetersiz adımlar onaydan önce adıyla sorulur.
+- **Video yeniden bağlama:** Ölçüm yokken de farklı adlı video için sorulur (Windows'ta da). Adı farklı video bağlanınca ilk ad saklanır: listede "yeni.mp4 (ilk: eski.mp4)", Excel Ayarlar'da "İlk video dosyası", pakette `OriginalVideoName`.
+- Aynı kodla içe almada ikisini de tut / değiştir / vazgeç; geçersiz alanlar alanında işaretlenir.
+
+**Metin ve demo**
+- Türkçe arayüzde tek terim ve tek hitap: sekmeler **1 Etütler · 2 Tanım** (önceden Çalışmalar · Hazırlık; "Hazırlık" demoda ve sahada sık bir adım adıydı), "Yeni etüt başlat", "Kendiniz ölçün".
+- Demo etüdünde her adımın bitiş anı ve etüt bilgileri (Operatör A, Toplama-paketleme masası 1, Gündüz, 02.11.2026, Gözlemci A) dolu. İki gözlemci demosunda iki kişinin Hazırlık bitiş tanımı farklı görünür.
+- Demo videoları güncel adla ("VİDEO İŞ ETÜDÜ", "VIDEO WORK STUDY") yeniden üretildi; başlık videonun içine de yazılır ve test betikle karşılaştırır.
+- Telefonda sekmeler iki satır, Tanım adım tablosu kart; dokunma hedefleri en az 24 px.
+
+**Değişmeyen / karar bekleyen:** Onaylı etüt hâlâ ölçülebiliyor (yalnız not çıkıyor); kapsam dışı NVA'nın sınıf payına katılıp katılmayacağı. İkisi kullanıcı kararı bekliyor.
+
+Testler: `Web/tests/inceleme.test.mjs`, `v23.test.mjs`, `v24.test.mjs`, `Web/tests/e2e_chrome.py`; C# `Checks/V2Checks.cs` (Remaining, V23Shared) ve Windows öz-denemesi. Elle Windows denemesi: `docs/WINDOWS_KONTROL_LISTESI.md` "v2.3" bölümleri.
 # v2.2.8 (Windows) · tarayıcı v1.10.5 · Video İş Etüdü — Geri bildirim ver
 
 - Üstte **Geri bildirim ver** düğmesi: pencere üç soru sorar, e-posta programını ya da GitHub'da konu açmayı açar, adresi kopyalar. Uygulama hiçbir veri göndermez; etüt, video ya da kayıt eklenmez.
