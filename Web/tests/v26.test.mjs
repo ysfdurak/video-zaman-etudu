@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import {
   newStudy, newObservation, newStudySettings, analyzeSteps, analyzeCycles, importPackage, exportPackage, toRecord, fromRecord,
   recordMark, setRecordMark, classShares, lossTime, errorTime, CLIP_MS, clipOf, localMs, cleanExtraVideos, measureScope, videoSpread,
-  incompleteCycles, recommendedCycles, suggestAllowance
+  incompleteCycles, recommendedCycles, suggestAllowance, roundShares
 } from "../js/core.js";
 import { reportSheets } from "../js/report.js";
 import { measureCount, samplesLeft } from "../js/advanced.js";
@@ -79,4 +79,13 @@ test("listede iş örneklemesi: ölçüm sayısı gözlemdir, hedefe kalan söyl
   add(1, "A"); assert.deepEqual([measureCount(st), samplesLeft(st)], [1, 29]);
   add(25, "A"); add(14, "B"); assert.deepEqual([measureCount(st), samplesLeft(st)], [40, 310]);
   assert.equal(measureCount(newStudy({ Observations: [R(0, 1000, "A")] })), 1);
+});
+
+test("ekrandaki paylar 100 eder: denge verimi/kaybı ve sınıf payları", () => {
+  assert.deepEqual(roundShares([68.75, 31.25], 1), [68.8, 31.2]);
+  assert.deepEqual(roundShares([65, 22.5, 12.5]), [65, 23, 12]);
+  assert.deepEqual(roundShares([100 / 3, 100 / 3, 100 / 3]), [34, 33, 33]);
+  assert.deepEqual(roundShares([100]), [100]); assert.deepEqual(roundShares([]), []);
+  for (let i = 1; i < 400; i++) for (const d of [0, 1]) { const a = (i * 37.123) % 100, b = (100 - a) * ((i * 0.317) % 1);
+    assert.ok(Math.abs(roundShares([a, b, 100 - a - b], d).reduce((x, y) => x + y, 0) - 100) < 1e-9); }
 });

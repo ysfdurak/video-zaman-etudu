@@ -8,7 +8,7 @@ import {
   MODULES, hasModule, cleanModules, copySteps, observerAgreement, toRecord, fromRecord,
   sufficiencyCounts, recordAt, overlappingRecord, editableCycleMax, freeCode, settingsFieldError, parseTime,
   approvalIssues, approverName, revokeApproval, newStudySettings, allowanceMethod, cleanAllowanceMethod, concurrentSteps,
-  lossTime, errorTime, classShares, recordMark, setRecordMark, relinkVideoName, standardPending, plainAverage,
+  lossTime, errorTime, classShares, roundShares, recordMark, setRecordMark, relinkVideoName, standardPending, plainAverage,
   clipOf, localMs, clipBase, clipName, clipOperator, videoCount, videoSpread, measureScope, cleanExtraVideos, MAX_VIDEOS,
   recommendedCycles, suggestAllowance, machineAllowance, ALLOWANCE_FACTORS
 } from "./core.js";
@@ -1956,12 +1956,13 @@ function renderSummary(study, rows) {
   if (outs) card(t("summary.outliersLabel"), t("summary.outliers", { n: outs }), [t("summary.outliersDetail")]);
   // Kayıp NVA payındadır, hata hiç sayılmaz; ikisi de kartın altında ayrıca yazılır (C19).
   const { ByClass: byClass, AllMs: all } = classShares(study);
-  const share = (v) => (getLang() === "tr" ? `%${Math.round((v / all) * 100)}` : `${Math.round((v / all) * 100)}%`);
+  const shown = Object.entries(byClass).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  const rounded = roundShares(shown.map(([, v]) => (v / all) * 100));
   const marks = [["summary.loss", lossTime(study)], ["summary.error", errorTime(study)]].filter(([, x]) => x.Ms > 0)
     .map(([key, x]) => t(key, { s: sec(x.Ms / 1000), steps: x.Steps.join(", ") }));
   // Hiç sınıf verilmediyse "sınıfsız %100" bir şey söylemez.
   const classed = byClass.VA + byClass.SVA + byClass.NVA > 0;
-  if (all > 0 && (classed || marks.length)) card(t("summary.classes"), Object.entries(byClass).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k || t("summary.noClass")} ${share(v)}`).join(" · "), marks);
+  if (all > 0 && (classed || marks.length)) card(t("summary.classes"), shown.map(([k], i) => `${k || t("summary.noClass")} ${pct(rounded[i]).replace(/^[+]/, "")}`).join(" · "), marks);
   else if (all === 0 && marks.length) card(t("summary.classes"), t("summary.allError"), marks);
 }
 
@@ -2562,7 +2563,8 @@ function refreshSampling() {
   if (r.N) {
     const goal = sampleGoal(r);
     card(t("s.card.required"), t("s.card.requiredValue", { n: goal }), [goal <= r.N ? t("s.card.enough", { e: fmtNum(r.Error) }) : t("s.card.more", { k: goal - r.N })]);
-    if (r.ByClass[""] < 99.99) card(t("s.card.classes"), ["VA", "SVA", "NVA", ""].filter((c) => r.ByClass[c] > 0).map((c) => `${c || t("summary.noClass")} ${pct(r.ByClass[c]).replace(/^[+]/, "")}`).join(" · "));
+    const shown = ["VA", "SVA", "NVA", ""].filter((c) => r.ByClass[c] > 0), rounded = roundShares(shown.map((c) => r.ByClass[c]));
+    if (r.ByClass[""] < 99.99) card(t("s.card.classes"), shown.map((c, i) => `${c || t("summary.noClass")} ${pct(rounded[i]).replace(/^[+]/, "")}`).join(" · "));
   }
   const fig = $("s-chart");
   fig.replaceChildren();
@@ -2613,8 +2615,9 @@ function renderAdvanced(study, rows, selected) {
   }
   const summaryEl = $("balance-summary");
   const parts = [];
+  const [eff, loss] = b.Stations.length ? roundShares([b.Efficiency, b.Loss], 1) : [];
   if (b.Stations.length) parts.push(t("balance.summary", { k: b.Stations.length, b: stationLabel(b.Bottleneck), max: fmt3(b.Max),
-    eff: pct(b.Efficiency, 1).replace(/^[+]/, ""), loss: pct(b.Loss, 1).replace(/^[+]/, "") }));
+    eff: pct(eff, 1).replace(/^[+]/, ""), loss: pct(loss, 1).replace(/^[+]/, "") }));
   else parts.push(t("balance.none"));
   if (b.MinOperators !== null) parts.push(t("balance.minOps", { n: b.MinOperators, takt: fmtNum(study.Takt) }));
   if (b.OverTakt.length) parts.push(t("balance.over", { list: b.OverTakt.map(stationLabel).join(", ") }));

@@ -441,6 +441,23 @@ public static class StudyRules
     /// <summary>Ölçüm hatası diye çıkarılan süre: hiçbir hesaba girmez, ayrıca yazılır.</summary>
     public static MarkedTimeResult ErrorTime(Study study) => MarkedTime(study, "error");
 
+    /// <summary>
+    /// Toplamı %100 olan paylar ekranda da 100 etsin: hepsi aşağı yuvarlanır, kalan birimler kesri en büyük olana verilir
+    /// (eşitlikte önce gelene). Yalnız gösterim içindir; hesap ve Excel yuvarlanmamış değeri kullanır. Web: roundShares.
+    /// </summary>
+    public static double[] RoundShares(IReadOnlyList<double> values, int digits = 0)
+    {
+        double k = Math.Pow(10, digits);
+        var low = values.Select(v => Math.Floor(v * k + 1e-7)).ToArray();
+        double left = Math.Round(values.Sum() * k, MidpointRounding.AwayFromZero) - low.Sum();
+        foreach (int i in Enumerable.Range(0, values.Count).OrderByDescending(i => Math.Round((values[i] * k - low[i]) * 1e6, MidpointRounding.AwayFromZero)))
+        {
+            if (left <= 0) break;
+            low[i]++; left--;
+        }
+        return low.Select(v => v / k).ToArray();
+    }
+
     /// <summary>Ölçülen sürenin sınıflara dağılımı (ms): hata hariç; kayıp NVA sayılır. Sınıfsız = "". Web: classShares.</summary>
     public static (Dictionary<string, long> ByClass, long AllMs) ClassShares(Study study)
     {

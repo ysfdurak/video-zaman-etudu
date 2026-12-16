@@ -5,7 +5,7 @@ import {
   parseStrict, JsonError, JsonObject, RawNumber, readInt32, readInt64, readDouble, readBool, readString, readObject, readArray
 } from "./strict-json.js";
 
-export const VERSION = "1.13.1";
+export const VERSION = "1.13.2";
 export const EXTENSION = ".vzetud";
 export const CLASSES = ["", "VA", "SVA", "NVA"];
 const FORMAT = "video-zaman-etudu";
@@ -478,6 +478,18 @@ function markedTime(study, mark) {
 export const lossTime = (study) => markedTime(study, "loss");
 /** Ölçüm hatası diye çıkarılan süre: hiçbir hesaba girmez, ayrıca yazılır. */
 export const errorTime = (study) => markedTime(study, "error");
+
+/**
+ * Toplamı %100 olan paylar ekranda da 100 etsin: hepsi aşağı yuvarlanır, kalan birimler kesri en büyük olana verilir
+ * (eşitlikte listede önce gelene). Yalnız gösterim içindir; hesap ve Excel yuvarlanmamış değeri kullanır. Windows: StudyRules.RoundShares.
+ */
+export function roundShares(values, digits = 0) {
+  const k = 10 ** digits, low = values.map((v) => Math.floor(v * k + 1e-7));
+  let left = Math.round(values.reduce((a, b) => a + b, 0) * k) - low.reduce((a, b) => a + b, 0);
+  const order = values.map((v, i) => ({ i, rest: Math.round((v * k - low[i]) * 1e6) })).sort((a, b) => b.rest - a.rest || a.i - b.i);
+  for (const { i } of order) { if (left <= 0) break; low[i]++; left--; }
+  return low.map((v) => v / k);
+}
 
 /** Ölçülen sürenin sınıflara dağılımı (ms): hata hariç; kayıp NVA sayılır. Sınıfsız = "". */
 export function classShares(study) {

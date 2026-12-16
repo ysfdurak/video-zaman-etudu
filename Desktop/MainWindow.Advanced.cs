@@ -33,6 +33,8 @@ public partial class MainWindow
     private static string Sec(double? v) => L.Seconds(v);
     private static string StationLabel(string name) => System.Text.RegularExpressions.Regex.IsMatch(name, @"^\d+$") ? L.T("lb.station", ("n", name)) : name;
     private static string Pct0(double? v, int d = 1) => L.Pct(v, d);
+    /// <summary>Denge verimi ve kaybı: yuvarlanmış hâliyle de toplamı 100.</summary>
+    private static double[] BalanceShares(BalanceResult b) => StudyRules.RoundShares(new[] { b.Efficiency ?? 0, b.Loss ?? 0 }, 1);
     private static string AxisFormat(double v) => v.ToString(v < 10 ? "0.#" : "0", L.Culture);
 
     /// <summary>Dağılım ve aykırılar (Analiz alt sekmesi). v2.2: yalın araçlar İyileştirme sekmesinde ayrı ayrı.</summary>
@@ -134,7 +136,7 @@ public partial class MainWindow
         var b = Advanced.LineBalance(study);
         var parts = new List<string>();
         parts.Add(b.Stations.Count > 0
-            ? L.T("balance.summary", ("k", b.Stations.Count), ("b", StationLabel(b.Bottleneck!)), ("max", L.Num3(b.Max)), ("eff", Pct0(b.Efficiency)), ("loss", Pct0(b.Loss)))
+            ? L.T("balance.summary", ("k", b.Stations.Count), ("b", StationLabel(b.Bottleneck!)), ("max", L.Num3(b.Max)), ("eff", Pct0(BalanceShares(b)[0])), ("loss", Pct0(BalanceShares(b)[1])))
             : L.T("balance.none"));
         if (b.MinOperators is int n) parts.Add(L.T("balance.minOps", ("n", n), ("takt", L.Num(study.Takt ?? 0))));
         if (b.OverTakt.Count > 0) parts.Add(L.T("balance.over", ("list", string.Join(", ", b.OverTakt.Select(StationLabel)))));
@@ -393,8 +395,9 @@ public partial class MainWindow
         {
             cards.Add((L.T("s.card.required"), L.T("s.card.requiredValue", ("n", req)),
                 new[] { req <= r.N ? L.T("s.card.enough", ("e", L.Num(r.Error))) : L.T("s.card.more", ("k", req - r.N)) }));
-            if (r.ByClass[""] < 99.99) cards.Add((L.T("s.card.classes"), string.Join(" · ", new[] { "VA", "SVA", "NVA", "" }.Where(c => r.ByClass[c] > 0)
-                .Select(c => (c.Length > 0 ? c : L.T("summary.noClass")) + " " + L.Pct(r.ByClass[c]))), Array.Empty<string>()));
+            var shown = new[] { "VA", "SVA", "NVA", "" }.Where(c => r.ByClass[c] > 0).ToList();
+            var rounded = StudyRules.RoundShares(shown.Select(c => r.ByClass[c]).ToList());
+            if (r.ByClass[""] < 99.99) cards.Add((L.T("s.card.classes"), string.Join(" · ", shown.Select((c, n) => (c.Length > 0 ? c : L.T("summary.noClass")) + " " + L.Pct(rounded[n]))), Array.Empty<string>()));
         }
         return cards;
     }

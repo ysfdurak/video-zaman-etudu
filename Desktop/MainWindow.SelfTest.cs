@@ -162,6 +162,8 @@ public partial class MainWindow
     internal int TestWork => workBox.Children.OfType<Border>().Count();
     internal int TestIdeas => (ideasGrid.ItemsSource as ICollection)?.Count ?? 0;
     internal int TestOutliers => (outlierGrid.ItemsSource as ICollection)?.Count ?? 0;
+    internal static bool TestSharesSum(string text, double expected) =>
+        Math.Abs(System.Text.RegularExpressions.Regex.Matches(text, @"%\s?(\d+(?:[.,]\d+)?)|(\d+(?:[.,]\d+)?)%").Select(m => double.Parse((m.Groups[1].Success ? m.Groups[1] : m.Groups[2]).Value.Replace(',', '.'), System.Globalization.CultureInfo.InvariantCulture)).Sum() - expected) < 1e-9;
     internal string TestBalanceSummary => balanceSummary.Text;
     internal void TestLoadStory() => Guard(LoadStory);
     internal void TestRateRow(int index, double rating)

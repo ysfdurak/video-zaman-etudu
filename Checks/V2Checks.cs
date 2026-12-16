@@ -560,6 +560,11 @@ internal static class V2Checks
             Add(25, "A"); Add(14, "B");
             return none && one && Advanced.MeasureCount(s) == 40 && Advanced.SamplesLeft(s) == 310;
         });
+        Check("v2.5.2: ekrandaki paylar 100 eder (denge verimi/kaybı, sınıf payları)", () =>
+            StudyRules.RoundShares(new[] { 68.75, 31.25 }, 1).SequenceEqual(new[] { 68.8, 31.2 }) &&
+            StudyRules.RoundShares(new[] { 65, 22.5, 12.5 }).SequenceEqual(new double[] { 65, 23, 12 }) &&
+            StudyRules.RoundShares(new[] { 100 / 3d, 100 / 3d, 100 / 3d }).SequenceEqual(new double[] { 34, 33, 33 }) &&
+            StudyRules.RoundShares(new[] { 100d }).SequenceEqual(new[] { 100d }) && StudyRules.RoundShares(Array.Empty<double>()).Length == 0);
         Check("v2.5: tolerans önerisi ILO payları", () =>
         {
             var none = new Dictionary<string, int>();
