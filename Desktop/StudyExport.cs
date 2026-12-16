@@ -172,7 +172,7 @@ internal static class StudyExport
             (Tx("x.s.exported"), lang == "tr" ? DateTime.Now.ToString("dd.MM.yyyy HH:mm") : DateTime.Now.ToString("yyyy-MM-dd HH:mm")),
             (Tx("x.s.version"), $"{version} ({Tx("x.s.edition")})")
         }).ToArray();
-        for (int i = 0; i < info.Length; i++) Row(config, i + 2, info[i].Name, info[i].Value);
+        for (int i = 0; i < info.Length; i++) Row(config, i + 2, info[i].Item1, info[i].Item2);
         // v2.1 sayfaları (eski sayfaların ardından).
         var work = Advanced.StandardWork(study);
         if (work.Rows.Count > 0 && study.HasModule("Work"))
@@ -223,7 +223,7 @@ internal static class StudyExport
     }
 
     /// <summary>v2.5: ek videolar (ad ve operatör); yoksa satır yok.</summary>
-    private static IEnumerable<(string, object?)> ExtraVideoRows(Study study, string lang) =>
+    private static IEnumerable<(string Name, object? Value)> ExtraVideoRows(Study study, string lang) =>
         study.ExtraVideos.Select((v, i) => (L.TIn(lang, "x.s.extraVideo", ("n", i + 2)), (object?)(v.Name + (string.IsNullOrEmpty(v.Operator) ? "" : " · " + v.Operator))));
 
     /// <summary>İş örneklemesi raporu: Özet, kategori sonuçları, gözlemler, ayarlar (tarayıcıyla aynı).</summary>
