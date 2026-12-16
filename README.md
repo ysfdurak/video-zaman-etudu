@@ -15,7 +15,7 @@ Video üzerinden iş adımlarını ölçen, standart süreyi hesaplayan ve sonu�
 | İleri analiz (v2.1 / v1.8) | Kayıt başına tempo, dağılım ve aykırı değer, hat dengeleme (Yamazumi), standart iş kombinasyon tablosu, iyileştirme fikirleri (7 israf), adım kartları (storyboard), iş örneklemesi, yan yana önce/sonra video | Aynısı |
 | Sade düzen (v2.2 / v1.9) | Beş sekme: Etütler · Tanım · Ölçüm · Analiz · İyileştirme; analizde alt sekmeler, tek "Çıktı al" menüsü; etüdün kapsamı (yalın araçlar seçime göre), adımları başka etütten alma, toplu kayıt düzenleme, etüt durumu ve onay, kısa tur | Aynısı |
 
-Windows **v2.3.1** ile tarayıcı **v1.11.1** aynı özelliklere sahiptir; iki fark var: tarayıcı v1.9.x çevrimdışı çalışmayı ekler (Windows zaten internet gerektirmez), tarayıcı v1.10 **iki gözlemci karşılaştırmasını** ekler (aynı videoyu iki kişi ölçer, fark çıkan adımda başlangıç/bitiş tanımı gösterilir; Windows'ta yok). Bir sürümde kaydedilen etüt ve **Tümünü yedekle** ile alınan .zip yedeği diğerinde açılır. Yeni alanları taşıyan paketler eski Windows v1.2'de de açılır; v1.2 bu alanları görmez ve adım temposu yerine genel tempoyu kullanır.
+Windows **v2.5.0** ile tarayıcı **v1.13.0** aynı hesabı ve aynı akışı kullanır; farklar: tarayıcı v1.9.x çevrimdışı çalışmayı ekler (Windows zaten internet gerektirmez), tarayıcı v1.10 **iki gözlemci karşılaştırmasını** ekler (aynı videoyu iki kişi ölçer, fark çıkan adımda başlangıç/bitiş tanımı gösterilir; Windows'ta yok). Bir sürümde kaydedilen etüt ve **Tümünü yedekle** ile alınan .zip yedeği diğerinde açılır. Yeni alanları taşıyan paketler eski Windows v1.2'de de açılır; v1.2 bu alanları görmez ve adım temposu yerine genel tempoyu kullanır.
 
 Eşdeğerlik `Shared/esdeger-ornekler.json` ile sınanır: 61 hesap örneği, 175 t değeri ve 86 paket kabul/ret senaryosu hem C# (`Checks`) hem JavaScript (`Web/tests`) tarafında aynı sonucu vermek zorundadır. v2 alanları (adım listesi, notlar, adım temposu, takt, tolerans kalemleri, karşılaştırma) için `Shared/ek-alanlar.json` aynı işi görür: tarayıcı çekirdeği üretir, C# aynı paketi bayt bayt aynı metinle yazmak ve aynı sonuçları bulmak zorundadır.
 
@@ -102,7 +102,7 @@ Sekmeler işin sırasını izler: **1 Etütler → 2 Tanım → 3 Ölçüm → 4
    - **Yeni etüt başlat**.
 2. **Hazırlık:** Adım tablosunda her adımın adını, sınıfını (VA/SVA/NVA) ve **bitiş anını** (Ölç'e ne zaman basılacağı) yaz. Kapsamda seçtiysen tür, israf ve fikir de buradadır. Sıra ▲▼ ile değişir. **Başka etütten al…** başka bir etüdün adım listesini getirir. Operatör, istasyon ve vardiya gibi etüt bilgileri de burada.
 3. **Ölçüm:** Videoyu adımın başına getir ve **Başla**'ya bas. Adım bitince **Ölç** (Enter): kayıt eklenir, sıradaki adım seçilir. Son adımdan sonra çevrim kendiliğinden 1 artar. Zaman çizgisinde gezinmek ölçümü kesmez.
-   - Araya giren bir bekleme için o adımı seç (ya da hızlıca ekle), **Sonraki kayıt kapsam dışı**'yı işaretle ve Ölç'e bas. İşaret kalkar, sıra önceki adıma döner.
+   - Araya giren bir bekleme için o adımı seç (ya da hızlıca ekle), **Sonraki kayıt kayıp**'yı işaretle ve Ölç'e bas. İşaret kalkar, sıra önceki adıma döner.
    - Adım düğmesindeki sayı geçerli ölçüm / gereken ölçümdür (ör. 3/21); "✓" yeterli demektir. Bütün düğmeler ✓ olunca o etüt için yeterince ölçmüşsündür.
    - Yanlış kaydı **Son kaydı geri al** ya da Ctrl+Z ile geri al.
    - Tek kaydı düzeltmek için satıra tıkla. Birden çok kaydı birlikte değiştirmek için tarayıcıda satır başındaki kutuları işaretle, Windows'ta Ctrl/Shift ile seç.
@@ -130,10 +130,10 @@ Akış tarayıcı sürümüyle aynıdır (yukarıdaki adımlar). Farklar:
 | Boşluk | Oynat / duraklat |
 | Enter | Başla, ardından Ölç |
 | 1–9 | Adım seç |
-| X | Sonraki kaydı kapsam dışı işaretle / kaldır |
+| X | Sonraki kaydı kayıp işaretle / kaldır |
 | + / − | Çevrimi artır / azalt |
 | Ctrl + Z | Son kaydı geri al |
-| Esc | Durdur (kayıt eklemez) |
+| Esc | Ölçümü bitir (kayıt eklemez) |
 | ← / → | 0,1 sn geri / ileri |
 | Shift + ← / → | 1 sn geri / ileri |
 | Ctrl + ← / → | 0,04 sn (25 fps videoda yaklaşık 1 kare) |
@@ -151,7 +151,7 @@ Tekrarlı baz süre yönteminde süreler en yakın grup aralığına yuvarlanır
 Tam liste için [Windows kontrol listesi](docs/WINDOWS_KONTROL_LISTESI.md); kodun nasıl çalıştığı için [proje rehberi](docs/PROJE_REHBERI.md).
 
 - Videonun ortasından başlayıp üç ardışık adım kaydet. Ortadaki satırı sil ve bağımsız aralık olarak yeniden ekle. Tarih sırasını ve süreyi doğrula.
-- Aynı adlı gözlemlere toplu sınıf ata ve birini kapsam dışı işaretle. Kapsam dışı gözlemin ham listede kaldığını ve analize girmediğini doğrula.
+- Aynı adlı gözlemlere toplu sınıf ata ve birini "Ölçüm hatası" işaretle. O gözlemin ham listede kaldığını ve analize girmediğini doğrula.
 - Uygulamayı kapatıp etüdü yeniden aç. Kayıtları ve ayarları karşılaştır.
 - Excel dosyasını açıp ham satırları, süreleri ve ayarları ekranla karşılaştır.
 
@@ -165,7 +165,7 @@ Paket ölçüm zamanlarını, adımları, sınıfları, dışlamaları, çevriml
 
 ## Örnek video ve etüt
 
-[Sentetik depo demosu](demo/README.md) üç çevrimi, kapsam dışı beklemeyi, paralel işi ve seyrek kontrolü birlikte gösterir. MP4 video ve `.vzetud` paketi `demo/` klasöründedir. Aynı sayfada beklenen analiz sonuçları ve Windows’ta izlenecek deneme adımları var.
+[Sentetik depo demosu](demo/README.md) üç çevrimi, kayıp beklemeyi, paralel işi ve seyrek kontrolü birlikte gösterir. MP4 video ve `.vzetud` paketi `demo/` klasöründedir. Aynı sayfada beklenen analiz sonuçları ve Windows’ta izlenecek deneme adımları var.
 
 Örnek veriyi hesaplama, aktarım ve iki sürümün eşdeğerlik kontrolleriyle birlikte sınamak için:
 

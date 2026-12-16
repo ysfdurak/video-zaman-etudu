@@ -25,6 +25,30 @@ public sealed class Observation
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonConverter(typeof(LenientNumberConverter))]
     public double? Rating { get => rating; set => rating = StudyRules.CleanRating(value); }
+
+    private bool? loss;
+    /// <summary>v2.5: gözlenen kayıp (standarda girmez, israf payına girer). Yalnız Excluded kayıtta anlamlıdır; yoksa yazılmaz. Web: Observation.Loss.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonConverter(typeof(LenientBoolConverter))]
+    public bool? Loss { get => Excluded && loss == true ? true : null; set => loss = value; }
+
+    /// <summary>Hesaptaki yeri: "" standarda girer, "loss" kayıp, "error" ölçüm hatası (eski "kapsam dışı"). Web: recordMark.</summary>
+    [JsonIgnore]
+    public string Mark
+    {
+        get => !Excluded ? "" : Loss == true ? "loss" : "error";
+        set { Excluded = value is "loss" or "error"; loss = value == "loss" ? true : null; }
+    }
+}
+
+/// <summary>v2.5: etüde eklenen başka bir video. Path yalnız bu bilgisayardaki kayıttadır, pakete yazılmaz.</summary>
+public sealed class ExtraVideo
+{
+    [JsonConverter(typeof(LenientStringConverter))] public string Name { get; set; } = "";
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull), JsonConverter(typeof(LenientStringConverter))]
+    public string? Operator { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull), JsonConverter(typeof(LenientStringConverter))]
+    public string? Path { get; set; }
 }
 
 /// <summary>Adım listesindeki bir iş adımı: ad, sınıf, bitiş anı açıklaması (v2); tür, istasyon, israf, fikir, kare (v2.1).</summary>
@@ -52,6 +76,9 @@ public sealed class StepDef
     /// <summary>v2.3 eşzamanlı (iç iş): başka adımın içinde yapılır; ölçülür, ayrı gösterilir, operatör süresine eklenmez. Yalnız true yazılır.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull), JsonConverter(typeof(LenientBoolConverter))]
     public bool? Concurrent { get; set; }
+
+    /// <summary>Bütün alanlarıyla kopya. Alan alan kopyalamak yeni eklenen alanı düşürüyordu (v2.3'te Concurrent).</summary>
+    public StepDef Copy() => (StepDef)MemberwiseClone();
 }
 
 /// <summary>İş örneklemesi kategorisi (v2.1).</summary>
@@ -173,6 +200,10 @@ public sealed class Study
     public string ApprovedAt { get; set; } = "";
     /// <summary>v2.3: farklı adlı video bağlandıysa ilk video adı (inceleme C51); yoksa boş.</summary>
     public string OriginalVideoName { get; set; } = "";
+    /// <summary>v2.4: tempo ve tolerans onayı: "pending", "confirmed"; boş = alan yok (eski etüt). Tarayıcı: Study.Basis.</summary>
+    public string Basis { get; set; } = "";
+    /// <summary>v2.5: ek videolar (ilki Video'dur). n. videonun konumları n × StudyRules.ClipMs'ten başlar. Web: Study.ExtraVideos.</summary>
+    public List<ExtraVideo> ExtraVideos { get; set; } = new();
     public bool HasModule(string module) => Modules is null || Modules.Contains(module);
 }
 
@@ -197,6 +228,11 @@ public sealed class Settings
     public string? AllowanceMethod { get => allowanceMethod; set => allowanceMethod = value is "normal" or "shift" ? value : null; }
     /// <summary>Kullanılan yöntem: "normal" ya da "shift".</summary>
     [JsonIgnore] public string Method => AllowanceMethod ?? "shift";
+    private bool? machineAllowance;
+    /// <summary>v2.5: false ise makine adımlarına pay eklenmez; varsayılan (null) eklenir. Web: Settings.MachineAllowance.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonConverter(typeof(LenientBoolConverter))]
+    public bool? MachineAllowance { get => machineAllowance; set => machineAllowance = value == false ? false : null; }
     /// <summary>Normal süreye payı uygular.</summary>
     public double WithAllowance(double normal) => Method == "normal" ? normal * (1 + Allowance / 100) : normal / (1 - Allowance / 100);
     /// <summary>Yeni açılan etüdün ayarları: pay normal sürenin yüzdesi.</summary>
@@ -215,7 +251,7 @@ public record DurationGroup(double Seconds, int Count);
 public record StepResult(string Step, int Count, int Excluded, double? Mean, double? Median,
     double? Min, double? Max, double? Deviation, double? CriticalT, double? ErrorPercent,
     string Sufficiency, double? Base, double? Normal, double? Standard, int Every,
-    double? Contribution, string Method, IReadOnlyList<DurationGroup> Groups, double Pace = 100, int Rated = 0, bool Concurrent = false);
+    double? Contribution, string Method, IReadOnlyList<DurationGroup> Groups, double Pace = 100, int Rated = 0, bool Concurrent = false, bool Machine = false);
 /// <summary>Concurrent (v2.3): eşzamanlı (iç iş) adımların çevrimdeki süresi (sn); iş yükünün içindedir, geçen süreye eklenmez.</summary>
 public record CycleResult(int Cycle, double Elapsed, double Workload, double Concurrent = 0);
 
@@ -226,6 +262,8 @@ public static class Analysis
         var settings = study.Settings;
         settings.Validate();
         var inner = StudyRules.ConcurrentSteps(study);
+        // Makinenin hızı operatörün temposuna bağlı değildir: makine adımında (adıma özel tempo yoksa) tempo 100.
+        var machine = study.Steps.Where(x => x.Type == "Machine").Select(x => x.Name).ToHashSet();
         return study.Observations.GroupBy(x => x.Step).OrderBy(g => g.Key).Select(group =>
         {
             var values = group.Where(x => !x.Excluded && x.EndMs > x.StartMs)
@@ -243,7 +281,7 @@ public static class Analysis
             var repeated = groups.FirstOrDefault(g => g.Count >= 2);
             double? basis = settings.RepeatedLow ? repeated?.Seconds : mean;
             // Adıma özel tempo (v2) yoksa genel tempo.
-            double basePace = study.StepPace != null && study.StepPace.TryGetValue(group.Key, out var stepPace) ? stepPace : settings.Pace;
+            double basePace = study.StepPace != null && study.StepPace.TryGetValue(group.Key, out var stepPace) ? stepPace : machine.Contains(group.Key) ? 100 : settings.Pace;
             // Kayıt başına tempo (v2.1): ortalama yönteminde süreyle ağırlıklı, tekrar yönteminde düz ortalama; puansız kayıt adım/genel tempoyu alır.
             var valid = group.Where(x => !x.Excluded && x.EndMs > x.StartMs).ToList();
             int rated = valid.Count(x => x.Rating is not null);
@@ -256,14 +294,14 @@ public static class Analysis
                     : valid.Aggregate(0d, (sum, x) => sum + (x.EndMs - x.StartMs) * R(x)) / valid.Aggregate(0d, (sum, x) => sum + (x.EndMs - x.StartMs));
             }
             double? normal = basis * pace / 100;
-            double? standard = normal is double nv ? settings.WithAllowance(nv) : null;
+            double? standard = normal is double nv ? machine.Contains(group.Key) && settings.MachineAllowance == false ? nv : settings.WithAllowance(nv) : null;
             int every = Math.Max(1, study.Frequency.GetValueOrDefault(group.Key, 1));
             return new StepResult(group.Key, n, group.Count() - n, mean, median,
                 n == 0 ? null : values[0] / 1000d, n == 0 ? null : values[^1] / 1000d,
                 sd, t, error, error is null ? "Hesaplanamıyor" : error <= settings.TargetError ? "Yeterli" : "Yetersiz",
                 basis, normal, standard, every, standard / every,
                 settings.RepeatedLow ? repeated is null ? "Tekrar yok; ortalamayı seçebilirsiniz" : "Tekrarlanan düşük süre" : "Ortalama", groups, pace, rated,
-                inner.Contains(group.Key));
+                inner.Contains(group.Key), machine.Contains(group.Key));
         }).ToList();
     }
 

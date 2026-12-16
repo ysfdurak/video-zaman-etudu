@@ -1,3 +1,32 @@
+# v2.5.0 (Windows) · v1.13.0 (tarayıcı) · Video İş Etüdü — uzman incelemesi
+
+İki sürüm aynı hesabı yapar. `.vzetud` paketine isteğe bağlı alanlar eklendi: kayıtta `Loss`, ayarlarda `MachineAllowance`, etütte `ExtraVideos`.
+
+- **Makine adımı:** Türü "Makine" olan adıma genel tempo uygulanmaz (makinenin hızı operatöre bağlı değildir). Adıma özel tempo girilirse o geçerlidir. Tolerans varsayılan olarak eklenir; "Makine adımlarına da tolerans ekle" kapatılabilir. **Hesap değişikliği:** makine adımı olan ve temposu 100'den farklı eski etütlerin standart süresi de değişir.
+- **Sonuç neyi kapsıyor:** Yeterlilik kartı kaç video ve kaç operatörden geldiğini yazar; tek operatörde ekip standardı için başka operatör ölçülmesini önerir.
+- **Bir etütte birden çok video:** Ölçüm › "+ Başka video ekle" (en çok 20). Her videonun operatörü yazılır, çevrimler tek sonuçta birleşir, "Videolara göre çevrim" kartı farkı gösterir. Excel'de video sütunu ve videoya göre konum.
+- **Önerilen çevrim sayısı işin süresine göre:** General Electric (Erie Works) Time Study Manual tablosu. Alt sınır 10 (kararlı işte 5) kalır; çok uzun işlerde tablonun önerdiği daha küçük sayı yeterlidir.
+- **Tolerans önerisi:** "Oranı bilmiyorum" altında birkaç soru; ILO'nun önerdiği paylarla (Niebel ve Freivalds'ta yayımlanan tablo) başlangıç oranı yazar. Onayı yine kullanıcı verir. Sıcak/nemli ortam ve kaçınılmaz gecikme dahil değildir.
+- **"Kapsam dışı" ikiye ayrıldı:** *Kayıp* (gerçekten yaşandı, standarda girmez, NVA payında görünür) ve *ölçüm hatası* (hiç sayılmaz). Eski paketlerdeki "kapsam dışı" ölçüm hatası sayılır. Ölçerken işaretlenen kayıt kayıptır.
+
+Testler: `Web/tests/v26.test.mjs`, `Web/tests/e2e_chrome.py` (11b); C# `Checks/V2Checks.cs` (v2.5) ve Windows öz-denemesi (`ExpertUse`, iki dil). Elle Windows denemesi: `docs/WINDOWS_KONTROL_LISTESI.md` "v2.5" bölümü.
+
+# v2.4.0 (Windows) · v1.12.0 (tarayıcı) · Video İş Etüdü — sade akış
+
+İki sürüm aynı akışta çalışır; formüller değişmedi. `.vzetud` paketine isteğe bağlı `Basis` (tempo ve tolerans onayı) alanı eklendi; eski sürümler bu alanı atlar.
+
+- **Tempo ve tolerans ayrı adım:** Yeni etütte bu iki değer onaylanana kadar sonuç "standart süre" değil "ortalama süre" (değer girilip onaylanmadıysa "geçici süre") diye görünür; saatlik kapasite ve takt yükü yazılmaz. Excel özeti, yazdırma, karşılaştırma ve İyileştirme sekmesi de aynı uyarıyı verir. Onaylı ya da tempo/tolerans girilmiş eski etütler değişmez.
+- **Yöntem seçimi:** Etüt türü listesi ve araç kutucukları yerine dört yöntem kartı (zaman etüdü, iş örneklemesi, hat dengeleme, önce/sonra); her kartta cevapladığı soru ve bir örnek.
+- **Ölçüm ekranı:** Ölç ve Kayıtlar iki görünüm. Oynat/Duraklat tek düğme, "Durdur" yerine yalnız ölçerken görünen "Ölçümü bitir"; çevrim, otomatik ilerleme, kayıt temposu "Gelişmiş"te.
+- **Hiç bilmeyen kullanıcı:** "Başla" videoyu da oynatır, ölçerken düğmede biten adımın adı yazar ("Koliyi al" bitti); yalnız Oynat'a basılırsa ölçümün başlamadığı söylenir. Kaç tam çevrim ölçüldüğü, önerilen en az sayı ve "Sonucu gör" ölçüm ekranında. Tolerans boş gelir; "Bilmiyorum" denirse sonuç ortalama süre kalır. Ölçüm sayısı yetersizse standart süre "Ön sonuç" diye işaretlenir.
+- **İş örneklemesi:** Çalışıyor / Yürüyor / Bekliyor hazır gelir, kategori seçilince sonraki rastgele ana geçer (Gelişmiş'ten değişir), sonuç payları tek satırda söyler.
+- **Daha az soru:** Etüt kodu boşsa kendiliğinden (E-01), ad video dosyasından önerilir; Tanım'da sınıf, eşzamanlı iş, araçlar ve etüt bilgileri istenince açılır.
+- **Tekrarlar kalktı:** Takt tek yerde; süre grupları yalnız "en çok tekrar eden" yönteminde; iki gözlemci karşılaştırması önce/sonra penceresinde (yalnız tarayıcı); geri bildirim düğmesi üst satırda; demo yalnız temel alanlarla açılır.
+- **Erken "yeterli" denmez:** Tek kategoride az gözlem formülde "0 gözlem gerekir, ±0" verdiği için iş örneklemesinde ilk gözlemden sonra "hedeflenen kesinliğe ulaşıldı" yazıyordu. Gösterilen hedef en az 30 gözlem oldu. Zaman etüdünde önerilen çevrim sayısına (10, kararlı işte 5) ulaşılmadıysa standart süre "Ön sonuç" diye işaretlenir.
+- **Windows düzeltmesi:** Etüt açılınca ve "Takta göre otomatik dağıt" kullanılınca adımların "eşzamanlı iş" işareti siliniyordu; o adımın süresi toplama ekleniyordu. Adımlar artık bütün alanlarıyla kopyalanır. v2.3 ile açılıp kaydedilmiş etütlerde işareti Tanım'dan yeniden verin.
+
+Testler: `Web/tests/v25.test.mjs`, `Web/tests/e2e_chrome.py`; C# `Checks/V2Checks.cs` (v2.4 satırları) ve Windows öz-denemesi (ilk kullanım yolu, iki dil). Elle Windows denemesi: `docs/WINDOWS_KONTROL_LISTESI.md` "v2.4" bölümü.
+
 # v2.3.1 (Windows) · v1.11.1 (tarayıcı) · Video İş Etüdü — onaylı etüt değişince Taslak'a döner
 
 Kullanıcı kararı (14 Aralık 2026, C12 → B). İki sürüm aynı davranır; `.vzetud` paket biçimi değişmedi.

@@ -12,7 +12,7 @@ Otomatik kontroller hesaplama ve paket tarafını doğrular. Aşağıdakiler yal
 - [ ] Video bağlı değil mesajı ve beklenen dosya adı görünüyor; Analiz sekmesi açılabiliyor.
 - [ ] **Videoyu yeniden seç** → `demo/sentetik-depo-etudu.mp4`. 5. saniyedeki **Tarama** satırına tıklayınca video 00:05.000'e gidiyor.
 - [ ] Analiz: Toplama baz/normal/standart 5,333 / 5,867 / 6,902; Seyrek kontrol katkısı 0,863; çevrim geçen süreleri 10/11/12; iş yükleri 12/13/14; Bekleme n=0, dışarıda=1.
-- [ ] **Excel'e aktar…** önerilen ad `DEMO-01_analiz.xlsx`. Excel'de 5 sayfa var; ham ölçümlerde 14 satır, Bekleme “Kapsam dışı: Evet”. Sayılar ekranla aynı. Sütunlar başlıkları kesmeden okunuyor. Ayarlar sayfasında video adı, kayıt sayıları ve “Program sürümü 1.2.0” var.
+- [ ] **Excel'e aktar…** önerilen ad `DEMO-01_analiz.xlsx`. Excel'de 5 sayfa var; ham ölçümlerde 14 satır, Bekleme “Hesaptaki yeri: kayıp”. Sayılar ekranla aynı. Sütunlar başlıkları kesmeden okunuyor. Ayarlar sayfasında video adı, kayıt sayıları ve “Program sürümü 1.2.0” var.
 
 ## 2. Ölçüm (A01, A02)
 - [ ] Aynı videoyla yeni etüt aç. 2. saniyede **Başla**, oynat, arada 10 sn kadar duraklat, tekrar oynat, 7. saniyede **Ölç** → yaklaşık 5 sn'lik kayıt.
@@ -23,7 +23,7 @@ Otomatik kontroller hesaplama ve paket tarafını doğrular. Aşağıdakiler yal
 
 ## 3. Kayıt düzenleme (A03)
 - [ ] Ardışık üç adım kaydet, ortadakini sil; diğer iki satırın zamanları aynı. **Aralık başlangıcı al** / **Aralığı ekle** ile yeniden ekle → doğru sıraya geliyor.
-- [ ] Aynı adlı iki satıra toplu sınıf uygula; analiz sayıları değişmiyor. Birini kapsam dışı yap → ham listede ve Excel'de duruyor, analizde “Dışarıda” sütununa geçiyor.
+- [ ] Aynı adlı iki satıra toplu sınıf uygula; analiz sayıları değişmiyor. Birini "Ölçüm hatası" yap → ham listede ve Excel'de duruyor, analizde “Dışarıda” sütununa geçiyor.
 
 ## 4. Yerel kayıt ve taşıma (A04, A05)
 - [ ] Ayarları değiştir (ör. tempo 105), uygulamayı kapat-aç: ölçümler ve ayarlar geri geliyor.
@@ -57,20 +57,38 @@ Otomatik uçtan uca test Chrome'da 48 adımı kapsadı. Kendi bilgisayarında ş
 ## v2.3: inceleme kalanları (kapsam dışı süre, ilk video adı, demo bilgileri, Türkçe metinler)
 - [ ] Sekmeler "1 Etütler · 2 Tanım · 3 Ölçüm · 4 Analiz · 5 İyileştirme"; düğmeler "Yeni etüt başlat", "Seçili etüdü aç". Kaldığınız etüde dönün bağlantısı "siz" diliyle.
 - [ ] Demo etüdü aç → Tanım: altı adımın "Bitiş anı / açıklama" alanı dolu (ör. Hazırlık "sipariş etiketi kutuya yapıştırılınca biter"); Etüt bilgileri: Operatör A, Toplama-paketleme masası 1, Gündüz (08:00–16:00), 02.11.2026, Gözlemci A. Etütler listesinde "Toplama-paketleme masası 1 · Operatör A".
-- [ ] Analiz → Özet, "Ölçülen sürenin dağılımı" kartı: "VA %64 · SVA %36", altında "Kapsam dışı (paylara katılmadı): 2,000 sn, ölçülen toplam sürede payı %5 · Bekleme".
-- [ ] İyileştirme → fikirler: Bekleme (NVA) satırında Katkı sütunu "kapsam dışı · 2,000 sn ölçüldü".
-- [ ] Excel: Özet sayfasında "Kapsam dışı süre (sn; paylara katılmadı)" 2 ve "Kapsam dışı / ölçülen toplam süre (%)"; İyileştirme sayfasında "Kapsam dışı ölçülen (sn)" sütunu.
+- [ ] Analiz → Özet, "Ölçülen sürenin dağılımı" kartı: "VA %61 · SVA %34 · NVA %5", altında "Kayıp (NVA’ya katıldı, standart süreye girmedi): 2,000 sn · Bekleme".
+- [ ] İyileştirme → fikirler: Bekleme (NVA) satırında Katkı sütunu "kayıp · 2,000 sn ölçüldü".
+- [ ] Excel: Özet sayfasında "Kayıp süre (sn; …)" 2 ve "Kayıp / ölçülen toplam süre (%)"; İyileştirme sayfasında "Kayıp olarak ölçülen (sn)" sütunu.
 - [ ] Ölçümsüz yeni etütte **Videoyu yeniden seç** ile adı farklı bir video seç → "beklenenden farklı" sorusu çıkıyor. Evet deyince Etütler listesinde "yeni.mp4 (ilk: eski.mp4)". Etüdü dışa aktarıp içe alınca ilk ad korunuyor; Excel Ayarlar sayfasında "İlk video dosyası".
 - [ ] Demo videosunun başlığı "VİDEO İŞ ETÜDÜ / SENTETİK DEPO DEMOSU" (İngilizcede "VIDEO WORK STUDY / SYNTHETIC WAREHOUSE DEMO").
 
 ## v2.3.1: onaylı etüt değişince Taslak'a döner (C12)
 - [ ] Demo etüdü aç → Analiz: durum "Onaylandı", Onaylayan "M. Yıldız". Ölçüm sekmesindeki not: "Standart süreyi değiştiren ilk değişiklikten önce sorulur…".
 - [ ] Ölçüm: bir kaydı seç, yalnız Notunu değiştir → Güncelle: soru **çıkmıyor**, durum Onaylandı kalıyor.
-- [ ] Aynı kaydın "Kapsam dışı" kutusunu değiştir → Güncelle: "Onay kaldırılsın mı?" sorusu, metinde "(kapsam dışı işareti değişti)". **Hayır** → kayıt ve durum değişmedi.
-- [ ] Yeniden Güncelle → **Evet**: durum Taslak, Onaylayan ve tarih boş, Ölçüm sekmesindeki onay notu kayboldu. Analiz → Etüt bilgileri → Not alanının sonunda "Onay kaldırıldı: <bugün>, M. Yıldız, neden: kapsam dışı işareti değişti".
+- [ ] Aynı kaydın "Hesaptaki yeri" seçimini değiştir → Güncelle: "Onay kaldırılsın mı?" sorusu, metinde "(kayıp / hata işareti değişti)". **Hayır** → kayıt ve durum değişmedi.
+- [ ] Yeniden Güncelle → **Evet**: durum Taslak, Onaylayan ve tarih boş, Ölçüm sekmesindeki onay notu kayboldu. Analiz → Etüt bilgileri → Not alanının sonunda "Onay kaldırıldı: <bugün>, M. Yıldız, neden: kayıp / hata işareti değişti".
 - [ ] İkinci bir değişiklikte (ör. kaydı sil) soru yeniden çıkmıyor.
 - [ ] Yeniden onayla, Ayarlar → Tolerans % değiştir: "(pay değişti)" sorusu; Hayır deyince alan eski değere dönüyor.
 - [ ] Excel: Özet sayfasında Not satırında kayıt var, "Onaylayan" satırı yok. Dışa aktar → içe al: not korunuyor, durum Taslak.
+
+## v2.4: sade akış
+- [ ] Etütler: yöntem kartlarından "Zaman etüdü" seçili. Dosya seç… ile kendi videonu seç → ad dosya adından geldi; kod boş → **Yeni etüt başlat** → kod E-01 (doluysa sıradaki).
+- [ ] Tanım: adım yazmadan **Ölçüme geç** → kırmızı uyarı. İki adım yaz → Ölçüme geç.
+- [ ] Ölçüm: yalnız **Oynat** → "ölçüm başlamadı" uyarısı. **Başla** → video oynuyor, düğmede `"…" bitti`. Enter ile iki çevrim ölç; **Ölçümü bitir** yalnız ölçerken görünüyor.
+- [ ] Video sesli/uzun dosyada (gerçek telefon videosu) Başla'dan sonra gecikme yok; çizgiyi sürükleyince video duruyor.
+- [ ] Analiz: kart "Çevrim başına ortalama süre", kapasite yok. Tolerans boşken **Onayla…** → uyarı. 12 yaz, onayla → "standart süre", "Ön sonuç" satırı ve kapasite.
+- [ ] İş örneklemesi: üç hazır kategori; kategoriye basınca başka ana geçiyor; **Son gözlemi geri al** o ana dönüyor. Analiz: 30 gözlemden önce "Henüz az gözlem var".
+- [ ] Demo etüdü aç → standart süre **14,235 sn** (16,824 ise eşzamanlı işareti düşmüştür). Programı kapat, etüdü listeden yeniden aç: sayı aynı, Tanım'da Tarama adımı işaretli.
+
+## v2.5: uzman incelemesi
+- [ ] Tanım: "Sınıf, tür… sütunlarını göster" → bir adımın türünü Makine yap. Tempo 110, tolerans 10 ile onayla: o adımın Tempo % sütunu 100, kartta "Makine adımı (…): tempo uygulanmadı".
+- [ ] "Makine adımlarına da tolerans ekle" kutusunu kaldır: standart süre düşüyor, kartta "Makine adımına tolerans eklenmedi".
+- [ ] Ölçüm → **+ Başka video ekle** → başka bir operatörün videosu: çevrim numarası kaldığı yerden artıyor, operatör adı isteniyor. İki çevrim ölç.
+- [ ] Kayıtlar'da ilk videonun kaydına tıkla: oynatıcı ilk videoya geçip o ana gidiyor. Programı kapat, etüdü yeniden aç: iki video da sorulmadan açılıyor.
+- [ ] Analiz: "2 video, 2 operatör" ve "Videolara göre çevrim" kartı. Excel ham ölçümlerde Video sütunu.
+- [ ] "Oranı bilmiyorum…": ayakta, 8 kg → %14. **Bu oranı yaz** → alanlar doluyor, sonuç hâlâ onay bekliyor.
+- [ ] Bir kaydı "Ölçüm hatası", birini "Kayıp" yap: kayıp NVA payında, hata ayrı satırda.
 
 ## Sonuç
 | Kriter | Durum (Geçti / Kaldı / Doğrulanmadı) | Not |

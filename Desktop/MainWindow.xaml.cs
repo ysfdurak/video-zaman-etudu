@@ -46,7 +46,9 @@ public partial class MainWindow : Window
     private readonly TextBox newName = Ui.Input(260);
     private readonly TextBox newCode = Ui.Input(140);
     private readonly TextBox newVideo = Ui.Input(460);
-    private readonly ComboBox newType = new() { Width = 170, MinHeight = 28 };
+    // v2.4: etüt türü listesi ve araç kutucukları yerine yöntem seçimi
+    private readonly Dictionary<string, RadioButton> purposes = new();
+    private string Purpose => purposes.FirstOrDefault(p => p.Value.IsChecked == true).Key ?? "standard";
     private readonly TextBlock newStepsLabel = new() { Foreground = Ui.Soft, FontSize = 12.5, Margin = new Thickness(0, 2, 0, 3) };
     private readonly TextBox newSteps = new() { Width = 460, Height = 96, AcceptsReturn = true, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, TextWrapping = TextWrapping.NoWrap };
     private readonly Dictionary<string, TextBox> newInfo = new();
@@ -218,38 +220,44 @@ public partial class MainWindow : Window
             newInfo[field] = box;
             infoRow.Children.Add(Ui.Field(L.T("info." + field), box));
         }
-        newType.Items.Add(new ComboBoxItem { Content = L.T("studyType.time"), Tag = "" });
-        newType.Items.Add(new ComboBoxItem { Content = L.T("studyType.sampling"), Tag = "sampling" });
-        newType.SelectedIndex = 0;
         var stepsBox = Ui.WithPlaceholder(newSteps, L.T("placeholder.newSteps"));
         var stepsHint = (TextBlock)stepsBox.Children[1];
-        void SyncType()
+        var stepsFrom = Ui.Field(L.T("field.stepsFrom"), newStepsFrom);
+        var samplingHow = Ui.Hint(L.T("w.purpose.samplingHow"));
+        var compareHow = Ui.Row(Ui.Hint(L.T("w.purpose.compareHow")), Btn("w.purpose.compareOpen", ShowCompare));
+        void SyncPurpose()
         {
-            bool sampling = (newType.SelectedItem as ComboBoxItem)?.Tag as string == "sampling";
+            bool sampling = Purpose == "sampling";
             newStepsLabel.Text = L.T(sampling ? "field.newCategories" : "field.newSteps");
             stepsHint.Text = L.T(sampling ? "placeholder.newCategories" : "placeholder.newSteps");
+            stepsFrom.Visibility = sampling ? Visibility.Collapsed : Visibility.Visible;
+            samplingHow.Visibility = sampling ? Visibility.Visible : Visibility.Collapsed;
+            compareHow.Visibility = Purpose == "compare" ? Visibility.Visible : Visibility.Collapsed;
         }
-        newType.SelectionChanged += (_, _) => SyncType();
-        SyncType();
-        var stepsFrom = Ui.Field(L.T("field.stepsFrom"), newStepsFrom);
+        var purposeCards = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Margin = new Thickness(0, 2, -8, 2) };
+        foreach (var key in new[] { "standard", "sampling", "balance", "compare" })
+        {
+            var radio = new RadioButton
+            {
+                GroupName = "purpose", IsChecked = key == "standard",
+                Content = Ui.Stack(new TextBlock { Text = L.T("w.purpose." + key), FontWeight = FontWeights.SemiBold, Foreground = Ui.Ink },
+                    new TextBlock { Text = L.T($"w.purpose.{key}Text"), FontSize = 12.5, Foreground = Ui.Soft, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) })
+            };
+            purposes[key] = radio;
+            var card = Ui.Box(radio);
+            card.Margin = new Thickness(0, 0, 8, 6);
+            card.Cursor = Cursors.Hand;
+            card.MouseLeftButtonUp += (_, _) => radio.IsChecked = true;
+            radio.Checked += (_, _) => { card.BorderBrush = Ui.Accent; card.Background = Ui.Selected; SyncPurpose(); };
+            radio.Unchecked += (_, _) => { card.BorderBrush = Ui.Line; card.Background = Ui.Paper; };
+            if (key == "standard") { card.BorderBrush = Ui.Accent; card.Background = Ui.Selected; }
+            purposeCards.Children.Add(card);
+        }
+        SyncPurpose();
         var more = new Expander
         {
             Header = L.T("new.more"), Margin = new Thickness(0, 2, 0, 6),
-            Content = Ui.Stack(stepsFrom, newStepsLabel, stepsBox, infoRow)
-        };
-        // v2.2: etüdün kapsamı (yalın araçlar); varsayılan kapalı, sonradan Hazırlık sekmesinden açılır.
-        var newModules = new WrapPanel();
-        foreach (var m in StudyRules.ModuleNames)
-        {
-            var box = new CheckBox { Content = L.T("mod." + m), Margin = new Thickness(0, 2, 18, 4) };
-            newModuleBoxes[m] = box;
-            newModules.Children.Add(box);
-        }
-        var modulesBox = Ui.Box(Ui.Stack(Ui.Hint(L.T("mod.legend")), newModules, Ui.Hint(L.T("mod.hint"))));
-        newType.SelectionChanged += (_, _) =>
-        {
-            bool sampling = (newType.SelectedItem as ComboBoxItem)?.Tag as string == "sampling";
-            modulesBox.Visibility = stepsFrom.Visibility = sampling ? Visibility.Collapsed : Visibility.Visible;
+            Content = Ui.Stack(stepsFrom, newStepsLabel, stepsBox, Ui.Field(L.T("field.code"), Ui.WithPlaceholder(newCode, L.T("w.code.auto"))), infoRow)
         };
 
         openButton = Btn("btn.open", OpenSelected);
@@ -275,10 +283,9 @@ public partial class MainWindow : Window
         resumeLast.Click += (_, _) => Guard(() => { if (studyList.FirstOrDefault(x => x.Id == LastStudyId) is Study last) OpenStudy(last); });
         var form = Ui.Stack(
             Ui.Text(L.T("home.lead")), resumeLast, how, note, demoRow,
-            Ui.Row(Ui.Field(L.T("field.studyType"), newType), Ui.Field(L.T("field.name"), newName), Ui.Field(L.T("field.code"), newCode)),
+            Ui.Text(L.T("w.purpose.legend"), 14, true), purposeCards, samplingHow, compareHow,
             Ui.Row(Ui.Field(L.T("field.video"), Ui.WithPlaceholder(newVideo, L.T("placeholder.video"))),
-                Btn("btn.pickFile", () => { if (PickVideo() is string p) newVideo.Text = p; })),
-            modulesBox,
+                Btn("btn.pickFile", () => { if (PickVideo() is string p) SetNewVideo(p); }), Ui.Field(L.T("field.name"), newName)),
             more,
             Ui.Row(Btn("btn.create", CreateStudy, primary: true), openButton, importButton, exportButton,
                 Btn("btn.backup", BackupAll), compareButton, deleteButton),
@@ -289,7 +296,23 @@ public partial class MainWindow : Window
         DockPanel.SetDock(form, Dock.Top);
         root.Children.Add(form);
         root.Children.Add(studies);
-        return root;
+        // Küçük pencerede form ve liste birlikte kayar; liste en az 160 px kalır.
+        return new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+    }
+
+    /// <summary>Video seçilince etüt adı boşsa dosya adından önerilir (kullanıcı değiştirebilir).</summary>
+    private void SetNewVideo(string path)
+    {
+        newVideo.Text = path;
+        if (newName.Text.Trim().Length == 0) newName.Text = Path.GetFileNameWithoutExtension(path);
+    }
+
+    /// <summary>Kod girilmediyse sıradaki boş numara: E-01, E-02… (tarayıcı: autoCode).</summary>
+    private string AutoCode()
+    {
+        int n = 1;
+        while (studyList.Any(s => s.Code == $"E-{n:00}")) n++;
+        return $"E-{n:00}";
     }
 
     private void SetStudiesStatus(string text)
@@ -309,7 +332,7 @@ public partial class MainWindow : Window
 
     /// <summary>Video adı; farklı adlı video bağlandıysa ilk ad da yazılır (C51, tarayıcıyla aynı).</summary>
     internal static string VideoWithOriginal(Study s) =>
-        s.VideoLabel + (s.OriginalVideoName.Length > 0 ? $" ({L.T("video.originalShort", ("name", s.OriginalVideoName))})" : "");
+        s.VideoLabel + (s.OriginalVideoName.Length > 0 ? $" ({L.T("video.originalShort", ("name", s.OriginalVideoName))})" : "") + (s.ExtraVideos.Count > 0 ? $" +{s.ExtraVideos.Count}" : "");
 
     private void ReloadStudies()
     {
@@ -350,28 +373,32 @@ public partial class MainWindow : Window
 
     private void CreateStudy()
     {
-        if (string.IsNullOrWhiteSpace(newName.Text) || string.IsNullOrWhiteSpace(newCode.Text) || !File.Exists(newVideo.Text))
-            throw Error("msg.createMissing");
-        bool sampling = (newType.SelectedItem as ComboBoxItem)?.Tag as string == "sampling";
+        var missing = new List<string>();
+        if (!File.Exists(newVideo.Text)) missing.Add(L.T("field.video"));
+        if (string.IsNullOrWhiteSpace(newName.Text)) missing.Add(L.T("field.name"));
+        if (missing.Count > 0) throw Error("msg.createMissingList", ("list", string.Join(", ", missing)));
+        bool sampling = Purpose == "sampling";
         var lines = newSteps.Text.Split('\n').Select(x => new StepDef { Name = x.Trim() }).ToList();
         // v2.2: adımlar başka etütten alınabilir (yazılan satırlar sona eklenir); kapsam (modüller) seçilir.
         var fromSource = !sampling && NewStepsSource is Study source ? StudyRules.CopySteps(source) : new List<StepDef>();
+        // İş örneklemesinde kategori yazılmadıysa üç hazır kategori gelir (Kategorileri değiştir'den değişir).
+        var categoryNames = lines.Any(x => x.Name.Length > 0) ? lines.Select(x => x.Name) : L.T("w.s.defaults").Split('|');
         var study = new Study
         {
-            Name = newName.Text.Trim(), Code = newCode.Text.Trim(), Video = newVideo.Text,
+            Name = newName.Text.Trim(), Code = newCode.Text.Trim() is { Length: > 0 } typed ? typed : AutoCode(), Video = newVideo.Text,
+            Basis = sampling ? "" : "pending",
             // v2.3: yeni etütte pay normal sürenin yüzdesi (× (1 + p)); eski ve içe alınan etütler kendi yöntemiyle kalır.
             Settings = Settings.ForNewStudy(),
             StudyType = sampling ? "sampling" : "",
             Steps = sampling ? new() : StudyRules.CleanSteps(fromSource.Concat(lines.Where(l => !fromSource.Any(x => x.Name == l.Name)))),
-            Modules = sampling ? null : StudyRules.CleanModules(newModuleBoxes.Where(p => p.Value.IsChecked == true).Select(p => p.Key)),
-            Categories = sampling ? StudyRules.CleanCategories(lines.Select(x => new SampleCategory { Name = x.Name })) : new(),
+            Modules = sampling ? null : StudyRules.CleanModules(Purpose == "balance" ? new[] { "Balance" } : Array.Empty<string>()),
+            Categories = sampling ? StudyRules.CleanCategories(categoryNames.Select(x => new SampleCategory { Name = x })) : new(),
             Info = StudyRules.CleanInfo(newInfo.ToDictionary(p => p.Key, p => p.Value.Text))
         };
         store.Save(study);
         newName.Text = newCode.Text = newVideo.Text = newSteps.Text = "";
-        newType.SelectedIndex = 0;
+        purposes["standard"].IsChecked = true;
         newStepsFrom.SelectedIndex = 0;
-        foreach (var box in newModuleBoxes.Values) box.IsChecked = false;
         foreach (var box in newInfo.Values) box.Text = "";
         OpenStudy(study);
     }
@@ -397,6 +424,7 @@ public partial class MainWindow : Window
         {
             study = StudyTransfer.Import(package);
             AttachDemoVideo(study);
+            study.Modules ??= new(); // v2.4: demo yalnız temel alanlarla açılır; araçlar Tanım'dan eklenir
             store.Save(study);
         }
         OpenStudy(study);
@@ -495,16 +523,14 @@ public partial class MainWindow : Window
         undo.Clear();
         // Adım listesi yoksa ölçümlerden çıkarılır; ilk değişiklikte kaydedilir.
         // Bütün tanım alanları korunur (tür, israf, fikir, istasyon, kare).
-        study.Steps = StudyRules.DeriveSteps(study).Select(x => new StepDef
-        {
-            Name = x.Name, Classification = x.Classification, Note = x.Note, Type = x.Type, Station = x.Station,
-            Waste = x.Waste, Idea = x.Idea, FrameMs = x.FrameMs
-        }).ToList();
+        study.Steps = StudyRules.DeriveSteps(study).Select(x => x.Copy()).ToList();
         // Kaldığı yerden devam: son kaydın ardındaki adım ve çevrim; video son kaydın bitişine gider (video hazır olunca).
         var point = StudyRules.Resume(study);
         flow.Index = point.Step;
         flow.Resume = null;
         resumeAt = point.At;
+        clip = point.At is long last ? Math.Min(StudyRules.ClipOf(last), StudyRules.VideoCount(study) - 1) : 0;
+        clipNote = null;
         SetCycle(point.Cycle);
         excludedNext.IsChecked = false;
         foreach (TabItem tab in tabs.Items) tab.IsEnabled = true;
@@ -514,6 +540,11 @@ public partial class MainWindow : Window
         storyFrames = null;
         bulkSelection.Clear();
         settingsBox.IsExpanded = false;
+        ShowRecorder();
+        addStepBox.IsExpanded = study.Steps.Count == 0;
+        showStepAdv.IsChecked = study.Steps.Any(x => x.Classification.Length > 0 || x.Concurrent == true || x.Type != null);
+        setupMore.IsExpanded = false;
+        SetupError(null);
         RenderSteps();
         RenderSampling();
         RefreshObservations();

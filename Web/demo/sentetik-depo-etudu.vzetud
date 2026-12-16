@@ -52,7 +52,8 @@
       "Step": "Bekleme",
       "Classification": "NVA",
       "Excluded": true,
-      "Cycle": 1
+      "Cycle": 1,
+      "Loss": true
     },
     {
       "StartMs": 12000,

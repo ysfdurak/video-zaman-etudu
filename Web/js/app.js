@@ -8,9 +8,11 @@ import {
   MODULES, hasModule, cleanModules, copySteps, observerAgreement, toRecord, fromRecord,
   sufficiencyCounts, recordAt, overlappingRecord, editableCycleMax, freeCode, settingsFieldError, parseTime,
   approvalIssues, approverName, revokeApproval, newStudySettings, allowanceMethod, cleanAllowanceMethod, concurrentSteps,
-  outOfScope, relinkVideoName
+  lossTime, errorTime, classShares, recordMark, setRecordMark, relinkVideoName, standardPending, plainAverage,
+  clipOf, localMs, clipBase, clipName, clipOperator, videoCount, videoSpread, measureScope, cleanExtraVideos, MAX_VIDEOS,
+  recommendedCycles, suggestAllowance, machineAllowance, ALLOWANCE_FACTORS
 } from "./core.js";
-import { outliers, histogram, lineBalance, autoBalance, standardWork, improvements, analyzeSampling, randomMoment, stepFrame } from "./advanced.js";
+import { outliers, histogram, lineBalance, autoBalance, standardWork, improvements, analyzeSampling, sampleGoal, SAMPLE_MIN, randomMoment, stepFrame } from "./advanced.js";
 import { stepChart, cycleChart, CLASS_COLORS, histogramChart, yamazumiChart, workChart, samplingChart } from "./charts.js";
 import { reportBytes } from "./report.js";
 import { makeBackup, readBackup, isZip } from "./backup.js";
@@ -38,7 +40,8 @@ const state = {
   resume: null,              // elle başka adıma geçilmeden önceki adım (kapsam dışı kayıttan sonra dönülür)
   undo: [],                  // bu oturumda eklenen kayıtlar: {row, stepIndex, cycle}
   newVideo: null,            // {file, handle}
-  videos: new Map(),         // etüt Id → {file, url} (bu oturumda bağlanan videolar)
+  clip: 0,                   // oynatıcıdaki video (0: ilk video; v1.13 bir etütte birden çok video)
+  videos: new Map(),         // videoKey → {file, url} (bu oturumda bağlanan videolar)
   selectedSample: null, sampleUndo: [],   // iş örneklemesi (v1.8)
   checked: new Set(), visibleRows: [],     // v1.9: toplu düzenleme için işaretli kayıtlar
   saving: Promise.resolve()
@@ -58,14 +61,18 @@ const fmtDate = (iso) => {
   const time = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
   return getLang() === "tr" ? `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()} ${time}` : `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${time}`;
 };
-const fmtClock = (ms) => {
+/** Ek videodaki konumun önüne video numarası gelir ("2. video · 00:00:12,000"); ilk videoda yalnız konum. */
+const clipMark = (ms) => (clipOf(ms) > 0 ? t("w.clip.short", { n: clipOf(ms) + 1 }) + " · " : "");
+const fmtClock = (at) => clipMark(at) + fmtLocalClock(localMs(at));
+const fmtTime = (at) => clipMark(at) + fmtLocalTime(localMs(at));
+const fmtLocalClock = (ms) => {
   const t = Math.max(0, Math.round(ms));
   // Ondalık ayırıcı tablodakiyle aynı: Türkçede virgül.
   return `${pad(Math.floor(t / 3600000))}:${pad(Math.floor(t / 60000) % 60)}:${pad(Math.floor(t / 1000) % 60)}${getLang() === "tr" ? "," : "."}${pad(t % 1000, 3)}`;
 };
 
 /** Tablodaki konum: d:ss,SSS (saat varsa s:dd:ss,SSS). */
-const fmtTime = (ms) => {
+const fmtLocalTime = (ms) => {
   const t = Math.max(0, Math.round(ms));
   const sep = getLang() === "tr" ? "," : ".";
   const h = Math.floor(t / 3600000), m = Math.floor(t / 60000) % 60, sec = Math.floor(t / 1000) % 60;
@@ -173,6 +180,7 @@ function selectTab(index) {
     $(`tab-${i}`).tabIndex = i === index ? 0 : -1;
     $(`panel-${i}`).hidden = i !== index;
   }
+  $("edition").hidden = index !== TAB.studies; // sürüm ve gizlilik satırı yalnız ilk ekranda
   if (index !== TAB.measure) pause();
   if (index === TAB.setup && state.current) renderStepTable();
   if (index === TAB.measure && state.current) renderSteps();
@@ -208,6 +216,10 @@ function selectSub(button) {
 for (const b of document.querySelectorAll(".subtabs [role=tab]"))
   b.addEventListener("click", () => { selectSub(b); if (state.current) guard(refreshAnalysis); });
 
+/** Ölçüm sekmesindeki iki görünüm: ölçme ve kayıt düzeltme. */
+const showRecorder = () => selectSub($("st-rec"));
+const showRecords = () => { selectTab(TAB.measure); selectSub($("st-list")); };
+
 /** Modüller: kapalı araçlar ve sütunlar gövde sınıflarıyla gizlenir; İyileştirme sekmesi araç yoksa görünmez. */
 function applyModules() {
   const study = state.current;
@@ -237,7 +249,7 @@ function updateHeader() {
 // ------------------------------------------------------------ çalışmalar
 
 /** Video adı; farklı adlı video bağlandıysa ilk ad da yazılır (inceleme C51). */
-const videoWithOriginal = (s) => videoLabel(s) + (s.OriginalVideoName ? ` (${t("video.originalShort", { name: s.OriginalVideoName })})` : "");
+const videoWithOriginal = (s) => videoLabel(s) + (s.OriginalVideoName ? ` (${t("video.originalShort", { name: s.OriginalVideoName })})` : "") + (videoCount(s) > 1 ? ` +${videoCount(s) - 1}` : "");
 
 async function reloadStudies() {
   state.studies = await store.readAll();
@@ -253,8 +265,9 @@ async function reloadStudies() {
   const none = !selectedStudy();
   for (const id of ["open", "export", "delete"]) $(id).disabled = none;
   $("compare").disabled = state.studies.length < 2;
+  $("purpose-compare-btn").hidden = state.studies.length < 2;
   // Hiç etüt yokken etüt satırı işlemleri gizlenir (yalnız oluştur ve içe al kalır).
-  for (const id of ["open", "export", "backup", "compare", "observer", "delete"]) $(id).hidden = state.studies.length === 0;
+  for (const id of ["open", "export", "backup", "compare", "delete"]) $(id).hidden = state.studies.length === 0;
   $("studies-hint").hidden = state.studies.length === 0;
   fillStepSources($("new-steps-from"), null);
   // Son açılan etüde dönüş bağlantısı (etüt açık değilken).
@@ -343,42 +356,52 @@ on("pick-new-video", async () => {
   if (!picked) return;
   state.newVideo = picked;
   $("new-video").value = picked.file.name;
+  // Ad boşsa dosya adından önerilir (kullanıcı değiştirebilir).
+  if (!$("new-name").value.trim()) { $("new-name").value = picked.file.name.replace(/\.[^.]+$/, "").slice(0, 120); $("new-name").dispatchEvent(new Event("input")); }
   $("new-video").removeAttribute("aria-invalid"); $("new-video").classList.remove("invalid");
 });
 
 /** Yeni etüt formunda eksik alanlar: alan işaretlenir (aria-invalid), formun altında hangi alanların eksik olduğu yazılır. */
-const CREATE_FIELDS = [["new-name", "field.name"], ["new-code", "field.code"], ["new-video", "field.video"]];
+const CREATE_FIELDS = [["new-name", "field.name"], ["new-video", "field.video"]];
 function markCreateMissing(missing) {
   for (const [id] of CREATE_FIELDS) { $(id).removeAttribute("aria-invalid"); $(id).classList.remove("invalid"); }
   for (const id of missing) { $(id).setAttribute("aria-invalid", "true"); $(id).classList.add("invalid"); }
   setStatusText("create-error", missing.length ? t("msg.createMissingList", { list: CREATE_FIELDS.filter(([id]) => missing.includes(id)).map(([, k]) => t(k)).join(", ") }) : "");
 }
-for (const id of ["new-name", "new-code"]) $(id).addEventListener("input", () => { if ($(id).value.trim()) { $(id).removeAttribute("aria-invalid"); $(id).classList.remove("invalid"); } });
+for (const id of ["new-name"]) $(id).addEventListener("input", () => { if ($(id).value.trim()) { $(id).removeAttribute("aria-invalid"); $(id).classList.remove("invalid"); } });
+
+/** Kod girilmediyse sıradaki boş numara: E-01, E-02… */
+function autoCode() {
+  const used = new Set(state.studies.map((s) => s.Code));
+  let n = 1;
+  while (used.has("E-" + pad(n))) n++;
+  return "E-" + pad(n);
+}
 
 on("create", async () => {
-  const name = $("new-name").value.trim(), code = $("new-code").value.trim();
-  const missing = [!name && "new-name", !code && "new-code", !state.newVideo && "new-video"].filter(Boolean);
+  const name = $("new-name").value.trim(), code = $("new-code").value.trim() || autoCode();
+  const missing = [!state.newVideo && "new-video", !name && "new-name"].filter(Boolean);
   markCreateMissing(missing);
   if (missing.length) { $(missing[0] === "new-video" ? "pick-new-video" : missing[0]).focus(); return; }
   const lines = $("new-steps").value.split("\n").map((x) => ({ Name: x, Classification: "" }));
   const info = readInfo("new-info");
-  const sampling = $("new-type").value === "sampling";
+  const sampling = purpose() === "sampling";
   // v1.9: adımlar başka etütten alınabilir (yazılan satırlar sona eklenir); kapsam (modüller) seçilir.
   const source = sampling ? null : state.studies.find((x) => x.Id === $("new-steps-from").value);
   const fromSource = source ? copySteps(source) : [];
-  const modules = [...document.querySelectorAll("#new-modules input:checked")].map((x) => x.value);
+  // v1.12: araçlar amaçtan gelir (sonradan Tanım sekmesinden değişir).
+  const modules = purpose() === "balance" ? ["Balance"] : [];
   // v2.3: yeni etütte pay normal sürenin yüzdesi (× (1 + p)); eski ve içe alınan etütler kendi yöntemiyle kalır.
-  const study = newStudy({ Name: name, Code: code, Video: state.newVideo.file.name, Info: info, Settings: newStudySettings(),
-    ...(sampling ? { StudyType: "sampling", Categories: cleanCategories(lines) }
+  const study = newStudy({ Name: name, Code: code, Video: state.newVideo.file.name, Info: info, Settings: newStudySettings(), Basis: sampling ? "" : "pending",
+    ...(sampling ? { StudyType: "sampling", Categories: cleanCategories(lines.some((l) => l.Name.trim()) ? lines : t("w.s.defaults").split("|").map((x) => ({ Name: x, Classification: "" }))) }
       : { Steps: cleanSteps([...fromSource, ...lines.filter((l) => !fromSource.some((x) => x.Name === l.Name.trim()))]), Modules: cleanModules(modules) }) });
   attachVideo(study, state.newVideo.file);
   if (state.newVideo.handle) await store.saveHandle(study.Id, state.newVideo.handle);
   await store.save(study);
   requestPersistence();
   state.newVideo = null;
-  $("new-name").value = ""; $("new-code").value = ""; $("new-video").value = ""; $("new-steps").value = ""; $("new-type").value = ""; syncNewType();
+  $("new-name").value = ""; $("new-code").value = ""; $("new-video").value = ""; $("new-steps").value = ""; document.querySelector('input[name="purpose"][value="standard"]').checked = true; syncNewType();
   $("new-steps-from").value = "";
-  for (const box of document.querySelectorAll("#new-modules input")) box.checked = false;
   renderInfoFields("new-info", {});
   await openStudy(study);
 });
@@ -394,6 +417,7 @@ async function openDemo(analiz = false) {
     const response = await fetch(demo.package);
     if (!response.ok) throw new Error(t("msg.demoFailed"));
     study = importPackage(new Uint8Array(await response.arrayBuffer()));
+    study.Modules ??= []; // v1.12: demo yalnız temel alanlarla açılır; araçlar Tanım'dan eklenir
     await store.save(study);
     requestPersistence();
   }
@@ -403,7 +427,7 @@ async function openDemo(analiz = false) {
 on("demo", () => openDemo(false));
 on("start-demo", () => openDemo(true));
 on("start-import-btn", () => $("import").click());
-on("start-own", () => { homeOwn = true; $("home-work").hidden = false; $("start-import").hidden = true; const el = $("new-name"); el.scrollIntoView({ block: "center", behavior: "smooth" }); el.focus({ preventScroll: true }); });
+on("start-own", () => { homeOwn = true; $("home-work").hidden = false; $("start-import").hidden = true; $("purposes").scrollIntoView({ block: "start", behavior: "smooth" }); $("purposes").querySelector("input:checked").focus({ preventScroll: true }); });
 
 /** Demo videosu bağlı değilse sitenin kendi kopyasından bağlar. */
 async function attachDemoVideo(study) {
@@ -471,7 +495,7 @@ on("delete", async () => {
   if (!s) throw new Error(t("msg.selectToDelete"));
   if (!(await ask(t("msg.deleteConfirm", { name: s.Name, code: s.Code }), t("title.delete")))) return;
   if (state.current?.Id === s.Id) closeStudy();
-  detachVideo(s.Id);
+  for (let i = 0; i < videoCount(s); i++) detachVideo(videoKey(s, i));
   await store.delete(s.Id);
   state.selectedStudyId = null;
   await reloadStudies();
@@ -514,6 +538,7 @@ async function openStudy(study) {
   const point = resumePoint(study);
   state.stepIndex = point.step;
   state.resumeAt = point.at;
+  state.clip = point.at === null ? 0 : Math.min(clipOf(point.at), videoCount(study) - 1);
   $("cycle").value = String(point.cycle);
   $("excluded").checked = false;
   document.body.classList.toggle("sampling-study", isSampling());
@@ -523,8 +548,13 @@ async function openStudy(study) {
   renderSteps();
   renderSampling();
   renderInfoFields("info-fields", study.Info);
+  $("show-step-adv").checked = study.Steps.some((x) => x.Classification || x.Concurrent || x.Type);
+  syncStepAdv();
+  $("setup-more").open = false; setStatusText("setup-error", "");
   state.checked.clear();
   $("settings-box").open = false;
+  showRecorder();
+  $("add-step-box").open = !isSampling() && study.Steps.length === 0;
   setTabsEnabled(true);
   loadStatus();
   // Yeni etüt (adım ve ölçüm yok): Hazırlık; aksi halde ölçüm.
@@ -565,14 +595,28 @@ function closeStudy() {
   updateHeader();
 }
 
-function attachVideo(study, file) {
-  detachVideo(study.Id);
-  state.videos.set(study.Id, { file, url: URL.createObjectURL(file) });
+/** Videonun anahtarı: ilk video etüdün Id'si (eski kayıtlarla aynı), ek videolar "Id#n". */
+const videoKey = (study, clip = 0) => study.Id + (clip ? "#" + clip : "");
+function attachVideo(study, file, clip = 0) {
+  detachVideo(videoKey(study, clip));
+  state.videos.set(videoKey(study, clip), { file, url: URL.createObjectURL(file) });
 }
 
-function detachVideo(id) {
-  const v = state.videos.get(id);
-  if (v) { URL.revokeObjectURL(v.url); state.videos.delete(id); }
+function detachVideo(key) {
+  const v = state.videos.get(key);
+  if (v) { URL.revokeObjectURL(v.url); state.videos.delete(key); }
+}
+/** Bağlı video; değilse daha önce izin verilmiş tutamaçtan ya da demodan sormadan bağlanır. */
+async function attachedVideo(study, clip) {
+  const key = videoKey(study, clip);
+  if (!state.videos.has(key)) {
+    const handle = await store.readHandle(key);
+    if (handle && (await handle.queryPermission?.({ mode: "read" })) === "granted") {
+      try { attachVideo(study, await handle.getFile(), clip); } catch { /* dosya taşınmış olabilir */ }
+    }
+  }
+  if (!state.videos.has(key) && clip === 0) await attachDemoVideo(study);
+  return state.videos.get(key) ?? null;
 }
 
 function unloadVideo() {
@@ -589,17 +633,11 @@ async function loadVideo() {
   timeline.value = "0";
   const study = state.current;
   if (!study) return;
-  let attached = state.videos.get(study.Id);
+  renderClips();
+  const clip = state.clip, attached = await attachedVideo(study, clip);
+  if (state.current !== study || state.clip !== clip) return; // bu arada başka etüde ya da videoya geçildi
   if (!attached) {
-    // Daha önce izin verilmiş dosya tutamacı varsa sormadan bağla.
-    const handle = await store.readHandle(study.Id);
-    if (handle && (await handle.queryPermission?.({ mode: "read" })) === "granted") {
-      try { attachVideo(study, await handle.getFile()); attached = state.videos.get(study.Id); } catch { /* dosya taşınmış olabilir */ }
-    }
-  }
-  if (!attached && (await attachDemoVideo(study))) attached = state.videos.get(study.Id);
-  if (!attached) {
-    const expected = videoLabel(study);
+    const expected = clipName(study, clip);
     if (expected) say("status.noVideoExpected", { name: expected }); else say("status.noVideo");
     return;
   }
@@ -609,32 +647,116 @@ async function loadVideo() {
 }
 
 on("relink", async () => {
-  const study = state.current;
+  const study = state.current, clip = state.clip, key = study ? videoKey(study, clip) : "";
   if (!study) return;
   let picked = null;
   // Kayıtlı tutamaç varsa önce izin iste: dosyayı yeniden aramaya gerek kalmaz.
-  const handle = await store.readHandle(study.Id);
-  if (handle?.requestPermission && !state.videos.has(study.Id)) {
+  const handle = await store.readHandle(key);
+  if (handle?.requestPermission && !state.videos.has(key)) {
     try {
       if ((await handle.requestPermission({ mode: "read" })) === "granted") picked = { file: await handle.getFile(), handle };
     } catch { /* dosya bulunamazsa seçiciye geç */ }
   }
   picked ??= await pickVideo();
   if (!picked) return;
-  const expected = videoLabel(study);
+  const expected = clipName(study, clip);
+  const used = clipObservations().length > 0;
   const differs = expected && picked.file.name !== expected ? t("relink.differs", { name: picked.file.name }) : "";
-  const note = expected ? t("relink.note", { name: expected }) + (study.OriginalVideoName ? t("relink.original", { name: study.OriginalVideoName }) : "") : "";
-  if (study.Observations.length > 0 && !(await ask(t("relink.confirm", { note, differs }), t("title.relink")))) return;
+  const note = expected ? t("relink.note", { name: expected }) + (clip === 0 && study.OriginalVideoName ? t("relink.original", { name: study.OriginalVideoName }) : "") : "";
+  if (used && !(await ask(t("relink.confirm", { note, differs }), t("title.relink")))) return;
   // Ölçüm yokken de farklı adlı dosya için sorulur (beklenen ad sessizce değişmesin).
-  if (study.Observations.length === 0 && differs && !(await ask(t("relink.differsOnly", { name: picked.file.name, expected }), t("title.relink")))) return;
+  if (!used && differs && !(await ask(t("relink.differsOnly", { name: picked.file.name, expected }), t("title.relink")))) return;
   // İlk ad korunur: farklı adlı video bağlanınca beklenen adın yerine geçer ama ilk ad kaybolmaz (C51).
-  relinkVideoName(study, picked.file.name);
-  attachVideo(study, picked.file);
-  if (picked.handle) await store.saveHandle(study.Id, picked.handle);
+  if (clip === 0) relinkVideoName(study, picked.file.name); else study.ExtraVideos[clip - 1].Name = picked.file.name;
+  attachVideo(study, picked.file, clip);
+  if (picked.handle) await store.saveHandle(key, picked.handle);
   await save();
   stopMeasure();
   state.selectedStart = null;
   await loadVideo();
+});
+
+// ------------------------------------------------------------ v1.13: bir etütte birden çok video
+
+/** Oynatıcıdaki videonun kayıtları (üst üste kayıt uyarısı, zaman çizgisi ve yeniden bağlama yalnız bunlara bakar). */
+const clipObservations = () => (state.current?.Observations ?? []).filter((o) => clipOf(o.StartMs) === state.clip);
+const clipSamples = () => (state.current?.Samples ?? []).filter((x) => clipOf(x.AtMs) === state.clip);
+/** Oynatıcıdaki videonun sonu (etüt zamanında). */
+const endMs = () => clipBase(state.clip) + Number(timeline.max);
+
+function renderClips() {
+  const study = state.current;
+  if (!study) return;
+  const n = videoCount(study);
+  $("clip-row").hidden = n < 2;
+  $("clip").replaceChildren(...Array.from({ length: n }, (_, i) => new Option(t("w.clip.option", { n: i + 1, name: clipName(study, i) }), String(i))));
+  $("clip").value = String(state.clip);
+  $("clip-operator").value = clipOperator(study, state.clip);
+  $("clip-remove").hidden = state.clip === 0;
+}
+
+/** Başka videoya geçer (süren ölçüm biter); at verilirse video açılınca o konuma gider. */
+async function switchClip(clip, at = null) {
+  stopMeasure();
+  state.selectedStart = null;
+  state.clip = clip;
+  state.resumeAt = at;
+  await loadVideo();
+}
+$("clip").addEventListener("change", () => guard(() => {
+  const clip = Number($("clip").value);
+  const own = state.current.Observations.filter((o) => clipOf(o.StartMs) === clip);
+  return switchClip(clip, own.length ? Math.max(...own.map((o) => o.EndMs)) : null);
+}));
+$("clip-operator").addEventListener("change", () => guard(async () => {
+  const study = state.current, name = $("clip-operator").value.trim().slice(0, 200);
+  if (state.clip === 0) { study.Info = cleanInfo({ ...study.Info, Operator: name }); renderInfoFields("info-fields", study.Info); }
+  else { study.ExtraVideos[state.clip - 1].Operator = name; study.ExtraVideos = cleanExtraVideos(study.ExtraVideos); }
+  await save();
+}));
+on("clip-add", async () => {
+  const study = state.current;
+  if (!study) return;
+  if (videoCount(study) >= MAX_VIDEOS) throw new Error(t("w.clip.max", { n: MAX_VIDEOS }));
+  const picked = await pickVideo();
+  if (!picked || state.current !== study) return;
+  pause();
+  study.ExtraVideos = cleanExtraVideos([...(study.ExtraVideos ?? []), { Name: picked.file.name }]);
+  const clip = videoCount(study) - 1;
+  attachVideo(study, picked.file, clip);
+  if (picked.handle) await store.saveHandle(videoKey(study, clip), picked.handle);
+  // Yeni videoda ölçüm ilk adımdan ve yeni bir çevrimden başlar.
+  state.stepIndex = 0;
+  if (study.Observations.length) setCycle(Math.max(...study.Observations.map((o) => o.Cycle)) + 1);
+  renderSteps();
+  await switchClip(clip);
+  state.clipNote = { n: clip + 1, cycle: $("cycle").value }; // video açılınca durum satırında gösterilir
+  $("clip-operator").focus();
+  await save();
+});
+on("clip-remove", async () => {
+  const study = state.current, clip = state.clip;
+  if (!study || clip === 0) return;
+  const n = clipObservations().length + clipSamples().length;
+  if (n) throw new Error(t("w.clip.removeUsed", { n }));
+  // Sonraki videoların kayıtları bir dilim geri kayar.
+  const back = (ms) => (clipOf(ms) > clip ? ms - clipBase(1) : ms);
+  for (const o of study.Observations) { o.StartMs = back(o.StartMs); o.EndMs = back(o.EndMs); }
+  for (const x of study.Samples) x.AtMs = back(x.AtMs);
+  for (const st of study.Steps) if (Number.isFinite(st.FrameMs)) { if (clipOf(st.FrameMs) === clip) delete st.FrameMs; else st.FrameMs = back(st.FrameMs); }
+  const last = videoCount(study) - 1;
+  for (let i = clip; i <= last; i++) {
+    detachVideo(videoKey(study, i));
+    const next = i < last ? state.videos.get(videoKey(study, i + 1)) : null;
+    if (next) { state.videos.set(videoKey(study, i), next); state.videos.delete(videoKey(study, i + 1)); }
+    await store.saveHandle(videoKey(study, i), i < last ? await store.readHandle(videoKey(study, i + 1)) : null);
+  }
+  study.ExtraVideos = study.ExtraVideos.filter((_, i) => i !== clip - 1);
+  await switchClip(0);
+  refreshObservations();
+  renderSampling();
+  say("w.clip.removed");
+  await save();
 });
 
 // ------------------------------------------------------------ video
@@ -645,12 +767,15 @@ video.addEventListener("loadedmetadata", () => {
   if (state.ready) timeline.max = String(Math.max(1, Math.round(video.duration * 1000)));
   say(state.ready ? (isSampling() ? "s.ready" : state.current?.Steps.length ? "status.ready" : "status.addSteps") : "status.noDuration");
   if (state.ready && state.resumeAt !== null && state.resumeAt !== undefined) {
-    const at = Math.min(state.resumeAt, Math.round(video.duration * 1000));
+    const at = Math.min(state.resumeAt, endMs());
     state.resumeAt = null;
     setPosition(at);
     const step = currentStep();
     if (step) say("status.resume", { at: () => fmtClock(at), step: step.Name, cycle: cycleValue() });
   }
+  if (state.ready && state.clipNote) { say(isSampling() ? "w.clip.addedS" : "w.clip.added", state.clipNote); state.clipNote = null; }
+  // İş örneklemesi videonun başından değil rastgele bir andan başlar.
+  if (state.ready && isSampling() && state.current.Categories.length && !clipSamples().length) goRandomMoment();
   renderSegments();
 });
 video.addEventListener("error", () => {
@@ -664,18 +789,20 @@ video.addEventListener("ended", () => { pause(); updatePosition(); });
 // v1.5: konum değişikliği ardışık ölçümü kesmez. Kullanıcı adım sınırını zaman çizgisinde arayıp Ölç’e basabilir;
 // Ölç başlangıcın gerisindeyse kayıt eklenmez ve uyarı verilir.
 video.addEventListener("seeked", () => { state.internalSeek = false; });
-timeline.addEventListener("input", () => { if (state.ready) seek(Number(timeline.value)); });
+// Ölçerken çizgi sürüklenirse video durur: kullanıcı adımın bittiği kareyi arıyordur.
+timeline.addEventListener("input", () => { if (!state.ready) return; const at = clipBase(state.clip) + Number(timeline.value); if (state.anchor !== null) pause(); seek(at); });
 $("speed").addEventListener("change", () => { video.playbackRate = selectedSpeed(); });
 setInterval(updatePosition, 80);
 
-const positionMs = () => Math.round(video.currentTime * 1000);
+/** Etüt zamanındaki konum: videodaki konum + videonun dilimi. */
+const positionMs = () => clipBase(state.clip) + Math.round(video.currentTime * 1000);
 const selectedSpeed = () => Number($("speed").value) || 1;
 
 function updatePosition() {
   if (!state.ready) return;
   const ms = positionMs();
-  timeline.value = String(ms);
-  $("position").textContent = fmtClock(ms);
+  timeline.value = String(localMs(ms));
+  $("position").textContent = fmtLocalClock(localMs(ms));
   updateLiveSegment(ms);
   updateLive(ms);
 }
@@ -691,16 +818,18 @@ function pause() {
 }
 
 function setPosition(ms) {
+  // Kayıt başka bir videodaysa önce o videoya geçilir.
+  if (clipOf(ms) !== state.clip) { guard(() => switchClip(clipOf(ms), ms)); return; }
   state.internalSeek = true;
-  video.currentTime = ms / 1000;
-  $("position").textContent = fmtClock(ms);
-  timeline.value = String(ms);
+  video.currentTime = localMs(ms) / 1000;
+  $("position").textContent = fmtLocalClock(localMs(ms));
+  timeline.value = String(localMs(ms));
 }
 
 function seek(ms) {
   setPosition(ms);
   if (state.anchor !== null)
-    say(ms > state.anchor ? "status.measuring" : ms === state.anchor ? "status.atStart" : "status.nudgeBehind", { s: ((a) => () => fmt3(a / 1000))(state.anchor) });
+    say(ms > state.anchor ? "status.measuring" : ms === state.anchor ? "status.atStart" : "status.nudgeBehind", { s: ((a) => () => fmt3(localMs(a) / 1000))(state.anchor) });
 }
 
 /** İnce konumlama: en fazla 1 sn, videoyu duraklatır. */
@@ -708,14 +837,18 @@ function nudge(deltaMs) {
   requireVideo();
   const delta = Math.max(-NUDGE_MAX_MS, Math.min(NUDGE_MAX_MS, deltaMs));
   pause();
-  const target = Math.max(0, Math.min(positionMs() + delta, Number(timeline.max)));
+  const target = Math.max(clipBase(state.clip), Math.min(positionMs() + delta, endMs()));
   setPosition(target);
   if (state.anchor !== null && target <= state.anchor)
-    say(target === state.anchor ? "status.atStart" : "status.nudgeBehind", { s: ((a) => () => fmt3(a / 1000))(state.anchor) });
+    say(target === state.anchor ? "status.atStart" : "status.nudgeBehind", { s: ((a) => () => fmt3(localMs(a) / 1000))(state.anchor) });
 }
 
-on("play", play);
-on("pause", pause);
+on("play", () => (video.paused ? play() : pause()));
+/** Tek düğme: oynarken "Duraklat", dururken "Oynat". */
+const syncPlay = () => { $("play").textContent = t(video.paused ? "btn.play" : "btn.pause"); };
+for (const e of ["play", "pause", "emptied"]) video.addEventListener(e, syncPlay);
+// Yalnız Oynat'a basılırsa hiçbir şey kaydedilmez; bunu ekranda söyle.
+video.addEventListener("play", () => { if (state.anchor === null && state.current && !isSampling() && steps().length) say("w.status.watching"); });
 on("back", () => nudge(-100));
 on("forward", () => nudge(100));
 
@@ -733,8 +866,9 @@ function stopMeasure() {
   state.anchor = null;
   state.overlapOk = false; // çakışma onayı yalnız o ölçüm oturumu için
   if ($("now-live")) $("now-live").hidden = true;
-  $("measure").textContent = t("btn.start");
+  syncMeasure();
   $("measure").classList.remove("on");
+  $("stop").hidden = true;
   updateLiveSegment();
 }
 
@@ -792,8 +926,28 @@ function renderSteps() {
   updateNow();
 }
 
+/** Ölçüm düğmesi: ölçmeden önce "Başla", ölçerken biten adımın adı ("Koliyi al" bitti). */
+function syncMeasure() {
+  const st = currentStep(), label = state.anchor === null ? t("btn.start") : st ? t("w.measureStep", { step: st.Name }) : t("btn.measure");
+  $("measure").textContent = label;
+  $("measure").title = label;
+}
+
+/** Ölçerken ilerleme: kaç tam çevrim ölçüldü, önerilen en az sayı ve sonuca geçiş. */
+function renderProgress() {
+  const st = state.current, any = !!st && !isSampling() && st.Observations.length > 0;
+  $("measure-progress").hidden = !any;
+  if (!any) return;
+  const n = studyCycleSpread(st).Count, { Floor: min, Table: table } = recommendedCycles(st);
+  $("measure-progress-text").textContent = t(n >= min ? "w.progress.enough" : "w.progress.more", { n, min }) +
+    (table > Math.max(min, n) ? " " + t("w.progress.table", { n: table }) : "");
+  $("go-result").classList.toggle("primary", n >= min);
+}
+for (const id of ["go-result", "go-result-s"]) on(id, () => { pause(); selectTab(TAB.analysis); });
+
 function updateNow() {
   const st = currentStep();
+  syncMeasure();
   const cycle = $("cycle").value.trim() || "?";
   $("now-step").textContent = st ? t("now.value", { step: st.Name, cycle }) + ($("excluded").checked ? " · " + t("now.excluded") : "") : t("now.none");
   $("now-note").hidden = !st?.Note;
@@ -819,6 +973,7 @@ function selectStep(i) {
 /** table: false iken adım tablosu yeniden çizilmez (alan değişikliğinde odak kaybolmasın). */
 async function saveSteps({ table = true } = {}) {
   state.current.Steps = cleanSteps(state.current.Steps);
+  if (steps().length) setStatusText("setup-error", "");
   renderSteps();
   if (table) renderStepTable();
   await save();
@@ -847,7 +1002,16 @@ on("setup-add-step", async () => { await addStep("setup-new-step", "setup-new-st
 $("new-step").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); guard(() => addStep("new-step", "new-step-class", { quiet: true })); } });
 $("setup-new-step").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); guard(() => addStep("setup-new-step", "setup-new-step-class", { quiet: true })); } });
 on("edit-steps", () => selectTab(TAB.setup));
-on("go-measure-setup", () => selectTab(TAB.measure));
+on("go-measure-setup", () => {
+  // Adımsız ölçüm yapılamaz; kullanıcı eksik olanı burada, düğmenin yanında görür.
+  const missing = !isSampling() && steps().length === 0;
+  setStatusText("setup-error", missing ? t("w.setup.needStep") : "");
+  if (missing) return $("setup-new-step").focus();
+  if (!isSampling()) $("add-step-box").open = false; // adımlar yazıldı: ölçüm ekranı sade açılsın
+  selectTab(TAB.measure);
+});
+const syncStepAdv = () => document.body.classList.toggle("no-step-adv", !$("show-step-adv").checked);
+$("show-step-adv").addEventListener("change", syncStepAdv);
 
 function moveStep(i, delta) {
   const list = steps(), j = i + delta;
@@ -888,21 +1052,23 @@ function renderStepTable() {
     const name = cell(Object.assign(document.createElement("input"), { type: "text", value: st.Name, maxLength: 80, autocomplete: "off" }));
     name.setAttribute("aria-label", `${t("th.r.step")} ${i + 1}`);
     name.addEventListener("change", () => guard(() => renameStep(cur(), name)));
-    const cls = cell(selectOf(["VA", "SVA", "NVA"], st.Classification, (v) => v));
+    const cls = cell(selectOf(["VA", "SVA", "NVA"], st.Classification, (v) => v), "step-adv");
     cls.setAttribute("aria-label", `${t("field.class")} · ${st.Name}`);
     cls.addEventListener("change", () => guard(() => setStepClass(cur(), cls.value)));
-    const field = (el, key, clean, cssClass, label) => {
+    const field = (el, key, clean, cssClass, label, affects = null) => {
       cell(el, cssClass);
       el.setAttribute("aria-label", `${label} · ${st.Name}`);
       el.addEventListener("change", () => guard(async () => {
         const v = clean(el.value), target = cur();
+        // Makine adımında tempo uygulanmaz: türün makineye ya da makineden değişmesi standart süreyi değiştirir.
+        if (affects && (v === affects) !== (target[key] === affects) && stepUsed(target.Name) && !(await allowChange("step"))) { el.value = target[key] ?? ""; return; }
         if (v) target[key] = v; else delete target[key];
         await saveSteps({ table: false });
       }));
     };
-    field(selectOf(WORK_TYPES, st.Type, (v) => t("type." + v)), "Type", (v) => (WORK_TYPES.includes(v) ? v : ""), "mod-Work", t("field.workType"));
+    field(selectOf(WORK_TYPES, st.Type, (v) => t("type." + v)), "Type", (v) => (WORK_TYPES.includes(v) ? v : ""), "step-type", t("field.workType"), "Machine");
     // v2.3: eşzamanlı (iç iş) — başka adımın içinde yapılır, operatör süresine eklenmez
-    const conc = cell(Object.assign(document.createElement("input"), { type: "checkbox", checked: st.Concurrent === true, title: t("concurrent.hint") }), "center");
+    const conc = cell(Object.assign(document.createElement("input"), { type: "checkbox", checked: st.Concurrent === true, title: t("concurrent.hint") }), "center step-adv");
     conc.setAttribute("aria-label", `${t("field.concurrent")} · ${st.Name}`);
     conc.addEventListener("change", () => guard(async () => {
       const target = cur();
@@ -1054,24 +1220,27 @@ async function measure() {
     // Ölçülmüş bir aralığın içinden başlamak üst üste kayıt üretir: sor (ya da son kaydın sonuna git).
     // v2.3: eşzamanlı adım başka kayıtların içinde olabilir; eşzamanlı adımların kayıtları da engel sayılmaz.
     const inner = concurrentSteps(state.current);
-    const inside = inner.has(currentStep()?.Name) ? null : recordAt(state.current.Observations, now, inner);
+    const inside = inner.has(currentStep()?.Name) ? null : recordAt(clipObservations(), now, inner);
     if (inside) {
-      const end = Math.max(...state.current.Observations.map((o) => o.EndMs));
+      const end = Math.max(...clipObservations().map((o) => o.EndMs));
       const choice = await openDialog(t("msg.overlapStart", recordText(inside)), { title: t("title.overlap"),
         yes: t("overlap.here"), alt: t("overlap.toEnd", { at: fmtTime(end) }), no: t("dialog.cancel"), focus: "alt" });
-      if (choice === "alt") { pause(); setPosition(Math.min(end, Number(timeline.max))); say("status.movedToEnd", { at: () => fmtClock(end) }); return; }
+      if (choice === "alt") { pause(); setPosition(Math.min(end, endMs())); say("status.movedToEnd", { at: () => fmtClock(end) }); return; }
       if (choice !== "yes") return;
       state.overlapOk = true;
     }
     state.anchor = now;
-    $("measure").textContent = t("btn.measure");
+    syncMeasure();
+    // Başla videoyu da oynatır (Gelişmiş'ten kapatılır); video sonundaysa oynatmak başa sarardı.
+    if ($("auto-play").checked && video.paused && !video.ended && now < endMs()) play();
     $("measure").classList.add("on");
-    say("status.started", { s: () => fmt3(now / 1000) });
+    $("stop").hidden = false;
+    say("status.started", { s: () => fmt3(localMs(now) / 1000) });
     updateLiveSegment(now);
     return;
   }
-  if (now === state.anchor) throw new Error(t("msg.atStart", { s: fmt3(state.anchor / 1000) }));
-  if (now < state.anchor) throw new Error(t("msg.behindStart", { s: fmt3(state.anchor / 1000) }));
+  if (now === state.anchor) throw new Error(t("msg.atStart", { s: fmt3(localMs(state.anchor) / 1000) }));
+  if (now < state.anchor) throw new Error(t("msg.behindStart", { s: fmt3(localMs(state.anchor) / 1000) }));
   const inner = concurrentSteps(state.current);
   const hit = state.overlapOk || inner.has(currentStep()?.Name) ? null : overlappingRecord(state.current.Observations, state.anchor, now, inner);
   if (hit) {
@@ -1119,7 +1288,7 @@ function markStart() {
   requireVideo();
   state.selectedStart = positionMs();
   const at = state.selectedStart;
-  say("status.markStart", { s: () => fmt3(at / 1000) });
+  say("status.markStart", { s: () => fmt3(localMs(at) / 1000) });
 }
 
 async function addMarked() {
@@ -1141,12 +1310,13 @@ function addObservation(start, end) {
   const cycle = cycleValue();
   const rating = readRating($("now-rating").value);
   const row = newObservation({ StartMs: start, EndMs: end, Step: st.Name, Classification: st.Classification, Excluded: $("excluded").checked, Cycle: cycle,
+    ...($("excluded").checked ? { Loss: true } : {}),
     ...(rating !== null ? { Rating: rating } : {}) });
   if (state.current.Observations.some((x) => x.StartMs === start && x.EndMs === end && x.Cycle === row.Cycle && x.Step === row.Step && x.Excluded === row.Excluded))
     throw new Error(t("msg.duplicate"));
   state.current.Observations.push(row);
   state.undo.push({ row, stepIndex: state.stepIndex, cycle });
-  // "Kapsam dışı" yalnız bir kayıt içindir.
+  // "Kayıp" işareti yalnız bir kayıt içindir.
   $("excluded").checked = false;
   refreshObservations();
   updateNow();
@@ -1187,25 +1357,26 @@ function selectRow(row) {
     $("row-step").value = row.Step;
     $("row-cycle").value = String(row.Cycle);
     $("row-class").value = row.Classification;
-    $("row-excluded").checked = row.Excluded;
+    $("row-mark").value = recordMark(row);
     $("row-note").value = row.Note ?? "";
     $("row-rating").value = cleanRating(row.Rating) === null ? "" : fmtNum(row.Rating);
-    $("row-start").value = fmtTime(row.StartMs);
-    $("row-end").value = fmtTime(row.EndMs);
+    $("row-start").value = fmtLocalTime(localMs(row.StartMs));
+    $("row-end").value = fmtLocalTime(localMs(row.EndMs));
   }
 }
 
 /** Seçili kaydın başlangıç/bitiş alanları değiştiyse yeni değerler (doğrulanmış); değişmediyse null. */
 function readRowTimes(row) {
   const startText = $("row-start").value, endText = $("row-end").value;
-  if (startText === fmtTime(row.StartMs) && endText === fmtTime(row.EndMs)) return null;
-  const start = parseTime(startText, t("th.start")), end = parseTime(endText, t("th.end"));
+  if (startText === fmtLocalTime(localMs(row.StartMs)) && endText === fmtLocalTime(localMs(row.EndMs))) return null;
+  const base = clipBase(clipOf(row.StartMs));
+  const start = base + parseTime(startText, t("th.start")), end = base + parseTime(endText, t("th.end"));
   if (end <= start) throw new Error(t("msg.endAfterStart"));
-  if (state.ready && end > Number(timeline.max)) throw new Error(t("msg.timeAfterVideo", { at: fmtTime(Number(timeline.max)) }));
+  if (state.ready && clipOf(row.StartMs) === state.clip && end > endMs()) throw new Error(t("msg.timeAfterVideo", { at: fmtTime(endMs()) }));
   return { start, end };
 }
 for (const [id, target] of [["row-start-now", "row-start"], ["row-end-now", "row-end"]])
-  on(id, () => { requireVideo(); $(target).value = fmtTime(positionMs()); });
+  on(id, () => { requireVideo(); if (state.selectedRow && clipOf(state.selectedRow.StartMs) === state.clip) $(target).value = fmtLocalTime(localMs(positionMs())); });
 
 /** Kayıt düzeltmede çevrim: 1 ile (en büyük çevrim + 1) arası; uzak bir numara ayrı, tek kayıtlık çevrim açar. */
 function editCycle(text) {
@@ -1225,13 +1396,13 @@ on("edit-row", async () => {
   const rating = readRating($("row-rating").value);
   // C12: yalnız not değiştiyse onay korunur; kapsam dışı işareti tek başına değiştiyse nedeni ayrı yazılır.
   const edited = times !== null || row.Cycle !== cycle || row.Step !== name || row.Classification !== $("row-class").value || cleanRating(row.Rating) !== rating;
-  const excludedChanged = row.Excluded !== $("row-excluded").checked;
+  const excludedChanged = recordMark(row) !== $("row-mark").value;
   if ((edited || excludedChanged) && !(await allowChange(edited ? "recordEdit" : "excluded"))) { selectRow(row); return; }
   row.Cycle = cycle;
   if (times) { row.StartMs = times.start; row.EndMs = times.end; }
   row.Step = name;
   row.Classification = $("row-class").value;
-  row.Excluded = $("row-excluded").checked;
+  setRecordMark(row, $("row-mark").value);
   const note = $("row-note").value.trim().slice(0, 200);
   if (note) row.Note = note; else delete row.Note;
   if (rating !== null) row.Rating = rating; else delete row.Rating;
@@ -1258,13 +1429,13 @@ $("obs-all").addEventListener("change", () => {
 });
 function clearBulkFields() {
   $("bulk-step").value = ""; $("bulk-cycle").value = ""; $("bulk-rating").value = "";
-  $("bulk-class").value = "keep"; $("bulk-excluded").value = "keep";
+  $("bulk-class").value = "keep"; $("bulk-mark").value = "keep";
 }
 on("bulk-apply", async () => {
   const rows = [...state.checked];
   if (!rows.length) return;
   const name = $("bulk-step").value.trim(), cycleText = $("bulk-cycle").value.trim(), ratingText = $("bulk-rating").value.trim();
-  const cls = $("bulk-class").value, ex = $("bulk-excluded").value;
+  const cls = $("bulk-class").value, ex = $("bulk-mark").value;
   const cycle = cycleText ? editCycle(cycleText) : null;
   const rating = ratingText ? readRating(ratingText) : null;
   if (!name && cycle === null && rating === null && cls === "keep" && ex === "keep") throw new Error(t("bulk.nothing"));
@@ -1273,7 +1444,7 @@ on("bulk-apply", async () => {
     if (name) o.Step = name;
     if (cycle !== null) o.Cycle = cycle;
     if (cls !== "keep") o.Classification = cls;
-    if (ex !== "keep") o.Excluded = ex === "yes";
+    if (ex !== "keep") setRecordMark(o, ex);
     if (rating !== null) o.Rating = rating;
   }
   // Yeni adım, taşınan kayıtların sınıfını alır (hepsi aynı sınıftaysa).
@@ -1325,17 +1496,18 @@ function refreshObservations() {
   // İşaret yalnız görünen kayıtlarda kalır (süzgeç değişince gizlenen kayıt yanlışlıkla değişmesin).
   for (const o of [...state.checked]) if (!rows.includes(o)) state.checked.delete(o);
   state.visibleRows = rows;
+  $("st-list").textContent = t("w.sub.list", { n: all.length });
   $("obs-count").textContent = all.length ? t(rows.length === all.length ? "filter.countAll" : "filter.count", { n: rows.length, total: all.length }) : "";
   renderTable("observations", rows,
     (r) => [{ check: true, checked: state.checked.has(r), label: `${t("bulk.row")} · ${r.Step} · ${fmtTime(r.StartMs)}`,
       onCheck: (v) => { if (v) state.checked.add(r); else state.checked.delete(r); updateBulk(); } },
-      num(fmtTime(r.StartMs)), num(fmtTime(r.EndMs)), num(fmt3(seconds(r))), txt(r.Step), txt(r.Classification), txt(r.Excluded ? t("yes") : t("no")), num(r.Cycle), num(cleanRating(r.Rating) === null ? "" : fmtNum(r.Rating)), txt(r.Note ?? "")],
+      num(fmtTime(r.StartMs)), num(fmtTime(r.EndMs)), num(fmt3(seconds(r))), txt(r.Step), txt(r.Classification), txt(t("mark.short." + (recordMark(r) || "in"))), num(r.Cycle), num(cleanRating(r.Rating) === null ? "" : fmtNum(r.Rating)), txt(r.Note ?? "")],
     {
       isSelected: (r) => r === state.selectedRow,
       onSelect: (r) => {
         selectRow(r);
-        // Kaydın başına gider; süren ölçüm kesilmez.
-        if (state.ready) seek(r.StartMs);
+        // Kaydın başına gider; süren ölçüm kesilmez (kayıt başka videodaysa o videoya geçilir).
+        if (state.ready || clipOf(r.StartMs) !== state.clip) seek(r.StartMs);
         refreshObservations();
       },
       empty: t("obs.empty")
@@ -1343,6 +1515,7 @@ function refreshObservations() {
   updateBulk();
   renderSegments();
   renderSteps();
+  renderProgress();
 }
 
 // ---- zaman çizgisindeki ölçülen aralıklar
@@ -1353,26 +1526,26 @@ function renderSegments() {
   const total = Number(timeline.max);
   if (!state.current || !state.ready || !(total > 0)) { updateLiveSegment(); return; }
   // İş örneklemesi: gözlem anları ince işaret.
-  for (const x of isSampling() ? state.current.Samples : []) {
+  for (const x of isSampling() ? clipSamples() : []) {
     const tick = document.createElement("span");
     tick.className = "seg tick";
-    tick.style.left = (x.AtMs / total) * 100 + "%";
+    tick.style.left = (localMs(x.AtMs) / total) * 100 + "%";
     tick.style.setProperty("--cls", CLASS_COLORS[categoryClass(x.Category)] ?? CLASS_COLORS[""]);
     box.append(tick);
   }
-  for (const o of state.current.Observations) {
+  for (const o of clipObservations()) {
     const seg = document.createElement("span");
-    seg.className = "seg" + (o.Excluded ? " excluded" : "") + (o === state.selectedRow ? " selected" : "");
-    seg.style.left = (o.StartMs / total) * 100 + "%";
+    seg.className = "seg" + ({ loss: " loss", error: " excluded" }[recordMark(o)] ?? "") + (o === state.selectedRow ? " selected" : "");
+    seg.style.left = (localMs(o.StartMs) / total) * 100 + "%";
     seg.style.width = Math.max(0.3, ((o.EndMs - o.StartMs) / total) * 100) + "%";
     seg.style.setProperty("--cls", CLASS_COLORS[o.Classification] ?? CLASS_COLORS[""]);
     box.append(seg);
   }
   const legend = $("segment-legend");
-  const used = new Set(state.current.Observations.map((o) => (o.Excluded ? "ex" : o.Classification)));
-  legend.replaceChildren(...["VA", "SVA", "NVA", "", "ex"].filter((c) => used.has(c)).map((c) => {
+  const used = new Set(clipObservations().map((o) => recordMark(o) || o.Classification));
+  legend.replaceChildren(...["VA", "SVA", "NVA", "", "loss", "error"].filter((c) => used.has(c)).map((c) => {
     const span = document.createElement("span");
-    if (c === "ex") { span.className = "ex"; span.textContent = t("th.excluded"); }
+    if (c === "loss" || c === "error") { span.className = c === "loss" ? "loss" : "ex"; span.textContent = t("mark.short." + c); }
     else { span.style.setProperty("--c", CLASS_COLORS[c]); span.textContent = c || t("summary.noClass"); }
     return span;
   }));
@@ -1391,7 +1564,7 @@ function updateLiveSegment(now = state.ready ? positionMs() : 0) {
   const a = Math.min(state.anchor, now), b = Math.max(state.anchor, now);
   live.hidden = false;
   live.classList.toggle("behind", now <= state.anchor);
-  live.style.left = (a / total) * 100 + "%";
+  live.style.left = (localMs(a) / total) * 100 + "%";
   live.style.width = Math.max(0.3, ((b - a) / total) * 100) + "%";
 }
 
@@ -1455,7 +1628,8 @@ function loadSettings() {
   $("confidence").value = fmtNum(s.Confidence);
   $("target").value = fmtNum(s.TargetError);
   $("pace").value = fmtNum(s.Pace);
-  $("allowance").value = fmtNum(s.Allowance);
+  // Onay beklerken girilmemiş tolerans boş görünür: %0 bir karar gibi durmasın.
+  $("allowance").value = s.Allowance === 0 && standardPending(state.current) ? "" : fmtNum(s.Allowance);
   const parts = state.current.AllowanceParts ?? {};
   for (const k of ALLOWANCE_PARTS) $("al-" + k).value = parts[k] === undefined ? "" : fmtNum(parts[k]);
   $("allowance-parts").open = Object.keys(parts).length > 0;
@@ -1465,7 +1639,48 @@ function loadSettings() {
   $("allowance-method").value = allowanceMethod(s);
   $("stable").checked = s.Stable;
   updateSettingsSummary();
+  $("basis-box").open = standardPending(state.current);
 }
+/** Tempo ve tolerans adımı: onaylanana kadar açık durur, onaylanınca tek satıra iner. */
+function syncBasis() {
+  const st = state.current;
+  if (!st) return;
+  renderAllowanceHelp();
+  const pending = standardPending(st), s = st.Settings;
+  $("basis-box").hidden = isSampling() || st.Observations.length === 0;
+  $("basis-box").classList.toggle("pending", pending);
+  $("basis-lead").hidden = $("basis-ok").parentElement.hidden = !pending;
+  $("basis-summary").textContent = t(pending ? "w.basis.pending" : "w.basis.summary", { pace: fmtNum(s.Pace), al: fmtNum(s.Allowance) });
+  $("machine-allowance-box").hidden = !st.Steps.some((x) => x.Type === "Machine");
+  $("machine-allowance").checked = machineAllowance(s);
+  $("allowance-warn").hidden = pending || s.Allowance !== 0;
+  $("improve-pending").hidden = !pending || st.Observations.length === 0;
+}
+on("basis-ok", async () => {
+  const st = state.current;
+  if (!st) return;
+  // Pay bilerek girilir: boşsa onaylanmaz ("yoksa 0 yazın" ya da "Bilmiyorum").
+  if ($("allowance").value.trim() === "" && !ALLOWANCE_PARTS.some((k) => $("al-" + k).value.trim() !== "")) {
+    showSettingsError(fieldError("allowance", t("w.basis.needAllowance")));
+    $("allowance").focus();
+    return;
+  }
+  await applySettingsInline();
+  // Alan hatalıysa ya da onay penceresinden vazgeçildiyse tempo ve tolerans onaylanmış sayılmaz.
+  if (!$("settings-error").hidden || state.current !== st) return;
+  st.Basis = "confirmed";
+  $("basis-box").open = false;
+  refreshAnalysis();
+  $("basis-box").querySelector("summary").focus();
+  await save();
+});
+on("basis-skip", async () => {
+  await applySettingsInline();
+  if (!$("settings-error").hidden) return;
+  $("basis-box").open = false; // sonuç "ortalama süre" olarak kalır; satıra basınca yeniden açılır
+  $("basis-box").querySelector("summary").focus();
+});
+on("improve-basis", () => { selectTab(TAB.analysis); $("basis-box").open = true; $("pace").focus(); });
 /** Katlanmış ayar kutusunun başlığı: geçerli ayarların tek satırlık özeti. */
 function updateSettingsSummary() {
   const st = state.current;
@@ -1473,7 +1688,7 @@ function updateSettingsSummary() {
   const s = st.Settings;
   $("settings-summary").textContent = isSampling()
     ? t("set.summarySampling", { conf: fmtNum(s.Confidence), err: st.SampleError === null || st.SampleError === undefined ? t("set.autoValue", { e: fmtNum(5) }) : fmtNum(st.SampleError) })
-    : t("set.summary", { conf: fmtNum(s.Confidence), target: fmtNum(s.TargetError), pace: fmtNum(s.Pace), al: fmtNum(s.Allowance),
+    : t("set.summary", { conf: fmtNum(s.Confidence), target: fmtNum(s.TargetError),
       takt: st.Takt ? t("set.takt", { takt: fmtNum(st.Takt) }) : "" });
 }
 
@@ -1493,11 +1708,12 @@ async function applySettings() {
   try { groupMs = parsePositiveInt($("group-ms").value, t("name.group")); } catch (error) { throw fieldError("group-ms", errorText(error)); }
   const settings = {
     Confidence: settingNumber("confidence", t("name.confidence")), TargetError: settingNumber("target", t("name.target")),
-    Pace: settingNumber("pace", t("name.pace")), Allowance: settingNumber("allowance", t("name.allowance")),
+    Pace: settingNumber("pace", t("name.pace")), Allowance: $("allowance").value.trim() === "" && standardPending(state.current) ? 0 : settingNumber("allowance", t("name.allowance")),
     RepeatedLow: $("method").value === "1", GroupMs: groupMs,
     Stable: $("stable").checked,
     // v2.3: pay yöntemi her zaman açıkça saklanır (seçim yapılınca eski etüt de seçilen yönteme geçer)
-    AllowanceMethod: cleanAllowanceMethod($("allowance-method").value) ?? allowanceMethod(state.current.Settings)
+    AllowanceMethod: cleanAllowanceMethod($("allowance-method").value) ?? allowanceMethod(state.current.Settings),
+    ...($("machine-allowance").checked ? {} : { MachineAllowance: false })
   };
   const FIELD_ID = { Confidence: "confidence", TargetError: "target", Pace: "pace", Allowance: "allowance", GroupMs: "group-ms" };
   const before = settingsFieldError(settings);
@@ -1524,14 +1740,16 @@ async function applySettings() {
   // C12: standart süreyi etkileyen ayar ya da pay değiştiyse onaylı etütte önce sorulur; vazgeçilirse alanlar geri yüklenir.
   const old = state.current.Settings;
   const settingsChanged = ["Confidence", "TargetError", "Pace", "RepeatedLow", "GroupMs", "Stable"].some((k) => old[k] !== settings[k]);
-  const allowanceChanged = old.Allowance !== settings.Allowance || allowanceMethod(old) !== settings.AllowanceMethod
+  const allowanceChanged = old.Allowance !== settings.Allowance || allowanceMethod(old) !== settings.AllowanceMethod || machineAllowance(old) !== machineAllowance(settings)
     || JSON.stringify(cleanAllowanceParts(parts)) !== JSON.stringify(cleanAllowanceParts(state.current.AllowanceParts));
   if ((settingsChanged || allowanceChanged) && !(await allowChange(settingsChanged ? "settings" : "allowance"))) { loadSettings(); return; }
+  // Beklemedeki etütte değer girmek onay sayılmaz; "Onayla" düğmesi gerekir.
+  if (standardPending(state.current)) state.current.Basis = "pending";
   state.current.Settings = settings;
   state.current.Takt = takt;
   state.current.SampleError = sampleError;
   state.current.AllowanceParts = cleanAllowanceParts(parts);
-  $("allowance").value = fmtNum(settings.Allowance);
+  if ($("allowance").value.trim() !== "" || settings.Allowance !== 0) $("allowance").value = fmtNum(settings.Allowance);
   if ($("balance-takt")) $("balance-takt").value = $("takt").value;
   syncAllowanceField();
   updateSettingsSummary();
@@ -1539,17 +1757,42 @@ async function applySettings() {
   refreshAnalysis();
 }
 async function applySettingsInline() {
-  try { await applySettings(); }
-  catch (error) {
+  try { await applySettings(); } catch (error) { showSettingsError(error, t("set.err.kept", { summary: $("settings-summary").textContent })); }
+}
+function showSettingsError(error, tail = "") {
+  {
     // Yanlış alan işaretlenir; sonuçların hâlâ son geçerli ayarlarla hesaplandığı söylenir.
     if (error?.field) { $(error.field).setAttribute("aria-invalid", "true"); $(error.field).setAttribute("aria-describedby", "settings-error"); $(error.field).classList.add("invalid"); }
-    $("settings-error").textContent = errorText(error) + " " + t("set.err.kept", { summary: $("settings-summary").textContent });
-    $("settings-error").hidden = false; $("settings-box").open = true;
-    if (error?.field?.startsWith("al-")) $("allowance-parts").open = true;
+    $("settings-error").textContent = (errorText(error) + " " + tail).trim();
+    $("settings-error").hidden = false;
+    const at = error?.field ? $(error.field) : null;
+    for (let d = at?.closest("details"); d; d = d.parentElement.closest("details")) d.open = true;
   }
 }
-for (const id of ["confidence", "target", "pace", "allowance", "allowance-method", "group-ms", "method", "stable", "takt", "sample-error", ...ALLOWANCE_PARTS.map((k) => "al-" + k)])
+for (const id of ["confidence", "target", "pace", "allowance", "allowance-method", "group-ms", "method", "stable", "takt", "sample-error", "machine-allowance", ...ALLOWANCE_PARTS.map((k) => "al-" + k)])
   $(id).addEventListener("change", applySettingsInline);
+
+// ---- v1.13: tolerans önerisi (ILO payları); yalnız alanları doldurur, onayı kullanıcı verir
+const ALQ = [...Object.keys(ALLOWANCE_FACTORS), "Weight"];
+function allowanceAnswers() {
+  const out = Object.fromEntries(Object.keys(ALLOWANCE_FACTORS).map((k) => [k, Number($("alq-" + k).value)]));
+  const kg = Number($("alq-Weight").value.trim().replace(",", "."));
+  return { ...out, Weight: Number.isFinite(kg) ? kg : 0 };
+}
+function renderAllowanceHelp() {
+  const s = suggestAllowance(allowanceAnswers());
+  $("al-result").textContent = t("w.al.result", { total: s.Total, f: s.Fatigue }) + (s.OverWeight ? ". " + t("w.al.over") : "");
+}
+for (const k of ALQ) $("alq-" + k).addEventListener(k === "Weight" ? "input" : "change", renderAllowanceHelp);
+on("al-apply", async () => {
+  const s = suggestAllowance(allowanceAnswers());
+  $("al-Personal").value = String(s.Personal); $("al-Fatigue").value = String(s.Fatigue);
+  $("allowance-parts").open = true;
+  syncAllowanceField();
+  $("allowance").value = String(s.Total);
+  await applySettingsInline();
+  $("basis-ok").focus();
+});
 
 /** Kalemler doluysa toplam alanı salt okunur olur ve toplamı gösterir. */
 function syncAllowanceField() {
@@ -1565,6 +1808,8 @@ for (const id of ["filter-step", "filter-cycle"]) $(id).addEventListener("change
 function refreshAnalysis() {
   const study = state.current;
   if (!study) return;
+  syncBasis();
+  $("groups-box").hidden = !study.Settings.RepeatedLow;
   $("sampling-body").hidden = !isSampling();
   if (isSampling()) { $("analysis-body").hidden = true; $("analysis-empty").hidden = true; refreshSampling(); return; }
   const previous = state.selectedResult;
@@ -1586,7 +1831,7 @@ function refreshAnalysis() {
       isSelected: (r) => r.Step === state.selectedResult,
       onSelect: (r) => { state.selectedResult = r.Step; fillStepSettings(r); refreshAnalysis(); },
       // Çift tıklama: adımın kayıtları Ölçüm sekmesinde süzülmüş açılır.
-      onOpen: (r) => { selectTab(TAB.measure); refreshObservations(); $("filter-step").value = r.Step; state.checked.clear(); refreshObservations(); },
+      onOpen: (r) => { showRecords(); refreshObservations(); $("filter-step").value = r.Step; state.checked.clear(); refreshObservations(); },
       empty: t("analysis.empty")
     });
   if (selected && previous !== selected.Step) fillStepSettings(selected);
@@ -1598,8 +1843,8 @@ function refreshAnalysis() {
   renderSummary(study, rows);
   renderAdvanced(study, rows, selected);
   const notes = [`${t(study.Settings.Stable ? "guide.stable" : "guide.general")} ${t("guide.tail")}`];
-  if (study.Settings.Allowance === 0 && rows.length) notes.push(t("guide.noAllowance"));
-  $("analysis-status").textContent = notes.join(" ");
+  $("analysis-guide").textContent = notes.join(" ");
+  $("analysis-status").textContent = "";
 }
 
 /**
@@ -1624,6 +1869,18 @@ function fillStepSettings(r) {
 
 /** Hedef hataya inmek için gereken yaklaşık gözlem sayısı: t değeri serbestlik derecesine göre yinelemeli güncellenir. */
 
+/** Makine adımları: tempo uygulanmadığı (ve tolerans eklenmediyse o da) sonucun altında yazar. */
+function machineNotes(study, rows, pending) {
+  const plain = rows.filter((r) => r.Machine && r.Count > 0 && !study.StepPace.has(r.Step) && !r.Rated).map((r) => r.Step);
+  return [...(plain.length && study.Settings.Pace !== 100 ? [t("w.machine.note", { steps: plain.join(", ") })] : []),
+    ...(!pending && study.Settings.Allowance > 0 && !machineAllowance(study.Settings) && rows.some((r) => r.Machine && r.Count > 0) ? [t("w.machine.noAllowance")] : [])];
+}
+/** Sonucun neyi kapsadığı: kaç video, kaç operatör. Tek operatörde ekip standardı için ne yapılacağı da yazar. */
+function scopeNotes(study) {
+  const { Videos: v, Operators: o } = measureScope(study);
+  return [t(o ? "w.scope" : "w.scope.noName", { v, o }), ...(o < 2 ? [t("w.scope.more")] : [])];
+}
+
 /** Analizin özeti: çevrim başına standart süre, saatlik kapasite, yeterlilik ve sınıf dağılımı. */
 function renderSummary(study, rows) {
   const box = $("summary");
@@ -1646,10 +1903,12 @@ function renderSummary(study, rows) {
     (Object.keys(parts).length ? " (" + ALLOWANCE_PARTS.filter((k) => parts[k] !== undefined).map((k) => `${t("al." + k).replace(/ ?%$/, "")} ${fmtNum(parts[k])}`).join(" + ") + ")" : "");
   // v2.3: kullanılan pay formülü ve eşzamanlı (iç iş) süre ayrı satırda
   const formula = t("formula." + allowanceMethod(study.Settings), { al: alText });
-  card(t("summary.total"), total !== null ? `${fmt3(total)} ${unitS}` : "—", [...(missing ? [t("summary.incomplete")] : []), basis, formula,
-    ...(inner !== null ? [t("summary.concurrent", { s: `${fmt3(inner)} ${unitS}` })] : [])]);
-  card(t("summary.rate"), total > 0 ? t("summary.rateUnit", { n: (3600 / total).toLocaleString(locale(), { maximumFractionDigits: 0 }) }) : "—");
-  if (study.Takt && total > 0) {
+  // v1.12: tempo ve tolerans onaylanmadan sayı "standart süre" diye gösterilmez; kapasite ve takt da hesaplanmaz.
+  const pending = standardPending(study);
+  card(t(!pending ? "summary.total" : plainAverage(study) ? "w.summary.average" : "w.summary.provisional"), total !== null ? `${fmt3(total)} ${unitS}` : "—", [...(missing ? [t("summary.incomplete")] : []), ...(pending ? [t("w.summary.pending"), ...(plainAverage(study) ? [] : [basis])] : [...(studyCycleSpread(study).Count < recommendedCycles(study).Floor || rows.some((r) => !r.Concurrent && r.Count > 0 && r.Sufficiency !== "Yeterli") ? [t("w.summary.few")] : []), basis, formula]),
+    ...(inner !== null ? [t("summary.concurrent", { s: `${fmt3(inner)} ${unitS}` })] : []), ...machineNotes(study, rows, pending)]);
+  if (!pending) card(t("summary.rate"), total > 0 ? t("summary.rateUnit", { n: (3600 / total).toLocaleString(locale(), { maximumFractionDigits: 0 }) }) : "—");
+  if (study.Takt && total > 0 && !pending) {
     const load = (total / study.Takt) * 100;
     card(t("summary.takt"), t(load <= 100 ? "summary.taktOk" : "summary.taktOver", { p: pct(load, 0).replace(/^[+]/, ""), over: pct(load - 100, 0).replace(/^[+]/, "") }),
       [t("summary.taktDetail", { std: fmt3(total), takt: fmt3(study.Takt) }), t("summary.operators", { n: (total / study.Takt).toLocaleString(locale(), { maximumFractionDigits: 2 }) })]);
@@ -1662,6 +1921,10 @@ function renderSummary(study, rows) {
     n: requiredObservations(r, settings)
   }));
   if (na.length) details.push(t("summary.na", { k: na.length }));
+  // İlk satırlar yetersiz adımlarındır (aşağıda düğmeye çevrilir); kapsam ve tablo satırları onların ardından gelir.
+  const rec = recommendedCycles(study), measured = studyCycleSpread(study).Count;
+  if (rec.Table > measured) details.push(t("w.table.detail", { n: rec.Table, c: measured }));
+  details.push(...scopeNotes(study));
   // Hesaplanamayan adım varken "Tüm adımlar yeterli" denmez.
   card(t("summary.sufficiency"), bad.length ? t("summary.need", { k: bad.length }) : na.length ? t("summary.undecided") : t("summary.allOk"), details);
   // Yetersiz adım satırları tıklanabilir: gözlemler, hedef sayı ve videoda o ana gitme (stepDetail)
@@ -1679,22 +1942,23 @@ function renderSummary(study, rows) {
     card(t("summary.cycles"), t("summary.cyclesValue", { n: spread.Count, cv: pct(spread.Variation, 1).replace(/^[+]/, "") }),
       [...spread.Rows.filter((c) => c.Outlier).map((c) => t("summary.outlier", { c: c.Cycle, d: pct(c.DiffPercent) })),
         ...spread.Rows.filter((c) => c.Incomplete).map((c) => t("summary.cycleIncomplete", { c: c.Cycle }))]);
-  const byClass = new Map();
-  let all = 0;
-  for (const o of study.Observations) {
-    if (o.Excluded || o.EndMs <= o.StartMs) continue;
-    const k = o.Classification || t("summary.noClass");
-    byClass.set(k, (byClass.get(k) ?? 0) + (o.EndMs - o.StartMs));
-    all += o.EndMs - o.StartMs;
+  const byVideo = videoSpread(study).filter((x) => x.Cycles);
+  if (byVideo.length > 1) {
+    const means = byVideo.map((x) => x.Mean), low = Math.min(...means);
+    card(t("summary.videos"), t("summary.videosValue", { d: Math.round(((Math.max(...means) - low) / low) * 100) }),
+      byVideo.map((x) => t("summary.videosRow", { who: t("w.clip.short", { n: x.Clip + 1 }) + (x.Operator ? " · " + x.Operator : ""), s: `${fmt3(x.Mean)} ${unitS}`, n: x.Cycles })));
   }
   const outs = outliers(study).reduce((sum, g) => sum + g.Rows.length, 0);
   if (outs) card(t("summary.outliersLabel"), t("summary.outliers", { n: outs }), [t("summary.outliersDetail")]);
-  // Kapsam dışı süre sınıf dağılımına girmez; kaybolmasın diye kartın altında ayrıca yazılır (C19).
-  const out = outOfScope(study);
-  const share = (v, of) => (getLang() === "tr" ? `%${Math.round((v / of) * 100)}` : `${Math.round((v / of) * 100)}%`);
-  const outLine = out.Ms > 0 ? [t("summary.outOfScope", { s: sec(out.Ms / 1000), p: share(out.Ms, out.AllMs), steps: out.Steps.join(", ") })] : [];
-  if (all > 0) card(t("summary.classes"), [...byClass.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${share(v, all)}`).join(" · "), outLine);
-  else if (out.Ms > 0) card(t("summary.classes"), t("summary.allOutOfScope"), outLine);
+  // Kayıp NVA payındadır, hata hiç sayılmaz; ikisi de kartın altında ayrıca yazılır (C19).
+  const { ByClass: byClass, AllMs: all } = classShares(study);
+  const share = (v) => (getLang() === "tr" ? `%${Math.round((v / all) * 100)}` : `${Math.round((v / all) * 100)}%`);
+  const marks = [["summary.loss", lossTime(study)], ["summary.error", errorTime(study)]].filter(([, x]) => x.Ms > 0)
+    .map(([key, x]) => t(key, { s: sec(x.Ms / 1000), steps: x.Steps.join(", ") }));
+  // Hiç sınıf verilmediyse "sınıfsız %100" bir şey söylemez.
+  const classed = byClass.VA + byClass.SVA + byClass.NVA > 0;
+  if (all > 0 && (classed || marks.length)) card(t("summary.classes"), Object.entries(byClass).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k || t("summary.noClass")} ${share(v)}`).join(" · "), marks);
+  else if (all === 0 && marks.length) card(t("summary.classes"), t("summary.allError"), marks);
 }
 
 /** Grafikler: adım katkıları (süreç sırası, sınıf rengi) ve çevrim süreleri. Tablolar aynı verinin metin görünümüdür. */
@@ -1706,7 +1970,7 @@ function renderCharts(study, rows, spread) {
   const unit = getLang() === "tr" ? "sn" : "s";
   const cls = new Map(study.Steps.map((x) => [x.Name, x.Classification]));
   const stepData = rows.filter((r) => r.Contribution !== null && !r.Concurrent).map((r) => ({ label: r.Step, value: r.Contribution, cls: cls.get(r.Step) ?? classOf(study, r.Step), text: fmt3(r.Contribution) + " " + unit }));
-  if (stepData.length) box.append(figure(t("chart.steps"), stepChart(stepData, { width, classLabel: (c) => c || t("summary.noClass") })));
+  if (stepData.length) box.append(figure(t(standardPending(study) ? "w.chart.steps" : "chart.steps"), stepChart(stepData, { width, classLabel: (c) => c || t("summary.noClass") })));
   if (spread.Rows.length > 1)
     box.append(figure(t("chart.cycles"), cycleChart(spread.Rows.map((c) => ({ label: String(c.Cycle), value: c.Elapsed, outlier: c.Outlier, incomplete: c.Incomplete, text: fmt3(c.Elapsed) + " " + unit + (c.Incomplete ? " · " + t("cycles.incomplete") : "") })),
       { width, mean: spread.Mean, meanLabel: t("chart.mean", { v: fmt3(spread.Mean) + " " + unit }), axis: t("th.c.cycle"),
@@ -1814,8 +2078,9 @@ async function saveStatus() {
     }
     if (s.Status !== "approved") {
       const issues = approvalIssues(s);
-      if (issues.length) {
-        const list = issues.map((x) => "• " + (x.Kind === "insufficient"
+      const pending = standardPending(s);
+      if (issues.length || pending) {
+        const list = (pending ? "• " + t("w.approval.pending") + (issues.length ? "\n" : "") : "") + issues.map((x) => "• " + (x.Kind === "insufficient"
           ? t("approval.insufficient", { step: x.Step, c: x.Count, n: x.Required })
           : t("approval.na", { step: x.Step, c: x.Count }))).join("\n");
         const choice = await openDialog(t("approval.confirm") + "\n\n" + list, { title: t("title.approve"), yes: t("approval.yes"), no: t("dialog.cancel"), focus: "no" });
@@ -1898,12 +2163,16 @@ function renderComparison() {
     : c.Before !== null && c.After !== null
     ? t("compare.result", { before: fmt3(c.Before) + " " + unit, after: fmt3(c.After) + " " + unit, d: pct(c.DiffPercent, 1), rb: rate(c.Before), ra: rate(c.After) })
     : t("compare.incomplete");
+  const waiting = [a, b].filter((x) => standardPending(x)).map((x) => x.Code);
+  $("compare-pending").hidden = !waiting.length;
+  $("compare-pending").textContent = waiting.length ? t("w.compare.pending", { codes: waiting.join(", ") }) : "";
   fillCompareSteps(a, b);
 }
 
 // ------------------------------------------------------------ iki gözlemci (ölçüm tutarlılığı)
 
 on("observer", async () => {
+  if ($("compare-dialog").open) { $("compare-dialog").close(); await new Promise((r) => setTimeout(r)); } // "close" olayı dialogOpen'ı sıfırlasın
   dialogOpen = true;
   fillObserver();
   $("observer-dialog").showModal();
@@ -2039,6 +2308,7 @@ function fillPrintHead() {
     method: t(set.RepeatedLow ? "method.repeated" : "method.mean")
   }) + " · " + t("formula." + allowanceMethod(set), { al: "%" + fmtNum(set.Allowance) }) + (Object.keys(parts).length ? " (" + ALLOWANCE_PARTS.filter((k) => parts[k] !== undefined).map((k) => `${t("al." + k).replace(/ ?%$/, "")} ${fmtNum(parts[k])}`).join(" + ") + ")" : "") +
     (s.Takt ? " · " + t("print.takt", { takt: fmtNum(s.Takt) }) : "") + (s.StepPace.size ? " · " + t("print.stepPace") : ""));
+  if (standardPending(s)) line(t("w.x.pending"));
   if (s.Status) line(t("print.status", { status: t("status." + s.Status), detail: s.Status === "approved" && (s.ApprovedBy || s.ApprovedAt) ? " · " + [s.ApprovedBy, s.ApprovedAt ? fmtDay(s.ApprovedAt) : ""].filter(Boolean).join(" · ") : "" }));
   $("print-foot").textContent = t("print.foot", { code: s.Code, name: s.Name, date: fmtDate(new Date().toISOString()) }) + ` · ${t("app.title")} ${VERSION}`;
 }
@@ -2066,7 +2336,8 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
 function renderLanguage() {
   applyStatic();
   updateHeader();
-  $("measure").textContent = state.anchor === null ? t("btn.start") : t("btn.measure");
+  syncMeasure();
+  syncPlay();
   renderInfoFields("new-info", readInfoSafe("new-info"));
   syncNewType();
   if (state.current) {
@@ -2104,15 +2375,30 @@ function readRating(text) {
 }
 
 /** Yeni etüt formu: örneklemede adımlar yerine kategoriler. */
+function purpose() { return document.querySelector('input[name="purpose"]:checked').value; }
 function syncNewType() {
-  const sampling = $("new-type").value === "sampling";
-  // İş örneklemesinde standart süre araçları ve adım kaynağı yoktur.
-  $("new-modules").hidden = sampling;
+  const sampling = purpose() === "sampling";
+  $("purpose-compare").hidden = purpose() !== "compare";
+  $("purpose-sampling").hidden = !sampling;
+  // İş örneklemesinde adım kaynağı yoktur.
   $("new-steps-from").closest(".row").hidden = sampling;
   $("new-steps-label").textContent = t(sampling ? "field.newCategories" : "field.newSteps");
   $("new-steps").placeholder = t(sampling ? "placeholder.newCategories" : "placeholder.newSteps");
 }
-$("new-type").addEventListener("change", syncNewType);
+$("purposes").addEventListener("change", syncNewType);
+on("purpose-compare-btn", () => $("compare").click());
+/** Geri bildirim: resmî demoda ortak servis, kurulumlarda ağ isteği göndermeyen yerel pencere; ikisi de yoksa yerel olan yüklenir. */
+const localFeedback = () => new Promise((resolve, reject) => {
+  if (window.geriBildirim) return resolve();
+  const s = Object.assign(document.createElement("script"), { src: "js/geri-bildirim.js", onload: resolve, onerror: reject });
+  document.head.append(s);
+});
+on("feedback", async () => {
+  if (typeof window.olcum?.geriBildirimAc === "function") return window.olcum.geriBildirimAc();
+  await localFeedback();
+  window.geriBildirim.ac();
+});
+if (document.querySelector('meta[name="geri-bildirim"]')?.hasAttribute("data-kapali")) $("feedback").hidden = true;
 
 const categoryClass = (name) => state.current?.Categories.find((c) => c.Name === name)?.Classification ?? "";
 
@@ -2152,8 +2438,12 @@ function renderSampling() {
     empty: t("s.countNone")
   });
   $("sample-editor").hidden = !state.selectedSample || !study.Samples.includes(state.selectedSample);
+  $("clean-categories").hidden = study.Categories.every((c) => counts.get(c.Name));
+  if (!study.Categories.length) $("add-category-box").open = true;
   const r = analyzeSampling(study);
-  $("sample-count").textContent = r.N ? t("s.count", { n: r.N, e: fmtNum(r.Error), req: r.Required }) : t("s.countNone");
+  $("go-result-s").hidden = r.N === 0;
+  $("go-result-s").classList.toggle("primary", r.N > 0 && r.N >= sampleGoal(r));
+  $("sample-count").textContent = r.N ? t("s.count", { n: r.N, e: fmtNum(r.Error), req: sampleGoal(r) }) : t("s.countNone");
   renderSegments();
 }
 
@@ -2170,7 +2460,15 @@ async function recordSample(index) {
   state.sampleUndo = [...(state.sampleUndo ?? []), sample];
   say("s.saved", { cat: cat.Name, at: () => fmtClock(at) });
   renderSampling();
+  nextSample();
   await save();
+}
+
+/** Kategori seçilince sonraki ana kendiliğinden geçer (Gelişmiş'ten değişir). */
+function nextSample() {
+  const mode = $("sample-auto").value;
+  if (mode === "random") goRandomMoment();
+  else if (mode === "step") $("next-moment").click();
 }
 
 async function undoSample() {
@@ -2180,6 +2478,7 @@ async function undoSample() {
   if (!last) { say("s.nothing"); return; }
   if (!(await allowChange("recordDelete"))) { state.sampleUndo.push(last); return; }
   study.Samples.splice(study.Samples.indexOf(last), 1);
+  if (state.ready) { pause(); setPosition(last.AtMs); } // geri alınan ana dön: yeniden seçilebilsin
   say("s.undone", { cat: last.Category, at: () => fmtClock(last.AtMs) });
   renderSampling();
   await save();
@@ -2188,15 +2487,15 @@ async function undoSample() {
 function goRandomMoment() {
   requireVideo();
   pause();
-  const at = randomMoment(state.current, Number(timeline.max));
-  if (at !== null) setPosition(at);
+  const at = randomMoment({ Samples: clipSamples().map((x) => ({ AtMs: localMs(x.AtMs) })) }, Number(timeline.max));
+  if (at !== null) setPosition(clipBase(state.clip) + at);
 }
 on("random-moment", goRandomMoment);
 on("next-moment", () => {
   requireVideo();
   pause();
   const stepS = parsePositiveInt($("sample-step").value, t("s.every"));
-  setPosition(Math.min(Number(timeline.max), positionMs() + stepS * 1000));
+  setPosition(Math.min(endMs(), positionMs() + stepS * 1000));
 });
 on("undo-sample", undoSample);
 on("add-category", async () => {
@@ -2207,6 +2506,13 @@ on("add-category", async () => {
   study.Categories = cleanCategories([...study.Categories, { Name: name, Classification: $("new-category-class").value }]);
   $("new-category").value = "";
   renderSampling();
+  await save();
+});
+on("clean-categories", async () => {
+  const study = state.current, used = new Set(study.Samples.map((x) => x.Category));
+  study.Categories = study.Categories.filter((c) => used.has(c.Name));
+  renderSampling();
+  $("new-category").focus();
   await save();
 });
 $("new-category").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("add-category").click(); } });
@@ -2244,10 +2550,15 @@ function refreshSampling() {
     box.append(el);
   };
   $("analysis-status").textContent = r.N ? "" : t("s.empty.analysis");
-  card(t("s.card.n"), String(r.N));
   if (r.N) {
-    card(t("s.card.required"), t("s.card.requiredValue", { n: r.Required }), [r.Required <= r.N ? t("s.card.enough", { e: fmtNum(r.Error) }) : t("s.card.more", { k: r.Required - r.N })]);
-    card(t("s.card.classes"), ["VA", "SVA", "NVA", ""].filter((c) => r.ByClass[c] > 0).map((c) => `${c || t("summary.noClass")} ${pct(r.ByClass[c]).replace(/^[+]/, "")}`).join(" · "));
+    const share = (x) => `${x.Category} ${pct(x.Share, 1).replace(/^[+]/, "")}`, seen = r.Rows.filter((x) => x.Count > 0).sort((a, b) => b.Count - a.Count);
+    card(t("w.s.answer"), seen.map(share).join(" · "), [t(r.N < SAMPLE_MIN ? "w.s.few" : r.N >= r.Required ? "w.s.sure" : "w.s.rough", { min: SAMPLE_MIN, e: Math.round(Math.max(...seen.map((x) => x.Half))) })]);
+  }
+  card(t("s.card.n"), String(r.N), r.N ? scopeNotes(study) : []);
+  if (r.N) {
+    const goal = sampleGoal(r);
+    card(t("s.card.required"), t("s.card.requiredValue", { n: goal }), [goal <= r.N ? t("s.card.enough", { e: fmtNum(r.Error) }) : t("s.card.more", { k: goal - r.N })]);
+    if (r.ByClass[""] < 99.99) card(t("s.card.classes"), ["VA", "SVA", "NVA", ""].filter((c) => r.ByClass[c] > 0).map((c) => `${c || t("summary.noClass")} ${pct(r.ByClass[c]).replace(/^[+]/, "")}`).join(" · "));
   }
   const fig = $("s-chart");
   fig.replaceChildren();
@@ -2277,7 +2588,7 @@ function renderAdvanced(study, rows, selected) {
   const outs = outliers(study);
   const flat = outs.flatMap((g) => g.Rows.map((o) => ({ g, o })));
   renderTable("outliers", flat, ({ g, o }) => [txt(g.Step), num(o.Cycle), num(fmtTime(o.StartMs)), num(fmt3(seconds(o))), num(`${fmt3(Math.max(0, g.Low))} – ${fmt3(g.High)}`)],
-    { empty: t("outliers.none"), onSelect: ({ o }) => { selectTab(TAB.measure); selectRow(o); if (state.ready) seek(o.StartMs); refreshObservations(); } });
+    { empty: t("outliers.none"), onSelect: ({ o }) => { showRecords(); selectRow(o); if (state.ready) seek(o.StartMs); refreshObservations(); } });
   $("exclude-outliers").disabled = flat.length === 0;
 
   // Hat dengeleme
@@ -2340,8 +2651,8 @@ function renderAdvanced(study, rows, selected) {
 
   // İyileştirme
   renderTable("ideas", improvements(study), (x) => [txt(x.Step), txt(x.Classification), txt(x.Waste ? t("waste." + x.Waste) : ""), txt(x.Idea),
-    // Katkısı olmayan (bütün kayıtları kapsam dışı) adım boş görünmez: ölçülen kapsam dışı süre yazılır (C19).
-    x.Contribution === null && x.OutOfScope !== null ? txt(t("ideas.outOfScope", { s: sec(x.OutOfScope) })) : num(fmt3(x.Contribution)),
+    // Standarda katkısı olmayan (bütün kayıtları kayıp) adım boş görünmez: ölçülen kayıp yazılır (C19).
+    x.Contribution === null && x.Loss !== null ? txt(t("ideas.loss", { s: sec(x.Loss) })) : num(fmt3(x.Contribution)),
     num(x.Share === null ? "" : pct(x.Share, 1).replace(/^[+]/, ""))], { empty: t("ideas.empty") });
 
   // Kartlar: veri hemen, kareler istekle.
@@ -2388,7 +2699,7 @@ on("exclude-outliers", async () => {
   if (!rows.length) return;
   if (!(await ask(t("msg.excludeOutliersConfirm", { n: rows.length }), t("title.excludeOutliers")))) return;
   if (!(await allowChange("excluded"))) return;
-  for (const o of rows) { o.Excluded = true; if (!o.Note) o.Note = t("note.outlier"); }
+  for (const o of rows) { setRecordMark(o, "error"); if (!o.Note) o.Note = t("note.outlier"); }
   refreshObservations();
   await save();
   refreshAnalysis();
@@ -2438,20 +2749,24 @@ const stepOrderOf = (study) => { const names = deriveSteps(study).map((x) => x.N
 
 /** Kareler ayrı bir video öğesinden çizilir (oynatıcının konumu değişmez). */
 async function loadStory() {
-  const attached = state.videos.get(state.current.Id);
-  if (!attached) throw new Error(t("story.noVideo"));
+  const study = state.current;
+  if (!(await attachedVideo(study, 0)) && videoCount(study) < 2) throw new Error(t("story.noVideo"));
   const canvases = renderStory(true);
-  const v = document.createElement("video");
-  v.muted = true; v.preload = "auto"; v.src = attached.url;
-  await new Promise((resolve, reject) => { v.onloadeddata = resolve; v.onerror = () => reject(new Error(t("status.videoError"))); });
-  for (const { canvas, frame } of canvases) {
-    await new Promise((resolve) => { v.onseeked = resolve; v.currentTime = Math.min(frame / 1000, Math.max(0, v.duration - 0.05)); });
-    const ctx = canvas.getContext("2d");
-    const ratio = v.videoWidth && v.videoHeight ? v.videoWidth / v.videoHeight : 16 / 9;
-    canvas.height = Math.round(canvas.width / ratio);
-    ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
+  for (const clip of [...new Set(canvases.map((x) => clipOf(x.frame)))]) {
+    const attached = await attachedVideo(study, clip);
+    if (!attached) continue; // o video bağlı değilse kartı karesiz kalır
+    const v = document.createElement("video");
+    v.muted = true; v.preload = "auto"; v.src = attached.url;
+    await new Promise((resolve, reject) => { v.onloadeddata = resolve; v.onerror = () => reject(new Error(t("status.videoError"))); });
+    for (const { canvas, frame } of canvases.filter((x) => clipOf(x.frame) === clip)) {
+      await new Promise((resolve) => { v.onseeked = resolve; v.currentTime = Math.min(localMs(frame) / 1000, Math.max(0, v.duration - 0.05)); });
+      const ctx = canvas.getContext("2d");
+      const ratio = v.videoWidth && v.videoHeight ? v.videoWidth / v.videoHeight : 16 / 9;
+      canvas.height = Math.round(canvas.width / ratio);
+      ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
+    }
+    v.removeAttribute("src"); v.load();
   }
-  v.removeAttribute("src"); v.load();
 }
 on("load-story", loadStory);
 
@@ -2484,8 +2799,9 @@ for (const side of ["before", "after"])
     cmpVideos[side] = { url: URL.createObjectURL(file) };
     setCompareVideo(side, cmpVideos[side].url);
   });
+/** Yan yana izlemede yalnız ilk video kullanılır. */
 function firstStart(study, step) {
-  const o = study?.Observations.filter((x) => x.Step === step && !x.Excluded && x.EndMs > x.StartMs).sort((x, y) => x.StartMs - y.StartMs)[0];
+  const o = study?.Observations.filter((x) => clipOf(x.StartMs) === 0 && x.Step === step && !x.Excluded && x.EndMs > x.StartMs).sort((x, y) => x.StartMs - y.StartMs)[0];
   return o ? o.StartMs : null;
 }
 on("cmp-step", () => {
@@ -2542,7 +2858,7 @@ function stepDetail(row, need) {
   for (const o of obs) {
     const tr = document.createElement("tr"); if (o.Excluded) tr.className = "excluded";
     const go = document.createElement("button"); go.type = "button"; go.className = "link"; go.textContent = t("step.open");
-    go.addEventListener("click", () => { dlg.close(); selectTab(TAB.measure); if (state.ready) seek(o.StartMs); else say("step.noVideo"); });
+    go.addEventListener("click", () => { dlg.close(); showRecords(); selectRow(o); refreshObservations(); if (state.ready || clipOf(o.StartMs) !== state.clip) seek(o.StartMs); else say("step.noVideo"); });
     for (const v of [String(o.Cycle ?? "—"), fmt3(seconds(o)), (o.Excluded ? t("step.excluded") : t("step.included")) + (o.Note ? " · " + o.Note : "")]) { const td = document.createElement("td"); td.textContent = v; tr.append(td); }
     const td = document.createElement("td"); td.append(go); tr.append(td); tbl.append(tr);
   }
@@ -2550,7 +2866,7 @@ function stepDetail(row, need) {
   ex.textContent = excl.length ? t("step.excludedNote", { k: excl.length }) : t("step.noExcluded");
   const row2 = document.createElement("div"); row2.className = "row end";
   const back = document.createElement("button"); back.type = "button"; back.className = "primary"; back.textContent = t("step.measure");
-  back.addEventListener("click", () => { dlg.close(); selectTab(TAB.measure); });
+  back.addEventListener("click", () => { dlg.close(); selectTab(TAB.measure); showRecorder(); });
   const close = document.createElement("button"); close.type = "button"; close.textContent = t("dialog.close");
   close.addEventListener("click", () => dlg.close());
   row2.append(close, back);

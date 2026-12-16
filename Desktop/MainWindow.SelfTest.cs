@@ -90,11 +90,53 @@ public partial class MainWindow
     {
         if (current == null) return;
         SelectRow(current.Observations.OrderBy(o => o.StartMs).ThenBy(o => o.EndMs).ElementAt(index));
-        rowExcluded.IsChecked = rowExcluded.IsChecked != true;
+        Ui.SetTag(rowMark, Ui.TagOf(rowMark) == "" ? "loss" : "");
         Guard(EditRow);
     }
     internal string TestInfoNote => infoBoxes.TryGetValue("Note", out var box) ? box.Text : "";
     internal bool TestApprovedNoteVisible => approvedNoteBox.Visibility == Visibility.Visible;
+
+    // v2.5
+    internal int TestClip => clip;
+    internal bool TestClipRowVisible => clipRow.Visibility == Visibility.Visible;
+    internal void TestAddClip(string path) => Guard(() => AddClip(path));
+    internal void TestClipOperator(string name) { clipOperator.Text = name; Guard(SaveClipOperator); }
+    internal void TestRemoveClip() => Guard(RemoveClip);
+    internal void TestSelectRecord(int index) => observations.SelectedIndex = index;
+    internal void TestMark(int index, string mark)
+    {
+        SelectRow(current!.Observations.OrderBy(o => o.StartMs).ThenBy(o => o.EndMs).ElementAt(index));
+        Ui.SetTag(rowMark, mark);
+        Guard(EditRow);
+    }
+    internal void TestStepType(int index, string type) => Guard(() => SetStepFieldAt(index, "Type", type));
+    internal void TestPace(string text) { pace.Text = text; ApplySettingsInline(); }
+    internal void TestAllowanceHelp(int posture, string kg) { allowanceQuestions["Posture"].SelectedIndex = posture; allowanceWeight.Text = kg; ApplyAllowanceHelp(); }
+    internal string TestAllowanceResult => allowanceResult.Text;
+    internal void TestMachineAllowance(bool on) { machineAllowanceBox.IsChecked = on; ApplySettingsInline(); }
+    internal int TestSegments => segments.Children.Count;
+
+    // v2.4
+    internal void TestNew(string purpose, string video) => Guard(() => { purposes[purpose].IsChecked = true; SetNewVideo(video); CreateStudy(); });
+    internal void TestShowRecords() => ShowRecords();
+    internal void TestGoMeasure() => Guard(GoMeasure);
+    internal string TestSetupError => setupErrorText.Visibility == Visibility.Visible ? setupErrorText.Text : "";
+    internal void TestMeasure() => Guard(Measure);
+    internal void TestPlay() => Guard(Play);
+    internal void TestPause() => Pause();
+    internal void TestSeek(long ms) => timeline.Value = ms;
+    internal bool TestPlaying => playing;
+    internal string TestMeasureLabel => measureLabel.Text;
+    internal bool TestStopVisible => stopButton.Visibility == Visibility.Visible;
+    internal string TestProgress => progressBox.Visibility == Visibility.Visible ? progressText.Text : "";
+    internal string TestAllowanceText => allowance.Text;
+    internal void TestConfirm(string allowanceText) { allowance.Text = allowanceText; Guard(ConfirmBasis); }
+    internal void TestSkip() => Guard(SkipBasis);
+    internal bool TestBasisOpen => basisBox.IsExpanded;
+    internal void TestSampleAuto(int index) => sampleAuto.SelectedIndex = index;
+    internal long TestPosition => PositionMs;
+    internal void TestStepAdv(bool on) => showStepAdv.IsChecked = on;
+    internal void TestSetupMore() => setupMore.IsExpanded = true;
 
     // v2.2.1
     internal string TestChip(int index) => stepsPanel.Children.OfType<Button>().ElementAtOrDefault(index) is { Content: StackPanel p }
@@ -134,6 +176,7 @@ public partial class MainWindow
     internal void TestNextMoment(int seconds) { sampleStep.Text = seconds.ToString(); Guard(NextMoment); }
     internal void TestUndoSample() => Guard(UndoSample);
     internal int TestSamplingRows => (samplingGrid.ItemsSource as ICollection)?.Count ?? 0;
+    internal string TestSamplingText => current is null ? "" : string.Join(" | ", SamplingCards(current).SelectMany(c => c.Details.Prepend(c.Value)));
     internal int TestSamplingCards => samplingSummary.Children.Count;
     internal bool TestSamplingVisible => samplingSide.Visibility == Visibility.Visible && timeSide.Visibility != Visibility.Visible;
 }

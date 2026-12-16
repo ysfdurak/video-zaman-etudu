@@ -22,7 +22,11 @@ public partial class MainWindow
     private readonly TextBox setupNewStep = Ui.Input(300);
     private readonly ComboBox setupNewStepClass = Ui.ClassCombo();
     private readonly Dictionary<string, CheckBox> moduleBoxes = new();
-    private readonly Dictionary<string, CheckBox> newModuleBoxes = new();
+    // v2.4: yalnız gereken alanlar görünür; gerisi istenince açılır
+    private readonly CheckBox showStepAdv = new() { Margin = new Thickness(0, 2, 0, 6) };
+    private readonly Expander setupMore = new() { Margin = new Thickness(0, 12, 0, 0) };
+    private readonly TextBlock setupErrorText = Ui.Text("", 13.5, true, Ui.Danger);
+    private FrameworkElement setupClassField = null!;
     private readonly ComboBox newStepsFrom = new() { MinWidth = 300, MinHeight = 28 };
     private bool loadingModules;
 
@@ -39,7 +43,7 @@ public partial class MainWindow
 
     // Çıktı al menüsü
     private readonly ContextMenu outputMenu = new();
-    private MenuItem printStoryItem = null!, tTableItem = null!;
+    private MenuItem printStoryItem = null!;
 
     // Toplu düzenleme
     private readonly Border bulkEditor = new();
@@ -55,6 +59,7 @@ public partial class MainWindow
     private readonly TabControl improveTabs = new() { Margin = new Thickness(0, 4, 0, 0) };
     private readonly Dictionary<string, TabItem> moduleTabs = new();
     private readonly Border improveEmpty = new();
+    private readonly Border improvePending = Ui.Box(new TextBlock(), Ui.NoteBack, Ui.NoteLine);
     private readonly TextBlock settingsSummary = new() { Foreground = Ui.Soft };
     private Button frameButton = null!;
 
@@ -84,25 +89,53 @@ public partial class MainWindow
             infoBoxes[field] = box;
             infoRow.Children.Add(Ui.Field(L.T("info." + field), box));
         }
+        setupClassField = Ui.Field(L.T("field.class"), setupNewStepClass);
+        setupClassField.Visibility = Visibility.Collapsed;
+        showStepAdv.Content = L.T("w.stepAdv");
+        void SyncAdv() { setupClassField.Visibility = showStepAdv.IsChecked == true ? Visibility.Visible : Visibility.Collapsed; RenderStepTable(); }
+        showStepAdv.Checked += (_, _) => SyncAdv();
+        showStepAdv.Unchecked += (_, _) => SyncAdv();
         var addRow = Ui.Row(Ui.Field(L.T("field.newStep"), Ui.WithPlaceholder(setupNewStep, L.T("placeholder.newStep"))),
-            Ui.Field(L.T("field.class"), setupNewStepClass),
+            setupClassField,
             Btn("btn.addStep", () => { AddStepFrom(setupNewStep, setupNewStepClass); setupNewStep.Focus(); }),
             Gap(Btn("btn.copySteps", ShowCopySteps)));
         var timePart = Ui.Stack(
             Ui.Title(L.T("h.steps")), Ui.Hint(L.T("setup.stepsHint")),
             new ScrollViewer { Content = stepTable, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled },
-            addRow,
-            Ui.Title(L.T("h.modules")),
-            Ui.Box(Ui.Stack(Ui.Hint(L.T("mod.legend")), modules, Ui.Hint(L.T("mod.hint")))));
+            addRow, showStepAdv);
         timeOnly.Add(timePart);
+        var modulePart = Ui.Stack(Ui.Title(L.T("h.modules")),
+            Ui.Box(Ui.Stack(Ui.Hint(L.T("mod.legend")), modules, Ui.Hint(L.T("mod.hint")))));
+        timeOnly.Add(modulePart);
         var samplingHint = Ui.Hint(L.T("setup.samplingHint"));
         samplingOnly.Add(samplingHint);
         samplingHint.Visibility = Visibility.Collapsed;
-        var next = Btn("btn.goMeasureNext", () => tabs.SelectedIndex = TabMeasure, primary: true);
+        // Adımsız ölçüm yapılamaz; eksik olan düğmenin yanında söylenir.
+        var next = Btn("btn.goMeasureNext", GoMeasure, primary: true);
         next.HorizontalAlignment = HorizontalAlignment.Left;
-        var page = Ui.Stack(Ui.Text(L.T("setup.lead")), timePart, samplingHint, Ui.Title(L.T("info.title")), infoRow, next);
+        setupErrorText.Visibility = Visibility.Collapsed;
+        setupMore.Header = L.T("w.setupMore");
+        setupMore.Content = Ui.Stack(modulePart, Ui.Title(L.T("info.title")), infoRow);
+        var lead = Ui.Text(L.T("setup.lead"));
+        timeOnly.Add(lead);
+        var page = Ui.Stack(lead, timePart, samplingHint, setupErrorText, next, setupMore);
         page.Margin = new Thickness(12);
         return new ScrollViewer { Content = page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+    }
+
+    private void SetupError(string? key)
+    {
+        setupErrorText.Text = key is null ? "" : L.T(key);
+        setupErrorText.Visibility = key is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void GoMeasure()
+    {
+        bool missing = current is { IsSampling: false } && StepList.Count == 0;
+        SetupError(missing ? "w.setup.needStep" : null);
+        if (missing) { setupNewStep.Focus(); return; }
+        addStepBox.IsExpanded = false; // adımlar yazıldı: ölçüm ekranı sade açılsın
+        tabs.SelectedIndex = TabMeasure;
     }
 
     private static FrameworkElement Gap(FrameworkElement e) { e.Margin = new Thickness(14, 0, 6, 4); return e; }
@@ -114,10 +147,11 @@ public partial class MainWindow
         stepTable.RowDefinitions.Clear();
         stepTable.ColumnDefinitions.Clear();
         if (current == null || current.IsSampling) return;
-        bool work = current.HasModule("Work"), ideas = current.HasModule("Ideas");
-        var heads = new List<(string Text, double Width)> { ("#", 34), (L.T("th.r.step"), 200), (L.T("th.class"), 96) };
-        if (work) heads.Add((L.T("field.workType"), 130));
-        heads.Add((L.T("field.concurrent"), 150));
+        bool work = current.HasModule("Work"), ideas = current.HasModule("Ideas"), adv = showStepAdv.IsChecked == true;
+        var heads = new List<(string Text, double Width)> { ("#", 34), (L.T("th.r.step"), 200) };
+        if (adv) heads.Add((L.T("th.class"), 96));
+        if (adv || work) heads.Add((L.T("field.workType"), 130));
+        if (adv) heads.Add((L.T("field.concurrent"), 150));
         heads.Add((L.T("field.stepNote"), 230));
         if (ideas) { heads.Add((L.T("field.waste"), 150)); heads.Add((L.T("field.idea"), 210)); }
         heads.Add((L.T("th.count"), 64));
@@ -155,8 +189,8 @@ public partial class MainWindow
             Ui.SetClass(cls, st.Classification);
             AutomationName(cls, $"{L.T("field.class")} · {st.Name}");
             cls.SelectionChanged += (_, _) => Guard(() => SetStepClassAt(index, Ui.ClassOf(cls)));
-            Put(cls, row, col++);
-            if (work)
+            if (adv) Put(cls, row, col++);
+            if (adv || work)
             {
                 var type = Ui.TagCombo(StudyRules.WorkTypes.Select(t => (t, L.T("type." + t))), 124);
                 Ui.SetTag(type, st.Type);
@@ -169,7 +203,7 @@ public partial class MainWindow
             AutomationName(conc, $"{L.T("field.concurrent")} · {st.Name}");
             conc.Checked += (_, _) => Guard(() => SetStepConcurrentAt(index, true));
             conc.Unchecked += (_, _) => Guard(() => SetStepConcurrentAt(index, false));
-            Put(conc, row, col++);
+            if (adv) Put(conc, row, col++);
             var note = new TextBox { Text = st.Note ?? "", MaxLength = StudyRules.MaxText, MinHeight = 28, VerticalContentAlignment = VerticalAlignment.Center };
             AutomationName(note, $"{L.T("field.stepNote")} · {st.Name}");
             note.LostFocus += (_, _) => Guard(() => SetStepFieldAt(index, "Note", note.Text));
@@ -220,6 +254,7 @@ public partial class MainWindow
         input.Text = "";
         // Ölçüm başladıysa yeni adım seçilir (araya giren kayıt için); liste kurulurken seçim ilk adımda kalır.
         if (current.Observations.Count > 0) flow.Added(StepList.Count); else flow.Clamp(StepList.Count);
+        SetupError(null);
         SaveSteps();
         if (ready && anchor is null) SetStatus(L.T("status.ready"));
     }
@@ -232,7 +267,14 @@ public partial class MainWindow
         string? v = value.Trim().Length == 0 ? null : value.Trim();
         switch (field)
         {
-            case "Type": if (st.Type == v) return; st.Type = v; break;
+            case "Type":
+                if (st.Type == v) return;
+                // Makine adımında tempo uygulanmaz: türün makineye ya da makineden değişmesi standart süreyi değiştirir.
+                if ((st.Type == "Machine") != (v == "Machine") && StepUsed(st.Name) && !AllowChange("step")) { RenderStepTable(); return; }
+                st.Type = v;
+                SaveSteps(table: false);
+                RefreshAnalysis();
+                return;
             case "Waste": if (st.Waste == v) return; st.Waste = v; break;
             case "Idea": v = StudyRules.CleanNote(v); if (st.Idea == v) return; st.Idea = v; break;
             case "Note": v = StudyRules.CleanNote(v); if (st.Note == v) return; st.Note = v; break;
@@ -345,9 +387,10 @@ public partial class MainWindow
         if (!any && tabs.SelectedIndex == TabImprove) tabs.SelectedIndex = TabAnalysis;
         if (improveTabs.SelectedItem is TabItem sel && sel.Visibility != Visibility.Visible)
             improveTabs.SelectedItem = moduleTabs.Values.FirstOrDefault(t => t.Visibility == Visibility.Visible);
+        // Takt tek yerde girilir: hat dengeleme açıksa orada, değilse Analiz ayarlarında.
+        taktField.Visibility = sampling || On("Balance") ? Visibility.Collapsed : Visibility.Visible;
         frameButton.Visibility = On("Cards") ? Visibility.Visible : Visibility.Collapsed;
         printStoryItem.Visibility = On("Cards") ? Visibility.Visible : Visibility.Collapsed;
-        tTableItem.Visibility = sampling ? Visibility.Collapsed : Visibility.Visible;
         RenderStepTable();
     }
 
@@ -530,9 +573,10 @@ public partial class MainWindow
             if (current.Status != "approved")
             {
                 var issues = StudyRules.ApprovalIssues(current);
-                if (issues.Count > 0)
+                bool pending = StudyRules.StandardPending(current);
+                if (issues.Count > 0 || pending)
                 {
-                    var list = string.Join("\n", issues.Select(x => "• " + (x.Kind == "insufficient"
+                    var list = (pending ? "• " + L.T("w.approval.pending") + (issues.Count > 0 ? "\n" : "") : "") + string.Join("\n", issues.Select(x => "• " + (x.Kind == "insufficient"
                         ? L.T("approval.insufficient", ("step", x.Step), ("c", x.Count), ("n", x.Required))
                         : L.T("approval.na", ("step", x.Step), ("c", x.Count)))));
                     if (!Ask(L.T("approval.confirm") + "\n\n" + list, L.T("title.approve"), warning: true)) { LoadStatus(); return; }
@@ -563,7 +607,6 @@ public partial class MainWindow
         Item("btn.excel", Export);
         Item("btn.print", Print);
         printStoryItem = Item("btn.printStory", PrintStory);
-        tTableItem = Item("btn.tTable", ShowStatistics);
         var button = new Button
         {
             Content = L.T("btn.output") + "  ▾", Background = Ui.Accent, Foreground = Brushes.White, FontWeight = FontWeights.SemiBold,
@@ -584,7 +627,7 @@ public partial class MainWindow
         var s = current.Settings;
         settingsSummary.Text = " · " + (current.IsSampling
             ? L.T("set.summarySampling", ("conf", L.Num(s.Confidence)), ("err", current.SampleError is double e ? L.Num(e) : L.T("set.autoValue", ("e", L.Num(5)))))
-            : L.T("set.summary", ("conf", L.Num(s.Confidence)), ("target", L.Num(s.TargetError)), ("pace", L.Num(s.Pace)), ("al", L.Num(s.Allowance)),
+            : L.T("set.summary", ("conf", L.Num(s.Confidence)), ("target", L.Num(s.TargetError)),
                 ("takt", current.Takt is double t ? L.T("set.takt", ("takt", L.Num(t))) : "")));
     }
 
@@ -610,7 +653,10 @@ public partial class MainWindow
         improveEmpty.CornerRadius = new CornerRadius(6);
         improveEmpty.Padding = new Thickness(16);
         improveEmpty.Visibility = Visibility.Collapsed;
-        var page = Ui.Stack(Ui.Hint(L.T("improve.lead")), improveEmpty, improveTabs);
+        var goBasis = Btn("w.goBasis", () => { tabs.SelectedIndex = TabAnalysis; basisBox.IsExpanded = true; pace.Focus(); });
+        improvePending.Child = Ui.Row(Ui.Text(L.T("w.improvePending")), goBasis);
+        improvePending.Visibility = Visibility.Collapsed;
+        var page = Ui.Stack(Ui.Hint(L.T("improve.lead")), improvePending, improveEmpty, improveTabs);
         page.Margin = new Thickness(12);
         return new ScrollViewer { Content = page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
     }
@@ -623,8 +669,7 @@ public partial class MainWindow
         bulkClass.Items.Add(new ComboBoxItem { Content = L.T("bulk.keep"), Tag = "keep" });
         foreach (var c in StudyRules.Classes) bulkClass.Items.Add(new ComboBoxItem { Content = c == "" ? "—" : c, Tag = c });
         bulkClass.SelectedIndex = 0;
-        bulkExcluded = Ui.TagCombo(new[] { ("yes", L.T("yes")), ("no", L.T("no")) }, 120);
-        ((ComboBoxItem)bulkExcluded.Items[0]).Content = L.T("bulk.keep");
+        bulkExcluded = MarkCombo("bulk.keep", withIn: true);
         bulkEditor.Child = Ui.Stack(bulkTitle, Ui.Hint(L.T("bulk.hint")),
             Ui.Row(Ui.Field(L.T("field.step"), bulkStep), Ui.Field(L.T("field.cycle"), bulkCycle), Ui.Field(L.T("field.class"), bulkClass),
                 Ui.Field(L.T("check.excluded"), bulkExcluded), Ui.Field(L.T("field.rating"), bulkRating)),
@@ -662,7 +707,7 @@ public partial class MainWindow
             if (name.Length > 0) o.Step = name;
             if (cycle is int c) o.Cycle = c;
             if (cls != "keep") o.Classification = cls;
-            if (ex.Length > 0) o.Excluded = ex == "yes";
+            if (ex.Length > 0) o.Mark = ex;
             if (rating is double r) o.Rating = r;
         }
         if (name.Length > 0 && !StepList.Any(x => x.Name == name))

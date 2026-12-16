@@ -9,6 +9,7 @@ if (location.hostname === "zaman-etudu.ysfdurak.com") {
   s.dataset.proje = "is-etudu";
   s.dataset.ekran = "otomatik";
   s.dataset.renk = "#1f5f8b";
+  s.dataset.dugme = "yok"; // düğme üst satırda (app.js → #feedback), köşede kayıt tablosunu örtmesin
   document.head.appendChild(s);
 } else {
   // Resmî demo dışında (kurum kurulumu, yerel kopya) ortak ölçüm yüklenmez; yerine ağ isteği göndermeyen

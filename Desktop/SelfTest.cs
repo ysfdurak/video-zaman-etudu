@@ -114,8 +114,11 @@ internal static class SelfTest
         Check("kayıt tablosu 14 satır", window.TestObservationRows == 14, window.TestObservationRows.ToString());
         Check("v2.2.1 adım düğmesinde yeterlilik göstergesi (3/21)", window.TestChip(1).Contains("3/21"), window.TestChip(1));
         window.TestKey(System.Windows.Input.Key.X);
-        Check("v2.2.1 X kısayolu kapsam dışını işaretler", window.TestExcludedNext);
+        Check("v2.2.1 X kısayolu kaybı işaretler", window.TestExcludedNext);
         window.TestKey(System.Windows.Input.Key.X);
+        Check("v2.4 açılışta eşzamanlı işareti korunur", study.Steps.Count(x => x.Concurrent == true) == 1);
+        window.TestShowRecords();
+        Pump(200);
         window.TestFilterStep(study.Steps[1].Name);
         Pump();
         Check("süzgeç: yalnız seçili adım", window.TestObservationRows == 3, window.TestObservationRows.ToString());
@@ -134,7 +137,9 @@ internal static class SelfTest
         window.TestSelectTab(1);
         Pump(300);
         Check("v2.2 Hazırlık adım tablosu (7 adım)", window.TestStepTableRows == 7, window.TestStepTableRows.ToString());
-        Check("v2.2 eski etütte bütün araçlar açık", window.TestImproveVisible && study.Modules is null);
+        Check("v2.4 demo yalnız temel alanlarla açılır", !window.TestImproveVisible && study.Modules is { Count: 0 });
+        window.TestSetupMore();
+        window.TestModules("Balance");
         window.TestModules();
         Check("v2.2 araç seçilmezse İyileştirme gizli", !window.TestImproveVisible && study.Modules is { Count: 0 });
         window.TestModules("Balance", "Work", "Ideas", "Cards");
@@ -147,6 +152,7 @@ internal static class SelfTest
         Pump(300);
         Check("tolerans kalemleri toplanır", study.Settings.Allowance == 9 && study.AllowanceParts.Count == 2, window.TestAllowance + " " + window.TestSettingsError);
         Check("takt kaydedilir", study.Takt == 20);
+        Check("v2.4 ilk kart standart süre ve ön sonuç uyarısı", window.TestCards()[0].Label == L.T("summary.total") && window.TestCards()[0].Details.Contains(L.T("w.summary.few")), string.Join(" | ", window.TestCards()[0].Details));
         window.TestStepPace(study.Steps[1].Name, 95);
         Check("adım temposu kaydedilir", study.StepPace.TryGetValue(study.Steps[1].Name, out var sp) && sp == 95);
         Pump(300);
@@ -160,9 +166,9 @@ internal static class SelfTest
         Check("özet kartları (standart, kapasite, takt, yeterlilik, çevrim, dağılım)", window.TestSummaryCards == 6, window.TestSummaryCards.ToString());
         Check("iki grafik", window.TestCharts == 2, window.TestCharts.ToString());
         var cards = window.TestCards();
-        // C19: kapsam dışı Bekleme sınıf kartının altında ayrıca yazılır (demoda 2 sn)
+        // C19: kayıp Bekleme sınıf kartının altında ayrıca yazılır (demoda 2 sn)
         var classCard = cards.FirstOrDefault(c => c.Label == L.T("summary.classes"));
-        Check("C19 sınıf kartında kapsam dışı süre", classCard.Details?.Any(d => d.Contains(L.Seconds(2)) && d.Contains(study.Steps[4].Name)) == true,
+        Check("C19 sınıf kartında kayıp süre", classCard.Details?.Any(d => d.Contains(L.Seconds(2)) && d.Contains(study.Steps[4].Name)) == true,
             string.Join(" | ", classCard.Details ?? Array.Empty<string>()));
         // C47/C48: demo etüdünde bitiş anları ve etüt bilgileri dolu
         Check("C47/C48 demo bitiş anları ve etüt bilgileri dolu", study.Steps.Take(6).All(x => !string.IsNullOrWhiteSpace(x.Note)) && StudyRules.InfoFields.All(k => study.Info.ContainsKey(k)),
@@ -188,16 +194,17 @@ internal static class SelfTest
         window.TestStepField(1, "Type", "Walk");
         window.TestStepField(1, "Waste", "Motion");
         window.TestStepField(1, "Idea", lang == "tr" ? "rafı yaklaştır" : "move the shelf closer");
-        window.TestStepField(2, "Type", "Machine");
-        Check("v2.1 tür, israf, fikir kaydedilir", study.Steps[1] is { Type: "Walk", Waste: "Motion", Idea: not null } && study.Steps[2].Type == "Machine");
+        window.TestStepField(2, "Type", "Wait");
+        Check("v2.1 tür, israf, fikir kaydedilir", study.Steps[1] is { Type: "Walk", Waste: "Motion", Idea: not null } && study.Steps[2].Type == "Wait");
         window.TestSelectTab(4);
         Pump(300);
         window.TestAutoBalance();
         Pump(300);
+        Check("v2.4 otomatik dağıtımda eşzamanlı işareti korunur", study.Steps.Count(x => x.Concurrent == true) == 1);
         Check("v2.1 otomatik dengeleme: istasyonlar ve Yamazumi", study.Steps.Count(x => x.Station != null) >= 4 && window.TestYamazumi == 1, window.TestBalanceSummary);
         Check("v2.1 standart iş tablosu çizilir", window.TestWork == 1);
         Check("v2.1 iyileştirme listesi (fikir + NVA)", window.TestIdeas == 2, window.TestIdeas.ToString());
-        Check("C19 kapsam dışı NVA satırında ölçülen süre", window.TestIdeaContributions.Contains(L.T("ideas.outOfScope", ("s", L.Seconds(2)))),
+        Check("C19 kayıp NVA satırında ölçülen süre", window.TestIdeaContributions.Contains(L.T("ideas.loss", ("s", L.Seconds(2)))),
             string.Join(" | ", window.TestIdeaContributions));
         Check("v2.1 kayıt temposu tabloya yansır", Analysis.Steps(study).First(r => r.Step == study.Steps[1].Name).Rated == 1);
         window.TestLoadStory();
@@ -304,6 +311,13 @@ internal static class SelfTest
         window.TestOpenStudy(sampling);
         for (int i = 0; i < 40 && !window.TestReady; i++) Pump(150);
         Check("örnekleme paneli açılır", window.TestSamplingVisible && window.TestStatus == L.T("s.ready"), window.TestStatus);
+        long p0 = window.TestPosition;
+        window.TestRecordSample(1);
+        Check("v2.4 kategori seçilince sonraki ana geçer", window.TestPosition != p0, $"{p0} → {window.TestPosition}");
+        window.TestUndoSample();
+        Check("v2.4 geri alınca o ana döner", Math.Abs(window.TestPosition - p0) <= 1 && window.TestCurrent!.Samples.Count == 0, window.TestPosition.ToString());
+        window.TestSampleAuto(2);
+        window.TestSeek(0);
         window.TestNextMoment(2); window.TestRecordSample(0);
         window.TestNextMoment(5); window.TestRecordSample(2);
         window.TestNextMoment(5); window.TestRecordSample(0);
@@ -316,7 +330,7 @@ internal static class SelfTest
         window.TestSelectTab(3);
         Pump(400);
         Check("örnekleme: İyileştirme sekmesi yok", !window.TestImproveVisible);
-        Check("örnekleme analizi: 3 kategori, kartlar", window.TestSamplingRows == 3 && window.TestSamplingCards == 3, $"{window.TestSamplingRows}/{window.TestSamplingCards}");
+        Check("örnekleme analizi: 3 kategori, kartlar", window.TestSamplingRows == 3 && window.TestSamplingCards == 4, $"{window.TestSamplingRows}/{window.TestSamplingCards}");
         Shot(Full(window.TestTab(3)), Path.Combine(outDirectory, $"{lang}-6-ornekleme-analiz.png"));
         string sx = Path.Combine(outDirectory, $"{lang}-ornekleme.xlsx");
         StudyExport.Write(window.TestCurrent!, sx, lang);
@@ -331,10 +345,176 @@ internal static class SelfTest
         Pump(300);
         Check("v2.2.1 tek ölçümde yeterlilik kartı: karar verilemiyor", window.TestSufficiencyCard() == L.T("summary.undecided"), window.TestSufficiencyCard());
 
+        FirstUse(window, lang, outDirectory);
+
         window.TestSelectTab(0);
         Pump(300);
         Shot((FrameworkElement)window.Content, Path.Combine(outDirectory, $"{lang}-3-liste.png"));
         window.Close();
         Pump(200);
+    }
+
+    /// <summary>v2.4: hiç bilmeyen kullanıcının yolu: video seç, başlat, adım yaz, Başla, bitti, sonucu gör, tempo ve tolerans.</summary>
+    private static void FirstUse(MainWindow window, string lang, string outDirectory)
+    {
+        string video = Path.Combine(MainWindow.TestDemoDirectory!, lang == "tr" ? "sentetik-depo-etudu.mp4" : "synthetic-warehouse-study.mp4");
+        window.TestSelectTab(0);
+        window.TestNew("standard", video);
+        Pump(400);
+        var s = window.TestCurrent;
+        Check("v2.4 ad videodan, kod kendiliğinden", s is { Basis: "pending", Modules.Count: 0 } && s.Name == Path.GetFileNameWithoutExtension(video) && s.Code.StartsWith("E-"), $"{s?.Code} · {s?.Name}");
+        if (s is null) return;
+        window.TestGoMeasure();
+        Check("v2.4 adımsız Ölçüme geç: ne yapılacağı yazar", window.TestSelectedTab == 1 && window.TestSetupError == L.T("w.setup.needStep"), window.TestSetupError);
+        string a = lang == "tr" ? "Koliyi al" : "Pick up", b = lang == "tr" ? "Etiketle" : "Label";
+        window.TestAddSetupStep(a);
+        window.TestAddSetupStep(b);
+        Pump(200);
+        Shot((FrameworkElement)window.Content, Path.Combine(outDirectory, $"{lang}-9-tanim-sade.png"));
+        window.TestGoMeasure();
+        for (int i = 0; i < 40 && !window.TestReady; i++) Pump(150);
+        Check("v2.4 adımlar yazılınca ölçüme geçer", window.TestSelectedTab == 2 && window.TestSetupError == "" && !window.TestStopVisible);
+        if (!window.TestReady) { Log.Add("  video hazır değil; oynatma denemeleri atlandı"); return; }
+        window.TestPlay();
+        Pump(500);
+        Check("v2.4 yalnız Oynat: ölçüm başlamadı uyarısı", window.TestStatus == L.T("w.status.watching"), window.TestStatus);
+        window.TestPause();
+        window.TestSeek(0);
+        window.TestMeasure();
+        Check("v2.4 Başla videoyu da oynatır, düğme biten adımı söyler", window.TestPlaying && window.TestMeasureLabel == L.T("w.measureStep", ("step", a)) && window.TestStopVisible, window.TestMeasureLabel);
+        Pump(800);
+        Shot((FrameworkElement)window.Content, Path.Combine(outDirectory, $"{lang}-10-olcum-sade.png"));
+        long[] ends = { 2000, 5000, 7000, 10000 };
+        foreach (var at in ends)
+        {
+            window.TestSeek(at);
+            if (at == ends[0]) Check("v2.4 ölçerken çizgide gezinmek videoyu durdurur", !window.TestPlaying && window.TestPosition == at, window.TestPosition.ToString());
+            window.TestMeasure();
+        }
+        Check("v2.4 dört kayıt, sıradaki çevrim 3", s.Observations.Count == 4 && window.TestNow == L.T("now.value", ("step", a), ("cycle", 3)), $"{s.Observations.Count} · {window.TestNow}");
+        Check("v2.4 ilerleme satırı", window.TestProgress.StartsWith(L.T("w.progress.more", ("n", 2), ("min", 10))), window.TestProgress);
+        window.TestSelectTab(3);
+        Pump(400);
+        var cards = window.TestCards();
+        Check("v2.4 onaydan önce ortalama süre; kapasite yok; tolerans boş", cards[0].Label == L.T("w.summary.average") && cards.All(c => c.Label != L.T("summary.rate")) && window.TestAllowanceText == "" && window.TestBasisOpen, cards[0].Label);
+        Shot(Full(window.TestTab(3)), Path.Combine(outDirectory, $"{lang}-11-tempo-tolerans.png"));
+        window.TestConfirm("");
+        Check("v2.4 tolerans boşken onaylanmaz", s.Basis == "pending" && window.TestSettingsError == L.T("w.basis.needAllowance"), window.TestSettingsError);
+        window.TestSkip();
+        Check("v2.4 Bilmiyorum: kutu kapanır, sonuç ortalama kalır", !window.TestBasisOpen && s.Basis == "pending" && window.TestCards()[0].Label == L.T("w.summary.average"));
+        string px = Path.Combine(outDirectory, $"{lang}-onaysiz.xlsx");
+        StudyExport.Write(s, px, lang);
+        using (var book = new XLWorkbook(px))
+        {
+            var labels = book.Worksheet(1).Column(1).CellsUsed().Select(c => c.GetString()).ToList();
+            Check("v2.4 Excel: onaysız sonuç standart süre diye yazılmaz", labels.Contains(L.TIn(lang, "w.x.average")) && !labels.Contains(L.TIn(lang, "x.o.total")) && !labels.Contains(L.TIn(lang, "x.o.rate")));
+        }
+        window.TestConfirm("12");
+        Pump(200);
+        cards = window.TestCards();
+        Check("v2.4 onaydan sonra standart süre ve kapasite, ön sonuç uyarısı", s.Basis == "confirmed" && s.Settings.Allowance == 12 && cards[0].Label == L.T("summary.total")
+            && cards[0].Details.Contains(L.T("w.summary.few")) && cards.Any(c => c.Label == L.T("summary.rate")) && !window.TestBasisOpen, $"{s.Basis}/{cards[0].Label}");
+        Shot(Full(window.TestTab(3)), Path.Combine(outDirectory, $"{lang}-12-sonuc.png"));
+
+        ExpertUse(window, lang, outDirectory);
+
+        window.TestSelectTab(0);
+        window.TestNew("sampling", video);
+        Pump(400);
+        Check("v2.4 iş örneklemesinde üç hazır kategori", window.TestCurrent is { IsSampling: true, Basis: "" } q && string.Join("|", q.Categories.Select(c => c.Name)) == L.T("w.s.defaults"),
+            string.Join(",", window.TestCurrent?.Categories.Select(c => c.Name) ?? Array.Empty<string>()));
+        for (int i = 0; i < 40 && !window.TestReady; i++) Pump(150);
+        window.TestSampleAuto(0);
+        foreach (var k in new[] { 0, 2, 0, 1 }) window.TestRecordSample(k);
+        Check("v2.4 dört seçim dört ayrı anda kaydedilir", window.TestCurrent!.Samples.Select(x => x.AtMs).Distinct().Count() == 4, window.TestStatus);
+        Pump(200);
+        Shot((FrameworkElement)window.Content, Path.Combine(outDirectory, $"{lang}-13-ornekleme-sade.png"));
+        window.TestSelectTab(3);
+        Pump(300);
+        Check("v2.4 az gözlemde kesinlik iddiası yok", window.TestSamplingText.Contains(L.T("w.s.few", ("min", 30))) && !window.TestSamplingText.Contains(L.T("w.s.sure").Split('(')[0]), window.TestSamplingText);
+        Shot(Full(window.TestTab(3)), Path.Combine(outDirectory, $"{lang}-14-ornekleme-sonuc.png"));
+        window.TestSelectTab(0);
+        window.TestNew("balance", video);
+        Pump(200);
+        Check("v2.4 Hat dengeleme yalnız Yamazumi'yi açar, kod artar", window.TestCurrent is { Modules: ["Balance"] } w && w.Code != s.Code && window.TestImproveVisible, window.TestCurrent?.Code ?? "");
+    }
+
+    /// <summary>v2.5: makine adımı, çevrim tablosu, kapsam, kayıp/hata, tolerans önerisi ve ikinci video (tarayıcı: e2e "v1.13" adımları).</summary>
+    private static void ExpertUse(MainWindow window, string lang, string outDirectory)
+    {
+        string a = Path.Combine(MainWindow.TestDemoDirectory!, "sentetik-depo-etudu.mp4"), b = Path.Combine(MainWindow.TestDemoDirectory!, "synthetic-warehouse-study.mp4");
+        void Ready() { for (int i = 0; i < 40 && !window.TestReady; i++) Pump(150); Pump(200); }
+        window.TestSelectTab(0);
+        window.TestNew("standard", a);
+        Pump(300);
+        if (window.TestCurrent is not Study s) { Fail("v2.5 etüt açılmadı"); return; }
+        string load = lang == "tr" ? "Yükle" : "Load", press = lang == "tr" ? "Presle" : "Press";
+        window.TestAddSetupStep(load);
+        window.TestAddSetupStep(press);
+        window.TestStepAdv(true);
+        window.TestStepType(1, "Machine");
+        Pump(200);
+        Shot((FrameworkElement)window.Content, Path.Combine(outDirectory, $"{lang}-15-tanim-tur.png"));
+        s.Info["Operator"] = "Ali";
+        window.TestGoMeasure();
+        Ready();
+        if (!window.TestReady) { Log.Add("  video hazır değil; v2.5 ölçüm denemeleri atlandı"); return; }
+        void Take(params long[] at)
+        {
+            window.TestSeek(at[0]);
+            window.TestMeasure();
+            window.TestPause();
+            foreach (var x in at.Skip(1)) { window.TestSeek(x); window.TestMeasure(); }
+            window.TestKey(System.Windows.Input.Key.Escape);
+        }
+        Take(0, 2000, 5000, 7200, 10000);
+        Check("v2.5 ilerlemede çevrim tablosu (5 sn → 200)", window.TestProgress.Contains(L.T("w.progress.table", ("n", 200))) && s.Observations.Count == 4, window.TestProgress);
+        Check("v2.5 tek videoda video satırı gizli", !window.TestClipRowVisible);
+        window.TestSelectTab(3);
+        window.TestPace("110");
+        window.TestAllowanceHelp(1, "8");
+        Check("v2.5 tolerans önerisi doldurur ama onaylamaz (5 + 4 + 2 + 3)", window.TestAllowanceText == "14" && s.Basis == "pending" && s.Settings.Allowance == 14, window.TestAllowanceResult);
+        Pump(200);
+        Shot(Full(window.TestTab(3)), Path.Combine(outDirectory, $"{lang}-16-tolerans-oneri.png"));
+        window.TestConfirm("14");
+        var first = window.TestCards()[0];
+        Check("v2.5 makine adımına tempo uygulanmaz (5,939 sn)", first.Value == L.Seconds(2.1 * 1.1 * 1.14 + 2.9 * 1.14) && first.Details.Contains(L.T("w.machine.note", ("steps", press))), $"{first.Value} {string.Join(" | ", first.Details)}");
+        string All() => string.Join(" | ", window.TestCards().SelectMany(c => c.Details));
+        Check("v2.5 yeterlilik kapsamını söyler", All().Contains(L.T("w.scope", ("v", 1), ("o", 1))) && All().Contains(L.T("w.scope.more")), All());
+        window.TestMachineAllowance(false);
+        Check("v2.5 makine adımına tolerans isteğe bağlı (5,533 sn)", window.TestCards()[0].Value == L.Seconds(2.1 * 1.1 * 1.14 + 2.9) && s.Settings.MachineAllowance == false, window.TestCards()[0].Value);
+
+        window.TestSelectTab(2);
+        window.TestAddClip(b);
+        Pump(200);
+        Ready();
+        Check("v2.5 ikinci video: ilk adımdan, yeni çevrimden", window.TestClip == 1 && window.TestClipRowVisible && window.TestNow == L.T("now.value", ("step", load), ("cycle", 3)), window.TestNow);
+        window.TestClipOperator("Veli");
+        Take(1000, 4000, 7000);
+        Check("v2.5 ikinci videonun kayıtları kendi diliminde", s.Observations.Count == 6 && s.Observations.Skip(4).All(o => StudyRules.ClipOf(o.StartMs) == 1) && StudyRules.LocalMs(s.Observations[4].StartMs) == 1000, string.Join(",", s.Observations.Select(o => o.StartMs)));
+        window.TestShowRecords();
+        Pump(200);
+        Shot((FrameworkElement)window.Content, Path.Combine(outDirectory, $"{lang}-17-iki-video.png"));
+        window.TestSelectTab(3);
+        Pump(200);
+        Check("v2.5 videolara göre çevrim, 2 operatör", All().Contains(L.T("w.scope", ("v", 2), ("o", 2))) && window.TestCards().Any(c => c.Label == L.T("summary.videos") && c.Details.Count == 2), All());
+        window.TestSelectTab(2);
+        window.TestSelectRecord(1);
+        Pump(200);
+        Ready();
+        Check("v2.5 ilk videonun kaydına tıklayınca o videoya geçer", window.TestClip == 0 && Math.Abs(window.TestPosition - 2000) <= 1, $"{window.TestClip} · {window.TestPosition}");
+        window.TestMark(1, "error");
+        Check("v2.5 hata hesaba girmez, ayrıca yazılır", s.Observations[1].Mark == "error" && window.TestCards().Any(c => c.Details.Any(d => d == L.T("summary.error", ("s", L.Seconds(3)), ("steps", press)))), All());
+        Pump(200);
+        Shot(Full(window.TestTab(3)), Path.Combine(outDirectory, $"{lang}-18-kapsam.png"));
+        string px = Path.Combine(outDirectory, $"{lang}-iki-video.xlsx");
+        StudyExport.Write(s, px, lang);
+        using (var book = new XLWorkbook(px))
+        {
+            var raw = book.Worksheet(2);
+            int col = raw.Row(1).LastCellUsed()!.Address.ColumnNumber;
+            Check("v2.5 Excel: video sütunu, videoya göre konum", raw.Cell(1, col).GetString() == L.TIn(lang, "x.rawVideo") && raw.Cell(6, col).GetValue<int>() == 2 && raw.Cell(6, 3).GetValue<long>() == 1000);
+        }
+        Check("v2.5 pakette ek video var, bilgisayar yolu yok", System.Text.Encoding.UTF8.GetString(StudyTransfer.ExportBytes(s)) is var json && json.Contains("\"ExtraVideos\":[{\"Name\":\"synthetic-warehouse-study.mp4\",\"Operator\":\"Veli\"}]") && !json.Contains("\"Path\""));
     }
 }

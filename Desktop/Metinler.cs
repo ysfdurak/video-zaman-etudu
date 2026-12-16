@@ -98,7 +98,10 @@ internal static class L
 
     public static string Seconds(double? value) => value is double v ? Num3(v) + " " + (Lang == "tr" ? "sn" : "s") : "—";
 
-    public static string Clock(long ms)
+    /// <summary>Konum; ek videoda önüne video numarası gelir ("2. video · 00:00:12.000").</summary>
+    public static string Clock(long ms) =>
+        (StudyRules.ClipOf(ms) > 0 ? T("w.clip.short", ("n", StudyRules.ClipOf(ms) + 1)) + " · " : "") + LocalClock(StudyRules.LocalMs(ms));
+    private static string LocalClock(long ms)
     {
         var t = TimeSpan.FromMilliseconds(Math.Max(0, ms));
         return t.ToString(@"hh\:mm\:ss\.fff", CultureInfo.InvariantCulture);

@@ -19,6 +19,7 @@ public partial class MainWindow
     private readonly DataGrid outlierGrid = Ui.Table();
     private Button excludeOutliers = null!;
     private readonly TextBlock balanceSummary = Ui.Text("", 13.5, true);
+    private readonly TextBox balanceTakt = Ui.Input(90);
     private readonly StackPanel yamazumiBox = new();
     private readonly StackPanel balanceRows = new();
     private readonly StackPanel workBox = new();
@@ -43,9 +44,9 @@ public partial class MainWindow
         outlierGrid.MouseDoubleClick += (_, _) => Guard(() =>
         {
             if (outlierGrid.SelectedItem is not OutlierRow row) return;
-            tabs.SelectedIndex = TabMeasure;
+            ShowRecords();
             SelectRow(row.Source);
-            if (ready) Seek(row.Source.StartMs);
+            if (ready || StudyRules.ClipOf(row.Source.StartMs) != clip) Seek(row.Source.StartMs);
             RefreshObservations();
         });
         excludeOutliers = Btn("btn.excludeOutliers", ExcludeOutliers);
@@ -59,10 +60,24 @@ public partial class MainWindow
         return Ui.Stack(Ui.Title(L.T("h.dist")), Ui.Hint(L.T("dist.hint")), histBox, outlierGrid, Ui.Row(excludeOutliers));
     }
 
-    private UIElement BuildBalanceSection() => Ui.Stack(
+    private UIElement BuildBalanceSection()
+    {
+        balanceTakt.LostFocus += (_, _) => Guard(SaveBalanceTakt);
+        return Ui.Stack(
         Ui.Title(L.T("h.balance")), Ui.Hint(L.T("balance.hint")),
-        Ui.Row(Btn("btn.autoBalance", AutoBalanceStations), Btn("btn.clearBalance", ClearStations)),
+        Ui.Row(Ui.Field(L.T("field.takt"), Ui.WithPlaceholder(balanceTakt, L.T("placeholder.takt"))), Btn("btn.autoBalance", AutoBalanceStations), Btn("btn.clearBalance", ClearStations)),
         balanceSummary, yamazumiBox, Ui.Box(balanceRows));
+    }
+
+    /// <summary>Takt hat dengeleme açıkken yalnız burada girilir; Analiz ayarlarıyla aynı değer.</summary>
+    private void SaveBalanceTakt()
+    {
+        if (current == null || loadingSettings || balanceTakt.Text.Trim() == takt.Text.Trim()) return;
+        string keep = takt.Text;
+        takt.Text = balanceTakt.Text;
+        try { ApplySettings(); }
+        catch (Exception) { takt.Text = balanceTakt.Text = keep; throw; }
+    }
 
     private UIElement BuildWorkSection() => Ui.Stack(Ui.Title(L.T("h.work")), Ui.Hint(L.T("work.hint")), workBox);
 
@@ -171,9 +186,9 @@ public partial class MainWindow
 
         // İyileştirme
         var ideas = Advanced.Improvements(study);
-        // Katkısı olmayan (bütün kayıtları kapsam dışı) adım boş görünmez: ölçülen kapsam dışı süre yazılır (C19).
+        // Standarda katkısı olmayan (bütün kayıtları kayıp) adım boş görünmez: ölçülen kayıp yazılır (C19).
         ideasGrid.ItemsSource = ideas.Select(x => new IdeaRow(x.Step, x.Classification, x.Waste.Length > 0 ? L.T("waste." + x.Waste) : "", x.Idea,
-            x.Contribution is null && x.OutOfScope is double outside ? L.T("ideas.outOfScope", ("s", Sec(outside))) : L.Num3(x.Contribution), Pct0(x.Share))).ToList();
+            x.Contribution is null && x.Loss is double lost ? L.T("ideas.loss", ("s", Sec(lost))) : L.Num3(x.Contribution), Pct0(x.Share))).ToList();
 
         RenderStory(null);
     }
@@ -195,8 +210,9 @@ public partial class MainWindow
     private void AutoBalanceStations()
     {
         if (current == null) return;
-        if (!(current.Takt > 0)) throw Error("balance.needTakt");
-        current.Steps = StudyRules.DeriveSteps(current).Select(x => new StepDef { Name = x.Name, Classification = x.Classification, Note = x.Note, Type = x.Type, Station = x.Station, Waste = x.Waste, Idea = x.Idea, FrameMs = x.FrameMs }).ToList();
+        SaveBalanceTakt();
+        if (!(current.Takt > 0)) { balanceTakt.Focus(); throw Error("balance.needTaktHere"); }
+        current.Steps = StudyRules.DeriveSteps(current).Select(x => x.Copy()).ToList();
         foreach (var (step, station) in Advanced.AutoBalance(current))
         {
             var st = current.Steps.FirstOrDefault(x => x.Name == step);
@@ -223,7 +239,7 @@ public partial class MainWindow
         if (rows.Count == 0) return;
         if (!Ask(L.T("msg.excludeOutliersConfirm", ("n", rows.Count)), L.T("title.excludeOutliers"))) return;
         if (!AllowChange("excluded")) return;
-        foreach (var o in rows) { o.Excluded = true; o.Note ??= L.T("note.outlier"); }
+        foreach (var o in rows) { o.Mark = "error"; o.Note ??= L.T("note.outlier"); }
         Save();
         RefreshObservations();
         RefreshAnalysis();
@@ -277,21 +293,30 @@ public partial class MainWindow
     /// </summary>
     internal Dictionary<string, BitmapSource> CaptureFrames(Study study, int width = 320)
     {
-        if (!File.Exists(study.Video)) throw Error("story.noVideo");
         var result = new Dictionary<string, BitmapSource>();
+        var frames = StudyRules.StepOrder(study).Select(n => (Name: n, At: Advanced.StepFrame(study, n))).Where(x => x.At is not null).ToList();
+        // Her video ayrı açılır; bulunamayan videonun kartları karesiz kalır.
+        var clips = frames.Select(x => StudyRules.ClipOf(x.At!.Value)).Append(0).Distinct().Where(c => File.Exists(ClipPath(study, c))).ToList();
+        if (clips.Count == 0) throw Error("story.noVideo");
+        foreach (int c in clips)
+            CaptureClip(ClipPath(study, c), frames.Where(x => StudyRules.ClipOf(x.At!.Value) == c).Select(x => (x.Name, StudyRules.LocalMs(x.At!.Value))), result, width);
+        return result;
+    }
+
+    private static void CaptureClip(string path, IEnumerable<(string Name, long At)> frames, Dictionary<string, BitmapSource> result, int width)
+    {
         var player = new MediaPlayer { ScrubbingEnabled = true, IsMuted = true };
         bool opened = false, failed = false;
         player.MediaOpened += (_, _) => opened = true;
         player.MediaFailed += (_, _) => failed = true;
-        player.Open(new Uri(study.Video));
+        player.Open(new Uri(path));
         WaitFor(() => opened || failed, 5000);
         if (!opened) { player.Close(); throw Error("status.videoError"); }
         player.Pause();
         int w = player.NaturalVideoWidth > 0 ? player.NaturalVideoWidth : 16, h = player.NaturalVideoHeight > 0 ? player.NaturalVideoHeight : 9;
         int height = Math.Max(1, (int)Math.Round(width * (double)h / w));
-        foreach (var name in StudyRules.StepOrder(study))
+        foreach (var (name, at) in frames)
         {
-            if (Advanced.StepFrame(study, name) is not long at) continue;
             player.Position = TimeSpan.FromMilliseconds(at);
             WaitFor(() => false, 350);
             var visual = new DrawingVisual();
@@ -302,7 +327,6 @@ public partial class MainWindow
             result[name] = bitmap;
         }
         player.Close();
-        return result;
     }
 
     /// <summary>Arayüzü kilitlemeden kısa bekleme (medya olayları işlenir).</summary>
@@ -358,12 +382,18 @@ public partial class MainWindow
     private static List<(string Label, string Value, IReadOnlyList<string> Details)> SamplingCards(Study study)
     {
         var r = Advanced.AnalyzeSampling(study);
-        var cards = new List<(string, string, IReadOnlyList<string>)> { (L.T("s.card.n"), r.N.ToString(), Array.Empty<string>()) };
-        if (r.N > 0 && r.Required is int req && r.ByClass != null)
+        var cards = new List<(string, string, IReadOnlyList<string>)>();
+        // v2.4: önce cevap: zaman nereye gidiyor ve tahmin ne kadar kesin
+        var seen = r.Rows.Where(x => x.Count > 0).OrderByDescending(x => x.Count).ToList();
+        if (seen.Count > 0)
+            cards.Add((L.T("w.s.answer"), string.Join(" · ", seen.Select(x => $"{x.Category} {Pct0(x.Share)}")),
+                new[] { L.T(r.N < SamplingResult.Minimum ? "w.s.few" : r.N >= r.Required ? "w.s.sure" : "w.s.rough", ("min", SamplingResult.Minimum), ("e", Math.Round(seen.Max(x => x.Half ?? 0), MidpointRounding.AwayFromZero))) }));
+        cards.Add((L.T("s.card.n"), r.N.ToString(), r.N > 0 ? ScopeNotes(study) : Array.Empty<string>()));
+        if (r.N > 0 && r.Goal is int req && r.ByClass != null)
         {
             cards.Add((L.T("s.card.required"), L.T("s.card.requiredValue", ("n", req)),
                 new[] { req <= r.N ? L.T("s.card.enough", ("e", L.Num(r.Error))) : L.T("s.card.more", ("k", req - r.N)) }));
-            cards.Add((L.T("s.card.classes"), string.Join(" · ", new[] { "VA", "SVA", "NVA", "" }.Where(c => r.ByClass[c] > 0)
+            if (r.ByClass[""] < 99.99) cards.Add((L.T("s.card.classes"), string.Join(" · ", new[] { "VA", "SVA", "NVA", "" }.Where(c => r.ByClass[c] > 0)
                 .Select(c => (c.Length > 0 ? c : L.T("summary.noClass")) + " " + L.Pct(r.ByClass[c]))), Array.Empty<string>()));
         }
         return cards;

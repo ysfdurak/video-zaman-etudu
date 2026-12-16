@@ -1,7 +1,7 @@
 // v1.8 ileri analizler (masaüstü karşılığı: Core/Advanced.cs). Hepsi saf işlevdir; ekran ve Excel aynı sonucu kullanır.
 // Aykırı değer (IQR), dağılım (histogram), hat dengeleme (Yamazumi), standart iş kombinasyon tablosu,
 // iyileştirme listesi, iş örneklemesi ve adım karesi.
-import { analyzeSteps, inProcessOrder, deriveSteps, studentInv, concurrentSteps, stepOrder, stepOutOfScopeSeconds } from "./core.js";
+import { analyzeSteps, inProcessOrder, deriveSteps, studentInv, concurrentSteps, stepOrder, stepLossSeconds } from "./core.js";
 
 const dur = (o) => o.EndMs - o.StartMs;
 const valid = (o) => !o.Excluded && o.EndMs > o.StartMs;
@@ -163,13 +163,13 @@ export function improvements(study) {
   // v2.3: pay operatörün çevrim standardına göredir; eşzamanlı adım bu toplama girmez, payı boş kalır.
   const total = rows.reduce((s, r) => s + (r.Concurrent ? 0 : r.Contribution ?? 0), 0);
   const defs = new Map(deriveSteps(study).map((x) => [x.Name, x]));
-  return rows.filter((r) => { const d = defs.get(r.Step); return d && (d.Waste || d.Idea || d.Classification === "NVA"); })
+  return rows.filter((r) => { const d = defs.get(r.Step); return d && (d.Waste || d.Idea || d.Classification === "NVA" || stepLossSeconds(study, r.Step) !== null); })
     .map((r) => {
       const d = defs.get(r.Step);
       return { Step: r.Step, Classification: d.Classification, Waste: d.Waste ?? "", Idea: d.Idea ?? "",
         Contribution: r.Contribution, Share: total > 0 && r.Contribution !== null && !r.Concurrent ? (r.Contribution / total) * 100 : null,
-        // Kapsam dışı bırakılan ölçülen süre (sn): katkısı boş kalan NVA adımında satır boş görünmesin (inceleme C19)
-        OutOfScope: stepOutOfScopeSeconds(study, r.Step) };
+        // Kayıp olarak işaretlenen ölçülen süre (sn): standarda girmez ama iyileştirmenin ilk hedefidir (inceleme C19)
+        Loss: stepLossSeconds(study, r.Step) };
     });
 }
 
@@ -226,6 +226,10 @@ export function normalInv(p) {
   }
   return (lo + hi) / 2;
 }
+
+/** Az gözlemde (ör. hepsi aynı kategori) formül 0 gözlem ve ±0 verir; normal yaklaşım için yaygın alt sınır 30'dur. Hesap değişmez, yalnız gösterilen hedef. */
+export const SAMPLE_MIN = 30;
+export const sampleGoal = (r) => (r.Required === null ? null : Math.max(SAMPLE_MIN, r.Required));
 
 /**
  * İş örneklemesi analizi. Her kategori için pay p, güven aralığı p ± z·√(p(1−p)/n) ve

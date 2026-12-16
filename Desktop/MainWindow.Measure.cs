@@ -41,6 +41,16 @@ public partial class MainWindow
     private readonly CheckBox excludedNext = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
     private readonly Button measureButton = new() { MinWidth = 120, FontSize = 16, FontWeight = FontWeights.SemiBold, Background = Ui.Accent, Foreground = Brushes.White, Padding = new Thickness(18, 8, 18, 8) };
 
+    // v2.4: ölçme ve kayıt düzeltme iki ayrı görünüm
+    private readonly TabControl measureTabs = new();
+    private readonly TabItem recordsTab = new();
+    private readonly Expander addStepBox = new() { Margin = new Thickness(0, 2, 0, 0) };
+    private readonly CheckBox autoPlay = new() { IsChecked = true, Margin = new Thickness(0, 4, 0, 2) };
+    private readonly TextBlock measureLabel = new() { TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 340 };
+    private readonly TextBlock progressText = new() { TextWrapping = TextWrapping.Wrap, Foreground = Ui.Ink, VerticalAlignment = VerticalAlignment.Center };
+    private Border progressBox = null!;
+    private Button playButton = null!, stopButton = null!;
+
     private readonly DataGrid observations = Ui.Table();
     private readonly ComboBox filterStep = new() { MinWidth = 140, MinHeight = 28 };
     private readonly ComboBox filterCycle = new() { MinWidth = 80, MinHeight = 28 };
@@ -49,7 +59,7 @@ public partial class MainWindow
     private readonly TextBox rowStep = Ui.Input(180);
     private readonly ComboBox rowClass = Ui.ClassCombo();
     private readonly TextBox rowCycle = Ui.Input(55);
-    private readonly CheckBox rowExcluded = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 8) };
+    private readonly ComboBox rowMark = MarkCombo("mark.in");
     private readonly TextBox rowNote = Ui.Input(260);
 
     private readonly MeasureFlow flow = new();
@@ -70,14 +80,14 @@ public partial class MainWindow
         foreach (var s in new[] { "0.25", "0.5", "1", "1.5", "2" }) speed.Items.Add(L.T("speed." + s));
         speed.SelectedIndex = 2;
         speed.SelectionChanged += (_, _) => { if (playing) video.SpeedRatio = SelectedSpeed; };
-        measureButton.Content = L.T("btn.start");
+        measureButton.Content = measureLabel;
         measureButton.Click += (_, _) => Guard(Measure);
+        autoPlay.Content = new TextBlock { Text = L.T("w.autoPlay"), TextWrapping = TextWrapping.Wrap };
         autoAdvance.Content = new TextBlock { Text = L.T("check.autoAdvance"), TextWrapping = TextWrapping.Wrap };
         excludedNext.Content = new TextBlock { Text = L.T("check.excludedNext"), TextWrapping = TextWrapping.Wrap };
         excludedNext.Checked += (_, _) => UpdateNow();
         excludedNext.Unchecked += (_, _) => UpdateNow();
         cycleBox.TextChanged += (_, _) => UpdateNow();
-        rowExcluded.Content = L.T("check.excluded");
         nowRating.ToolTip = L.T("title.rating");
 
         // Video
@@ -90,13 +100,16 @@ public partial class MainWindow
             if (ready && resumeAt is long at)
             {
                 resumeAt = null;
-                long target = ResumeTarget(at, (long)timeline.Maximum);
-                video.Position = TimeSpan.FromMilliseconds(target);
+                long target = StudyRules.ClipBase(clip) + ResumeTarget(StudyRules.LocalMs(at), (long)timeline.Maximum);
+                video.Position = TimeSpan.FromMilliseconds(StudyRules.LocalMs(target));
                 playFrom = target;
                 UpdatePosition();
                 // İletide kaydın bittiği an yazılır; video ise oynatılabilsin diye birkaç kare önceye konur.
-                if (CurrentStep is StepDef st) SetStatus(L.T("status.resume", ("at", L.Clock(Math.Min(at, (long)timeline.Maximum))), ("step", st.Name), ("cycle", cycleBox.Text)));
+                if (CurrentStep is StepDef st) SetStatus(L.T("status.resume", ("at", L.Clock(Math.Min(at, VideoEnd))), ("step", st.Name), ("cycle", cycleBox.Text)));
             }
+            if (ready && clipNote is string added) { SetStatus(added); clipNote = null; }
+            // İş örneklemesi videonun başından değil rastgele bir andan başlar.
+            if (ready && current is { IsSampling: true } && !ClipSamples.Any() && current.Categories.Count > 0) GoRandomMoment();
             RenderSegments();
         };
         video.MediaFailed += (_, _) =>
@@ -107,15 +120,21 @@ public partial class MainWindow
             SetStatus(L.T("status.videoError"));
         };
         video.MediaEnded += (_, _) => { Pause(); UpdatePosition(); };
-        timeline.ValueChanged += (_, _) => { if (!syncingTimeline && ready) Seek((long)timeline.Value); };
+        // Ölçerken çizgi sürüklenirse video durur: kullanıcı adımın bittiği kareyi arıyordur.
+        timeline.ValueChanged += (_, e) =>
+        {
+            if (syncingTimeline || !ready) return;
+            if (anchor.HasValue) Pause();
+            Seek(StudyRules.ClipBase(clip) + (long)e.NewValue);
+        };
+        playButton = Btn("btn.play", () => { if (playing) Pause(); else Play(); });
         segments.SizeChanged += (_, _) => RenderSegments();
         var frame = new Border { Background = Brushes.Black, Child = video, MinHeight = 200 };
         var controls = Ui.Stack(segments, timeline,
-            Ui.Row(position, Btn("btn.play", Play), Btn("btn.pause", Pause),
+            Ui.Row(position, playButton,
                 Btn("btn.back", () => Nudge(-100), tipKey: "title.back"), Btn("btn.forward", () => Nudge(100), tipKey: "title.forward"),
                 Ui.Field(L.T("field.speed"), speed), Btn("btn.relink", Relink)),
-            legend,
-            Ui.Hint(L.T("shortcuts")));
+            legend, BuildClipRow());
         var player = new DockPanel { Margin = new Thickness(0, 0, 10, 0) };
         DockPanel.SetDock(controls, Dock.Bottom);
         player.Children.Add(controls);
@@ -130,15 +149,15 @@ public partial class MainWindow
         DockPanel.SetDock(stepsHint, Dock.Right);
         stepsHead.Children.Add(stepsHint);
         stepsHead.Children.Add(Ui.Text(L.T("h.steps"), 14, true));
-        var stepsBox = Ui.Box(Ui.Stack(stepsHead, stepsPanel,
-            Ui.Row(Ui.Field(L.T("field.newStep"), Ui.WithPlaceholder(newStep, L.T("placeholder.newStep"))),
-                Ui.Field(L.T("field.class"), newStepClass), Btn("btn.addStep", AddStep), editSteps),
-            autoAdvance));
+        addStepBox.Header = L.T("w.addStep");
+        addStepBox.Content = Ui.Row(Ui.Field(L.T("field.newStep"), Ui.WithPlaceholder(newStep, L.T("placeholder.newStep"))),
+                Ui.Field(L.T("field.class"), newStepClass), Btn("btn.addStep", AddStep), editSteps);
+        var stepsBox = Ui.Box(Ui.Stack(stepsHead, stepsPanel, addStepBox));
 
         // Sıradaki kayıt
+        var cycleField = Ui.Field(L.T("field.cycle"), Ui.Row(Btn("d.minus", () => SetCycle(CycleValue() - 1), tipKey: "title.cycleDown"), cycleBox,
+            Btn("d.plus", () => SetCycle(CycleValue() + 1), tipKey: "title.cycleUp")));
         var nowBox = Ui.Box(Ui.Row(
-            Ui.Field(L.T("field.cycle"), Ui.Row(Btn("d.minus", () => SetCycle(CycleValue() - 1), tipKey: "title.cycleDown"), cycleBox,
-                Btn("d.plus", () => SetCycle(CycleValue() + 1), tipKey: "title.cycleUp"))),
             Ui.Field(L.T("now.label"), Ui.Stack(nowStep, nowNote, nowLive)),
             excludedNext));
 
@@ -159,7 +178,7 @@ public partial class MainWindow
             if (picked.Count != 1) { if (selectedRow != null) SelectRow(null); return; }
             SelectRow(picked[0]);
             // Kaydın başına gider; süren ölçüm kesilmez.
-            if (ready) Seek(picked[0].StartMs);
+            if (ready || StudyRules.ClipOf(picked[0].StartMs) != clip) Seek(picked[0].StartMs);
         };
         filterStep.SelectionChanged += (_, _) => { if (!fillingFilters) RefreshObservations(); };
         filterCycle.SelectionChanged += (_, _) => { if (!fillingFilters) RefreshObservations(); };
@@ -168,7 +187,7 @@ public partial class MainWindow
 
         rowEditor.Child = Ui.Stack(
             Ui.Text(L.T("h.rowEditor"), 14, true),
-            Ui.Row(Ui.Field(L.T("field.step"), rowStep), Ui.Field(L.T("field.class"), rowClass), Ui.Field(L.T("field.cycle"), rowCycle), rowExcluded, Ui.Field(L.T("field.rating"), Ui.WithPlaceholder(rowRating, L.T("placeholder.rating"))),
+            Ui.Row(Ui.Field(L.T("field.step"), rowStep), Ui.Field(L.T("field.class"), rowClass), Ui.Field(L.T("field.cycle"), rowCycle), Ui.Field(L.T("check.excluded"), rowMark), Ui.Field(L.T("field.rating"), Ui.WithPlaceholder(rowRating, L.T("placeholder.rating"))),
                 Ui.Field(L.T("field.rowNote"), Ui.WithPlaceholder(rowNote, L.T("placeholder.rowNote")))),
             Ui.Row(Btn("btn.editRow", EditRow, primary: true), Btn("btn.deleteRow", DeleteRow, danger: true),
                 Btn("btn.rowClose", () => { SelectRow(null); RefreshObservations(); })));
@@ -184,26 +203,46 @@ public partial class MainWindow
         frameButton.Margin = new Thickness(14, 0, 6, 4);
         var interval = new Expander
         {
-            Header = L.T("more.advanced"), Margin = new Thickness(0, 6, 0, 0),
-            Content = Ui.Stack(
+            Header = L.T("w.advanced"), Margin = new Thickness(0, 2, 0, 6),
+            Content = Ui.Stack(autoPlay, autoAdvance, cycleField,
                 Ui.Row(Ui.Field(L.T("field.rating"), Ui.WithPlaceholder(nowRating, L.T("placeholder.rating"))), Ui.Hint(L.T("rating.hint"))),
                 Ui.Hint(L.T("measure.hint")),
                 Ui.Row(Btn("btn.markStart", MarkStart), Btn("btn.addMarked", AddMarked), frameButton))
         };
 
-        var side = new DockPanel();
-        var sideTop = Ui.Stack(stepsBox, nowBox,
-            Ui.Row(measureButton, Btn("btn.stop", () => { if (anchor.HasValue) { StopMeasure(); SetStatus(L.T("status.stopped")); } }),
-                Btn("btn.undo", UndoLast, tipKey: "title.undo")),
-            Ui.Help(L.T("help.measure.title"), L.T("help.measure.body")),
-            filterRow);
-        var sideBottom = Ui.Stack(rowEditor, BuildBulkEditor(), interval);
-        DockPanel.SetDock(sideTop, Dock.Top);
-        DockPanel.SetDock(sideBottom, Dock.Bottom);
-        side.Children.Add(sideTop);
-        side.Children.Add(sideBottom);
-        side.Children.Add(observations);
-        var sideScroll = new ScrollViewer { Content = side, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        stopButton = Btn("w.stop", () => { if (anchor.HasValue) { StopMeasure(); SetStatus(L.T("status.stopped")); } });
+        stopButton.Visibility = Visibility.Collapsed;
+        // İlerleme: kaç tam çevrim ölçüldü, önerilen en az sayı ve sonuca geçiş
+        var goResult = Btn("w.goResult", () => { Pause(); tabs.SelectedIndex = TabAnalysis; });
+        goResult.VerticalAlignment = VerticalAlignment.Center;
+        goResult.Margin = new Thickness(12, 0, 0, 0);
+        var progressRow = new DockPanel();
+        DockPanel.SetDock(goResult, Dock.Right);
+        progressRow.Children.Add(goResult);
+        progressRow.Children.Add(progressText);
+        progressBox = Ui.Box(progressRow, Ui.Brush("#ECF5F8"));
+        progressBox.Visibility = Visibility.Collapsed;
+        var recorder = Ui.Stack(nowBox,
+            Ui.Row(measureButton, stopButton, Btn("btn.undo", UndoLast, tipKey: "title.undo")),
+            progressBox, stepsBox, interval,
+            KeysHelp("shortcuts", L.T("help.measure.body")));
+        recorder.Margin = new Thickness(2, 8, 2, 0);
+        var records = new DockPanel { Margin = new Thickness(2, 8, 2, 0) };
+        var editors = Ui.Stack(rowEditor, BuildBulkEditor());
+        DockPanel.SetDock(filterRow, Dock.Top);
+        DockPanel.SetDock(editors, Dock.Bottom);
+        records.Children.Add(filterRow);
+        records.Children.Add(editors);
+        records.Children.Add(observations);
+        measureTabs.Items.Add(new TabItem
+        {
+            Header = L.T("w.sub.rec"),
+            Content = new ScrollViewer { Content = recorder, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled }
+        });
+        recordsTab.Header = L.T("w.sub.list", ("n", 0));
+        recordsTab.Content = records;
+        measureTabs.Items.Add(recordsTab);
+        var sideScroll = measureTabs;
         timeSide = sideScroll;
         samplingSide = BuildSamplingSide();
         var sideHost = new Grid();
@@ -229,10 +268,167 @@ public partial class MainWindow
 
     private void SetStatus(string text) => status.Text = text;
 
+    /// <summary>"Kısayollar ve terimler": kısayol satırı ve terim açıklamaları tek yerde.</summary>
+    private static Expander KeysHelp(string shortcutsKey, string terms)
+    {
+        var help = Ui.Help(L.T("w.keysHelp"), terms);
+        ((StackPanel)help.Content).Children.Insert(0, Ui.Hint(L.T(shortcutsKey)));
+        return help;
+    }
+
+    private void ShowRecorder() => measureTabs.SelectedIndex = 0;
+    private void ShowRecords()
+    {
+        tabs.SelectedIndex = TabMeasure;
+        measureTabs.SelectedIndex = 1;
+    }
+
+    /// <summary>Ölçüm düğmesi: ölçmeden önce "Başla", ölçerken biten adımın adı ("Koliyi al" bitti).</summary>
+    private void SyncMeasure()
+    {
+        measureLabel.Text = anchor is null || CurrentStep is not StepDef st ? L.T("btn.start") : L.T("w.measureStep", ("step", st.Name));
+        measureButton.ToolTip = measureLabel.Text;
+        AutomationProperties.SetName(measureButton, measureLabel.Text);
+        stopButton.Visibility = anchor.HasValue ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void RenderProgress()
+    {
+        bool any = current is { IsSampling: false } && current.Observations.Count > 0;
+        progressBox.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
+        if (!any) return;
+        int n = StudyRules.StudyCycleSpread(current!).Count, min = 0;
+        (min, int? table) = StudyRules.RecommendedCycles(current!);
+        progressText.Text = L.T(n >= min ? "w.progress.enough" : "w.progress.more", ("n", n), ("min", min))
+            + (table > Math.Max(min, n) ? " " + L.T("w.progress.table", ("n", table)) : "");
+    }
+
+    // ------------------------------------------------------------ v2.5: bir etütte birden çok video
+
+    private int clip;              // oynatıcıdaki video (0: ilk video)
+    private string? clipNote;      // video açılınca durum satırında gösterilecek ileti
+    private bool fillingClips;
+    private readonly ComboBox clipCombo = new() { MinWidth = 180, MaxWidth = 260, MinHeight = 28 };
+    private readonly TextBox clipOperator = Ui.Input(130);
+    private WrapPanel clipRow = null!;
+    private Button clipRemove = null!;
+
+    /// <summary>Oynatıcıdaki videonun sonu (etüt zamanında).</summary>
+    private long VideoEnd => StudyRules.ClipBase(clip) + (long)timeline.Maximum;
+    private IEnumerable<Observation> ClipObservations => (current?.Observations ?? new()).Where(o => StudyRules.ClipOf(o.StartMs) == clip);
+    private IEnumerable<Sample> ClipSamples => (current?.Samples ?? new()).Where(x => StudyRules.ClipOf(x.AtMs ?? 0) == clip);
+    /// <summary>Videonun bu bilgisayardaki yolu.</summary>
+    private static string ClipPath(Study study, int clip) => clip == 0 ? study.Video : clip <= study.ExtraVideos.Count ? study.ExtraVideos[clip - 1].Path ?? "" : "";
+
+    /// <summary>Kaydın hesaptaki yeri: ilk seçenek (etiketi first) "", ardından isteğe bağlı "in", "loss", "error".</summary>
+    private static ComboBox MarkCombo(string first, bool withIn = false)
+    {
+        var items = new List<(string, string)>();
+        if (withIn) items.Add(("in", L.T("mark.in")));
+        items.Add(("loss", L.T("mark.loss")));
+        items.Add(("error", L.T("mark.error")));
+        var combo = Ui.TagCombo(items, 190);
+        ((ComboBoxItem)combo.Items[0]).Content = L.T(first);
+        return combo;
+    }
+
+    private UIElement BuildClipRow()
+    {
+        clipRemove = Btn("w.clip.remove", RemoveClip);
+        clipRow = Ui.Row(Ui.Field(L.T("w.clip.label"), clipCombo), Ui.Field(L.T("w.clip.operator"), clipOperator), clipRemove);
+        clipRow.Visibility = Visibility.Collapsed;
+        clipCombo.SelectionChanged += (_, _) =>
+        {
+            if (fillingClips || current == null || clipCombo.SelectedIndex < 0) return;
+            int next = clipCombo.SelectedIndex;
+            var own = current.Observations.Where(o => StudyRules.ClipOf(o.StartMs) == next).Select(o => (long?)o.EndMs).DefaultIfEmpty(null).Max();
+            Guard(() => SwitchClip(next, own));
+        };
+        clipOperator.LostFocus += (_, _) => Guard(SaveClipOperator);
+        var add = Btn("w.clip.add", () => { if (current != null && PickVideo() is string path) AddClip(path); }, tipKey: "w.clip.addHint");
+        add.HorizontalAlignment = HorizontalAlignment.Left;
+        return Ui.Stack(clipRow, add);
+    }
+
+    private void RenderClips()
+    {
+        if (current is not Study study) return;
+        fillingClips = true;
+        clipCombo.Items.Clear();
+        for (int i = 0; i < StudyRules.VideoCount(study); i++) clipCombo.Items.Add(L.T("w.clip.option", ("n", i + 1), ("name", StudyRules.ClipName(study, i))));
+        clipCombo.SelectedIndex = clip;
+        clipOperator.Text = StudyRules.ClipOperator(study, clip);
+        clipRow.Visibility = study.ExtraVideos.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        clipRemove.Visibility = clip > 0 ? Visibility.Visible : Visibility.Collapsed;
+        fillingClips = false;
+    }
+
+    /// <summary>Başka videoya geçer (süren ölçüm biter); at verilirse video açılınca o konuma gider.</summary>
+    private void SwitchClip(int next, long? at = null)
+    {
+        StopMeasure();
+        selectedStart = null;
+        clip = next;
+        resumeAt = at;
+        LoadVideo();
+        RenderSegments();
+    }
+
+    private void SaveClipOperator()
+    {
+        if (current is not Study study || clipRow.Visibility != Visibility.Visible) return;
+        string name = clipOperator.Text.Trim();
+        if (name == StudyRules.ClipOperator(study, clip)) return;
+        if (clip == 0)
+        {
+            study.Info = StudyRules.CleanInfo(new Dictionary<string, string>(study.Info) { ["Operator"] = name });
+            LoadInfo();
+        }
+        else study.ExtraVideos[clip - 1].Operator = name.Length > 0 ? name[..Math.Min(name.Length, StudyRules.MaxText)] : null;
+        Save();
+    }
+
+    private void AddClip(string path)
+    {
+        if (current is not Study study) return;
+        if (StudyRules.VideoCount(study) >= StudyRules.MaxVideos) throw Error("w.clip.max", ("n", StudyRules.MaxVideos));
+        Pause();
+        study.ExtraVideos.Add(new ExtraVideo { Name = System.IO.Path.GetFileName(path), Path = path });
+        // Yeni videoda ölçüm ilk adımdan ve yeni bir çevrimden başlar.
+        flow.Index = 0;
+        flow.Resume = null;
+        if (study.Observations.Count > 0) SetCycle(study.Observations.Max(o => o.Cycle) + 1);
+        RenderSteps();
+        Save();
+        clipNote = L.T(study.IsSampling ? "w.clip.addedS" : "w.clip.added", ("n", study.ExtraVideos.Count + 1), ("cycle", cycleBox.Text));
+        SwitchClip(study.ExtraVideos.Count);
+        clipOperator.Focus();
+    }
+
+    private void RemoveClip()
+    {
+        if (current is not Study study || clip == 0) return;
+        int n = ClipObservations.Count() + ClipSamples.Count();
+        if (n > 0) throw Error("w.clip.removeUsed", ("n", n));
+        // Sonraki videoların kayıtları bir dilim geri kayar.
+        int removed = clip;
+        long Back(long ms) => StudyRules.ClipOf(ms) > removed ? ms - StudyRules.ClipMs : ms;
+        foreach (var o in study.Observations) { o.StartMs = Back(o.StartMs); o.EndMs = Back(o.EndMs); }
+        foreach (var x in study.Samples) if (x.AtMs is long at) x.AtMs = Back(at);
+        foreach (var st in study.Steps) if (st.FrameMs is long f) st.FrameMs = StudyRules.ClipOf(f) == removed ? null : Back(f);
+        study.ExtraVideos.RemoveAt(removed - 1);
+        Save();
+        SwitchClip(0);
+        RefreshObservations();
+        RenderSampling();
+        SetStatus(L.T("w.clip.removed"));
+    }
+
     // ------------------------------------------------------------ video
 
     private void LoadVideo()
     {
+        RenderClips();
         Pause();
         video.Close();
         ready = false;
@@ -242,33 +438,36 @@ public partial class MainWindow
         timeline.Value = 0;
         syncingTimeline = false;
         segments.Children.Clear();
-        if (current == null || !File.Exists(current.Video))
+        string path = current is null ? "" : ClipPath(current, clip);
+        if (current == null || !File.Exists(path))
         {
-            string expected = current?.VideoLabel ?? "";
+            string expected = current is null ? "" : StudyRules.ClipName(current, clip);
             SetStatus(string.IsNullOrEmpty(expected) ? L.T("status.noVideo") : L.T("status.noVideoExpected", ("name", expected)));
             return;
         }
         SetStatus(L.T("status.opening"));
         playFrom = null;
         video.Source = null;
-        video.Source = new Uri(current.Video);
+        video.Source = new Uri(path);
         video.Pause();
     }
 
     private void Relink()
     {
         if (current == null || PickVideo() is not string path) return;
-        string expected = current.VideoLabel;
+        string expected = StudyRules.ClipName(current, clip);
+        bool used = ClipObservations.Any();
         string note = string.IsNullOrEmpty(expected) ? "" : L.T("relink.note", ("name", expected))
-            + (current.OriginalVideoName.Length > 0 ? L.T("relink.original", ("name", current.OriginalVideoName)) : "");
+            + (clip == 0 && current.OriginalVideoName.Length > 0 ? L.T("relink.original", ("name", current.OriginalVideoName)) : "");
         string differs = !string.IsNullOrEmpty(expected) && !string.Equals(System.IO.Path.GetFileName(path), expected, StringComparison.OrdinalIgnoreCase)
             ? L.T("relink.differs", ("name", System.IO.Path.GetFileName(path))) : "";
-        if (current.Observations.Count > 0 && !Ask(L.T("relink.confirm", ("note", note), ("differs", differs)), L.T("title.relink"))) return;
+        if (used && !Ask(L.T("relink.confirm", ("note", note), ("differs", differs)), L.T("title.relink"))) return;
         // Ölçüm yokken de farklı adlı dosya için sorulur (beklenen ad sessizce değişmesin; tarayıcıyla aynı, C51).
-        if (current.Observations.Count == 0 && differs.Length > 0 &&
+        if (!used && differs.Length > 0 &&
             !Ask(L.T("relink.differsOnly", ("name", System.IO.Path.GetFileName(path)), ("expected", expected)), L.T("title.relink"))) return;
         // İlk ad korunur: farklı adlı video bağlanınca beklenen adın yerine geçer ama ilk ad kaybolmaz (C51).
-        StudyRules.RelinkVideo(current, path);
+        if (clip == 0) StudyRules.RelinkVideo(current, path);
+        else { current.ExtraVideos[clip - 1].Name = System.IO.Path.GetFileName(path); current.ExtraVideos[clip - 1].Path = path; }
         Save();
         StopMeasure();
         selectedStart = null;
@@ -285,21 +484,25 @@ public partial class MainWindow
         long? from = playFrom;
         playFrom = null;
         // Video sona gelmişse Oynat baştan başlatır. Sondaki MediaElement Play() çağrısını yok sayar; önce Stop gerekir.
-        if (from is null && PositionMs >= (long)timeline.Maximum - EndMarginMs) from = 0;
+        if (from is null && PositionMs >= VideoEnd - EndMarginMs) from = StudyRules.ClipBase(clip);
         if (from is long f)
         {
             video.Stop();
-            video.Position = TimeSpan.FromMilliseconds(f);
+            video.Position = TimeSpan.FromMilliseconds(StudyRules.LocalMs(f));
         }
         video.SpeedRatio = SelectedSpeed;
         video.Play();
         playing = true;
+        playButton.Content = L.T("btn.pause");
+        // Yalnız Oynat'a basılırsa hiçbir şey kaydedilmez; bunu ekranda söyle.
+        if (anchor is null && current is { IsSampling: false } && StepList.Count > 0) SetStatus(L.T("w.status.watching"));
     }
 
     private void Pause()
     {
         if (ready && playing) video.Pause();
         playing = false;
+        if (playButton != null) playButton.Content = L.T("btn.play");
     }
 
     /// <summary>İnce konumlama: videoyu duraklatır ve en fazla 1 sn ileri/geri alır.</summary>
@@ -308,34 +511,37 @@ public partial class MainWindow
         RequireVideo();
         deltaMs = Math.Clamp(deltaMs, -NudgeMaxMs, NudgeMaxMs);
         Pause();
-        long target = Math.Clamp(PositionMs + deltaMs, 0, (long)timeline.Maximum);
+        long target = Math.Clamp(PositionMs + deltaMs, StudyRules.ClipBase(clip), VideoEnd);
         playFrom = target;
-        video.Position = TimeSpan.FromMilliseconds(target);
+        video.Position = TimeSpan.FromMilliseconds(StudyRules.LocalMs(target));
         UpdatePosition();
-        if (anchor is long start && target <= start) SetStatus(L.T("status.nudgeBehind", ("s", L.Num3(start / 1000d))));
+        if (anchor is long start && target <= start) SetStatus(L.T("status.nudgeBehind", ("s", L.Num3(StudyRules.LocalMs(start) / 1000d))));
     }
 
-    private long PositionMs => !playing && playFrom is long from ? from : (long)Math.Round(video.Position.TotalMilliseconds);
+    /// <summary>Etüt zamanındaki konum: videodaki konum + videonun dilimi.</summary>
+    private long PositionMs => !playing && playFrom is long from ? from : StudyRules.ClipBase(clip) + (long)Math.Round(video.Position.TotalMilliseconds);
 
     private void UpdatePosition()
     {
         if (!ready) return;
         long now = PositionMs;
         syncingTimeline = true;
-        timeline.Value = now;
+        timeline.Value = StudyRules.LocalMs(now);
         syncingTimeline = false;
-        position.Text = L.Clock(now);
+        position.Text = L.Clock(StudyRules.LocalMs(now));
         UpdateLive(now);
     }
 
     /// <summary>Konum değişikliği ardışık ölçümü kesmez; adımın bittiği kare bulunup Ölç'e basılabilir.</summary>
     private void Seek(long time)
     {
-        video.Position = TimeSpan.FromMilliseconds(time);
+        // Kayıt başka bir videodaysa önce o videoya geçilir.
+        if (StudyRules.ClipOf(time) != clip) { SwitchClip(StudyRules.ClipOf(time), time); return; }
+        video.Position = TimeSpan.FromMilliseconds(StudyRules.LocalMs(time));
         if (!playing) playFrom = time;
-        position.Text = L.Clock(time);
+        position.Text = L.Clock(StudyRules.LocalMs(time));
         if (anchor is long start)
-            SetStatus(L.T(time > start ? "status.measuring" : "status.nudgeBehind", ("s", L.Num3(start / 1000d))));
+            SetStatus(L.T(time > start ? "status.measuring" : "status.nudgeBehind", ("s", L.Num3(StudyRules.LocalMs(start) / 1000d))));
         UpdateLive(time);
     }
 
@@ -374,12 +580,14 @@ public partial class MainWindow
 
     // ------------------------------------------------------------ zaman çizgisindeki ölçülen aralıklar
 
-    private static readonly Brush ExcludedBrush = MakeHatch();
-    private static Brush MakeHatch()
+    private static readonly Brush ExcludedBrush = MakeHatch("#C7D0D6", "#8a979f");
+    private static readonly Brush LossBrush = MakeHatch("#FBE3DA", "#d95f3b");
+    private static Brush MarkBrush(Observation o) => o.Mark switch { "loss" => LossBrush, "error" => ExcludedBrush, _ => Ui.ClassBrush(o.Classification) };
+    private static Brush MakeHatch(string back, string line)
     {
         var group = new DrawingGroup();
-        group.Children.Add(new GeometryDrawing(Ui.Brush("#C7D0D6"), null, new RectangleGeometry(new Rect(0, 0, 6, 6))));
-        group.Children.Add(new GeometryDrawing(null, new Pen(Ui.Brush("#8a979f"), 1.4), new LineGeometry(new Point(0, 6), new Point(6, 0))));
+        group.Children.Add(new GeometryDrawing(Ui.Brush(back), null, new RectangleGeometry(new Rect(0, 0, 6, 6))));
+        group.Children.Add(new GeometryDrawing(null, new Pen(Ui.Brush(line), 1.4), new LineGeometry(new Point(0, 6), new Point(6, 0))));
         var brush = new DrawingBrush(group) { TileMode = TileMode.Tile, Viewport = new Rect(0, 0, 6, 6), ViewportUnits = BrushMappingMode.Absolute };
         brush.Freeze();
         return brush;
@@ -391,30 +599,30 @@ public partial class MainWindow
         legend.Children.Clear();
         double total = timeline.Maximum, width = segments.ActualWidth;
         if (current == null || !ready || !(total > 0) || width <= 0) return;
-        foreach (var x in current.IsSampling ? current.Samples : new List<Sample>())
+        foreach (var x in current.IsSampling ? ClipSamples : Array.Empty<Sample>())
         {
             var tick = new Rectangle { Width = 2, Height = 10, Fill = Ui.ClassBrush(CategoryClass(x.Category)), ToolTip = $"{x.Category} · {L.Clock(x.AtMs ?? 0)}" };
-            Canvas.SetLeft(tick, (x.AtMs ?? 0) / total * width - 1);
+            Canvas.SetLeft(tick, StudyRules.LocalMs(x.AtMs ?? 0) / total * width - 1);
             segments.Children.Add(tick);
         }
-        foreach (var o in current.Observations)
+        foreach (var o in ClipObservations)
         {
             var seg = new Rectangle
             {
                 Height = 10, Width = Math.Max(1, (o.EndMs - o.StartMs) / total * width),
-                Fill = o.Excluded ? ExcludedBrush : Ui.ClassBrush(o.Classification), Stroke = Ui.Paper, StrokeThickness = 0.5,
+                Fill = MarkBrush(o), Stroke = Ui.Paper, StrokeThickness = 0.5,
                 ToolTip = $"{o.Step} · {L.Seconds(o.Seconds)} · {L.T("th.cycle")} {o.Cycle}"
             };
-            Canvas.SetLeft(seg, o.StartMs / total * width);
+            Canvas.SetLeft(seg, StudyRules.LocalMs(o.StartMs) / total * width);
             segments.Children.Add(seg);
         }
         segments.Children.Add(liveSegment);
-        var used = current.Observations.Select(o => o.Excluded ? "ex" : o.Classification).ToHashSet();
-        foreach (var c in new[] { "VA", "SVA", "NVA", "", "ex" }.Where(used.Contains))
+        var used = ClipObservations.Select(o => o.Mark.Length > 0 ? o.Mark : o.Classification).ToHashSet();
+        foreach (var c in new[] { "VA", "SVA", "NVA", "", "loss", "error" }.Where(used.Contains))
         {
-            var swatch = new Rectangle { Width = 10, Height = 10, Fill = c == "ex" ? ExcludedBrush : Ui.ClassBrush(c), Margin = new Thickness(0, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
+            var swatch = new Rectangle { Width = 10, Height = 10, Fill = c == "error" ? ExcludedBrush : c == "loss" ? LossBrush : Ui.ClassBrush(c), Margin = new Thickness(0, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
             legend.Children.Add(swatch);
-            legend.Children.Add(new TextBlock { Text = c == "ex" ? L.T("th.excluded") : c == "" ? L.T("summary.noClass") : c, Foreground = Ui.Soft, FontSize = 12, Margin = new Thickness(0, 0, 12, 0) });
+            legend.Children.Add(new TextBlock { Text = c is "loss" or "error" ? L.T("mark.short." + c) : c == "" ? L.T("summary.noClass") : c, Foreground = Ui.Soft, FontSize = 12, Margin = new Thickness(0, 0, 12, 0) });
         }
         UpdateLive(PositionMs);
     }
@@ -435,7 +643,7 @@ public partial class MainWindow
         {
             liveSegment.Visibility = Visibility.Visible;
             liveSegment.Width = Math.Max(1, (now - start) / total * width);
-            Canvas.SetLeft(liveSegment, start / total * width);
+            Canvas.SetLeft(liveSegment, StudyRules.LocalMs(start) / total * width);
         }
         else liveSegment.Visibility = Visibility.Collapsed;
     }
@@ -500,6 +708,7 @@ public partial class MainWindow
     private void UpdateNow()
     {
         var st = CurrentStep;
+        if (stopButton != null) SyncMeasure();
         string cycle = cycleBox.Text.Trim().Length > 0 ? cycleBox.Text.Trim() : "?";
         nowStep.Text = st is null ? L.T("now.none") : L.T("now.value", ("step", st.Name), ("cycle", cycle)) + (excludedNext.IsChecked == true ? " · " + L.T("now.excluded") : "");
         nowNote.Text = st?.Note is string note ? L.T("now.note", ("note", note)) : "";
@@ -540,7 +749,7 @@ public partial class MainWindow
     private void StopMeasure()
     {
         anchor = null;
-        measureButton.Content = L.T("btn.start");
+        SyncMeasure();
         UpdateLive(0);
     }
 
@@ -552,13 +761,15 @@ public partial class MainWindow
         if (anchor is not long start)
         {
             anchor = now;
-            measureButton.Content = L.T("btn.measure");
-            SetStatus(L.T("status.started", ("s", L.Num3(now / 1000d))));
+            SyncMeasure();
+            // Başla videoyu da oynatır (Gelişmiş'ten kapatılır); video sonundaysa oynatmak başa sarardı.
+            if (autoPlay.IsChecked == true && !playing && now < VideoEnd - EndMarginMs) Play();
+            SetStatus(L.T("status.started", ("s", L.Num3(StudyRules.LocalMs(now) / 1000d))));
             UpdateLive(now);
             return;
         }
-        if (now == start) throw Error("msg.atStart", ("s", L.Num3(start / 1000d)));
-        if (now < start) throw Error("msg.behindStart", ("s", L.Num3(start / 1000d)));
+        if (now == start) throw Error("msg.atStart", ("s", L.Num3(StudyRules.LocalMs(start) / 1000d)));
+        if (now < start) throw Error("msg.behindStart", ("s", L.Num3(StudyRules.LocalMs(start) / 1000d)));
         // C12: onaylı etütte ilk kayıttan önce bir kez sorulur (vazgeçilirse ölçüm sürer, kayıt eklenmez).
         if (!AllowChange("measure")) return;
         bool excluded = excludedNext.IsChecked == true;
@@ -580,7 +791,7 @@ public partial class MainWindow
     {
         RequireVideo();
         selectedStart = PositionMs;
-        SetStatus(L.T("status.markStart", ("s", L.Num3(selectedStart.Value / 1000d))));
+        SetStatus(L.T("status.markStart", ("s", L.Num3(StudyRules.LocalMs(selectedStart.Value) / 1000d))));
     }
 
     private void AddMarked()
@@ -600,12 +811,12 @@ public partial class MainWindow
         if (end <= start) throw Error("msg.endAfterStart");
         var st = CurrentStep!;
         int cycle = CycleValue();
-        var row = new Observation { StartMs = start, EndMs = end, Step = st.Name, Classification = st.Classification, Excluded = excludedNext.IsChecked == true, Cycle = cycle, Rating = ReadRating(nowRating.Text) };
+        var row = new Observation { StartMs = start, EndMs = end, Step = st.Name, Classification = st.Classification, Mark = excludedNext.IsChecked == true ? "loss" : "", Cycle = cycle, Rating = ReadRating(nowRating.Text) };
         if (current!.Observations.Any(x => x.StartMs == start && x.EndMs == end && x.Cycle == row.Cycle && x.Step == row.Step && x.Excluded == row.Excluded))
             throw Error("msg.duplicate");
         current.Observations.Add(row);
         undo.Add((row, flow.Index, cycle));
-        // "Kapsam dışı" yalnız bir kayıt içindir.
+        // "Kayıp" işareti yalnız bir kayıt içindir.
         excludedNext.IsChecked = false;
         Save();
         RefreshObservations();
@@ -648,7 +859,7 @@ public partial class MainWindow
         rowStep.Text = row.Step;
         rowCycle.Text = row.Cycle.ToString();
         Ui.SetClass(rowClass, row.Classification);
-        rowExcluded.IsChecked = row.Excluded;
+        Ui.SetTag(rowMark, row.Mark);
         rowNote.Text = row.Note ?? "";
         rowRating.Text = row.Rating is double r ? L.Num(r, 6) : "";
     }
@@ -662,12 +873,12 @@ public partial class MainWindow
         double? rating = ReadRating(rowRating.Text);
         // C12: yalnız not değiştiyse onay korunur; kapsam dışı işareti tek başına değiştiyse nedeni ayrı yazılır.
         bool edited = row.Cycle != cycle || row.Step != name || row.Classification != Ui.ClassOf(rowClass) || row.Rating != rating;
-        bool excludedChanged = row.Excluded != (rowExcluded.IsChecked == true);
+        bool excludedChanged = row.Mark != Ui.TagOf(rowMark);
         if ((edited || excludedChanged) && !AllowChange(edited ? "recordEdit" : "excluded")) { SelectRow(row); return; }
         row.Cycle = cycle;
         row.Step = name;
         row.Classification = Ui.ClassOf(rowClass);
-        row.Excluded = rowExcluded.IsChecked == true;
+        row.Mark = Ui.TagOf(rowMark);
         row.Note = rowNote.Text;
         row.Rating = rating;
         if (!StepList.Any(x => x.Name == name)) { StepList.Add(new StepDef { Name = name, Classification = row.Classification }); RenderSteps(); }
@@ -707,10 +918,11 @@ public partial class MainWindow
         string? fs = filterStep.SelectedIndex > 0 ? filterStep.SelectedItem as string : null;
         string? fc = filterCycle.SelectedIndex > 0 ? filterCycle.SelectedItem as string : null;
         var rows = all.Where(o => (fs == null || o.Step == fs) && (fc == null || o.Cycle.ToString() == fc)).ToList();
+        recordsTab.Header = L.T("w.sub.list", ("n", all.Count));
         obsCount.Text = all.Count == 0 ? L.T("obs.empty")
             : rows.Count == all.Count ? L.T("filter.countAll", ("total", all.Count)) : L.T("filter.count", ("n", rows.Count), ("total", all.Count));
         var view = rows.Select(o => new ObservationRow(o, L.Clock(o.StartMs), L.Clock(o.EndMs), L.Num3(o.Seconds), o.Step, o.Classification,
-            L.T(o.Excluded ? "yes" : "no"), o.Cycle.ToString(), o.Rating is double r ? L.Num(r, 6) : "", o.Note ?? "")).ToList();
+            L.T("mark.short." + (o.Mark.Length > 0 ? o.Mark : "in")), o.Cycle.ToString(), o.Rating is double r ? L.Num(r, 6) : "", o.Note ?? "")).ToList();
         // Toplu seçim yalnız görünen kayıtlarda kalır (süzgeçle gizlenen kayıt yanlışlıkla değişmesin).
         bulkSelection.IntersectWith(rows);
         suppressSelection = true;
@@ -723,5 +935,6 @@ public partial class MainWindow
         suppressSelection = false;
         UpdateBulk();
         RenderSegments();
+        RenderProgress();
     }
 }

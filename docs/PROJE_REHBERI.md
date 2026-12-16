@@ -61,7 +61,7 @@ Kullanıcı videodaki iş adımlarının başlangıç/bitişini işaretler; prog
 
 - **Adım listesi** (`study.Steps`, `[{Name, Classification}]`): kayıtların adı ve sınıfı buradan gelir. Eski etütlerde liste yoksa `deriveSteps` ölçümlerden çıkarır (ilk görülme sırası, en sık sınıf).
 - **Ölç:** `state.anchor` ölçümün başlangıcıdır. Ölç, başlangıçtan o anki konuma kadar kayıt ekler ve başlangıcı oraya taşır. Konum değiştirmek ölçümü kesmez; konum başlangıcın gerisindeyse kayıt eklenmez (`msg.behindStart`).
-- **Sıra:** normal kayıttan sonra sıradaki adıma geçilir, son adımdan sonra çevrim artar (`advance`). Elle başka adıma geçince önceki adım `state.resume`'da tutulur; kapsam dışı kayıttan sonra oraya dönülür (`afterRecord`).
+- **Sıra:** normal kayıttan sonra sıradaki adıma geçilir, son adımdan sonra çevrim artar (`advance`). Elle başka adıma geçince önceki adım `state.resume`'da tutulur; kayıp kayıttan sonra oraya dönülür (`afterRecord`).
 - **Geri al:** bu oturumda eklenen kayıtlar `state.undo` yığınındadır. Geri almak kaydı siler; adım, çevrim ve ölçüm başlangıcını o kaydın öncesine getirir.
 - **Süreç sırası:** `analyzeSteps` Windows ile aynı kalsın diye alfabetik döner. Ekranda ve Özet sayfasında `inProcessOrder` ile adım listesinin sırasına dizilir.
 - **Windows:** v2.0'dan beri aynı akış. Sıra mantığı `Core/StudyRules.cs` içindeki `MeasureFlow` sınıfındadır ve `Checks/V2Checks.cs` ile arayüzsüz sınanır. Eski Windows v1.2 bu alanları yok sayar; o sürümde zaman çizgisinde atlamak ölçümü keserdi (K02/K10).
@@ -71,7 +71,7 @@ Kullanıcı videodaki iş adımlarının başlangıç/bitişini işaretler; prog
 | Alan | Nerede | Ne işe yarar |
 |---|---|---|
 | `Steps[].Note` | Adım araçları → Bitiş anı / açıklama | Gözlemcinin Ölç'e ne zaman basacağını tanımlar |
-| `Observations[].Note` | Seçili kayıt → Not | Kapsam dışı ya da olağan dışı kaydın nedeni |
+| `Observations[].Note` | Seçili kayıt → Not | Kayıp ya da olağan dışı kaydın nedeni |
 | `StepPace` (adım → %) | Analiz → Seçili adım | O adımın normal süresi bu tempoyla hesaplanır (`analyzeSteps` içinde) |
 | `Takt` (sn) | Analiz ayarları | Özette takt doluluğu ve gereken operatör = standart ÷ takt |
 | `Info` | Etüt bilgileri | Operatör, istasyon, vardiya, tarih, gözlemci, not |
@@ -93,7 +93,7 @@ Hesaplar `Web/js/advanced.js` ve `Core/Advanced.cs` içindedir. `Shared/ek-alanl
 | Özellik | Kural | Nerede girilir |
 |---|---|---|
 | Kayıt temposu (`Observation.Rating`) | Puan varsa adım temposu = Σ(süre × puan) ÷ Σ süre (ortalama yöntemi) ya da puanların ortalaması (tekrar yöntemi). Puansız kayıt adım/genel tempoyu alır. | Ölçüm: "Tempo puanı %" (sonraki kayıtlara); kayıt düzenleyici |
-| Aykırı değer | IQR: Q1 − 1,5·IQR altı ya da Q3 + 1,5·IQR üstü. Yüzdelik doğrusal ara değerli (Excel/R tip 7). En az 4 geçerli kayıt. | Analiz → Dağılım: "Aykırıları kapsam dışı bırak" |
+| Aykırı değer | IQR: Q1 − 1,5·IQR altı ya da Q3 + 1,5·IQR üstü. Yüzdelik doğrusal ara değerli (Excel/R tip 7). En az 4 geçerli kayıt. | Analiz → Dağılım: "Aykırıları hesaptan çıkar" |
 | Histogram | √n sınıf (3–10), eşit genişlik | Analiz, seçili adım |
 | Hat dengeleme | Yük = katkılar toplamı. Denge verimi = Σ atanmış yük ÷ (istasyon sayısı × en büyük yük). En az istasyon = ⌈toplam ÷ takt⌉. Otomatik dağıtım: sırayla doldur, yük + adım > takt ise yeni istasyon. | İyileştirme → Hat dengeleme: İstasyon sütunu / otomatik dağıt |
 | Standart iş | El işi, yürüme ve bekleme ardışık; makine işi başladığı andan paralel. Süre = katkı. Tür boşsa el işi. | Hazırlık: adım tablosu → Tür |
@@ -130,7 +130,7 @@ Hesaplar `Web/js/advanced.js` ve `Core/Advanced.cs` içindedir. `Shared/ek-alanl
 - `Status` üç değer alır: `""` (taslak), `done`, `approved`.
 - `ApprovedBy` ve `ApprovedAt` yalnız onaylı etütte yazılır. Durum değişince silinir.
 - Onaylı etüt kilitlenmez ama sessizce de değişmez (C12, kullanıcı kararı B, 14 Aralık 2026). Standart süreyi etkileyen ilk değişiklikten önce bir kez sorulur (`allowChange` / `MainWindow.AllowChange`). Evet denince `revokeApproval` / `StudyRules.RevokeApproval` durumu Taslak'a çevirir, onaylayan ve tarihi siler, etüt notuna (`Info.Note`) "Onay kaldırıldı: tarih, onaylayan, neden: tür" yazar. Not zaten Excel'e ve pakete girdiği için paket biçimi değişmedi. Türler: ölçüm, kayıt ekleme/düzeltme/silme, kapsam dışı, adım, ayar, pay (`UNAPPROVE_REASONS`). Yalnız not ya da takt gibi sonucu değiştirmeyen alanlarda sorulmaz.
-- Neden kilit (seçenek A) değil: sahada onaydan sonra fark edilen küçük bir düzeltme (yanlış çevrim numarası, kapsam dışı işareti) için önce onayı kaldırmak akışı keser. Neden yalnız not (seçenek C) değil: onaylı rapordaki sayı ile ekrandaki sayı ayrışır, "Onaylandı" etiketi denetimde güvenilmez olur.
+- Neden kilit (seçenek A) değil: sahada onaydan sonra fark edilen küçük bir düzeltme (yanlış çevrim numarası, kayıp / hata işareti) için önce onayı kaldırmak akışı keser. Neden yalnız not (seçenek C) değil: onaylı rapordaki sayı ile ekrandaki sayı ayrışır, "Onaylandı" etiketi denetimde güvenilmez olur.
   > ⚠️ **Sınır:** Not 200 karakterle sınırlı. Sığmazsa önce en eski onay kaldırma kaydı, gerekirse kullanıcı notunun sonu kısaltılır. Ayrı bir "onay geçmişi" alanı istenirse paket biçimine isteğe bağlı alan olarak eklenmeli.
 
 **Toplu düzenleme:** Boş alan "değişmez" demektir. Seçim yalnız görünen kayıtlarda kalır: süzgeç değişince gizlenen kayıt seçimden çıkar, yanlışlıkla değişmez.
@@ -146,7 +146,7 @@ Hesaplar `Web/js/advanced.js` ve `Core/Advanced.cs` içindedir. `Shared/ek-alanl
 - Adım düğmesindeki "3/21": geçerli ölçüm / gereken ölçüm. Gereken sayı Analiz'deki yeterlilik formülünün aynısıdır (`requiredObservations` / `StudyRules.RequiredObservations`). Yeterliyse "✓", tek ölçümde yalnız sayı görünür.
 - Özet kartı: hesaplanamayan adım varken "Tüm adımlar yeterli" yerine "Henüz karar verilemiyor" yazar.
 - Son açılan etüt: tarayıcıda `localStorage` (`vze-last-study`), Windows'ta `%LOCALAPPDATA%\VideoZamanEtudu\son-etut` dosyası.
-- Kısayol X: "Sonraki kayıt kapsam dışı".
+- Kısayol X: "Sonraki kayıt kayıp".
 
 - **Sık sorulabilecek: Neden araçlar varsayılan kapalı?** Çoğu etüt yalnız standart süre içindir. Yeni kullanıcı önce sade ekranı görür; ihtiyaç olunca araç tek tıkla açılır.
 - **Sekmenin adı neden "Tanım", "Hazırlık" değil? (inceleme C33, C34, C36)** Sekmenin eski adı "Hazırlık"tı; depo süreçlerinde "Hazırlık" çok sık bir adım adı olduğundan (demoda da ilk adım) "1 Hazırlık" adım düğmesi ile "2 Hazırlık" sekmesi karışıyordu (inceleme C36). İngilizcedeki "Setup"ın karşılığı "Kurulum" Windows kurulumuyla karışacağı için "Tanım" seçildi. Türkçe arayüzde etüt için tek terim ("Etüt", "çalışma" değil) ve tek hitap ("siz") kullanılır; `Web/tests/v24.test.mjs` bunu denetler.
@@ -168,12 +168,17 @@ Hesaplar `Web/js/advanced.js` ve `Core/Advanced.cs` içindedir. `Shared/ek-alanl
 - Demo örneği: Toplama 5, 6, 5 sn → ortalama 5,333 → normal 5,333 × 1,10 = 5,867 → standart 5,867 / 0,85 = 6,902 (demo paketi pay yöntemi alanı taşımaz, yani ÷ (1 − p)).
 - Demo uzlaşması: Tarama eşzamanlı olduğundan çevrim başına standart süre = ortalama çevrim 11 sn × 1,10 ÷ 0,85 = **14,235 sn** (önceden Tarama eklendiği için 16,824 sn idi). Aynı demo × (1 + p) ile 11 × 1,10 × 1,15 = 13,915 sn verir.
 
-- **Kapsam dışı süre** (v2.3, inceleme C19): "Ölçülen sürenin dağılımı" yalnız kapsam içi kayıtlardan hesaplanır. Kapsam dışı kayıtların toplamı, adımları ve ölçülen bütün süreye oranı kartın altında ayrı satırda yazılır (`core.js › outOfScope`, `StudyRules.OutOfScope`). İyileştirme fikirlerinde katkısı olmayan (bütün kayıtları kapsam dışı) adımın satırında ölçülen kapsam dışı süre görünür (`Improvement.OutOfScope`). Hesaplar değişmez; yalnız gösterim. Kapsam dışının paylara katılıp katılmayacağı ayrı bir yöntem kararıdır.
+- **Kayıp ve ölçüm hatası** (v2.5 / v1.13, C19): Kayıtta `Excluded` ve isteğe bağlı `Loss`. *Kayıp* standarda girmez, sınıf payında NVA sayılır (`classShares`, `StudyRules.ClassShares`); *hata* hiçbir hesaba girmez, yalnız süresi yazılır. `Loss` yoksa eski "kapsam dışı" hata sayılır. Neden ayrıldı: forklift beklemesi gerçek israftır ve iyileştirmenin ilk hedefidir; yanlış basılan kayıt ise yalnız gürültüdür.
+- **Makine adımı** (v2.5): tür "Makine" ise tempo 100 alınır; adım temposu girilirse o geçerli. `Settings.MachineAllowance = false` ise pay da eklenmez. Neden: operatör %110 hızla çalışınca presin süresi değişmez; tempo uygulanırsa standart şişer ya da düşer.
+- **Birden çok video** (v2.5): her video kendi zaman dilimini alır, konum = video sırası × 10⁹ ms + videodaki konum (`CLIP_MS`). Böylece sıralama, üst üste kayıt, çevrim ve adım karesi kuralları aynen çalışır, paket biçimi değişmez. Reddedilen seçenek: kayda ayrı "video no" alanı; konuma bakan her kuralın değişmesi gerekirdi ve biri unutulunca iki videonun kayıtları karışırdı.
+- **Önerilen çevrim** (v2.5): General Electric tablosu, dakika → çevrim: 0,10→200 · 0,25→100 · 0,50→60 · 0,75→40 · 1→30 · 2→20 · 5→15 · 10→10 · 20→8 · 40→5 · üstü→3. Tablo yalnız süreye bakar; asıl kararı verinin değişkenliğine bakan istatistiksel yeterlilik verir. İkisi yan yana yazılır.
+- **Tolerans önerisi** (v2.5): kişisel 5 + temel yorgunluk 4 + duruş, yük, gürültü, tekdüzelik, dikkat, ışık payları (`suggestAllowance`). Kaynak: ILO'nun önerdiği paylar, Niebel ve Freivalds. Kg, tablonun libre satırlarında bir üste yuvarlanır. Başlangıç değeridir, ergonomi değerlendirmesi değildir.
 - **İlk video adı** (v2.3, inceleme C51): Etüde adı farklı bir video bağlanınca beklenen ad yenisi olur, ilk ad `OriginalVideoName` alanında saklanır (ikinci değişimde de ilk ad kalır, ilk ada dönülünce silinir). Pakete isteğe bağlı alan olarak yazılır; bozuksa yok sayılır, eski sürümler bilmez ve atlar. Liste "yeni.mp4 (ilk: eski.mp4)", Excel Ayarlar "İlk video dosyası" gösterir. Ölçüm yokken de farklı adlı video için sorulur (iki sürümde).
 
 ## 5. Sık sorulabilecek sorular
 - **Neden video pakete girmiyor?** Boyut ve gizlilik: video şirket içi onaylı kanaldan ayrıca paylaşılır, paket sadece ölçümleri taşır.
-- **Kapsam dışı ile NVA farkı?** NVA bir sınıf (analizi değiştirmez); kapsam dışı ise ölçümü istatistikten ve çevrimden çıkarır ama ham listede tutar.
+- **Kayıp, hata ve NVA farkı?** NVA bir sınıf (standarda girer). Kayıp standarda girmez ama israf payında sayılır. Hata hiçbir hesaba girmez, yalnız ham listede durur.
+- **10 çevrim ölçtüm, yeterli mi?** 10 alt sınırdır. Program hem verinin değişkenliğinden gereken sayıyı hem işin süresine göre tablo önerisini yazar. Yeterli çıksa bile sonuç yalnız ölçülen operatör ve video için geçerlidir.
 - **Toyota 5/10 gözlem neden “yeterli” demiyor?** Bu pratik bir rehber; istatistiksel yeterlilik ayrı olarak t-dağılımıyla hesaplanır (K06).
 - **Westinghouse neden yok?** Doğrulanmış puan tablosu yok; V1 manuel tempo kullanır (K07).
 - **Ok tuşları ölçümü neden kesmiyor?** Adım sınırını bulmak için en fazla 1 sn'lik ince düzeltme amaçlı (K10). Zaman çizgisinde atlama ve satır seçimi kesmeye devam eder (K02).

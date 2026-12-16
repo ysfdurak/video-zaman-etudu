@@ -1,6 +1,6 @@
 # Sentetik depo etüdü
 
-35 saniyelik animasyon üç toplama çevrimini, kapsam dışı beklemeyi, paralel taramayı ve seyrek kontrolü gösterir. Video ve etüt verisi bu demo için üretilmiştir.
+35 saniyelik animasyon üç toplama çevrimini, kayıp beklemeyi, paralel taramayı ve seyrek kontrolü gösterir. Video ve etüt verisi bu demo için üretilmiştir.
 
 En kısa yol: **1 Etütler** sekmesinde **Demo etüdü aç**. Etüt ve video birlikte açılır.
 
@@ -14,7 +14,7 @@ Elle denemek için:
 | Kontrol | Beklenen |
 |---|---:|
 | Ham kayıt | 14 |
-| Kapsam dışı bekleme | 1 kayıt, 2 sn |
+| Kayıp (standarda girmeyen) bekleme | 1 kayıt, 2 sn |
 | Toplama gözlemleri | 5 / 6 / 5 sn |
 | Toplama baz / normal / standart süre | 5,333 / 5,867 / 6,902 sn |
 | Seyrek kontrol | Her 3 çevrimde bir, 0,863 standart sn/çevrim |
