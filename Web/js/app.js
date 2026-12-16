@@ -2162,6 +2162,7 @@ function purpose() { return document.querySelector('input[name="purpose"]:checke
 function syncNewType() {
   const sampling = purpose() === "sampling";
   $("purpose-compare").hidden = purpose() !== "compare";
+  $("purpose-sampling").hidden = !sampling;
   // İş örneklemesinde adım kaynağı yoktur.
   $("new-steps-from").closest(".row").hidden = sampling;
   $("new-steps-label").textContent = t(sampling ? "field.newCategories" : "field.newSteps");

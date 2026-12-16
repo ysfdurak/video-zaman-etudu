@@ -416,6 +416,5 @@ body:not(.no-mod-Balance) .no-balance-only { display: none !important; }
 @media (max-width: 520px) {
   fieldset.purposes { grid-template-columns: 1fr; gap: 6px; }
   .purpose { padding: 8px 12px; }
-  .purpose:not(:has(input:checked)) small { display: none; } /* telefonda yalnız seçili amacın açıklaması */
   .basis-grid { grid-template-columns: 1fr; }
 }

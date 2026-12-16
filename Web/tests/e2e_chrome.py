@@ -393,6 +393,7 @@ async def main():
         check("silinen etüt yedekten geri gelir", "1 yeni etüt" in text and await page.locator("#studies tbody tr").count() == total and "TP-01" in await page.inner_text("#studies tbody"), text)
         # 13 İş örneklemesi
         await page.check("input[name=purpose][value=sampling]")
+        check("örnekleme amacı ne yapılacağını söyler", await page.is_visible("#purpose-sampling") and "rastgele anlara" in await page.inner_text("#purpose-sampling"))
         check("örneklemede kategori etiketi", "Kategoriler" in await page.inner_text("#new-steps-label"))
         await page.fill("#new-name", "Forklift kullanımı"); await page.fill("#new-code", "IO-01")
         if not await page.is_visible("#new-steps"): await page.click("#new-more summary")
