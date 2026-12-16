@@ -3,6 +3,47 @@
 
 const DICT = {
   tr: {
+    // v1.12: hiç bilmeyen kullanıcı turu ("web:" = aynı anahtarın yalnız tarayıcıdaki karşılığı)
+    "w.code.auto": "boşsa kendiliğinden",
+    "w.stepAdv": "Sınıf (VA / SVA / NVA) ve eşzamanlı iş sütunlarını göster",
+    "w.setupMore": "Ek araçlar ve etüt bilgileri (isteğe bağlı)",
+    "w.setup.needStep": "Önce en az bir adım yazıp Enter’a basın (ör. Koliyi al).",
+    "w.goResult": "Sonucu gör",
+    "w.autoPlay": "Başla’ya basınca videoyu da oynat",
+    "w.measureStep": "“{step}” bitti",
+    "w.status.watching": "Video oynuyor ama ölçüm başlamadı. İlk adım başlarken Başla’ya basın.",
+    "w.progress.more": "{n} tam çevrim ölçtünüz; en az {min} önerilir. Bir çevrim, bütün adımların bir kez yapılmasıdır.",
+    "w.progress.enough": "{n} tam çevrim ölçtünüz. Yeterli olup olmadığına sonuçtan bakın.",
+    "w.basis.allowancePh": "oranı yazın",
+    "w.basis.skip": "Bilmiyorum, ortalama süreyle devam et",
+    "w.basis.needAllowance": "Tolerans % girin. İşletmenizde pay yoksa 0 yazın; oranı bilmiyorsanız “Bilmiyorum” ile devam edin.",
+    "w.summary.few": "Ön sonuç: ölçüm sayısı henüz yetersiz",
+    "w.s.how": "Videodaki kareye bakın ve ne yapıldığını seçin. Program sonraki rastgele ana kendisi geçer.",
+    "w.s.edit": "Kategorileri değiştir",
+    "w.s.clean": "Kullanılmayan kategorileri kaldır",
+    "w.s.defaults": "Çalışıyor|Yürüyor|Bekliyor",
+    "w.s.auto": "Kategori seçilince",
+    "w.s.autoRandom": "Sonraki rastgele ana geç",
+    "w.s.autoStep": "Sabit aralıkla ilerle",
+    "w.s.autoOff": "Aynı anda kal",
+    "w.s.answer": "Zaman nereye gidiyor",
+    "w.s.rough": "Kaba tahmin: ±{e} puan oynayabilir, gözlem eklendikçe kesinleşir",
+    "w.s.sure": "Hedeflenen kesinliğe ulaşıldı (±{e} puan)",
+    "web:setup.lead": "İş adımlarını sırasıyla yazın, sonra Ölçüme geç’e basın.",
+    "web:setup.stepsHint": "Bitiş anı, adımın bittiğini gösteren olaydır (ör. ürün kutuya bırakılınca). İsteğe bağlıdır, ama herkes aynı yerde dursun diye yararlıdır.",
+    "web:status.addSteps": "Video hazır. Önce iş adımlarını ekleyin, sonra Başla’ya basın.",
+    "web:status.ready": "Video hazır. İlk adımın başladığı yere gelip Başla’ya basın.",
+    "web:status.started": "Ölçüm başladı. Adım bitince “… bitti” düğmesine ya da Enter’a basın.",
+    "web:status.measuring": "Ölçüm sürüyor (başlangıç {s} sn). Adım bittiğinde “… bitti” düğmesine basın.",
+    "web:msg.atStart": "Konum ölçüm başlangıcında ({s} sn). Adımın bittiği yere ilerleyip “… bitti” düğmesine basın; ölçümü bırakmak için Ölçümü bitir.",
+    "web:msg.behindStart": "Konum ölçüm başlangıcının ({s} sn) gerisinde. Adımın bittiği yere gidip “… bitti” düğmesine basın; ölçümü bırakmak için Ölçümü bitir.",
+    "web:check.autoAdvance": "Kayıttan sonra sıradaki adıma geç; son adımdan sonra çevrimi 1 artır",
+    "web:s.ready": "Video hazır. Karede ne yapıldığını seçin (1–9 tuşları da çalışır).",
+    "web:s.random": "Başka rastgele ana git",
+    "web:s.empty": "Henüz kategori yok. Aşağıdan ekleyin (ör. Yüklü, Boş gidiyor, Bekliyor).",
+    "web:how.1": "<b>Etüdü başlatın:</b> yöntemi ve videonuzu seçin. Video bilgisayarınızdan çıkmaz.",
+    "web:how.2": "<b>Adımları yazın ve ölçün:</b> Başla’ya basın, her adım bittiğinde <b>Enter</b>’a ya da “… bitti” düğmesine basın; sıradaki adıma program geçer.",
+    "web:shortcuts": "Kısayollar: Boşluk oynat/duraklat · Enter Başla / adım bitti · 1–9 adım seç · X sonraki kayıt kapsam dışı · + / − çevrim · Ctrl+Z son kaydı geri al · Esc Ölçümü bitir · ←/→ 0,1 sn · Shift+←/→ 1 sn · Ctrl+←/→ 0,04 sn (≈1 kare). Adım düğmesindeki sayı geçerli ölçüm / gereken ölçümdür (✓ yeterli). Kısayollar metin kutusu seçiliyken çalışmaz. Zaman çizgisinde gezinmek ölçümü kesmez: adımın bittiği kareyi bulup Enter’a basabilirsiniz.",
     // v1.12 (yalnız tarayıcı): sade akış
     "w.feedback": "Geri bildirim ver",
     "w.purpose.legend": "Hangi yöntemi kullanacaksınız?",
@@ -782,6 +823,47 @@ const DICT = {
     "balance.concurrent": "Eşzamanlı adımlar ({steps}) istasyon yüküne girmez.",
   },
   en: {
+    // v1.12: hiç bilmeyen kullanıcı turu ("web:" = aynı anahtarın yalnız tarayıcıdaki karşılığı)
+    "w.code.auto": "automatic if empty",
+    "w.stepAdv": "Show class (VA / SVA / NVA) and concurrent work columns",
+    "w.setupMore": "Extra tools and study details (optional)",
+    "w.setup.needStep": "First type at least one step and press Enter (e.g. Pick up the box).",
+    "w.goResult": "See the result",
+    "w.autoPlay": "Start also plays the video",
+    "w.measureStep": "“{step}” done",
+    "w.status.watching": "The video is playing but measuring has not started. Press Start when the first step begins.",
+    "w.progress.more": "You measured {n} full cycles; at least {min} are recommended. One cycle is every step done once.",
+    "w.progress.enough": "You measured {n} full cycles. Check the result to see whether that is enough.",
+    "w.basis.allowancePh": "enter rate",
+    "w.basis.skip": "I don’t know, continue with the average time",
+    "w.basis.needAllowance": "Enter the allowance %. Type 0 if your company uses none; if you don’t know the rate, continue with “I don’t know”.",
+    "w.summary.few": "Preliminary: not enough measurements yet",
+    "w.s.how": "Look at the video frame and pick what is being done. The app moves to the next random moment by itself.",
+    "w.s.edit": "Change categories",
+    "w.s.clean": "Remove unused categories",
+    "w.s.defaults": "Working|Walking|Waiting",
+    "w.s.auto": "After picking a category",
+    "w.s.autoRandom": "Go to the next random moment",
+    "w.s.autoStep": "Move on by a fixed interval",
+    "w.s.autoOff": "Stay at the same moment",
+    "w.s.answer": "Where the time goes",
+    "w.s.rough": "Rough estimate: may be off by ±{e} points; it firms up with more observations",
+    "w.s.sure": "Target precision reached (±{e} points)",
+    "web:setup.lead": "List the work steps in order, then press the button to start measuring.",
+    "web:setup.stepsHint": "The end point is the event that marks the end of the step (e.g. item dropped into the box). It is optional, but helps everyone stop at the same point.",
+    "web:status.addSteps": "Video ready. First add the work steps, then press Start.",
+    "web:status.ready": "Video ready. Go to where the first step begins and press Start.",
+    "web:status.started": "Measuring started. When the step ends, press the “… done” button or Enter.",
+    "web:status.measuring": "Measuring (started at {s} s). Press the “… done” button when the step ends.",
+    "web:msg.atStart": "The position is at the measurement start ({s} s). Move to where the step ends and press the “… done” button; press End measuring to leave.",
+    "web:msg.behindStart": "The position is before the measurement start ({s} s). Go to where the step ends and press the “… done” button; press End measuring to leave.",
+    "web:check.autoAdvance": "After a record, go to the next step; after the last step, increase the cycle by 1",
+    "web:s.ready": "Video ready. Pick what is being done in the frame (keys 1–9 also work).",
+    "web:s.random": "Go to another random moment",
+    "web:s.empty": "No categories yet. Add them below (e.g. Loaded, Empty run, Waiting).",
+    "web:how.1": "<b>Start the study:</b> choose the method and your video. The video never leaves your computer.",
+    "web:how.2": "<b>List the steps and measure:</b> press Start, then press <b>Enter</b> or the “… done” button whenever a step ends; the app moves to the next step.",
+    "web:shortcuts": "Shortcuts: Space play/pause · Enter Start / step done · 1–9 select step · X next record out of scope · + / − cycle · Ctrl+Z undo last record · Esc End measuring · ←/→ 0.1 s · Shift+←/→ 1 s · Ctrl+←/→ 0.04 s (≈1 frame). The number on a step button is valid / needed measurements (✓ sufficient). Shortcuts don’t work while a text box is focused. Moving on the timeline doesn’t stop measuring: find the frame where the step ends and press Enter.",
     // v1.12 (yalnız tarayıcı): sade akış
     "w.feedback": "Give feedback",
     "w.purpose.legend": "Which method will you use?",
@@ -1602,7 +1684,9 @@ export function setLang(lang) {
 
 /** Anahtarı geçerli dile çevirir; {ad} yer tutucularını doldurur. */
 export function t(key, params = {}, lang = current) {
-  const text = DICT[lang]?.[key] ?? DICT.tr[key] ?? key;
+  // "web:" ile başlayan karşılık varsa o kullanılır: Windows ile ortak anahtarın metni değişmeden tarayıcıda farklı söylenir.
+  const d = DICT[lang] ?? DICT.tr;
+  const text = d["web:" + key] ?? d[key] ?? DICT.tr[key] ?? key;
   return text.replace(/\{(\w+)\}/g, (m, k) => (k in params ? String(params[k]) : m));
 }
 

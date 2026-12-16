@@ -418,3 +418,13 @@ body:not(.no-mod-Balance) .no-balance-only { display: none !important; }
   .purpose { padding: 8px 12px; }
   .basis-grid { grid-template-columns: 1fr; }
 }
+
+/* Hiç bilmeyen kullanıcı: yalnız gereken alanlar, sonraki adım hep görünür */
+body.no-step-adv .step-adv { display: none !important; }
+#sampling-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.progress { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; background: var(--alt); }
+.progress span { flex: 1 1 200px; }
+#setup-more { margin-top: 14px; }
+#time-side .row.big #measure { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#sampling-side .row.big { margin: 0; position: static; box-shadow: none; padding: 0; background: none; flex-wrap: wrap; }
+#sampling-side .step-chip { min-height: 42px; padding: 8px 14px; font-weight: 600; }

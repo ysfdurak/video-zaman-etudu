@@ -5,6 +5,9 @@ Yalnız tarayıcı sürümü. Windows aynı değişiklikleri henüz içermez; `.
 - **Tempo ve tolerans ayrı adım:** Yeni etütte bu iki değer onaylanana kadar sonuç "standart süre" değil "ortalama süre" (değer girilip onaylanmadıysa "geçici süre") diye görünür; saatlik kapasite ve takt yükü yazılmaz. Excel özeti, yazdırma, karşılaştırma ve İyileştirme sekmesi de aynı uyarıyı verir. Onaylı ya da tempo/tolerans girilmiş eski etütler değişmez.
 - **Yöntem seçimi:** Etüt türü listesi ve araç kutucukları yerine dört yöntem kartı (zaman etüdü, iş örneklemesi, hat dengeleme, önce/sonra); her kartta cevapladığı soru ve bir örnek.
 - **Ölçüm ekranı:** Ölç ve Kayıtlar iki görünüm. Oynat/Duraklat tek düğme, "Durdur" yerine yalnız ölçerken görünen "Ölçümü bitir"; çevrim, otomatik ilerleme, kayıt temposu "Gelişmiş"te.
+- **Hiç bilmeyen kullanıcı:** "Başla" videoyu da oynatır, ölçerken düğmede biten adımın adı yazar ("Koliyi al" bitti); yalnız Oynat'a basılırsa ölçümün başlamadığı söylenir. Kaç tam çevrim ölçüldüğü, önerilen en az sayı ve "Sonucu gör" ölçüm ekranında. Tolerans boş gelir; "Bilmiyorum" denirse sonuç ortalama süre kalır. Ölçüm sayısı yetersizse standart süre "Ön sonuç" diye işaretlenir.
+- **İş örneklemesi:** Çalışıyor / Yürüyor / Bekliyor hazır gelir, kategori seçilince sonraki rastgele ana geçer (Gelişmiş'ten değişir), sonuç payları tek satırda söyler.
+- **Daha az soru:** Etüt kodu boşsa kendiliğinden (E-01), ad video dosyasından önerilir; Tanım'da sınıf, eşzamanlı iş, araçlar ve etüt bilgileri istenince açılır.
 - **Tekrarlar kalktı:** Takt tek yerde; süre grupları yalnız "en çok tekrar eden" yönteminde; iki gözlemci karşılaştırması önce/sonra penceresinde; geri bildirim düğmesi üst satırda; demo yalnız temel alanlarla açılır.
 
 # v2.3.1 (Windows) · v1.11.1 (tarayıcı) · Video İş Etüdü — onaylı etüt değişince Taslak'a döner

@@ -349,21 +349,31 @@ on("pick-new-video", async () => {
   if (!picked) return;
   state.newVideo = picked;
   $("new-video").value = picked.file.name;
+  // Ad boşsa dosya adından önerilir (kullanıcı değiştirebilir).
+  if (!$("new-name").value.trim()) { $("new-name").value = picked.file.name.replace(/\.[^.]+$/, "").slice(0, 120); $("new-name").dispatchEvent(new Event("input")); }
   $("new-video").removeAttribute("aria-invalid"); $("new-video").classList.remove("invalid");
 });
 
 /** Yeni etüt formunda eksik alanlar: alan işaretlenir (aria-invalid), formun altında hangi alanların eksik olduğu yazılır. */
-const CREATE_FIELDS = [["new-name", "field.name"], ["new-code", "field.code"], ["new-video", "field.video"]];
+const CREATE_FIELDS = [["new-name", "field.name"], ["new-video", "field.video"]];
 function markCreateMissing(missing) {
   for (const [id] of CREATE_FIELDS) { $(id).removeAttribute("aria-invalid"); $(id).classList.remove("invalid"); }
   for (const id of missing) { $(id).setAttribute("aria-invalid", "true"); $(id).classList.add("invalid"); }
   setStatusText("create-error", missing.length ? t("msg.createMissingList", { list: CREATE_FIELDS.filter(([id]) => missing.includes(id)).map(([, k]) => t(k)).join(", ") }) : "");
 }
-for (const id of ["new-name", "new-code"]) $(id).addEventListener("input", () => { if ($(id).value.trim()) { $(id).removeAttribute("aria-invalid"); $(id).classList.remove("invalid"); } });
+for (const id of ["new-name"]) $(id).addEventListener("input", () => { if ($(id).value.trim()) { $(id).removeAttribute("aria-invalid"); $(id).classList.remove("invalid"); } });
+
+/** Kod girilmediyse sıradaki boş numara: E-01, E-02… */
+function autoCode() {
+  const used = new Set(state.studies.map((s) => s.Code));
+  let n = 1;
+  while (used.has("E-" + pad(n))) n++;
+  return "E-" + pad(n);
+}
 
 on("create", async () => {
-  const name = $("new-name").value.trim(), code = $("new-code").value.trim();
-  const missing = [!name && "new-name", !code && "new-code", !state.newVideo && "new-video"].filter(Boolean);
+  const name = $("new-name").value.trim(), code = $("new-code").value.trim() || autoCode();
+  const missing = [!state.newVideo && "new-video", !name && "new-name"].filter(Boolean);
   markCreateMissing(missing);
   if (missing.length) { $(missing[0] === "new-video" ? "pick-new-video" : missing[0]).focus(); return; }
   const lines = $("new-steps").value.split("\n").map((x) => ({ Name: x, Classification: "" }));
@@ -376,7 +386,7 @@ on("create", async () => {
   const modules = purpose() === "balance" ? ["Balance"] : [];
   // v2.3: yeni etütte pay normal sürenin yüzdesi (× (1 + p)); eski ve içe alınan etütler kendi yöntemiyle kalır.
   const study = newStudy({ Name: name, Code: code, Video: state.newVideo.file.name, Info: info, Settings: newStudySettings(), Basis: sampling ? "" : "pending",
-    ...(sampling ? { StudyType: "sampling", Categories: cleanCategories(lines) }
+    ...(sampling ? { StudyType: "sampling", Categories: cleanCategories(lines.some((l) => l.Name.trim()) ? lines : t("w.s.defaults").split("|").map((x) => ({ Name: x, Classification: "" }))) }
       : { Steps: cleanSteps([...fromSource, ...lines.filter((l) => !fromSource.some((x) => x.Name === l.Name.trim()))]), Modules: cleanModules(modules) }) });
   attachVideo(study, state.newVideo.file);
   if (state.newVideo.handle) await store.saveHandle(study.Id, state.newVideo.handle);
@@ -410,7 +420,7 @@ async function openDemo(analiz = false) {
 on("demo", () => openDemo(false));
 on("start-demo", () => openDemo(true));
 on("start-import-btn", () => $("import").click());
-on("start-own", () => { homeOwn = true; $("home-work").hidden = false; $("start-import").hidden = true; const el = $("new-name"); el.scrollIntoView({ block: "center", behavior: "smooth" }); el.focus({ preventScroll: true }); });
+on("start-own", () => { homeOwn = true; $("home-work").hidden = false; $("start-import").hidden = true; $("purposes").scrollIntoView({ block: "start", behavior: "smooth" }); $("purposes").querySelector("input:checked").focus({ preventScroll: true }); });
 
 /** Demo videosu bağlı değilse sitenin kendi kopyasından bağlar. */
 async function attachDemoVideo(study) {
@@ -530,6 +540,9 @@ async function openStudy(study) {
   renderSteps();
   renderSampling();
   renderInfoFields("info-fields", study.Info);
+  $("show-step-adv").checked = study.Steps.some((x) => x.Classification || x.Concurrent);
+  syncStepAdv();
+  $("setup-more").open = false; setStatusText("setup-error", "");
   state.checked.clear();
   $("settings-box").open = false;
   showRecorder();
@@ -660,6 +673,8 @@ video.addEventListener("loadedmetadata", () => {
     const step = currentStep();
     if (step) say("status.resume", { at: () => fmtClock(at), step: step.Name, cycle: cycleValue() });
   }
+  // İş örneklemesi videonun başından değil rastgele bir andan başlar.
+  if (state.ready && isSampling() && state.current.Categories.length && !state.current.Samples.length) goRandomMoment();
   renderSegments();
 });
 video.addEventListener("error", () => {
@@ -673,7 +688,8 @@ video.addEventListener("ended", () => { pause(); updatePosition(); });
 // v1.5: konum değişikliği ardışık ölçümü kesmez. Kullanıcı adım sınırını zaman çizgisinde arayıp Ölç’e basabilir;
 // Ölç başlangıcın gerisindeyse kayıt eklenmez ve uyarı verilir.
 video.addEventListener("seeked", () => { state.internalSeek = false; });
-timeline.addEventListener("input", () => { if (state.ready) seek(Number(timeline.value)); });
+// Ölçerken çizgi sürüklenirse video durur: kullanıcı adımın bittiği kareyi arıyordur.
+timeline.addEventListener("input", () => { if (!state.ready) return; const at = Number(timeline.value); if (state.anchor !== null) pause(); seek(at); });
 $("speed").addEventListener("change", () => { video.playbackRate = selectedSpeed(); });
 setInterval(updatePosition, 80);
 
@@ -727,6 +743,8 @@ on("play", () => (video.paused ? play() : pause()));
 /** Tek düğme: oynarken "Duraklat", dururken "Oynat". */
 const syncPlay = () => { $("play").textContent = t(video.paused ? "btn.play" : "btn.pause"); };
 for (const e of ["play", "pause", "emptied"]) video.addEventListener(e, syncPlay);
+// Yalnız Oynat'a basılırsa hiçbir şey kaydedilmez; bunu ekranda söyle.
+video.addEventListener("play", () => { if (state.anchor === null && state.current && !isSampling() && steps().length) say("w.status.watching"); });
 on("back", () => nudge(-100));
 on("forward", () => nudge(100));
 
@@ -744,7 +762,7 @@ function stopMeasure() {
   state.anchor = null;
   state.overlapOk = false; // çakışma onayı yalnız o ölçüm oturumu için
   if ($("now-live")) $("now-live").hidden = true;
-  $("measure").textContent = t("btn.start");
+  syncMeasure();
   $("measure").classList.remove("on");
   $("stop").hidden = true;
   updateLiveSegment();
@@ -804,8 +822,27 @@ function renderSteps() {
   updateNow();
 }
 
+/** Ölçüm düğmesi: ölçmeden önce "Başla", ölçerken biten adımın adı ("Koliyi al" bitti). */
+function syncMeasure() {
+  const st = currentStep(), label = state.anchor === null ? t("btn.start") : st ? t("w.measureStep", { step: st.Name }) : t("btn.measure");
+  $("measure").textContent = label;
+  $("measure").title = label;
+}
+
+/** Ölçerken ilerleme: kaç tam çevrim ölçüldü, önerilen en az sayı ve sonuca geçiş. */
+function renderProgress() {
+  const st = state.current, any = !!st && !isSampling() && st.Observations.length > 0;
+  $("measure-progress").hidden = !any;
+  if (!any) return;
+  const n = studyCycleSpread(st).Count, min = st.Settings.Stable ? 5 : 10;
+  $("measure-progress-text").textContent = t(n >= min ? "w.progress.enough" : "w.progress.more", { n, min });
+  $("go-result").classList.toggle("primary", n >= min);
+}
+for (const id of ["go-result", "go-result-s"]) on(id, () => { pause(); selectTab(TAB.analysis); });
+
 function updateNow() {
   const st = currentStep();
+  syncMeasure();
   const cycle = $("cycle").value.trim() || "?";
   $("now-step").textContent = st ? t("now.value", { step: st.Name, cycle }) + ($("excluded").checked ? " · " + t("now.excluded") : "") : t("now.none");
   $("now-note").hidden = !st?.Note;
@@ -831,6 +868,7 @@ function selectStep(i) {
 /** table: false iken adım tablosu yeniden çizilmez (alan değişikliğinde odak kaybolmasın). */
 async function saveSteps({ table = true } = {}) {
   state.current.Steps = cleanSteps(state.current.Steps);
+  if (steps().length) setStatusText("setup-error", "");
   renderSteps();
   if (table) renderStepTable();
   await save();
@@ -859,7 +897,16 @@ on("setup-add-step", async () => { await addStep("setup-new-step", "setup-new-st
 $("new-step").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); guard(() => addStep("new-step", "new-step-class", { quiet: true })); } });
 $("setup-new-step").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); guard(() => addStep("setup-new-step", "setup-new-step-class", { quiet: true })); } });
 on("edit-steps", () => selectTab(TAB.setup));
-on("go-measure-setup", () => selectTab(TAB.measure));
+on("go-measure-setup", () => {
+  // Adımsız ölçüm yapılamaz; kullanıcı eksik olanı burada, düğmenin yanında görür.
+  const missing = !isSampling() && steps().length === 0;
+  setStatusText("setup-error", missing ? t("w.setup.needStep") : "");
+  if (missing) return $("setup-new-step").focus();
+  if (!isSampling()) $("add-step-box").open = false; // adımlar yazıldı: ölçüm ekranı sade açılsın
+  selectTab(TAB.measure);
+});
+const syncStepAdv = () => document.body.classList.toggle("no-step-adv", !$("show-step-adv").checked);
+$("show-step-adv").addEventListener("change", syncStepAdv);
 
 function moveStep(i, delta) {
   const list = steps(), j = i + delta;
@@ -900,7 +947,7 @@ function renderStepTable() {
     const name = cell(Object.assign(document.createElement("input"), { type: "text", value: st.Name, maxLength: 80, autocomplete: "off" }));
     name.setAttribute("aria-label", `${t("th.r.step")} ${i + 1}`);
     name.addEventListener("change", () => guard(() => renameStep(cur(), name)));
-    const cls = cell(selectOf(["VA", "SVA", "NVA"], st.Classification, (v) => v));
+    const cls = cell(selectOf(["VA", "SVA", "NVA"], st.Classification, (v) => v), "step-adv");
     cls.setAttribute("aria-label", `${t("field.class")} · ${st.Name}`);
     cls.addEventListener("change", () => guard(() => setStepClass(cur(), cls.value)));
     const field = (el, key, clean, cssClass, label) => {
@@ -914,7 +961,7 @@ function renderStepTable() {
     };
     field(selectOf(WORK_TYPES, st.Type, (v) => t("type." + v)), "Type", (v) => (WORK_TYPES.includes(v) ? v : ""), "mod-Work", t("field.workType"));
     // v2.3: eşzamanlı (iç iş) — başka adımın içinde yapılır, operatör süresine eklenmez
-    const conc = cell(Object.assign(document.createElement("input"), { type: "checkbox", checked: st.Concurrent === true, title: t("concurrent.hint") }), "center");
+    const conc = cell(Object.assign(document.createElement("input"), { type: "checkbox", checked: st.Concurrent === true, title: t("concurrent.hint") }), "center step-adv");
     conc.setAttribute("aria-label", `${t("field.concurrent")} · ${st.Name}`);
     conc.addEventListener("change", () => guard(async () => {
       const target = cur();
@@ -1076,7 +1123,9 @@ async function measure() {
       state.overlapOk = true;
     }
     state.anchor = now;
-    $("measure").textContent = t("btn.measure");
+    syncMeasure();
+    // Başla videoyu da oynatır (Gelişmiş'ten kapatılır); video sonundaysa oynatmak başa sarardı.
+    if ($("auto-play").checked && video.paused && !video.ended && now < Number(timeline.max)) play();
     $("measure").classList.add("on");
     $("stop").hidden = false;
     say("status.started", { s: () => fmt3(now / 1000) });
@@ -1357,6 +1406,7 @@ function refreshObservations() {
   updateBulk();
   renderSegments();
   renderSteps();
+  renderProgress();
 }
 
 // ---- zaman çizgisindeki ölçülen aralıklar
@@ -1469,7 +1519,8 @@ function loadSettings() {
   $("confidence").value = fmtNum(s.Confidence);
   $("target").value = fmtNum(s.TargetError);
   $("pace").value = fmtNum(s.Pace);
-  $("allowance").value = fmtNum(s.Allowance);
+  // Onay beklerken girilmemiş tolerans boş görünür: %0 bir karar gibi durmasın.
+  $("allowance").value = s.Allowance === 0 && standardPending(state.current) ? "" : fmtNum(s.Allowance);
   const parts = state.current.AllowanceParts ?? {};
   for (const k of ALLOWANCE_PARTS) $("al-" + k).value = parts[k] === undefined ? "" : fmtNum(parts[k]);
   $("allowance-parts").open = Object.keys(parts).length > 0;
@@ -1490,12 +1541,18 @@ function syncBasis() {
   $("basis-box").classList.toggle("pending", pending);
   $("basis-lead").hidden = $("basis-ok").parentElement.hidden = !pending;
   $("basis-summary").textContent = t(pending ? "w.basis.pending" : "w.basis.summary", { pace: fmtNum(s.Pace), al: fmtNum(s.Allowance) });
-  $("allowance-warn").hidden = s.Allowance !== 0;
+  $("allowance-warn").hidden = pending || s.Allowance !== 0;
   $("improve-pending").hidden = !pending || st.Observations.length === 0;
 }
 on("basis-ok", async () => {
   const st = state.current;
   if (!st) return;
+  // Pay bilerek girilir: boşsa onaylanmaz ("yoksa 0 yazın" ya da "Bilmiyorum").
+  if ($("allowance").value.trim() === "" && !ALLOWANCE_PARTS.some((k) => $("al-" + k).value.trim() !== "")) {
+    showSettingsError(fieldError("allowance", t("w.basis.needAllowance")));
+    $("allowance").focus();
+    return;
+  }
   await applySettingsInline();
   // Alan hatalıysa ya da onay penceresinden vazgeçildiyse tempo ve tolerans onaylanmış sayılmaz.
   if (!$("settings-error").hidden || state.current !== st) return;
@@ -1504,6 +1561,12 @@ on("basis-ok", async () => {
   refreshAnalysis();
   $("basis-box").querySelector("summary").focus();
   await save();
+});
+on("basis-skip", async () => {
+  await applySettingsInline();
+  if (!$("settings-error").hidden) return;
+  $("basis-box").open = false; // sonuç "ortalama süre" olarak kalır; satıra basınca yeniden açılır
+  $("basis-box").querySelector("summary").focus();
 });
 on("improve-basis", () => { selectTab(TAB.analysis); $("basis-box").open = true; $("pace").focus(); });
 /** Katlanmış ayar kutusunun başlığı: geçerli ayarların tek satırlık özeti. */
@@ -1533,7 +1596,7 @@ async function applySettings() {
   try { groupMs = parsePositiveInt($("group-ms").value, t("name.group")); } catch (error) { throw fieldError("group-ms", errorText(error)); }
   const settings = {
     Confidence: settingNumber("confidence", t("name.confidence")), TargetError: settingNumber("target", t("name.target")),
-    Pace: settingNumber("pace", t("name.pace")), Allowance: settingNumber("allowance", t("name.allowance")),
+    Pace: settingNumber("pace", t("name.pace")), Allowance: $("allowance").value.trim() === "" && standardPending(state.current) ? 0 : settingNumber("allowance", t("name.allowance")),
     RepeatedLow: $("method").value === "1", GroupMs: groupMs,
     Stable: $("stable").checked,
     // v2.3: pay yöntemi her zaman açıkça saklanır (seçim yapılınca eski etüt de seçilen yönteme geçer)
@@ -1573,7 +1636,7 @@ async function applySettings() {
   state.current.Takt = takt;
   state.current.SampleError = sampleError;
   state.current.AllowanceParts = cleanAllowanceParts(parts);
-  $("allowance").value = fmtNum(settings.Allowance);
+  if ($("allowance").value.trim() !== "" || settings.Allowance !== 0) $("allowance").value = fmtNum(settings.Allowance);
   if ($("balance-takt")) $("balance-takt").value = $("takt").value;
   syncAllowanceField();
   updateSettingsSummary();
@@ -1581,11 +1644,13 @@ async function applySettings() {
   refreshAnalysis();
 }
 async function applySettingsInline() {
-  try { await applySettings(); }
-  catch (error) {
+  try { await applySettings(); } catch (error) { showSettingsError(error, t("set.err.kept", { summary: $("settings-summary").textContent })); }
+}
+function showSettingsError(error, tail = "") {
+  {
     // Yanlış alan işaretlenir; sonuçların hâlâ son geçerli ayarlarla hesaplandığı söylenir.
     if (error?.field) { $(error.field).setAttribute("aria-invalid", "true"); $(error.field).setAttribute("aria-describedby", "settings-error"); $(error.field).classList.add("invalid"); }
-    $("settings-error").textContent = errorText(error) + " " + t("set.err.kept", { summary: $("settings-summary").textContent });
+    $("settings-error").textContent = (errorText(error) + " " + tail).trim();
     $("settings-error").hidden = false;
     const at = error?.field ? $(error.field) : null;
     for (let d = at?.closest("details"); d; d = d.parentElement.closest("details")) d.open = true;
@@ -1692,7 +1757,7 @@ function renderSummary(study, rows) {
   const formula = t("formula." + allowanceMethod(study.Settings), { al: alText });
   // v1.12: tempo ve tolerans onaylanmadan sayı "standart süre" diye gösterilmez; kapasite ve takt da hesaplanmaz.
   const pending = standardPending(study);
-  card(t(!pending ? "summary.total" : plainAverage(study) ? "w.summary.average" : "w.summary.provisional"), total !== null ? `${fmt3(total)} ${unitS}` : "—", [...(missing ? [t("summary.incomplete")] : []), ...(pending ? [t("w.summary.pending"), basis] : [basis, formula]),
+  card(t(!pending ? "summary.total" : plainAverage(study) ? "w.summary.average" : "w.summary.provisional"), total !== null ? `${fmt3(total)} ${unitS}` : "—", [...(missing ? [t("summary.incomplete")] : []), ...(pending ? [t("w.summary.pending"), ...(plainAverage(study) ? [] : [basis])] : [...(rows.some((r) => !r.Concurrent && r.Count > 0 && r.Sufficiency !== "Yeterli") ? [t("w.summary.few")] : []), basis, formula]),
     ...(inner !== null ? [t("summary.concurrent", { s: `${fmt3(inner)} ${unitS}` })] : [])]);
   if (!pending) card(t("summary.rate"), total > 0 ? t("summary.rateUnit", { n: (3600 / total).toLocaleString(locale(), { maximumFractionDigits: 0 }) }) : "—");
   if (study.Takt && total > 0 && !pending) {
@@ -1739,8 +1804,10 @@ function renderSummary(study, rows) {
   const out = outOfScope(study);
   const share = (v, of) => (getLang() === "tr" ? `%${Math.round((v / of) * 100)}` : `${Math.round((v / of) * 100)}%`);
   const outLine = out.Ms > 0 ? [t("summary.outOfScope", { s: sec(out.Ms / 1000), p: share(out.Ms, out.AllMs), steps: out.Steps.join(", ") })] : [];
-  if (all > 0) card(t("summary.classes"), [...byClass.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${share(v, all)}`).join(" · "), outLine);
-  else if (out.Ms > 0) card(t("summary.classes"), t("summary.allOutOfScope"), outLine);
+  // Hiç sınıf verilmediyse "sınıfsız %100" bir şey söylemez.
+  const classed = [...byClass.keys()].some((k) => k !== t("summary.noClass"));
+  if (all > 0 && (classed || outLine.length)) card(t("summary.classes"), [...byClass.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${share(v, all)}`).join(" · "), outLine);
+  else if (all === 0 && out.Ms > 0) card(t("summary.classes"), t("summary.allOutOfScope"), outLine);
 }
 
 /** Grafikler: adım katkıları (süreç sırası, sınıf rengi) ve çevrim süreleri. Tablolar aynı verinin metin görünümüdür. */
@@ -2119,7 +2186,7 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
 function renderLanguage() {
   applyStatic();
   updateHeader();
-  $("measure").textContent = state.anchor === null ? t("btn.start") : t("btn.measure");
+  syncMeasure();
   syncPlay();
   renderInfoFields("new-info", readInfoSafe("new-info"));
   syncNewType();
@@ -2221,7 +2288,11 @@ function renderSampling() {
     empty: t("s.countNone")
   });
   $("sample-editor").hidden = !state.selectedSample || !study.Samples.includes(state.selectedSample);
+  $("clean-categories").hidden = study.Categories.every((c) => counts.get(c.Name));
+  if (!study.Categories.length) $("add-category-box").open = true;
   const r = analyzeSampling(study);
+  $("go-result-s").hidden = r.N === 0;
+  $("go-result-s").classList.toggle("primary", r.N > 0 && r.N >= r.Required);
   $("sample-count").textContent = r.N ? t("s.count", { n: r.N, e: fmtNum(r.Error), req: r.Required }) : t("s.countNone");
   renderSegments();
 }
@@ -2239,7 +2310,15 @@ async function recordSample(index) {
   state.sampleUndo = [...(state.sampleUndo ?? []), sample];
   say("s.saved", { cat: cat.Name, at: () => fmtClock(at) });
   renderSampling();
+  nextSample();
   await save();
+}
+
+/** Kategori seçilince sonraki ana kendiliğinden geçer (Gelişmiş'ten değişir). */
+function nextSample() {
+  const mode = $("sample-auto").value;
+  if (mode === "random") goRandomMoment();
+  else if (mode === "step") $("next-moment").click();
 }
 
 async function undoSample() {
@@ -2249,6 +2328,7 @@ async function undoSample() {
   if (!last) { say("s.nothing"); return; }
   if (!(await allowChange("recordDelete"))) { state.sampleUndo.push(last); return; }
   study.Samples.splice(study.Samples.indexOf(last), 1);
+  if (state.ready) { pause(); setPosition(last.AtMs); } // geri alınan ana dön: yeniden seçilebilsin
   say("s.undone", { cat: last.Category, at: () => fmtClock(last.AtMs) });
   renderSampling();
   await save();
@@ -2276,6 +2356,13 @@ on("add-category", async () => {
   study.Categories = cleanCategories([...study.Categories, { Name: name, Classification: $("new-category-class").value }]);
   $("new-category").value = "";
   renderSampling();
+  await save();
+});
+on("clean-categories", async () => {
+  const study = state.current, used = new Set(study.Samples.map((x) => x.Category));
+  study.Categories = study.Categories.filter((c) => used.has(c.Name));
+  renderSampling();
+  $("new-category").focus();
   await save();
 });
 $("new-category").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("add-category").click(); } });
@@ -2313,10 +2400,14 @@ function refreshSampling() {
     box.append(el);
   };
   $("analysis-status").textContent = r.N ? "" : t("s.empty.analysis");
+  if (r.N) {
+    const share = (x) => `${x.Category} ${pct(x.Share, 1).replace(/^[+]/, "")}`, seen = r.Rows.filter((x) => x.Count > 0).sort((a, b) => b.Count - a.Count);
+    card(t("w.s.answer"), seen.map(share).join(" · "), [t(r.N >= r.Required ? "w.s.sure" : "w.s.rough", { e: Math.round(Math.max(...seen.map((x) => x.Half))) })]);
+  }
   card(t("s.card.n"), String(r.N));
   if (r.N) {
     card(t("s.card.required"), t("s.card.requiredValue", { n: r.Required }), [r.Required <= r.N ? t("s.card.enough", { e: fmtNum(r.Error) }) : t("s.card.more", { k: r.Required - r.N })]);
-    card(t("s.card.classes"), ["VA", "SVA", "NVA", ""].filter((c) => r.ByClass[c] > 0).map((c) => `${c || t("summary.noClass")} ${pct(r.ByClass[c]).replace(/^[+]/, "")}`).join(" · "));
+    if (r.ByClass[""] < 99.99) card(t("s.card.classes"), ["VA", "SVA", "NVA", ""].filter((c) => r.ByClass[c] > 0).map((c) => `${c || t("summary.noClass")} ${pct(r.ByClass[c]).replace(/^[+]/, "")}`).join(" · "));
   }
   const fig = $("s-chart");
   fig.replaceChildren();

@@ -216,7 +216,7 @@ export function workChart(rows, { width = 760, takt = null, taktLabel = "", tota
 
 /** Örnekleme: kategori başına yatay çubuk (pay) ve güven aralığı çizgisi. rows: [{label, share, low, high, cls, text}] */
 export function samplingChart(rows, { width = 640, classLabel = (c) => c } = {}) {
-  const row = 28, left = width < 420 ? 96 : 160, right = 70, top = 8;
+  const row = 28, left = width < 420 ? 96 : 160, right = 96, top = 8;
   const height = top + rows.length * row + 30;
   const plotW = width - left - right;
   const xOf = (v) => left + (v / 100) * plotW;
