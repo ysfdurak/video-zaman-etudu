@@ -194,8 +194,8 @@ internal static class SelfTest
         window.TestStepField(1, "Type", "Walk");
         window.TestStepField(1, "Waste", "Motion");
         window.TestStepField(1, "Idea", lang == "tr" ? "rafı yaklaştır" : "move the shelf closer");
-        window.TestStepField(2, "Type", "Machine");
-        Check("v2.1 tür, israf, fikir kaydedilir", study.Steps[1] is { Type: "Walk", Waste: "Motion", Idea: not null } && study.Steps[2].Type == "Machine");
+        window.TestStepField(2, "Type", "Wait");
+        Check("v2.1 tür, israf, fikir kaydedilir", study.Steps[1] is { Type: "Walk", Waste: "Motion", Idea: not null } && study.Steps[2].Type == "Wait");
         window.TestSelectTab(4);
         Pump(300);
         window.TestAutoBalance();
@@ -392,7 +392,7 @@ internal static class SelfTest
             window.TestMeasure();
         }
         Check("v2.4 dört kayıt, sıradaki çevrim 3", s.Observations.Count == 4 && window.TestNow == L.T("now.value", ("step", a), ("cycle", 3)), $"{s.Observations.Count} · {window.TestNow}");
-        Check("v2.4 ilerleme satırı", window.TestProgress == L.T("w.progress.more", ("n", 2), ("min", 10)), window.TestProgress);
+        Check("v2.4 ilerleme satırı", window.TestProgress.StartsWith(L.T("w.progress.more", ("n", 2), ("min", 10))), window.TestProgress);
         window.TestSelectTab(3);
         Pump(400);
         var cards = window.TestCards();

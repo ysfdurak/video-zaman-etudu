@@ -1,3 +1,16 @@
+# v2.5.0 (Windows) · v1.13.0 (tarayıcı) · Video İş Etüdü — uzman incelemesi
+
+İki sürüm aynı hesabı yapar. `.vzetud` paketine isteğe bağlı alanlar eklendi: kayıtta `Loss`, ayarlarda `MachineAllowance`, etütte `ExtraVideos`.
+
+- **Makine adımı:** Türü "Makine" olan adıma genel tempo uygulanmaz (makinenin hızı operatöre bağlı değildir). Adıma özel tempo girilirse o geçerlidir. Tolerans varsayılan olarak eklenir; "Makine adımlarına da tolerans ekle" kapatılabilir. **Hesap değişikliği:** makine adımı olan ve temposu 100'den farklı eski etütlerin standart süresi de değişir.
+- **Sonuç neyi kapsıyor:** Yeterlilik kartı kaç video ve kaç operatörden geldiğini yazar; tek operatörde ekip standardı için başka operatör ölçülmesini önerir.
+- **Bir etütte birden çok video:** Ölçüm › "+ Başka video ekle" (en çok 20). Her videonun operatörü yazılır, çevrimler tek sonuçta birleşir, "Videolara göre çevrim" kartı farkı gösterir. Excel'de video sütunu ve videoya göre konum.
+- **Önerilen çevrim sayısı işin süresine göre:** General Electric (Erie Works) Time Study Manual tablosu. Alt sınır 10 (kararlı işte 5) kalır; çok uzun işlerde tablonun önerdiği daha küçük sayı yeterlidir.
+- **Tolerans önerisi:** "Oranı bilmiyorum" altında birkaç soru; ILO'nun önerdiği paylarla (Niebel ve Freivalds'ta yayımlanan tablo) başlangıç oranı yazar. Onayı yine kullanıcı verir. Sıcak/nemli ortam ve kaçınılmaz gecikme dahil değildir.
+- **"Kapsam dışı" ikiye ayrıldı:** *Kayıp* (gerçekten yaşandı, standarda girmez, NVA payında görünür) ve *ölçüm hatası* (hiç sayılmaz). Eski paketlerdeki "kapsam dışı" ölçüm hatası sayılır. Ölçerken işaretlenen kayıt kayıptır.
+
+Testler: `Web/tests/v26.test.mjs`, `Web/tests/e2e_chrome.py` (11b); C# `Checks/V2Checks.cs` (v2.5) ve Windows öz-denemesi (`ExpertUse`, iki dil). Elle Windows denemesi: `docs/WINDOWS_KONTROL_LISTESI.md` "v2.5" bölümü.
+
 # v2.4.0 (Windows) · v1.12.0 (tarayıcı) · Video İş Etüdü — sade akış
 
 İki sürüm aynı akışta çalışır; formüller değişmedi. `.vzetud` paketine isteğe bağlı `Basis` (tempo ve tolerans onayı) alanı eklendi; eski sürümler bu alanı atlar.
