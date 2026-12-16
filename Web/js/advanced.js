@@ -231,6 +231,13 @@ export function normalInv(p) {
 export const SAMPLE_MIN = 30;
 export const sampleGoal = (r) => (r.Required === null ? null : Math.max(SAMPLE_MIN, r.Required));
 
+/** Listede gösterilen ölçüm sayısı: iş örneklemesinde gözlem (Samples), diğerlerinde kayıt. Windows: Advanced.MeasureCount. */
+export const measureCount = (study) => (study.StudyType === "sampling" ? study.Samples.length : study.Observations.length);
+/** İş örneklemesinde hedefe kalan gözlem; hiç gözlem yoksa null. Windows: Advanced.SamplesLeft. */
+export function samplesLeft(study) {
+  const r = analyzeSampling(study), goal = sampleGoal(r);
+  return r.N === 0 || goal === null ? null : Math.max(0, goal - r.N);
+}
 /**
  * İş örneklemesi analizi. Her kategori için pay p, güven aralığı p ± z·√(p(1−p)/n) ve
  * hedef mutlak hata e (yüzde puanı) için gereken gözlem sayısı n = z²·p(1−p)/e².

@@ -1,3 +1,9 @@
+# v2.5.1 (Windows) · v1.13.1 (tarayıcı) · Video İş Etüdü — listede iş örneklemesi
+
+- **Düzeltme:** İş örneklemesi etütleri listede gözlem sayısı ne olursa olsun "0" ve "Ölçüm yok" görünüyordu. Artık gözlem sayısı ve hedefe kalan gözlem ("310 gözlem daha gerekli") yazar. Hesaplar ve `.vzetud` paketi değişmedi.
+
+Testler: `Web/tests/v26.test.mjs`, `Web/tests/e2e_chrome.py`, `Checks/V2Checks.cs`, Windows öz-denemesi.
+
 # v2.5.0 (Windows) · v1.13.0 (tarayıcı) · Video İş Etüdü — uzman incelemesi
 
 İki sürüm aynı hesabı yapar. `.vzetud` paketine isteğe bağlı alanlar eklendi: kayıtta `Loss`, ayarlarda `MachineAllowance`, etütte `ExtraVideos`.

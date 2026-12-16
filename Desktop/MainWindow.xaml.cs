@@ -339,7 +339,7 @@ public partial class MainWindow : Window
         studyList = store.ReadAll();
         var rows = studyList.Select(s => new StudyRow(s, s.Code, s.Name,
             string.Join(" · ", new[] { s.Info.GetValueOrDefault("Station"), s.Info.GetValueOrDefault("Operator") }.Where(x => !string.IsNullOrEmpty(x))),
-            s.Observations.Count.ToString(), s.Observations.Count > 0 ? s.Observations.Select(o => o.Cycle).Distinct().Count().ToString() : "",
+            Advanced.MeasureCount(s).ToString(), s.Observations.Count > 0 ? s.Observations.Select(o => o.Cycle).Distinct().Count().ToString() : "",
             StudyState(s), StatusLabel(s), VideoWithOriginal(s), L.Date(s.Updated))).ToList();
         studies.ItemsSource = rows;
         studies.SelectedItem = rows.FirstOrDefault(r => r.Source.Id == selectedStudyId);
@@ -358,6 +358,8 @@ public partial class MainWindow : Window
     /// <summary>Listede kısa durum: ölçüm yok / yeterli / k adım yetersiz.</summary>
     private static string StudyState(Study study)
     {
+        if (study.IsSampling)
+            return Advanced.SamplesLeft(study) switch { null => L.T("state.sampleEmpty"), 0 => L.T("state.ok"), int k => L.T("state.sampleNeed", ("k", k)) };
         if (study.Observations.Count == 0) return L.T("state.empty");
         try
         {

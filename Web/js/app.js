@@ -12,7 +12,7 @@ import {
   clipOf, localMs, clipBase, clipName, clipOperator, videoCount, videoSpread, measureScope, cleanExtraVideos, MAX_VIDEOS,
   recommendedCycles, suggestAllowance, machineAllowance, ALLOWANCE_FACTORS
 } from "./core.js";
-import { outliers, histogram, lineBalance, autoBalance, standardWork, improvements, analyzeSampling, sampleGoal, SAMPLE_MIN, randomMoment, stepFrame } from "./advanced.js";
+import { outliers, histogram, lineBalance, autoBalance, standardWork, improvements, analyzeSampling, sampleGoal, samplesLeft, measureCount, SAMPLE_MIN, randomMoment, stepFrame } from "./advanced.js";
 import { stepChart, cycleChart, CLASS_COLORS, histogramChart, yamazumiChart, workChart, samplingChart } from "./charts.js";
 import { reportBytes } from "./report.js";
 import { makeBackup, readBackup, isZip } from "./backup.js";
@@ -255,7 +255,7 @@ async function reloadStudies() {
   state.studies = await store.readAll();
   renderTable("studies", state.studies,
     (s) => [txt(s.Code), txt(s.Name), txt([s.Info?.Station, s.Info?.Operator].filter(Boolean).join(" · ")),
-      num(s.Observations.length), num(new Set(s.Observations.map((o) => o.Cycle)).size || ""), txt(studyState(s)), txt(statusLabel(s)), txt(videoWithOriginal(s)), txt(fmtDate(s.Updated))],
+      num(measureCount(s)), num(new Set(s.Observations.map((o) => o.Cycle)).size || ""), txt(studyState(s)), txt(statusLabel(s)), txt(videoWithOriginal(s)), txt(fmtDate(s.Updated))],
     {
       isSelected: (s) => s.Id === state.selectedStudyId,
       onSelect: (s) => { state.selectedStudyId = s.Id; reloadStudiesView(); },
@@ -311,6 +311,10 @@ function fillStepSources(select, exceptId, withNone = true) {
 const reloadStudiesView = () => reloadStudies();
 /** Listede kısa durum: ölçüm yok / tüm adımlar yeterli / k adım yetersiz · m adım hesaplanamıyor (Analiz ve Excel ile aynı sayım). */
 function studyState(study) {
+  if (study.StudyType === "sampling") {
+    const left = samplesLeft(study);
+    return left === null ? t("state.sampleEmpty") : left === 0 ? t("state.ok") : t("state.sampleNeed", { k: left });
+  }
   if (study.Observations.length === 0) return t("state.empty");
   const { Insufficient: bad, NotComputable: na } = sufficiencyCounts(analyzeSteps(study));
   if (!bad && !na) return t("state.ok");

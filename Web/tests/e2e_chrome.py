@@ -502,6 +502,8 @@ async def main():
         dl = await d.value; check("örnekleme Excel’i", dl.suggested_filename == "IO-01_analiz.xlsx")
         await page.reload(); await page.wait_for_selector("#studies tbody tr"); await page.wait_for_timeout(300)
         check("yenilemede son etüde dönüş bağlantısı", await page.is_visible("#resume-last") and "IO-01" in await page.inner_text("#resume-last"), await page.inner_text("#resume-last"))
+        row = await page.locator("#studies tbody tr", has_text="IO-01").inner_text()
+        check("listede örnekleme gözlem sayısıyla görünür", "gözlem daha gerekli" in row and "Ölçüm yok" not in row, row)
         await page.click("#resume-last-btn"); await page.wait_for_timeout(1500)
         check("son etüt açılır", "IO-01" in await page.inner_text("#header"))
         # v1.12: geri bildirim üst satırda (kurulumda ağ isteği göndermeyen yerel pencere); köşe düğmesi yok

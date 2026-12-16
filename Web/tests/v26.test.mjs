@@ -8,6 +8,7 @@ import {
   incompleteCycles, recommendedCycles, suggestAllowance
 } from "../js/core.js";
 import { reportSheets } from "../js/report.js";
+import { measureCount, samplesLeft } from "../js/advanced.js";
 
 const R = (start, end, Step, Cycle = 1, extra = {}) => newObservation({ StartMs: start, EndMs: end, Step, Cycle, ...extra });
 const pack = (st) => importPackage(new TextEncoder().encode(exportPackage(st)));
@@ -69,4 +70,13 @@ test("tolerans önerisi: ILO payları", () => {
   assert.deepEqual([0, 2, 4.5, 8, 9.2, 27, 31, 40].map((Weight) => suggestAllowance({ Weight }).Fatigue - 4), [0, 0, 1, 3, 4, 17, 22, 22]);
   assert.equal(suggestAllowance({ Weight: 40 }).OverWeight, true);
   assert.equal(suggestAllowance({ Posture: 3, Noise: 2, Monotony: 2, Attention: 2, Light: 2 }).Fatigue, 4 + 9 + 5 + 4 + 5 + 5);
+});
+
+test("listede iş örneklemesi: ölçüm sayısı gözlemdir, hedefe kalan söylenir", () => {
+  const st = newStudy({ Name: "E", Code: "K", StudyType: "sampling", Categories: [{ Name: "A", Classification: "VA" }, { Name: "B", Classification: "NVA" }] });
+  const add = (n, Category) => { for (let i = 0; i < n; i++) st.Samples.push({ AtMs: st.Samples.length * 1000, Category }); };
+  assert.equal(measureCount(st), 0); assert.equal(samplesLeft(st), null);
+  add(1, "A"); assert.deepEqual([measureCount(st), samplesLeft(st)], [1, 29]);
+  add(25, "A"); add(14, "B"); assert.deepEqual([measureCount(st), samplesLeft(st)], [40, 310]);
+  assert.equal(measureCount(newStudy({ Observations: [R(0, 1000, "A")] })), 1);
 });
