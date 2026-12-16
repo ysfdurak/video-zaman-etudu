@@ -113,6 +113,7 @@ async def main():
         check("sınıf adımdan gelir", "SVA" in await page.locator("#observations tbody tr").nth(0).inner_text() and "VA" in await page.locator("#observations tbody tr").nth(1).inner_text())
 
         # 3 Araya giren bekleme: kapsam dışı, sırayı ilerletmez, önceki adıma döner
+        check("adımlar yazıldıysa Adım ekle kapalı başlar", not await page.is_visible("#new-step")); await page.click("#add-step-box summary")
         await page.fill("#new-step", "Bekleme"); await page.press("#new-step", "Enter"); await page.wait_for_timeout(150)
         check("Enter yeni adımı ekler ve seçer", await now() == "Bekleme · çevrim 2")
         await page.check("#excluded"); await goto(12000); await page.click("#measure")
