@@ -551,6 +551,15 @@ internal static class V2Checks
             m.Settings.Stable = true;
             return ok && StudyRules.RecommendedCycles(m, 12).Floor == 5 && StudyRules.RecommendedCycles(m, 3600).Floor == 3;
         });
+        Check("v2.5.1: listede iş örneklemesi gözlemle sayılır, hedefe kalan söylenir", () =>
+        {
+            var s = new Study { StudyType = "sampling" };
+            bool none = Advanced.MeasureCount(s) == 0 && Advanced.SamplesLeft(s) is null;
+            void Add(int n, string c) { for (int i = 0; i < n; i++) s.Samples.Add(new Sample { AtMs = s.Samples.Count * 1000, Category = c }); }
+            Add(1, "A"); bool one = Advanced.MeasureCount(s) == 1 && Advanced.SamplesLeft(s) == 29;
+            Add(25, "A"); Add(14, "B");
+            return none && one && Advanced.MeasureCount(s) == 40 && Advanced.SamplesLeft(s) == 310;
+        });
         Check("v2.5: tolerans önerisi ILO payları", () =>
         {
             var none = new Dictionary<string, int>();

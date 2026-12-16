@@ -211,6 +211,15 @@ public static class Advanced
         return first is null ? null : (long)Math.Round((first.StartMs + first.EndMs) / 2d, MidpointRounding.AwayFromZero);
     }
 
+    /// <summary>Etüt listesinde gösterilen ölçüm sayısı: iş örneklemesinde gözlem, diğerlerinde kayıt (tarayıcı: measureCount).</summary>
+    public static int MeasureCount(Study study) => study.IsSampling ? study.Samples.Count : study.Observations.Count;
+    /// <summary>İş örneklemesinde hedefe kalan gözlem; hiç gözlem yoksa null (tarayıcı: samplesLeft).</summary>
+    public static int? SamplesLeft(Study study)
+    {
+        var r = AnalyzeSampling(study);
+        return r.N == 0 || r.Goal is not int goal ? null : Math.Max(0, goal - r.N);
+    }
+
     /// <summary>İş örneklemesi: pay, p ± z·√(p(1−p)/n) ve hedef mutlak hata için gereken gözlem sayısı.</summary>
     public static SamplingResult AnalyzeSampling(Study study)
     {

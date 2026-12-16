@@ -85,6 +85,7 @@ public partial class MainWindow
     }
     internal bool TestBulkVisible => bulkEditor.Visibility == Visibility.Visible;
     internal string TestStudyStatusLabel(Study s) => StatusLabel(s);
+    internal string TestStudyState(Study s) => StudyState(s);
     // C12: kayıt düzenleyicide kapsam dışı işaretini değiştirip Güncelle (onaylı etütte önce sorulur)
     internal void TestToggleExcluded(int index)
     {

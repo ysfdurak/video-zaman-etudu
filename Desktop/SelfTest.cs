@@ -308,11 +308,13 @@ internal static class SelfTest
             Categories = StudyRules.CleanCategories(new[] { new SampleCategory { Name = lang == "tr" ? "Yük taşıyor" : "Carrying", Classification = "VA" },
                 new SampleCategory { Name = lang == "tr" ? "Boş gidiyor" : "Empty travel", Classification = "NVA" }, new SampleCategory { Name = lang == "tr" ? "Bekliyor" : "Waiting", Classification = "NVA" } })
         };
+        Check("v2.5.1 listede gözlemsiz örnekleme", window.TestStudyState(sampling) == L.T("state.sampleEmpty"), window.TestStudyState(sampling));
         window.TestOpenStudy(sampling);
         for (int i = 0; i < 40 && !window.TestReady; i++) Pump(150);
         Check("örnekleme paneli açılır", window.TestSamplingVisible && window.TestStatus == L.T("s.ready"), window.TestStatus);
         long p0 = window.TestPosition;
         window.TestRecordSample(1);
+        Check("v2.5.1 listede örnekleme gözlemle sayılır", Advanced.MeasureCount(sampling) == 1 && window.TestStudyState(sampling) == L.T("state.sampleNeed", ("k", 29)), window.TestStudyState(sampling));
         Check("v2.4 kategori seçilince sonraki ana geçer", window.TestPosition != p0, $"{p0} → {window.TestPosition}");
         window.TestUndoSample();
         Check("v2.4 geri alınca o ana döner", Math.Abs(window.TestPosition - p0) <= 1 && window.TestCurrent!.Samples.Count == 0, window.TestPosition.ToString());
