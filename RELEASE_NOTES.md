@@ -1,3 +1,9 @@
+# v2.5.2 (Windows) · v1.13.2 (tarayıcı) · Video İş Etüdü — paylar 100 eder
+
+- **Düzeltme:** Hat dengelemede denge verimi ve kaybı, Analiz'de VA / SVA / NVA payları ayrı ayrı yuvarlandığı için toplamı 100,1 ya da 101 görünebiliyordu. Artık ekrandaki paylar her zaman 100 eder. Yalnız gösterim değişti: hesaplar, Excel ve `.vzetud` paketi aynı.
+
+Testler: `Web/tests/v26.test.mjs`, `Web/tests/e2e_chrome.py`, `Checks/V2Checks.cs`, Windows öz-denemesi.
+
 # v2.5.1 (Windows) · v1.13.1 (tarayıcı) · Video İş Etüdü — listede iş örneklemesi
 
 - **Düzeltme:** İş örneklemesi etütleri listede gözlem sayısı ne olursa olsun "0" ve "Ölçüm yok" görünüyordu. Artık gözlem sayısı ve hedefe kalan gözlem ("310 gözlem daha gerekli") yazar. Hesaplar ve `.vzetud` paketi değişmedi.

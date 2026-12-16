@@ -201,6 +201,7 @@ internal static class SelfTest
         window.TestAutoBalance();
         Pump(300);
         Check("v2.4 otomatik dağıtımda eşzamanlı işareti korunur", study.Steps.Count(x => x.Concurrent == true) == 1);
+        Check("v2.5.2 denge verimi + kaybı ekranda 100", MainWindow.TestSharesSum(window.TestBalanceSummary, 100), window.TestBalanceSummary);
         Check("v2.1 otomatik dengeleme: istasyonlar ve Yamazumi", study.Steps.Count(x => x.Station != null) >= 4 && window.TestYamazumi == 1, window.TestBalanceSummary);
         Check("v2.1 standart iş tablosu çizilir", window.TestWork == 1);
         Check("v2.1 iyileştirme listesi (fikir + NVA)", window.TestIdeas == 2, window.TestIdeas.ToString());

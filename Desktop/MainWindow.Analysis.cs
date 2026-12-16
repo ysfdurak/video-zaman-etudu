@@ -592,7 +592,11 @@ public partial class MainWindow
         // Hiç sınıf verilmediyse "sınıfsız %100" bir şey söylemez.
         bool classed = byClass["VA"] + byClass["SVA"] + byClass["NVA"] > 0;
         if (all > 0 && (classed || marks.Count > 0))
-            cards.Add((L.T("summary.classes"), string.Join(" · ", byClass.Where(x => x.Value > 0).OrderByDescending(x => x.Value).Select(x => (x.Key.Length > 0 ? x.Key : L.T("summary.noClass")) + " " + L.Pct((double)x.Value / all * 100))), marks));
+        {
+            var shown = byClass.Where(x => x.Value > 0).OrderByDescending(x => x.Value).ToList();
+            var rounded = StudyRules.RoundShares(shown.Select(x => (double)x.Value / all * 100).ToList());
+            cards.Add((L.T("summary.classes"), string.Join(" · ", shown.Select((x, i) => (x.Key.Length > 0 ? x.Key : L.T("summary.noClass")) + " " + L.Pct(rounded[i]))), marks));
+        }
         else if (all == 0 && marks.Count > 0)
             cards.Add((L.T("summary.classes"), L.T("summary.allError"), marks));
         return cards;

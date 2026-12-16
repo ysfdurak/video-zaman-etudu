@@ -270,6 +270,8 @@ async def main():
         check("aykırı yokken bilgi", "Aykırı kayıt yok" in await page.inner_text("#outliers"))
         await page.click("#tab-4"); await page.wait_for_timeout(300)
         await page.click("#auto-balance"); await page.wait_for_timeout(400)
+        paylar = [float(x.replace(",", ".")) for x in re.findall(r"%(\d+(?:,\d+)?)", await page.inner_text("#balance-summary"))]
+        check("denge verimi + kaybı ekranda 100", abs(sum(paylar) - 100) < 1e-9, str(paylar))
         check("otomatik dağıtım: Yamazumi ve özet", await page.locator("#yamazumi-box svg").count() == 1 and "denge verimi" in await page.inner_text("#balance-summary"), await page.inner_text("#balance-summary"))
         check("istasyon hücresi düzenlenebilir", await page.locator("#balance tbody input").count() >= 2)
         await page.click("#st-work"); await page.wait_for_timeout(200)
