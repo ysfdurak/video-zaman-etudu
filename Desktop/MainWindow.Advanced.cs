@@ -19,6 +19,7 @@ public partial class MainWindow
     private readonly DataGrid outlierGrid = Ui.Table();
     private Button excludeOutliers = null!;
     private readonly TextBlock balanceSummary = Ui.Text("", 13.5, true);
+    private readonly TextBox balanceTakt = Ui.Input(90);
     private readonly StackPanel yamazumiBox = new();
     private readonly StackPanel balanceRows = new();
     private readonly StackPanel workBox = new();
@@ -43,7 +44,7 @@ public partial class MainWindow
         outlierGrid.MouseDoubleClick += (_, _) => Guard(() =>
         {
             if (outlierGrid.SelectedItem is not OutlierRow row) return;
-            tabs.SelectedIndex = TabMeasure;
+            ShowRecords();
             SelectRow(row.Source);
             if (ready) Seek(row.Source.StartMs);
             RefreshObservations();
@@ -59,10 +60,24 @@ public partial class MainWindow
         return Ui.Stack(Ui.Title(L.T("h.dist")), Ui.Hint(L.T("dist.hint")), histBox, outlierGrid, Ui.Row(excludeOutliers));
     }
 
-    private UIElement BuildBalanceSection() => Ui.Stack(
+    private UIElement BuildBalanceSection()
+    {
+        balanceTakt.LostFocus += (_, _) => Guard(SaveBalanceTakt);
+        return Ui.Stack(
         Ui.Title(L.T("h.balance")), Ui.Hint(L.T("balance.hint")),
-        Ui.Row(Btn("btn.autoBalance", AutoBalanceStations), Btn("btn.clearBalance", ClearStations)),
+        Ui.Row(Ui.Field(L.T("field.takt"), Ui.WithPlaceholder(balanceTakt, L.T("placeholder.takt"))), Btn("btn.autoBalance", AutoBalanceStations), Btn("btn.clearBalance", ClearStations)),
         balanceSummary, yamazumiBox, Ui.Box(balanceRows));
+    }
+
+    /// <summary>Takt hat dengeleme açıkken yalnız burada girilir; Analiz ayarlarıyla aynı değer.</summary>
+    private void SaveBalanceTakt()
+    {
+        if (current == null || loadingSettings || balanceTakt.Text.Trim() == takt.Text.Trim()) return;
+        string keep = takt.Text;
+        takt.Text = balanceTakt.Text;
+        try { ApplySettings(); }
+        catch (Exception) { takt.Text = balanceTakt.Text = keep; throw; }
+    }
 
     private UIElement BuildWorkSection() => Ui.Stack(Ui.Title(L.T("h.work")), Ui.Hint(L.T("work.hint")), workBox);
 
@@ -195,8 +210,9 @@ public partial class MainWindow
     private void AutoBalanceStations()
     {
         if (current == null) return;
-        if (!(current.Takt > 0)) throw Error("balance.needTakt");
-        current.Steps = StudyRules.DeriveSteps(current).Select(x => new StepDef { Name = x.Name, Classification = x.Classification, Note = x.Note, Type = x.Type, Station = x.Station, Waste = x.Waste, Idea = x.Idea, FrameMs = x.FrameMs }).ToList();
+        SaveBalanceTakt();
+        if (!(current.Takt > 0)) { balanceTakt.Focus(); throw Error("balance.needTaktHere"); }
+        current.Steps = StudyRules.DeriveSteps(current).Select(x => x.Copy()).ToList();
         foreach (var (step, station) in Advanced.AutoBalance(current))
         {
             var st = current.Steps.FirstOrDefault(x => x.Name == step);
@@ -358,12 +374,18 @@ public partial class MainWindow
     private static List<(string Label, string Value, IReadOnlyList<string> Details)> SamplingCards(Study study)
     {
         var r = Advanced.AnalyzeSampling(study);
-        var cards = new List<(string, string, IReadOnlyList<string>)> { (L.T("s.card.n"), r.N.ToString(), Array.Empty<string>()) };
+        var cards = new List<(string, string, IReadOnlyList<string>)>();
+        // v2.4: önce cevap: zaman nereye gidiyor ve tahmin ne kadar kesin
+        var seen = r.Rows.Where(x => x.Count > 0).OrderByDescending(x => x.Count).ToList();
+        if (seen.Count > 0)
+            cards.Add((L.T("w.s.answer"), string.Join(" · ", seen.Select(x => $"{x.Category} {Pct0(x.Share)}")),
+                new[] { L.T(r.Required is int need && r.N >= need ? "w.s.sure" : "w.s.rough", ("e", Math.Round(seen.Max(x => x.Half ?? 0), MidpointRounding.AwayFromZero))) }));
+        cards.Add((L.T("s.card.n"), r.N.ToString(), Array.Empty<string>()));
         if (r.N > 0 && r.Required is int req && r.ByClass != null)
         {
             cards.Add((L.T("s.card.required"), L.T("s.card.requiredValue", ("n", req)),
                 new[] { req <= r.N ? L.T("s.card.enough", ("e", L.Num(r.Error))) : L.T("s.card.more", ("k", req - r.N)) }));
-            cards.Add((L.T("s.card.classes"), string.Join(" · ", new[] { "VA", "SVA", "NVA", "" }.Where(c => r.ByClass[c] > 0)
+            if (r.ByClass[""] < 99.99) cards.Add((L.T("s.card.classes"), string.Join(" · ", new[] { "VA", "SVA", "NVA", "" }.Where(c => r.ByClass[c] > 0)
                 .Select(c => (c.Length > 0 ? c : L.T("summary.noClass")) + " " + L.Pct(r.ByClass[c]))), Array.Empty<string>()));
         }
         return cards;

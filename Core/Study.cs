@@ -52,6 +52,9 @@ public sealed class StepDef
     /// <summary>v2.3 eşzamanlı (iç iş): başka adımın içinde yapılır; ölçülür, ayrı gösterilir, operatör süresine eklenmez. Yalnız true yazılır.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull), JsonConverter(typeof(LenientBoolConverter))]
     public bool? Concurrent { get; set; }
+
+    /// <summary>Bütün alanlarıyla kopya. Alan alan kopyalamak yeni eklenen alanı düşürüyordu (v2.3'te Concurrent).</summary>
+    public StepDef Copy() => (StepDef)MemberwiseClone();
 }
 
 /// <summary>İş örneklemesi kategorisi (v2.1).</summary>
@@ -173,6 +176,8 @@ public sealed class Study
     public string ApprovedAt { get; set; } = "";
     /// <summary>v2.3: farklı adlı video bağlandıysa ilk video adı (inceleme C51); yoksa boş.</summary>
     public string OriginalVideoName { get; set; } = "";
+    /// <summary>v2.4: tempo ve tolerans onayı: "pending", "confirmed"; boş = alan yok (eski etüt). Tarayıcı: Study.Basis.</summary>
+    public string Basis { get; set; } = "";
     public bool HasModule(string module) => Modules is null || Modules.Contains(module);
 }
 

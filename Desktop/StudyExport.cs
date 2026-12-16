@@ -38,11 +38,14 @@ internal static class StudyExport
         summary.AddRange(StatusRows(study, Tx));
         foreach (var k in StudyRules.InfoFields.Where(k => study.Info.ContainsKey(k)))
             summary.Add(new object?[] { Tx("info." + k), study.Info[k] });
-        summary.Add(new object?[] { Tx("x.o.total"), total });
+        // v2.4: tempo ve tolerans onaylanmadıysa toplam "standart" diye yazılmaz; kapasite ve takt satırları da yazılmaz (tarayıcıyla aynı).
+        bool pending = StudyRules.StandardPending(study);
+        if (pending) summary.Add(new object?[] { Tx("w.x.state"), Tx("w.x.pending") });
+        summary.Add(new object?[] { Tx(!pending ? "x.o.total" : StudyRules.PlainAverage(study) ? "w.x.average" : "w.x.provisional"), total });
         // v2.3: eşzamanlı (iç iş) adımların katkısı ayrı satırda (toplama girmez)
         if (StudyRules.ConcurrentStandard(rows) is double concurrentTotal) summary.Add(new object?[] { Tx("x.o.concurrent"), concurrentTotal });
-        summary.Add(new object?[] { Tx("x.o.rate"), total > 0 ? 3600 / total : null });
-        if (study.Takt is double takt)
+        if (!pending) summary.Add(new object?[] { Tx("x.o.rate"), total > 0 ? 3600 / total : null });
+        if (study.Takt is double takt && !pending)
         {
             summary.Add(new object?[] { Tx("x.o.takt"), takt });
             summary.Add(new object?[] { Tx("x.o.load"), total > 0 ? total / takt * 100 : null });

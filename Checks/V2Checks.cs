@@ -507,5 +507,34 @@ internal static class V2Checks
                 p.First.Required == p.Second.GetProperty("Required").GetInt32()));
         Check("v2.1 ortak: örnekleme sınıf payları", () =>
             es.GetProperty("ByClass").EnumerateObject().All(p => Same(r.ByClass![p.Name], p.Value.GetDouble())));
+
+        // v2.4: tempo ve tolerans onayı (tarayıcı karşılığı: Web/tests/v25.test.mjs)
+        static Study Plain() => new() { Name = "A", Code = "E-01", ExpectedVideoName = "a.mp4", Observations = new() { new Observation { Cycle = 1, Step = "Al", StartMs = 0, EndMs = 2000 } } };
+        Check("v2.4: değer girilmemiş eski etüt beklemede, değer girilmiş ya da onaylı olan değil", () =>
+        {
+            Study paid = Plain(), paced = Plain(), approved = Plain(), stepPace = Plain();
+            paid.Settings.Allowance = 10; paced.Settings.Pace = 95; approved.Status = "approved"; stepPace.StepPace["Al"] = 90;
+            return StudyRules.StandardPending(Plain()) && !new[] { paid, paced, approved, stepPace, sampling }.Any(StudyRules.StandardPending);
+        });
+        Check("v2.4: onay alanı varsa o geçerli; değer girmek onay sayılmaz", () =>
+        {
+            Study waiting = Plain(), confirmed = Plain();
+            waiting.Basis = "pending"; waiting.Settings.Allowance = 10; confirmed.Basis = "confirmed";
+            return StudyRules.StandardPending(waiting) && !StudyRules.PlainAverage(waiting) && !StudyRules.StandardPending(confirmed);
+        });
+        Check("v2.4: onay pakette taşınır, yoksa yazılmaz, bozuksa yok sayılır", () =>
+        {
+            var s = Plain();
+            bool none = !System.Text.Encoding.UTF8.GetString(StudyTransfer.ExportBytes(s)).Contains("\"Basis\"");
+            s.Basis = "confirmed";
+            string json = System.Text.Encoding.UTF8.GetString(StudyTransfer.ExportBytes(s));
+            return none && StudyTransfer.ImportBytes(System.Text.Encoding.UTF8.GetBytes(json)).Basis == "confirmed" &&
+                StudyTransfer.ImportBytes(System.Text.Encoding.UTF8.GetBytes(json.Replace("\"confirmed\"", "\"x\""))).Basis == "";
+        });
+        Check("v2.4: adım kopyası bütün alanları taşır (eşzamanlı işareti düşmez)", () =>
+        {
+            var x = new StepDef { Name = "Al", Classification = "VA", Note = "n", Type = "Manual", Station = "1", Waste = "Motion", Idea = "i", FrameMs = 5, Concurrent = true };
+            return JsonSerializer.Serialize(x.Copy()) == JsonSerializer.Serialize(x) && !ReferenceEquals(x.Copy(), x);
+        });
     }
 }

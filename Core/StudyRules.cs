@@ -38,6 +38,25 @@ public static class StudyRules
 
     public static string CleanStatus(string? value) => value is "done" or "approved" ? value : "";
 
+    public static string CleanBasis(string? value) => value is "pending" or "confirmed" ? value : "";
+
+    /// <summary>
+    /// v2.4 (tarayıcı: standardPending): tempo ve tolerans onaylanana kadar sonuç "standart süre" diye gösterilmez. Alanı
+    /// olmayan eski etütte yalnız hiçbir değer girilmemişse ve etüt onaylı değilse beklemede sayılır. Hesap değişmez.
+    /// </summary>
+    public static bool StandardPending(Study study)
+    {
+        if (study.IsSampling) return false;
+        string basis = CleanBasis(study.Basis);
+        return basis.Length > 0 ? basis == "pending" : study.Status != "approved" && NothingApplied(study);
+    }
+
+    private static bool NothingApplied(Study study) =>
+        study.Settings.Pace == 100 && study.Settings.Allowance == 0 && study.StepPace.Count == 0 && study.Observations.All(o => o.Rating is null);
+
+    /// <summary>Beklemedeki sonuç düz ortalama mı (tempo ya da pay uygulanmadı)? Tarayıcı: plainAverage.</summary>
+    public static bool PlainAverage(Study study) => NothingApplied(study) && !study.Settings.RepeatedLow;
+
     /// <summary>yyyy-MM-dd ya da ISO zaman damgası; değilse boş.</summary>
     public static string CleanIsoDate(string? value)
     {

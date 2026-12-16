@@ -17,7 +17,11 @@ public partial class MainWindow
     private readonly TextBox newCategory = Ui.Input(220);
     private readonly ComboBox newCategoryClass = Ui.ClassCombo();
     private readonly TextBox sampleStep = Ui.Input(50, "30");
-    private readonly TextBlock sampleCount = Ui.Text("", 13.5, true, Ui.Accent);
+    private readonly TextBlock sampleCount = new() { TextWrapping = TextWrapping.Wrap, Foreground = Ui.Ink, VerticalAlignment = VerticalAlignment.Center };
+    // v2.4: kategori seçilince sonraki ana kendiliğinden geçer
+    private readonly ComboBox sampleAuto = new() { MinWidth = 220, MinHeight = 28 };
+    private readonly Expander categoryEditor = new() { Margin = new Thickness(0, 2, 0, 0) };
+    private Button cleanCategories = null!, sampleResult = null!;
     private readonly DataGrid samples = Ui.Table();
     private readonly Border sampleEditor = new();
     private readonly TextBox sampleNote = Ui.Input(300);
@@ -65,12 +69,29 @@ public partial class MainWindow
         DockPanel.SetDock(keys, Dock.Right);
         head.Children.Add(keys);
         head.Children.Add(Ui.Text(L.T("s.title"), 14, true));
-        var box = Ui.Box(Ui.Stack(head, Ui.Hint(L.T("s.how")), categoriesPanel,
-            Ui.Row(Ui.Field(L.T("s.newCategory"), Ui.WithPlaceholder(newCategory, L.T("s.newCategoryPh"))), Ui.Field(L.T("field.class"), newCategoryClass), Btn("s.addCategory", AddCategory))));
-        var random_ = Btn("s.random", GoRandomMoment, primary: true);
+        cleanCategories = Btn("w.s.clean", RemoveUnusedCategories);
+        cleanCategories.HorizontalAlignment = HorizontalAlignment.Left;
+        categoryEditor.Header = L.T("w.s.edit");
+        categoryEditor.Content = Ui.Stack(Ui.Row(Ui.Field(L.T("s.newCategory"), Ui.WithPlaceholder(newCategory, L.T("s.newCategoryPh"))), Ui.Field(L.T("field.class"), newCategoryClass), Btn("s.addCategory", AddCategory)), cleanCategories);
+        var box = Ui.Box(Ui.Stack(head, Ui.Hint(L.T("w.s.how")), categoriesPanel, categoryEditor));
+        foreach (var mode in new[] { "Random", "Step", "Off" }) sampleAuto.Items.Add(new ComboBoxItem { Content = L.T("w.s.auto" + mode), Tag = mode });
+        sampleAuto.SelectedIndex = 0;
+        sampleResult = Btn("w.goResult", () => { Pause(); tabs.SelectedIndex = TabAnalysis; });
+        sampleResult.VerticalAlignment = VerticalAlignment.Center;
+        sampleResult.Margin = new Thickness(12, 0, 0, 0);
+        var progress = new DockPanel();
+        DockPanel.SetDock(sampleResult, Dock.Right);
+        progress.Children.Add(sampleResult);
+        progress.Children.Add(sampleCount);
         var top = Ui.Stack(box,
-            Ui.Row(random_, Ui.Field(L.T("s.every") + " (" + L.T("s.seconds") + ")", sampleStep), Btn("s.next", NextMoment), Btn("s.undo", UndoSample)),
-            sampleCount);
+            Ui.Row(Btn("s.random", GoRandomMoment), Btn("s.undo", UndoSample)),
+            Ui.Box(progress, Ui.Brush("#ECF5F8")),
+            new Expander
+            {
+                Header = L.T("w.advanced"), Margin = new Thickness(0, 0, 0, 6),
+                Content = Ui.Row(Ui.Field(L.T("w.s.auto"), sampleAuto), Ui.Field(L.T("s.every") + " (" + L.T("s.seconds") + ")", sampleStep), Btn("s.next", NextMoment))
+            },
+            KeysHelp("s.shortcuts", ""));
         var panel = new DockPanel();
         DockPanel.SetDock(top, Dock.Top);
         DockPanel.SetDock(sampleEditor, Dock.Bottom);
@@ -115,7 +136,10 @@ public partial class MainWindow
         samples.SelectedItem = view.FirstOrDefault(v => v.Source == selectedSample);
         suppressSelection = false;
         if (selectedSample is null || !study.Samples.Contains(selectedSample)) sampleEditor.Visibility = Visibility.Collapsed;
+        cleanCategories.Visibility = study.Categories.Any(c => !counts.ContainsKey(c.Name)) ? Visibility.Visible : Visibility.Collapsed;
+        if (study.Categories.Count == 0) categoryEditor.IsExpanded = true;
         var r = Advanced.AnalyzeSampling(study);
+        sampleResult.Visibility = r.N > 0 ? Visibility.Visible : Visibility.Collapsed;
         sampleCount.Text = r.N > 0 ? L.T("s.count", ("n", r.N), ("e", L.Num(r.Error)), ("req", r.Required)) : L.T("s.countNone");
         RenderSegments();
     }
@@ -135,6 +159,21 @@ public partial class MainWindow
         SetStatus(L.T("s.saved", ("cat", cat.Name), ("at", L.Clock(at))));
         Save();
         RenderSampling();
+        switch ((sampleAuto.SelectedItem as ComboBoxItem)?.Tag as string)
+        {
+            case "Random": GoRandomMoment(); break;
+            case "Step": NextMoment(); break;
+        }
+    }
+
+    private void RemoveUnusedCategories()
+    {
+        if (current == null) return;
+        var used = current.Samples.Select(x => x.Category).ToHashSet();
+        current.Categories = current.Categories.Where(c => used.Contains(c.Name)).ToList();
+        Save();
+        RenderSampling();
+        newCategory.Focus();
     }
 
     private void UndoSample()
@@ -150,6 +189,8 @@ public partial class MainWindow
         if (last is null) { SetStatus(L.T("s.nothing")); return; }
         if (!AllowChange("recordDelete")) { sampleUndo.Add(last); return; }
         current.Samples.Remove(last);
+        // Geri alınan ana dön: yeniden seçilebilsin.
+        if (ready) { Pause(); Seek(last.AtMs ?? 0); }
         SetStatus(L.T("s.undone", ("cat", last.Category), ("at", L.Clock(last.AtMs ?? 0))));
         Save();
         RenderSampling();

@@ -96,6 +96,28 @@ public partial class MainWindow
     internal string TestInfoNote => infoBoxes.TryGetValue("Note", out var box) ? box.Text : "";
     internal bool TestApprovedNoteVisible => approvedNoteBox.Visibility == Visibility.Visible;
 
+    // v2.4
+    internal void TestNew(string purpose, string video) => Guard(() => { purposes[purpose].IsChecked = true; SetNewVideo(video); CreateStudy(); });
+    internal void TestShowRecords() => ShowRecords();
+    internal void TestGoMeasure() => Guard(GoMeasure);
+    internal string TestSetupError => setupErrorText.Visibility == Visibility.Visible ? setupErrorText.Text : "";
+    internal void TestMeasure() => Guard(Measure);
+    internal void TestPlay() => Guard(Play);
+    internal void TestPause() => Pause();
+    internal void TestSeek(long ms) => timeline.Value = ms;
+    internal bool TestPlaying => playing;
+    internal string TestMeasureLabel => measureLabel.Text;
+    internal bool TestStopVisible => stopButton.Visibility == Visibility.Visible;
+    internal string TestProgress => progressBox.Visibility == Visibility.Visible ? progressText.Text : "";
+    internal string TestAllowanceText => allowance.Text;
+    internal void TestConfirm(string allowanceText) { allowance.Text = allowanceText; Guard(ConfirmBasis); }
+    internal void TestSkip() => Guard(SkipBasis);
+    internal bool TestBasisOpen => basisBox.IsExpanded;
+    internal void TestSampleAuto(int index) => sampleAuto.SelectedIndex = index;
+    internal long TestPosition => PositionMs;
+    internal void TestStepAdv(bool on) => showStepAdv.IsChecked = on;
+    internal void TestSetupMore() => setupMore.IsExpanded = true;
+
     // v2.2.1
     internal string TestChip(int index) => stepsPanel.Children.OfType<Button>().ElementAtOrDefault(index) is { Content: StackPanel p }
         ? string.Join(" ", p.Children.OfType<FrameworkElement>().Select(e => e is TextBlock t ? t.Text : e is Border { Child: TextBlock bt } ? bt.Text : "")) : "";

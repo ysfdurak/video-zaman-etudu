@@ -61,7 +61,7 @@
       <p id="start-import" class="hint" hidden><span data-i18n="start.import.lead">Kayıtlı etüdünüz ya da yedeğiniz mi var?</span> <button id="start-import-btn" class="link" data-i18n="start.import.btn">İçe al…</button></p>
       <p id="resume-last" class="resume" hidden><button id="resume-last-btn" class="primary"></button></p>
       <div id="home-work">
-      <ol class="how" aria-label="Nasıl çalışır" data-i18n-attr="aria-label:how.label"><li data-i18n-html="how.1"><b>Etüdü başlatın:</b> ad ve kod girin, videonuzu seçin. Video bilgisayarınızdan çıkmaz.</li><li data-i18n-html="how.2"><b>Tanımlayın ve ölçün:</b> Tanım sekmesinde adımları sırasıyla yazın ya da başka etütten alın. Ölçüm sekmesinde videoyu oynatın, her adım bittiğinde <b>Enter</b>’a basın; sıradaki adım ve çevrim kendiliğinden ilerler.</li><li data-i18n-html="w.how.3"><b>Analiz edin ve paylaşın:</b> standart süreyi görün, etüdü onaylayın, <b>Çıktı al</b> ile Excel ya da PDF rapor indirin.</li></ol>
+      <ol class="how" aria-label="Nasıl çalışır" data-i18n-attr="aria-label:how.label"><li data-i18n-html="how.1"><b>Etüdü başlatın:</b> ad ve kod girin, videonuzu seçin. Video bilgisayarınızdan çıkmaz.</li><li data-i18n-html="how.2"><b>Tanımlayın ve ölçün:</b> Tanım sekmesinde adımları sırasıyla yazın ya da başka etütten alın. Ölçüm sekmesinde videoyu oynatın, her adım bittiğinde <b>Enter</b>’a basın; sıradaki adım ve çevrim kendiliğinden ilerler.</li><li data-i18n-html="how.3"><b>Analiz edin ve paylaşın:</b> standart süreyi görün, etüdü onaylayın, <b>Çıktı al</b> ile Excel ya da PDF rapor indirin.</li></ol>
       <p class="note" data-i18n-html="home.note">Etütler yalnızca bu tarayıcıda saklanır. Tarayıcı verilerini temizlemek etütleri de siler; düzenli olarak <b>Tümünü yedekle</b> ile .zip yedeği alın.</p>
       <p class="hint"><span data-i18n="demo.before">İlk kez mi deniyorsunuz?</span> <button id="demo" class="link" data-i18n="demo.button">Demo etüdü aç</button> <span data-i18n="demo.after">— sentetik depo videosu ve hazır ölçümlerle analiz ekranını hemen görün.</span></p>
       <fieldset class="purposes" id="purposes">
@@ -384,6 +384,7 @@
       <button id="t-table" class="link" data-i18n="btn.tTable">t tablosu ve formül</button>
       </details>
       </details>
+      <p id="analysis-status" class="hint" aria-live="polite"></p>
       <div id="analysis-empty" class="empty-state" hidden>
         <p data-i18n="analysis.emptyLead">Bu etütte henüz ölçüm yok. Önce videoda adımları ölçün; sonuçlar burada görünür.</p>
         <button id="go-measure" class="primary" data-i18n="btn.goMeasure">Video ve ölçüme git</button>
@@ -394,7 +395,7 @@
         <h2 class="section-title" data-i18n="h.results">Sonuç</h2>
         <div id="summary" class="summary" aria-live="polite"></div>
         <div id="charts" class="charts"></div>
-        <details class="help"><summary data-i18n="help.analysis.title">Ayarlar ve sütunlar ne anlatıyor?</summary><p id="analysis-status" class="hint"></p><dl data-i18n-html="help.analysis.body"></dl></details>
+        <details class="help"><summary data-i18n="help.analysis.title">Ayarlar ve sütunlar ne anlatıyor?</summary><p id="analysis-guide" class="hint"></p><dl data-i18n-html="help.analysis.body"></dl></details>
         </div>
         <div class="subpanel" id="sp-steps" role="tabpanel" aria-labelledby="st-steps" hidden>
         <h2 class="section-title" data-i18n="h.stepTable">Adım analizi</h2>

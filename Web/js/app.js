@@ -1576,7 +1576,7 @@ function updateSettingsSummary() {
   const s = st.Settings;
   $("settings-summary").textContent = isSampling()
     ? t("set.summarySampling", { conf: fmtNum(s.Confidence), err: st.SampleError === null || st.SampleError === undefined ? t("set.autoValue", { e: fmtNum(5) }) : fmtNum(st.SampleError) })
-    : t("w.set.summary", { conf: fmtNum(s.Confidence), target: fmtNum(s.TargetError),
+    : t("set.summary", { conf: fmtNum(s.Confidence), target: fmtNum(s.TargetError),
       takt: st.Takt ? t("set.takt", { takt: fmtNum(st.Takt) }) : "" });
 }
 
@@ -1708,7 +1708,8 @@ function refreshAnalysis() {
   renderSummary(study, rows);
   renderAdvanced(study, rows, selected);
   const notes = [`${t(study.Settings.Stable ? "guide.stable" : "guide.general")} ${t("guide.tail")}`];
-  $("analysis-status").textContent = notes.join(" ");
+  $("analysis-guide").textContent = notes.join(" ");
+  $("analysis-status").textContent = "";
 }
 
 /**
@@ -1956,13 +1957,12 @@ $("output-menu").addEventListener("keydown", (e) => { if (e.key === "Escape") { 
 // ------------------------------------------------------------ v1.9: ilk kullanım turu
 
 const TOUR_KEY = "vze-tour-seen";
-const DICT_TOUR = { 1: "w.tour.2", 2: "w.tour.3", 3: "w.tour.4" }; // sekme metinleri Windows'tan farklı olan adımlar
 let tourStep = 0;
 function showTourStep() {
   const n = 5, i = tourStep;
   $("tour-count").textContent = t("tour.count", { i: i + 1, n });
   $("tour-title").textContent = t(`tour.${i + 1}.title`);
-  $("tour-text").textContent = t(DICT_TOUR[i] ?? `tour.${i + 1}.text`);
+  $("tour-text").textContent = t(`tour.${i + 1}.text`);
   $("tour-back").disabled = i === 0;
   $("tour-next").textContent = t(i === n - 1 ? "tour.finish" : "tour.next");
   for (let k = 0; k < TABS; k++) $(`tab-${k}`).classList.toggle("tour-focus", k === i);
