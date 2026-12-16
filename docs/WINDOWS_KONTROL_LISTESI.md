@@ -72,6 +72,15 @@ Otomatik uçtan uca test Chrome'da 48 adımı kapsadı. Kendi bilgisayarında ş
 - [ ] Yeniden onayla, Ayarlar → Tolerans % değiştir: "(pay değişti)" sorusu; Hayır deyince alan eski değere dönüyor.
 - [ ] Excel: Özet sayfasında Not satırında kayıt var, "Onaylayan" satırı yok. Dışa aktar → içe al: not korunuyor, durum Taslak.
 
+## v2.4: sade akış
+- [ ] Etütler: yöntem kartlarından "Zaman etüdü" seçili. Dosya seç… ile kendi videonu seç → ad dosya adından geldi; kod boş → **Yeni etüt başlat** → kod E-01 (doluysa sıradaki).
+- [ ] Tanım: adım yazmadan **Ölçüme geç** → kırmızı uyarı. İki adım yaz → Ölçüme geç.
+- [ ] Ölçüm: yalnız **Oynat** → "ölçüm başlamadı" uyarısı. **Başla** → video oynuyor, düğmede `"…" bitti`. Enter ile iki çevrim ölç; **Ölçümü bitir** yalnız ölçerken görünüyor.
+- [ ] Video sesli/uzun dosyada (gerçek telefon videosu) Başla'dan sonra gecikme yok; çizgiyi sürükleyince video duruyor.
+- [ ] Analiz: kart "Çevrim başına ortalama süre", kapasite yok. Tolerans boşken **Onayla…** → uyarı. 12 yaz, onayla → "standart süre", "Ön sonuç" satırı ve kapasite.
+- [ ] İş örneklemesi: üç hazır kategori; kategoriye basınca başka ana geçiyor; **Son gözlemi geri al** o ana dönüyor. Analiz: 30 gözlemden önce "Henüz az gözlem var".
+- [ ] Demo etüdü aç → standart süre **14,235 sn** (16,824 ise eşzamanlı işareti düşmüştür). Programı kapat, etüdü listeden yeniden aç: sayı aynı, Tanım'da Tarama adımı işaretli.
+
 ## Sonuç
 | Kriter | Durum (Geçti / Kaldı / Doğrulanmadı) | Not |
 |---|---|---|

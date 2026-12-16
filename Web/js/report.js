@@ -2,7 +2,7 @@
 // Türkçe (varsayılan) çıktı masaüstüyle birebir aynıdır; İngilizce seçildiğinde başlıklar ve metin değerleri çevrilir.
 import { analyzeSteps, analyzeCycles, seconds, videoLabel, VERSION, INFO_FIELDS, inProcessOrder, totalStandard, studyCycleSpread, deriveSteps, ALLOWANCE_PARTS, matchingParts, requiredObservations, hasModule, sufficiencyCounts, allowanceMethod, concurrentSteps, outOfScope, standardPending, plainAverage } from "./core.js";
 import { workbook } from "./xlsx.js";
-import { outliers, lineBalance, standardWork, improvements, analyzeSampling } from "./advanced.js";
+import { outliers, lineBalance, standardWork, improvements, analyzeSampling, sampleGoal } from "./advanced.js";
 import { t, result } from "./i18n.js";
 
 const int = (n) => ({ int: n });
@@ -133,7 +133,7 @@ function samplingSheets(study, now, lang) {
   const summary = [head("x.summary"),
     [tx("x.s.name"), study.Name], [tx("x.s.code"), study.Code], [tx("x.s.studyType"), tx("studyType.sampling")], ...statusRows(study, lang),
     ...INFO_FIELDS.filter((k) => study.Info?.[k]).map((k) => [tx("info." + k), study.Info[k]]),
-    [tx("x.o.n"), int(r.N)], [tx("x.o.required"), r.Required === null ? null : int(r.Required)],
+    [tx("x.o.n"), int(r.N)], [tx("x.o.required"), r.Required === null ? null : int(sampleGoal(r))],
     [tx("x.s.confidence"), study.Settings.Confidence], [tx("x.s.sampleError"), r.Error], [tx("x.o.z"), r.Z],
     ...(r.ByClass ? ["VA", "SVA", "NVA", ""].filter((c) => r.ByClass[c] > 0).map((c) => [tx("x.o.share") + " " + (c || tx("x.o.noClass")), r.ByClass[c]]) : [])];
   const results = [head("x.sampling"), ...r.Rows.map((x) => [x.Category, x.Classification, int(x.Count), x.Share, x.Low, x.High, x.Required === null ? null : int(x.Required)])];

@@ -15,7 +15,13 @@ public record StandardWorkResult(IReadOnlyList<WorkRow> Rows, double Operator, d
 /// <summary>OutOfScope (v2.3): adımın kapsam dışı bırakılmış ölçülen süresi (sn); katkısı boş NVA satırı boş görünmesin (inceleme C19).</summary>
 public record Improvement(string Step, string Classification, string Waste, string Idea, double? Contribution, double? Share, double? OutOfScope = null);
 public record SamplingRow(string Category, string Classification, int Count, double? Share, double? Half, double? Low, double? High, int? Required);
-public record SamplingResult(int N, double Z, double Error, IReadOnlyList<SamplingRow> Rows, int? Required, IReadOnlyDictionary<string, double>? ByClass);
+public record SamplingResult(int N, double Z, double Error, IReadOnlyList<SamplingRow> Rows, int? Required, IReadOnlyDictionary<string, double>? ByClass)
+{
+    /// <summary>Az gözlemde formül 0 gözlem ve ±0 verir; normal yaklaşım için yaygın alt sınır (tarayıcı: SAMPLE_MIN).</summary>
+    public const int Minimum = 30;
+    /// <summary>Gösterilen hedef: hesaplanan sayı, ama en az 30 (tarayıcı: sampleGoal). Hesap değişmez.</summary>
+    public int? Goal => Required is int r ? Math.Max(Minimum, r) : null;
+}
 
 /// <summary>
 /// v2.1 ileri analizler (tarayıcı karşılığı: Web/js/advanced.js): aykırı değer (IQR), histogram, hat dengeleme (Yamazumi),

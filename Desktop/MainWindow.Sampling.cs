@@ -140,7 +140,7 @@ public partial class MainWindow
         if (study.Categories.Count == 0) categoryEditor.IsExpanded = true;
         var r = Advanced.AnalyzeSampling(study);
         sampleResult.Visibility = r.N > 0 ? Visibility.Visible : Visibility.Collapsed;
-        sampleCount.Text = r.N > 0 ? L.T("s.count", ("n", r.N), ("e", L.Num(r.Error)), ("req", r.Required)) : L.T("s.countNone");
+        sampleCount.Text = r.N > 0 ? L.T("s.count", ("n", r.N), ("e", L.Num(r.Error)), ("req", r.Goal)) : L.T("s.countNone");
         RenderSegments();
     }
 

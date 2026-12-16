@@ -175,9 +175,11 @@ public partial class MainWindow
         basisBox.Header = basisHead;
         basisLead.Text = L.T("w.basis.lead");
         allowanceWarn.Text = L.T("guide.noAllowance");
-        FrameworkElement Value(string label, UIElement input, string hint)
+        FrameworkElement Value(string label, FrameworkElement input, string hint)
         {
-            var part = Ui.Stack(Ui.Field(L.T(label), input), Ui.Hint(L.T(hint)));
+            var field = Ui.Field(L.T(label), input);
+            input.HorizontalAlignment = field.HorizontalAlignment = HorizontalAlignment.Left;
+            var part = Ui.Stack(field, Ui.Hint(L.T(hint)));
             part.Width = 360;
             part.Margin = new Thickness(0, 0, 20, 0);
             return part;
@@ -474,7 +476,7 @@ public partial class MainWindow
         // v2.4: tempo ve tolerans onaylanmadan sayı "standart süre" diye gösterilmez; kapasite ve takt da hesaplanmaz.
         bool pending = StudyRules.StandardPending(study), plain = StudyRules.PlainAverage(study);
         if (pending) totalDetails.Add(L.T("w.summary.pending"));
-        else if (rows.Any(r => !r.Concurrent && r.Count > 0 && r.Sufficiency != "Yeterli")) totalDetails.Add(L.T("w.summary.few"));
+        else if (StudyRules.StudyCycleSpread(study).Count < (s.Stable ? 5 : 10) || rows.Any(r => !r.Concurrent && r.Count > 0 && r.Sufficiency != "Yeterli")) totalDetails.Add(L.T("w.summary.few"));
         if (!pending || !plain) totalDetails.Add(basis);
         // v2.3: kullanılan pay formülü ve eşzamanlı (iç iş) süre
         if (!pending) totalDetails.Add(L.T("formula." + s.Method, ("al", L.Pct(s.Allowance, 1))));

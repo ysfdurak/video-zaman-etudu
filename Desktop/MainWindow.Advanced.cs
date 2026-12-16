@@ -379,9 +379,9 @@ public partial class MainWindow
         var seen = r.Rows.Where(x => x.Count > 0).OrderByDescending(x => x.Count).ToList();
         if (seen.Count > 0)
             cards.Add((L.T("w.s.answer"), string.Join(" · ", seen.Select(x => $"{x.Category} {Pct0(x.Share)}")),
-                new[] { L.T(r.Required is int need && r.N >= need ? "w.s.sure" : "w.s.rough", ("e", Math.Round(seen.Max(x => x.Half ?? 0), MidpointRounding.AwayFromZero))) }));
+                new[] { L.T(r.N < SamplingResult.Minimum ? "w.s.few" : r.N >= r.Required ? "w.s.sure" : "w.s.rough", ("min", SamplingResult.Minimum), ("e", Math.Round(seen.Max(x => x.Half ?? 0), MidpointRounding.AwayFromZero))) }));
         cards.Add((L.T("s.card.n"), r.N.ToString(), Array.Empty<string>()));
-        if (r.N > 0 && r.Required is int req && r.ByClass != null)
+        if (r.N > 0 && r.Goal is int req && r.ByClass != null)
         {
             cards.Add((L.T("s.card.required"), L.T("s.card.requiredValue", ("n", req)),
                 new[] { req <= r.N ? L.T("s.card.enough", ("e", L.Num(r.Error))) : L.T("s.card.more", ("k", req - r.N)) }));

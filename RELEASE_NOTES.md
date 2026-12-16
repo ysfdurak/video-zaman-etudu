@@ -1,6 +1,6 @@
-# v2.3.1 (Windows) · v1.12.0 (tarayıcı, önizleme) · Video İş Etüdü — sade akış
+# v2.4.0 (Windows) · v1.12.0 (tarayıcı) · Video İş Etüdü — sade akış
 
-Yalnız tarayıcı sürümü. Windows aynı değişiklikleri henüz içermez; `.vzetud` paketine isteğe bağlı `Basis` alanı eklendi (Windows okurken atlar).
+İki sürüm aynı akışta çalışır; formüller değişmedi. `.vzetud` paketine isteğe bağlı `Basis` (tempo ve tolerans onayı) alanı eklendi; eski sürümler bu alanı atlar.
 
 - **Tempo ve tolerans ayrı adım:** Yeni etütte bu iki değer onaylanana kadar sonuç "standart süre" değil "ortalama süre" (değer girilip onaylanmadıysa "geçici süre") diye görünür; saatlik kapasite ve takt yükü yazılmaz. Excel özeti, yazdırma, karşılaştırma ve İyileştirme sekmesi de aynı uyarıyı verir. Onaylı ya da tempo/tolerans girilmiş eski etütler değişmez.
 - **Yöntem seçimi:** Etüt türü listesi ve araç kutucukları yerine dört yöntem kartı (zaman etüdü, iş örneklemesi, hat dengeleme, önce/sonra); her kartta cevapladığı soru ve bir örnek.
@@ -8,7 +8,11 @@ Yalnız tarayıcı sürümü. Windows aynı değişiklikleri henüz içermez; `.
 - **Hiç bilmeyen kullanıcı:** "Başla" videoyu da oynatır, ölçerken düğmede biten adımın adı yazar ("Koliyi al" bitti); yalnız Oynat'a basılırsa ölçümün başlamadığı söylenir. Kaç tam çevrim ölçüldüğü, önerilen en az sayı ve "Sonucu gör" ölçüm ekranında. Tolerans boş gelir; "Bilmiyorum" denirse sonuç ortalama süre kalır. Ölçüm sayısı yetersizse standart süre "Ön sonuç" diye işaretlenir.
 - **İş örneklemesi:** Çalışıyor / Yürüyor / Bekliyor hazır gelir, kategori seçilince sonraki rastgele ana geçer (Gelişmiş'ten değişir), sonuç payları tek satırda söyler.
 - **Daha az soru:** Etüt kodu boşsa kendiliğinden (E-01), ad video dosyasından önerilir; Tanım'da sınıf, eşzamanlı iş, araçlar ve etüt bilgileri istenince açılır.
-- **Tekrarlar kalktı:** Takt tek yerde; süre grupları yalnız "en çok tekrar eden" yönteminde; iki gözlemci karşılaştırması önce/sonra penceresinde; geri bildirim düğmesi üst satırda; demo yalnız temel alanlarla açılır.
+- **Tekrarlar kalktı:** Takt tek yerde; süre grupları yalnız "en çok tekrar eden" yönteminde; iki gözlemci karşılaştırması önce/sonra penceresinde (yalnız tarayıcı); geri bildirim düğmesi üst satırda; demo yalnız temel alanlarla açılır.
+- **Erken "yeterli" denmez:** Tek kategoride az gözlem formülde "0 gözlem gerekir, ±0" verdiği için iş örneklemesinde ilk gözlemden sonra "hedeflenen kesinliğe ulaşıldı" yazıyordu. Gösterilen hedef en az 30 gözlem oldu. Zaman etüdünde önerilen çevrim sayısına (10, kararlı işte 5) ulaşılmadıysa standart süre "Ön sonuç" diye işaretlenir.
+- **Windows düzeltmesi:** Etüt açılınca ve "Takta göre otomatik dağıt" kullanılınca adımların "eşzamanlı iş" işareti siliniyordu; o adımın süresi toplama ekleniyordu. Adımlar artık bütün alanlarıyla kopyalanır. v2.3 ile açılıp kaydedilmiş etütlerde işareti Tanım'dan yeniden verin.
+
+Testler: `Web/tests/v25.test.mjs`, `Web/tests/e2e_chrome.py`; C# `Checks/V2Checks.cs` (v2.4 satırları) ve Windows öz-denemesi (ilk kullanım yolu, iki dil). Elle Windows denemesi: `docs/WINDOWS_KONTROL_LISTESI.md` "v2.4" bölümü.
 
 # v2.3.1 (Windows) · v1.11.1 (tarayıcı) · Video İş Etüdü — onaylı etüt değişince Taslak'a döner
 

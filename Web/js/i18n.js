@@ -26,6 +26,7 @@ const DICT = {
     "w.s.autoStep": "Sabit aralıkla ilerle",
     "w.s.autoOff": "Aynı anda kal",
     "w.s.answer": "Zaman nereye gidiyor",
+    "w.s.few": "Henüz az gözlem var: en az {min} gözlemden önce bu oranlara güvenmeyin",
     "w.s.rough": "Kaba tahmin: ±{e} puan oynayabilir, gözlem eklendikçe kesinleşir",
     "w.s.sure": "Hedeflenen kesinliğe ulaşıldı (±{e} puan)",
     // v1.12 / Windows v2.4: sade akış
@@ -825,6 +826,7 @@ const DICT = {
     "w.s.autoStep": "Move on by a fixed interval",
     "w.s.autoOff": "Stay at the same moment",
     "w.s.answer": "Where the time goes",
+    "w.s.few": "Too few observations yet: do not rely on these shares before at least {min}",
     "w.s.rough": "Rough estimate: may be off by ±{e} points; it firms up with more observations",
     "w.s.sure": "Target precision reached (±{e} points)",
     // v1.12 / Windows v2.4: sade akış

@@ -227,6 +227,10 @@ export function normalInv(p) {
   return (lo + hi) / 2;
 }
 
+/** Az gözlemde (ör. hepsi aynı kategori) formül 0 gözlem ve ±0 verir; normal yaklaşım için yaygın alt sınır 30'dur. Hesap değişmez, yalnız gösterilen hedef. */
+export const SAMPLE_MIN = 30;
+export const sampleGoal = (r) => (r.Required === null ? null : Math.max(SAMPLE_MIN, r.Required));
+
 /**
  * İş örneklemesi analizi. Her kategori için pay p, güven aralığı p ± z·√(p(1−p)/n) ve
  * hedef mutlak hata e (yüzde puanı) için gereken gözlem sayısı n = z²·p(1−p)/e².

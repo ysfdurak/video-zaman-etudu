@@ -224,7 +224,7 @@ internal static class StudyExport
         summary.AddRange(StatusRows(study, Tx));
         foreach (var k in StudyRules.InfoFields.Where(study.Info.ContainsKey)) summary.Add(new object?[] { Tx("info." + k), study.Info[k] });
         summary.Add(new object?[] { Tx("x.o.n"), r.N });
-        summary.Add(new object?[] { Tx("x.o.required"), r.Required });
+        summary.Add(new object?[] { Tx("x.o.required"), r.Goal });
         summary.Add(new object?[] { Tx("x.s.confidence"), study.Settings.Confidence });
         summary.Add(new object?[] { Tx("x.s.sampleError"), r.Error });
         summary.Add(new object?[] { Tx("x.o.z"), r.Z });

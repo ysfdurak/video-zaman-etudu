@@ -156,6 +156,7 @@ public partial class MainWindow
     internal void TestNextMoment(int seconds) { sampleStep.Text = seconds.ToString(); Guard(NextMoment); }
     internal void TestUndoSample() => Guard(UndoSample);
     internal int TestSamplingRows => (samplingGrid.ItemsSource as ICollection)?.Count ?? 0;
+    internal string TestSamplingText => current is null ? "" : string.Join(" | ", SamplingCards(current).SelectMany(c => c.Details.Prepend(c.Value)));
     internal int TestSamplingCards => samplingSummary.Children.Count;
     internal bool TestSamplingVisible => samplingSide.Visibility == Visibility.Visible && timeSide.Visibility != Visibility.Visible;
 }

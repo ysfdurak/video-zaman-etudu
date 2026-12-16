@@ -10,7 +10,7 @@ import {
   approvalIssues, approverName, revokeApproval, newStudySettings, allowanceMethod, cleanAllowanceMethod, concurrentSteps,
   outOfScope, relinkVideoName, standardPending, plainAverage
 } from "./core.js";
-import { outliers, histogram, lineBalance, autoBalance, standardWork, improvements, analyzeSampling, randomMoment, stepFrame } from "./advanced.js";
+import { outliers, histogram, lineBalance, autoBalance, standardWork, improvements, analyzeSampling, sampleGoal, SAMPLE_MIN, randomMoment, stepFrame } from "./advanced.js";
 import { stepChart, cycleChart, CLASS_COLORS, histogramChart, yamazumiChart, workChart, samplingChart } from "./charts.js";
 import { reportBytes } from "./report.js";
 import { makeBackup, readBackup, isZip } from "./backup.js";
@@ -1758,7 +1758,7 @@ function renderSummary(study, rows) {
   const formula = t("formula." + allowanceMethod(study.Settings), { al: alText });
   // v1.12: tempo ve tolerans onaylanmadan sayı "standart süre" diye gösterilmez; kapasite ve takt da hesaplanmaz.
   const pending = standardPending(study);
-  card(t(!pending ? "summary.total" : plainAverage(study) ? "w.summary.average" : "w.summary.provisional"), total !== null ? `${fmt3(total)} ${unitS}` : "—", [...(missing ? [t("summary.incomplete")] : []), ...(pending ? [t("w.summary.pending"), ...(plainAverage(study) ? [] : [basis])] : [...(rows.some((r) => !r.Concurrent && r.Count > 0 && r.Sufficiency !== "Yeterli") ? [t("w.summary.few")] : []), basis, formula]),
+  card(t(!pending ? "summary.total" : plainAverage(study) ? "w.summary.average" : "w.summary.provisional"), total !== null ? `${fmt3(total)} ${unitS}` : "—", [...(missing ? [t("summary.incomplete")] : []), ...(pending ? [t("w.summary.pending"), ...(plainAverage(study) ? [] : [basis])] : [...(studyCycleSpread(study).Count < (study.Settings.Stable ? 5 : 10) || rows.some((r) => !r.Concurrent && r.Count > 0 && r.Sufficiency !== "Yeterli") ? [t("w.summary.few")] : []), basis, formula]),
     ...(inner !== null ? [t("summary.concurrent", { s: `${fmt3(inner)} ${unitS}` })] : [])]);
   if (!pending) card(t("summary.rate"), total > 0 ? t("summary.rateUnit", { n: (3600 / total).toLocaleString(locale(), { maximumFractionDigits: 0 }) }) : "—");
   if (study.Takt && total > 0 && !pending) {
@@ -2292,8 +2292,8 @@ function renderSampling() {
   if (!study.Categories.length) $("add-category-box").open = true;
   const r = analyzeSampling(study);
   $("go-result-s").hidden = r.N === 0;
-  $("go-result-s").classList.toggle("primary", r.N > 0 && r.N >= r.Required);
-  $("sample-count").textContent = r.N ? t("s.count", { n: r.N, e: fmtNum(r.Error), req: r.Required }) : t("s.countNone");
+  $("go-result-s").classList.toggle("primary", r.N > 0 && r.N >= sampleGoal(r));
+  $("sample-count").textContent = r.N ? t("s.count", { n: r.N, e: fmtNum(r.Error), req: sampleGoal(r) }) : t("s.countNone");
   renderSegments();
 }
 
@@ -2402,11 +2402,12 @@ function refreshSampling() {
   $("analysis-status").textContent = r.N ? "" : t("s.empty.analysis");
   if (r.N) {
     const share = (x) => `${x.Category} ${pct(x.Share, 1).replace(/^[+]/, "")}`, seen = r.Rows.filter((x) => x.Count > 0).sort((a, b) => b.Count - a.Count);
-    card(t("w.s.answer"), seen.map(share).join(" · "), [t(r.N >= r.Required ? "w.s.sure" : "w.s.rough", { e: Math.round(Math.max(...seen.map((x) => x.Half))) })]);
+    card(t("w.s.answer"), seen.map(share).join(" · "), [t(r.N < SAMPLE_MIN ? "w.s.few" : r.N >= r.Required ? "w.s.sure" : "w.s.rough", { min: SAMPLE_MIN, e: Math.round(Math.max(...seen.map((x) => x.Half))) })]);
   }
   card(t("s.card.n"), String(r.N));
   if (r.N) {
-    card(t("s.card.required"), t("s.card.requiredValue", { n: r.Required }), [r.Required <= r.N ? t("s.card.enough", { e: fmtNum(r.Error) }) : t("s.card.more", { k: r.Required - r.N })]);
+    const goal = sampleGoal(r);
+    card(t("s.card.required"), t("s.card.requiredValue", { n: goal }), [goal <= r.N ? t("s.card.enough", { e: fmtNum(r.Error) }) : t("s.card.more", { k: goal - r.N })]);
     if (r.ByClass[""] < 99.99) card(t("s.card.classes"), ["VA", "SVA", "NVA", ""].filter((c) => r.ByClass[c] > 0).map((c) => `${c || t("summary.noClass")} ${pct(r.ByClass[c]).replace(/^[+]/, "")}`).join(" · "));
   }
   const fig = $("s-chart");

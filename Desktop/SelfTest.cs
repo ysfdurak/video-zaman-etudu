@@ -317,6 +317,7 @@ internal static class SelfTest
         window.TestUndoSample();
         Check("v2.4 geri alınca o ana döner", Math.Abs(window.TestPosition - p0) <= 1 && window.TestCurrent!.Samples.Count == 0, window.TestPosition.ToString());
         window.TestSampleAuto(2);
+        window.TestSeek(0);
         window.TestNextMoment(2); window.TestRecordSample(0);
         window.TestNextMoment(5); window.TestRecordSample(2);
         window.TestNextMoment(5); window.TestRecordSample(0);
@@ -421,11 +422,14 @@ internal static class SelfTest
         Check("v2.4 iş örneklemesinde üç hazır kategori", window.TestCurrent is { IsSampling: true, Basis: "" } q && string.Join("|", q.Categories.Select(c => c.Name)) == L.T("w.s.defaults"),
             string.Join(",", window.TestCurrent?.Categories.Select(c => c.Name) ?? Array.Empty<string>()));
         for (int i = 0; i < 40 && !window.TestReady; i++) Pump(150);
+        window.TestSampleAuto(0);
         foreach (var k in new[] { 0, 2, 0, 1 }) window.TestRecordSample(k);
+        Check("v2.4 dört seçim dört ayrı anda kaydedilir", window.TestCurrent!.Samples.Select(x => x.AtMs).Distinct().Count() == 4, window.TestStatus);
         Pump(200);
         Shot((FrameworkElement)window.Content, Path.Combine(outDirectory, $"{lang}-13-ornekleme-sade.png"));
         window.TestSelectTab(3);
         Pump(300);
+        Check("v2.4 az gözlemde kesinlik iddiası yok", window.TestSamplingText.Contains(L.T("w.s.few", ("min", 30))) && !window.TestSamplingText.Contains(L.T("w.s.sure").Split('(')[0]), window.TestSamplingText);
         Shot(Full(window.TestTab(3)), Path.Combine(outDirectory, $"{lang}-14-ornekleme-sonuc.png"));
         window.TestSelectTab(0);
         window.TestNew("balance", video);
