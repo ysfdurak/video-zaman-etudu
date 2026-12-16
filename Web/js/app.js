@@ -8,7 +8,7 @@ import {
   MODULES, hasModule, cleanModules, copySteps, observerAgreement, toRecord, fromRecord,
   sufficiencyCounts, recordAt, overlappingRecord, editableCycleMax, freeCode, settingsFieldError, parseTime,
   approvalIssues, approverName, revokeApproval, newStudySettings, allowanceMethod, cleanAllowanceMethod, concurrentSteps,
-  outOfScope, relinkVideoName
+  outOfScope, relinkVideoName, standardPending, plainAverage
 } from "./core.js";
 import { outliers, histogram, lineBalance, autoBalance, standardWork, improvements, analyzeSampling, randomMoment, stepFrame } from "./advanced.js";
 import { stepChart, cycleChart, CLASS_COLORS, histogramChart, yamazumiChart, workChart, samplingChart } from "./charts.js";
@@ -173,6 +173,7 @@ function selectTab(index) {
     $(`tab-${i}`).tabIndex = i === index ? 0 : -1;
     $(`panel-${i}`).hidden = i !== index;
   }
+  $("edition").hidden = index !== TAB.studies; // sürüm ve gizlilik satırı yalnız ilk ekranda
   if (index !== TAB.measure) pause();
   if (index === TAB.setup && state.current) renderStepTable();
   if (index === TAB.measure && state.current) renderSteps();
@@ -207,6 +208,10 @@ function selectSub(button) {
 }
 for (const b of document.querySelectorAll(".subtabs [role=tab]"))
   b.addEventListener("click", () => { selectSub(b); if (state.current) guard(refreshAnalysis); });
+
+/** Ölçüm sekmesindeki iki görünüm: ölçme ve kayıt düzeltme. */
+const showRecorder = () => selectSub($("st-rec"));
+const showRecords = () => { selectTab(TAB.measure); selectSub($("st-list")); };
 
 /** Modüller: kapalı araçlar ve sütunlar gövde sınıflarıyla gizlenir; İyileştirme sekmesi araç yoksa görünmez. */
 function applyModules() {
@@ -253,8 +258,9 @@ async function reloadStudies() {
   const none = !selectedStudy();
   for (const id of ["open", "export", "delete"]) $(id).disabled = none;
   $("compare").disabled = state.studies.length < 2;
+  $("purpose-compare-btn").hidden = state.studies.length < 2;
   // Hiç etüt yokken etüt satırı işlemleri gizlenir (yalnız oluştur ve içe al kalır).
-  for (const id of ["open", "export", "backup", "compare", "observer", "delete"]) $(id).hidden = state.studies.length === 0;
+  for (const id of ["open", "export", "backup", "compare", "delete"]) $(id).hidden = state.studies.length === 0;
   $("studies-hint").hidden = state.studies.length === 0;
   fillStepSources($("new-steps-from"), null);
   // Son açılan etüde dönüş bağlantısı (etüt açık değilken).
@@ -362,13 +368,14 @@ on("create", async () => {
   if (missing.length) { $(missing[0] === "new-video" ? "pick-new-video" : missing[0]).focus(); return; }
   const lines = $("new-steps").value.split("\n").map((x) => ({ Name: x, Classification: "" }));
   const info = readInfo("new-info");
-  const sampling = $("new-type").value === "sampling";
+  const sampling = purpose() === "sampling";
   // v1.9: adımlar başka etütten alınabilir (yazılan satırlar sona eklenir); kapsam (modüller) seçilir.
   const source = sampling ? null : state.studies.find((x) => x.Id === $("new-steps-from").value);
   const fromSource = source ? copySteps(source) : [];
-  const modules = [...document.querySelectorAll("#new-modules input:checked")].map((x) => x.value);
+  // v1.12: araçlar amaçtan gelir (sonradan Tanım sekmesinden değişir).
+  const modules = purpose() === "balance" ? ["Balance"] : [];
   // v2.3: yeni etütte pay normal sürenin yüzdesi (× (1 + p)); eski ve içe alınan etütler kendi yöntemiyle kalır.
-  const study = newStudy({ Name: name, Code: code, Video: state.newVideo.file.name, Info: info, Settings: newStudySettings(),
+  const study = newStudy({ Name: name, Code: code, Video: state.newVideo.file.name, Info: info, Settings: newStudySettings(), Basis: sampling ? "" : "pending",
     ...(sampling ? { StudyType: "sampling", Categories: cleanCategories(lines) }
       : { Steps: cleanSteps([...fromSource, ...lines.filter((l) => !fromSource.some((x) => x.Name === l.Name.trim()))]), Modules: cleanModules(modules) }) });
   attachVideo(study, state.newVideo.file);
@@ -376,9 +383,8 @@ on("create", async () => {
   await store.save(study);
   requestPersistence();
   state.newVideo = null;
-  $("new-name").value = ""; $("new-code").value = ""; $("new-video").value = ""; $("new-steps").value = ""; $("new-type").value = ""; syncNewType();
+  $("new-name").value = ""; $("new-code").value = ""; $("new-video").value = ""; $("new-steps").value = ""; document.querySelector('input[name="purpose"][value="standard"]').checked = true; syncNewType();
   $("new-steps-from").value = "";
-  for (const box of document.querySelectorAll("#new-modules input")) box.checked = false;
   renderInfoFields("new-info", {});
   await openStudy(study);
 });
@@ -394,6 +400,7 @@ async function openDemo(analiz = false) {
     const response = await fetch(demo.package);
     if (!response.ok) throw new Error(t("msg.demoFailed"));
     study = importPackage(new Uint8Array(await response.arrayBuffer()));
+    study.Modules ??= []; // v1.12: demo yalnız temel alanlarla açılır; araçlar Tanım'dan eklenir
     await store.save(study);
     requestPersistence();
   }
@@ -525,6 +532,8 @@ async function openStudy(study) {
   renderInfoFields("info-fields", study.Info);
   state.checked.clear();
   $("settings-box").open = false;
+  showRecorder();
+  $("add-step-box").open = !isSampling() && study.Steps.length === 0;
   setTabsEnabled(true);
   loadStatus();
   // Yeni etüt (adım ve ölçüm yok): Hazırlık; aksi halde ölçüm.
@@ -714,8 +723,10 @@ function nudge(deltaMs) {
     say(target === state.anchor ? "status.atStart" : "status.nudgeBehind", { s: ((a) => () => fmt3(a / 1000))(state.anchor) });
 }
 
-on("play", play);
-on("pause", pause);
+on("play", () => (video.paused ? play() : pause()));
+/** Tek düğme: oynarken "Duraklat", dururken "Oynat". */
+const syncPlay = () => { $("play").textContent = t(video.paused ? "btn.play" : "btn.pause"); };
+for (const e of ["play", "pause", "emptied"]) video.addEventListener(e, syncPlay);
 on("back", () => nudge(-100));
 on("forward", () => nudge(100));
 
@@ -735,6 +746,7 @@ function stopMeasure() {
   if ($("now-live")) $("now-live").hidden = true;
   $("measure").textContent = t("btn.start");
   $("measure").classList.remove("on");
+  $("stop").hidden = true;
   updateLiveSegment();
 }
 
@@ -1066,6 +1078,7 @@ async function measure() {
     state.anchor = now;
     $("measure").textContent = t("btn.measure");
     $("measure").classList.add("on");
+    $("stop").hidden = false;
     say("status.started", { s: () => fmt3(now / 1000) });
     updateLiveSegment(now);
     return;
@@ -1325,6 +1338,7 @@ function refreshObservations() {
   // İşaret yalnız görünen kayıtlarda kalır (süzgeç değişince gizlenen kayıt yanlışlıkla değişmesin).
   for (const o of [...state.checked]) if (!rows.includes(o)) state.checked.delete(o);
   state.visibleRows = rows;
+  $("st-list").textContent = t("w.sub.list", { n: all.length });
   $("obs-count").textContent = all.length ? t(rows.length === all.length ? "filter.countAll" : "filter.count", { n: rows.length, total: all.length }) : "";
   renderTable("observations", rows,
     (r) => [{ check: true, checked: state.checked.has(r), label: `${t("bulk.row")} · ${r.Step} · ${fmtTime(r.StartMs)}`,
@@ -1465,7 +1479,33 @@ function loadSettings() {
   $("allowance-method").value = allowanceMethod(s);
   $("stable").checked = s.Stable;
   updateSettingsSummary();
+  $("basis-box").open = standardPending(state.current);
 }
+/** Tempo ve tolerans adımı: onaylanana kadar açık durur, onaylanınca tek satıra iner. */
+function syncBasis() {
+  const st = state.current;
+  if (!st) return;
+  const pending = standardPending(st), s = st.Settings;
+  $("basis-box").hidden = isSampling() || st.Observations.length === 0;
+  $("basis-box").classList.toggle("pending", pending);
+  $("basis-lead").hidden = $("basis-ok").parentElement.hidden = !pending;
+  $("basis-summary").textContent = t(pending ? "w.basis.pending" : "w.basis.summary", { pace: fmtNum(s.Pace), al: fmtNum(s.Allowance) });
+  $("allowance-warn").hidden = s.Allowance !== 0;
+  $("improve-pending").hidden = !pending || st.Observations.length === 0;
+}
+on("basis-ok", async () => {
+  const st = state.current;
+  if (!st) return;
+  await applySettingsInline();
+  // Alan hatalıysa ya da onay penceresinden vazgeçildiyse tempo ve tolerans onaylanmış sayılmaz.
+  if (!$("settings-error").hidden || state.current !== st) return;
+  st.Basis = "confirmed";
+  $("basis-box").open = false;
+  refreshAnalysis();
+  $("basis-box").querySelector("summary").focus();
+  await save();
+});
+on("improve-basis", () => { selectTab(TAB.analysis); $("basis-box").open = true; $("pace").focus(); });
 /** Katlanmış ayar kutusunun başlığı: geçerli ayarların tek satırlık özeti. */
 function updateSettingsSummary() {
   const st = state.current;
@@ -1473,7 +1513,7 @@ function updateSettingsSummary() {
   const s = st.Settings;
   $("settings-summary").textContent = isSampling()
     ? t("set.summarySampling", { conf: fmtNum(s.Confidence), err: st.SampleError === null || st.SampleError === undefined ? t("set.autoValue", { e: fmtNum(5) }) : fmtNum(st.SampleError) })
-    : t("set.summary", { conf: fmtNum(s.Confidence), target: fmtNum(s.TargetError), pace: fmtNum(s.Pace), al: fmtNum(s.Allowance),
+    : t("w.set.summary", { conf: fmtNum(s.Confidence), target: fmtNum(s.TargetError),
       takt: st.Takt ? t("set.takt", { takt: fmtNum(st.Takt) }) : "" });
 }
 
@@ -1527,6 +1567,8 @@ async function applySettings() {
   const allowanceChanged = old.Allowance !== settings.Allowance || allowanceMethod(old) !== settings.AllowanceMethod
     || JSON.stringify(cleanAllowanceParts(parts)) !== JSON.stringify(cleanAllowanceParts(state.current.AllowanceParts));
   if ((settingsChanged || allowanceChanged) && !(await allowChange(settingsChanged ? "settings" : "allowance"))) { loadSettings(); return; }
+  // Beklemedeki etütte değer girmek onay sayılmaz; "Onayla" düğmesi gerekir.
+  if (standardPending(state.current)) state.current.Basis = "pending";
   state.current.Settings = settings;
   state.current.Takt = takt;
   state.current.SampleError = sampleError;
@@ -1544,8 +1586,9 @@ async function applySettingsInline() {
     // Yanlış alan işaretlenir; sonuçların hâlâ son geçerli ayarlarla hesaplandığı söylenir.
     if (error?.field) { $(error.field).setAttribute("aria-invalid", "true"); $(error.field).setAttribute("aria-describedby", "settings-error"); $(error.field).classList.add("invalid"); }
     $("settings-error").textContent = errorText(error) + " " + t("set.err.kept", { summary: $("settings-summary").textContent });
-    $("settings-error").hidden = false; $("settings-box").open = true;
-    if (error?.field?.startsWith("al-")) $("allowance-parts").open = true;
+    $("settings-error").hidden = false;
+    const at = error?.field ? $(error.field) : null;
+    for (let d = at?.closest("details"); d; d = d.parentElement.closest("details")) d.open = true;
   }
 }
 for (const id of ["confidence", "target", "pace", "allowance", "allowance-method", "group-ms", "method", "stable", "takt", "sample-error", ...ALLOWANCE_PARTS.map((k) => "al-" + k)])
@@ -1565,6 +1608,8 @@ for (const id of ["filter-step", "filter-cycle"]) $(id).addEventListener("change
 function refreshAnalysis() {
   const study = state.current;
   if (!study) return;
+  syncBasis();
+  $("groups-box").hidden = !study.Settings.RepeatedLow;
   $("sampling-body").hidden = !isSampling();
   if (isSampling()) { $("analysis-body").hidden = true; $("analysis-empty").hidden = true; refreshSampling(); return; }
   const previous = state.selectedResult;
@@ -1586,7 +1631,7 @@ function refreshAnalysis() {
       isSelected: (r) => r.Step === state.selectedResult,
       onSelect: (r) => { state.selectedResult = r.Step; fillStepSettings(r); refreshAnalysis(); },
       // Çift tıklama: adımın kayıtları Ölçüm sekmesinde süzülmüş açılır.
-      onOpen: (r) => { selectTab(TAB.measure); refreshObservations(); $("filter-step").value = r.Step; state.checked.clear(); refreshObservations(); },
+      onOpen: (r) => { showRecords(); refreshObservations(); $("filter-step").value = r.Step; state.checked.clear(); refreshObservations(); },
       empty: t("analysis.empty")
     });
   if (selected && previous !== selected.Step) fillStepSettings(selected);
@@ -1598,7 +1643,6 @@ function refreshAnalysis() {
   renderSummary(study, rows);
   renderAdvanced(study, rows, selected);
   const notes = [`${t(study.Settings.Stable ? "guide.stable" : "guide.general")} ${t("guide.tail")}`];
-  if (study.Settings.Allowance === 0 && rows.length) notes.push(t("guide.noAllowance"));
   $("analysis-status").textContent = notes.join(" ");
 }
 
@@ -1646,10 +1690,12 @@ function renderSummary(study, rows) {
     (Object.keys(parts).length ? " (" + ALLOWANCE_PARTS.filter((k) => parts[k] !== undefined).map((k) => `${t("al." + k).replace(/ ?%$/, "")} ${fmtNum(parts[k])}`).join(" + ") + ")" : "");
   // v2.3: kullanılan pay formülü ve eşzamanlı (iç iş) süre ayrı satırda
   const formula = t("formula." + allowanceMethod(study.Settings), { al: alText });
-  card(t("summary.total"), total !== null ? `${fmt3(total)} ${unitS}` : "—", [...(missing ? [t("summary.incomplete")] : []), basis, formula,
+  // v1.12: tempo ve tolerans onaylanmadan sayı "standart süre" diye gösterilmez; kapasite ve takt da hesaplanmaz.
+  const pending = standardPending(study);
+  card(t(!pending ? "summary.total" : plainAverage(study) ? "w.summary.average" : "w.summary.provisional"), total !== null ? `${fmt3(total)} ${unitS}` : "—", [...(missing ? [t("summary.incomplete")] : []), ...(pending ? [t("w.summary.pending"), basis] : [basis, formula]),
     ...(inner !== null ? [t("summary.concurrent", { s: `${fmt3(inner)} ${unitS}` })] : [])]);
-  card(t("summary.rate"), total > 0 ? t("summary.rateUnit", { n: (3600 / total).toLocaleString(locale(), { maximumFractionDigits: 0 }) }) : "—");
-  if (study.Takt && total > 0) {
+  if (!pending) card(t("summary.rate"), total > 0 ? t("summary.rateUnit", { n: (3600 / total).toLocaleString(locale(), { maximumFractionDigits: 0 }) }) : "—");
+  if (study.Takt && total > 0 && !pending) {
     const load = (total / study.Takt) * 100;
     card(t("summary.takt"), t(load <= 100 ? "summary.taktOk" : "summary.taktOver", { p: pct(load, 0).replace(/^[+]/, ""), over: pct(load - 100, 0).replace(/^[+]/, "") }),
       [t("summary.taktDetail", { std: fmt3(total), takt: fmt3(study.Takt) }), t("summary.operators", { n: (total / study.Takt).toLocaleString(locale(), { maximumFractionDigits: 2 }) })]);
@@ -1706,7 +1752,7 @@ function renderCharts(study, rows, spread) {
   const unit = getLang() === "tr" ? "sn" : "s";
   const cls = new Map(study.Steps.map((x) => [x.Name, x.Classification]));
   const stepData = rows.filter((r) => r.Contribution !== null && !r.Concurrent).map((r) => ({ label: r.Step, value: r.Contribution, cls: cls.get(r.Step) ?? classOf(study, r.Step), text: fmt3(r.Contribution) + " " + unit }));
-  if (stepData.length) box.append(figure(t("chart.steps"), stepChart(stepData, { width, classLabel: (c) => c || t("summary.noClass") })));
+  if (stepData.length) box.append(figure(t(standardPending(study) ? "w.chart.steps" : "chart.steps"), stepChart(stepData, { width, classLabel: (c) => c || t("summary.noClass") })));
   if (spread.Rows.length > 1)
     box.append(figure(t("chart.cycles"), cycleChart(spread.Rows.map((c) => ({ label: String(c.Cycle), value: c.Elapsed, outlier: c.Outlier, incomplete: c.Incomplete, text: fmt3(c.Elapsed) + " " + unit + (c.Incomplete ? " · " + t("cycles.incomplete") : "") })),
       { width, mean: spread.Mean, meanLabel: t("chart.mean", { v: fmt3(spread.Mean) + " " + unit }), axis: t("th.c.cycle"),
@@ -1814,8 +1860,9 @@ async function saveStatus() {
     }
     if (s.Status !== "approved") {
       const issues = approvalIssues(s);
-      if (issues.length) {
-        const list = issues.map((x) => "• " + (x.Kind === "insufficient"
+      const pending = standardPending(s);
+      if (issues.length || pending) {
+        const list = (pending ? "• " + t("w.approval.pending") + (issues.length ? "\n" : "") : "") + issues.map((x) => "• " + (x.Kind === "insufficient"
           ? t("approval.insufficient", { step: x.Step, c: x.Count, n: x.Required })
           : t("approval.na", { step: x.Step, c: x.Count }))).join("\n");
         const choice = await openDialog(t("approval.confirm") + "\n\n" + list, { title: t("title.approve"), yes: t("approval.yes"), no: t("dialog.cancel"), focus: "no" });
@@ -1842,12 +1889,13 @@ $("output-menu").addEventListener("keydown", (e) => { if (e.key === "Escape") { 
 // ------------------------------------------------------------ v1.9: ilk kullanım turu
 
 const TOUR_KEY = "vze-tour-seen";
+const DICT_TOUR = { 1: "w.tour.2", 2: "w.tour.3", 3: "w.tour.4" }; // sekme metinleri Windows'tan farklı olan adımlar
 let tourStep = 0;
 function showTourStep() {
   const n = 5, i = tourStep;
   $("tour-count").textContent = t("tour.count", { i: i + 1, n });
   $("tour-title").textContent = t(`tour.${i + 1}.title`);
-  $("tour-text").textContent = t(`tour.${i + 1}.text`);
+  $("tour-text").textContent = t(DICT_TOUR[i] ?? `tour.${i + 1}.text`);
   $("tour-back").disabled = i === 0;
   $("tour-next").textContent = t(i === n - 1 ? "tour.finish" : "tour.next");
   for (let k = 0; k < TABS; k++) $(`tab-${k}`).classList.toggle("tour-focus", k === i);
@@ -1898,12 +1946,16 @@ function renderComparison() {
     : c.Before !== null && c.After !== null
     ? t("compare.result", { before: fmt3(c.Before) + " " + unit, after: fmt3(c.After) + " " + unit, d: pct(c.DiffPercent, 1), rb: rate(c.Before), ra: rate(c.After) })
     : t("compare.incomplete");
+  const waiting = [a, b].filter((x) => standardPending(x)).map((x) => x.Code);
+  $("compare-pending").hidden = !waiting.length;
+  $("compare-pending").textContent = waiting.length ? t("w.compare.pending", { codes: waiting.join(", ") }) : "";
   fillCompareSteps(a, b);
 }
 
 // ------------------------------------------------------------ iki gözlemci (ölçüm tutarlılığı)
 
 on("observer", async () => {
+  if ($("compare-dialog").open) { $("compare-dialog").close(); await new Promise((r) => setTimeout(r)); } // "close" olayı dialogOpen'ı sıfırlasın
   dialogOpen = true;
   fillObserver();
   $("observer-dialog").showModal();
@@ -2039,6 +2091,7 @@ function fillPrintHead() {
     method: t(set.RepeatedLow ? "method.repeated" : "method.mean")
   }) + " · " + t("formula." + allowanceMethod(set), { al: "%" + fmtNum(set.Allowance) }) + (Object.keys(parts).length ? " (" + ALLOWANCE_PARTS.filter((k) => parts[k] !== undefined).map((k) => `${t("al." + k).replace(/ ?%$/, "")} ${fmtNum(parts[k])}`).join(" + ") + ")" : "") +
     (s.Takt ? " · " + t("print.takt", { takt: fmtNum(s.Takt) }) : "") + (s.StepPace.size ? " · " + t("print.stepPace") : ""));
+  if (standardPending(s)) line(t("w.x.pending"));
   if (s.Status) line(t("print.status", { status: t("status." + s.Status), detail: s.Status === "approved" && (s.ApprovedBy || s.ApprovedAt) ? " · " + [s.ApprovedBy, s.ApprovedAt ? fmtDay(s.ApprovedAt) : ""].filter(Boolean).join(" · ") : "" }));
   $("print-foot").textContent = t("print.foot", { code: s.Code, name: s.Name, date: fmtDate(new Date().toISOString()) }) + ` · ${t("app.title")} ${VERSION}`;
 }
@@ -2067,6 +2120,7 @@ function renderLanguage() {
   applyStatic();
   updateHeader();
   $("measure").textContent = state.anchor === null ? t("btn.start") : t("btn.measure");
+  syncPlay();
   renderInfoFields("new-info", readInfoSafe("new-info"));
   syncNewType();
   if (state.current) {
@@ -2104,15 +2158,29 @@ function readRating(text) {
 }
 
 /** Yeni etüt formu: örneklemede adımlar yerine kategoriler. */
+function purpose() { return document.querySelector('input[name="purpose"]:checked').value; }
 function syncNewType() {
-  const sampling = $("new-type").value === "sampling";
-  // İş örneklemesinde standart süre araçları ve adım kaynağı yoktur.
-  $("new-modules").hidden = sampling;
+  const sampling = purpose() === "sampling";
+  $("purpose-compare").hidden = purpose() !== "compare";
+  // İş örneklemesinde adım kaynağı yoktur.
   $("new-steps-from").closest(".row").hidden = sampling;
   $("new-steps-label").textContent = t(sampling ? "field.newCategories" : "field.newSteps");
   $("new-steps").placeholder = t(sampling ? "placeholder.newCategories" : "placeholder.newSteps");
 }
-$("new-type").addEventListener("change", syncNewType);
+$("purposes").addEventListener("change", syncNewType);
+on("purpose-compare-btn", () => $("compare").click());
+/** Geri bildirim: resmî demoda ortak servis, kurulumlarda ağ isteği göndermeyen yerel pencere; ikisi de yoksa yerel olan yüklenir. */
+const localFeedback = () => new Promise((resolve, reject) => {
+  if (window.geriBildirim) return resolve();
+  const s = Object.assign(document.createElement("script"), { src: "js/geri-bildirim.js", onload: resolve, onerror: reject });
+  document.head.append(s);
+});
+on("feedback", async () => {
+  if (typeof window.olcum?.geriBildirimAc === "function") return window.olcum.geriBildirimAc();
+  await localFeedback();
+  window.geriBildirim.ac();
+});
+if (document.querySelector('meta[name="geri-bildirim"]')?.hasAttribute("data-kapali")) $("feedback").hidden = true;
 
 const categoryClass = (name) => state.current?.Categories.find((c) => c.Name === name)?.Classification ?? "";
 
@@ -2277,7 +2345,7 @@ function renderAdvanced(study, rows, selected) {
   const outs = outliers(study);
   const flat = outs.flatMap((g) => g.Rows.map((o) => ({ g, o })));
   renderTable("outliers", flat, ({ g, o }) => [txt(g.Step), num(o.Cycle), num(fmtTime(o.StartMs)), num(fmt3(seconds(o))), num(`${fmt3(Math.max(0, g.Low))} – ${fmt3(g.High)}`)],
-    { empty: t("outliers.none"), onSelect: ({ o }) => { selectTab(TAB.measure); selectRow(o); if (state.ready) seek(o.StartMs); refreshObservations(); } });
+    { empty: t("outliers.none"), onSelect: ({ o }) => { showRecords(); selectRow(o); if (state.ready) seek(o.StartMs); refreshObservations(); } });
   $("exclude-outliers").disabled = flat.length === 0;
 
   // Hat dengeleme
@@ -2542,7 +2610,7 @@ function stepDetail(row, need) {
   for (const o of obs) {
     const tr = document.createElement("tr"); if (o.Excluded) tr.className = "excluded";
     const go = document.createElement("button"); go.type = "button"; go.className = "link"; go.textContent = t("step.open");
-    go.addEventListener("click", () => { dlg.close(); selectTab(TAB.measure); if (state.ready) seek(o.StartMs); else say("step.noVideo"); });
+    go.addEventListener("click", () => { dlg.close(); showRecords(); selectRow(o); refreshObservations(); if (state.ready) seek(o.StartMs); else say("step.noVideo"); });
     for (const v of [String(o.Cycle ?? "—"), fmt3(seconds(o)), (o.Excluded ? t("step.excluded") : t("step.included")) + (o.Note ? " · " + o.Note : "")]) { const td = document.createElement("td"); td.textContent = v; tr.append(td); }
     const td = document.createElement("td"); td.append(go); tr.append(td); tbl.append(tr);
   }
@@ -2550,7 +2618,7 @@ function stepDetail(row, need) {
   ex.textContent = excl.length ? t("step.excludedNote", { k: excl.length }) : t("step.noExcluded");
   const row2 = document.createElement("div"); row2.className = "row end";
   const back = document.createElement("button"); back.type = "button"; back.className = "primary"; back.textContent = t("step.measure");
-  back.addEventListener("click", () => { dlg.close(); selectTab(TAB.measure); });
+  back.addEventListener("click", () => { dlg.close(); selectTab(TAB.measure); showRecorder(); });
   const close = document.createElement("button"); close.type = "button"; close.textContent = t("dialog.close");
   close.addEventListener("click", () => dlg.close());
   row2.append(close, back);

@@ -1,3 +1,12 @@
+# v2.3.1 (Windows) · v1.12.0 (tarayıcı, önizleme) · Video İş Etüdü — sade akış
+
+Yalnız tarayıcı sürümü. Windows aynı değişiklikleri henüz içermez; `.vzetud` paketine isteğe bağlı `Basis` alanı eklendi (Windows okurken atlar).
+
+- **Tempo ve tolerans ayrı adım:** Yeni etütte bu iki değer onaylanana kadar sonuç "standart süre" değil "ortalama süre" (değer girilip onaylanmadıysa "geçici süre") diye görünür; saatlik kapasite ve takt yükü yazılmaz. Excel özeti, yazdırma, karşılaştırma ve İyileştirme sekmesi de aynı uyarıyı verir. Onaylı ya da tempo/tolerans girilmiş eski etütler değişmez.
+- **Amaç seçimi:** Etüt türü listesi ve araç kutucukları yerine dört amaç: standart süre, iş örneklemesi, hat dengeleme, önce/sonra.
+- **Ölçüm ekranı:** Ölç ve Kayıtlar iki görünüm. Oynat/Duraklat tek düğme, "Durdur" yerine yalnız ölçerken görünen "Ölçümü bitir"; çevrim, otomatik ilerleme, kayıt temposu "Gelişmiş"te.
+- **Tekrarlar kalktı:** Takt tek yerde; süre grupları yalnız "en çok tekrar eden" yönteminde; iki gözlemci karşılaştırması önce/sonra penceresinde; geri bildirim düğmesi üst satırda; demo yalnız temel alanlarla açılır.
+
 # v2.3.1 (Windows) · v1.11.1 (tarayıcı) · Video İş Etüdü — onaylı etüt değişince Taslak'a döner
 
 Kullanıcı kararı (14 Aralık 2026, C12 → B). İki sürüm aynı davranır; `.vzetud` paket biçimi değişmedi.

@@ -60,7 +60,10 @@ async def main():
 
         # 1 Yeni etüt: adım listesi ve künye ile
         await page.fill("#new-name", "Toplama hattı"); await page.fill("#new-code", "TP-01")
-        for m in ["Balance", "Work", "Ideas", "Cards"]: await page.check(f"#new-modules input[value={m}]")
+        # v1.12: amaç seçimi; "Hattı dengele" Yamazumi'yi açar, öteki araçlar Tanım'dan eklenir
+        check("amaç kartları", await page.locator("#purposes input[name=purpose]").count() == 4 and await page.is_checked("input[name=purpose][value=standard]") and await page.locator("#purpose-compare").is_hidden())
+        await page.check("input[name=purpose][value=compare]"); check("kıyaslama amacı iki etüt gerektiğini söyler", await page.is_visible("#purpose-compare") and await page.is_hidden("#purpose-compare-btn"))
+        await page.check("input[name=purpose][value=balance]")
         await page.click("#new-more summary"); await page.fill("#new-steps", "Hazırlık\nToplama\nPaketleme")
         await page.fill("#new-info-Operator", "A. Kaya"); await page.fill("#new-info-Station", "Hat 2")
         async with page.expect_file_chooser() as fc: await page.click("#pick-new-video")
@@ -69,7 +72,10 @@ async def main():
         check("adımlı yeni etüt ölçüm sekmesinde açılır", await page.get_attribute("#tab-2", "aria-selected") == "true" and not await page.is_hidden("#tab-4"))
         check("yeni etüt adım listesiyle açılır", await page.locator("#steps .step-chip").count() == 3 and await now() == "Hazırlık · çevrim 1")
         # v1.9: adım tanımları Tanım sekmesindeki tablodan
-        await page.click("#edit-steps"); await page.wait_for_timeout(150)
+        check("ölçüm ekranı sade: Duraklat düğmesi yok, Ölçümü bitir ve kayıt tablosu gizli", await page.locator("#pause").count() == 0 and await page.is_hidden("#stop") and not await page.is_visible("#observations") and not await page.is_visible("#cycle"))
+        await page.click("#add-step-box summary"); await page.click("#edit-steps"); await page.wait_for_timeout(150)
+        check("Hattı dengele yalnız Yamazumi'yi açar", await page.evaluate("[...document.querySelectorAll('#modules input:checked')].map(x=>x.value).join()") == "Balance")
+        for m in ["Work", "Ideas", "Cards"]: await page.check(f"#modules input[value={m}]"); await page.wait_for_timeout(80)
         check("Adımları düzenle Tanım sekmesini açar", await page.get_attribute("#tab-1", "aria-selected") == "true" and await page.locator("#step-table tbody tr").count() == 3)
         row = lambda i: page.locator("#step-table tbody tr").nth(i)
         await row(0).locator("select").nth(0).select_option("SVA"); await page.wait_for_timeout(120)
@@ -90,6 +96,7 @@ async def main():
         await page.click("#measure-more summary")
         await page.fill("#now-rating", "110")
         await goto(0); await page.click("#measure"); await goto(1200)
+        check("ölçerken Ölçümü bitir görünür", await page.is_visible("#stop") and await page.inner_text("#stop") == "Ölçümü bitir")
         check("süren ölçümün süresi görünür", "Ölçülüyor: 1,200 sn" in await page.inner_text("#now-live"), await page.inner_text("#now-live"))
         await goto(2000); await page.click("#measure")
         check("çizgide gezinip Ölç kaydeder", await rows() == 1 and "Hazırlık · 2,000 sn" in await status(), await status())
@@ -126,7 +133,9 @@ async def main():
         check("oynatırken Enter kaydeder, Esc durdurur", await rows() == before + 2 and await page.inner_text("#measure") == "Başla")
         check("zaman çizgisinde ölçülen aralıklar", await page.locator("#segments .seg:not(.live)").count() == await rows())
 
-        # 7 Seçili kayıt düzenleme
+        # 7 Seçili kayıt düzenleme (v1.12: Kayıtlar görünümü)
+        check("Kayıtlar sekmesi sayıyı yazar", await page.inner_text("#st-list") == f"Kayıtlar ({await rows()})", await page.inner_text("#st-list"))
+        await page.click("#st-list")
         await page.locator("#observations tbody tr").nth(2).click(); await page.wait_for_timeout(150)
         check("satır seçimi düzenleyiciyi açar", await page.is_visible("#row-editor") and await page.input_value("#row-step") == "Paketleme")
         await page.fill("#row-note", "raf boştu"); await page.click("#edit-row"); await page.wait_for_timeout(150)
@@ -158,11 +167,19 @@ async def main():
         order = [await page.locator("#results tbody tr").nth(i).locator("td").first.inner_text() for i in range(await page.locator("#results tbody tr").count())]
         check("analiz süreç sırasında", order[:3] == ["Hazırlık", "Toplama", "Paketleme"], str(order))
         await page.click("#st-sum"); await page.wait_for_timeout(150)
-        check("tolerans %0 uyarısı", "Tolerans %0" in await page.inner_text("#analysis-status"))
-        check("ayarlar katlı, özet satırı", not await page.is_visible("#pace") and "tempo %100" in await page.inner_text("#settings-summary"), await page.inner_text("#settings-summary"))
-        await page.click("#settings-box summary")
+        # v1.12: tempo ve tolerans onaylanana kadar sonuç "standart süre" diye gösterilmez
+        ozet = await page.inner_text("#summary")
+        check("onay öncesi sonuç standart süre değil, kapasite yok", "Çevrim başına standart süre" not in ozet and "geçici süre" in ozet and "Saatlik kapasite" not in ozet, ozet)
+        check("tolerans %0 uyarısı", await page.is_visible("#allowance-warn") and "Tolerans %0" in await page.inner_text("#allowance-warn"))
+        check("tempo ve tolerans adımı açık, öteki ayarlar katlı", await page.is_visible("#pace") and await page.is_visible("#basis-ok") and not await page.is_visible("#confidence") and "onay bekliyor" in await page.inner_text("#basis-summary"))
         await page.fill("#allowance", "12"); await page.press("#allowance", "Tab"); await page.wait_for_timeout(300)
-        check("ayar değişince uygulanır", "Tolerans %0" not in await page.inner_text("#analysis-status") and "tolerans %12" in await page.inner_text("#settings-summary"))
+        check("ayar değişince uygulanır ama onay sayılmaz", await page.is_hidden("#allowance-warn") and "tolerans %12" in await page.inner_text("#summary") and "Çevrim başına standart süre" not in await page.inner_text("#summary"))
+        await page.fill("#pace", "x"); await page.click("#basis-ok"); await page.wait_for_timeout(200)
+        check("hatalı değerle onaylanmaz", await page.is_visible("#settings-error") and await page.is_visible("#basis-ok"))
+        await page.fill("#pace", "100"); await page.click("#basis-ok"); await page.wait_for_timeout(300)
+        check("onaydan sonra standart süre ve kapasite, adım kapanır", "Çevrim başına standart süre" in await page.inner_text("#summary") and "Saatlik kapasite" in await page.inner_text("#summary")
+              and not await page.is_visible("#pace") and "tempo %100 · tolerans %12" in await page.inner_text("#basis-summary"), await page.inner_text("#basis-summary"))
+        await page.click("#basis-box > summary")
         # v2.3 (C24): yeni etüt pay yöntemi "normal sürenin yüzdesi"; kullanılan formül özet kartında
         check("C24 yeni etütte pay yöntemi × (1 + p), formül özette", await page.input_value("#allowance-method") == "normal"
               and "Standart = Normal × (1 + %12" in await page.inner_text("#summary"), await page.inner_text("#summary"))
@@ -170,7 +187,9 @@ async def main():
         check("geçersiz ayar satır içinde gösterilir", await page.is_visible("#settings-error") and await page.locator("#dialog[open]").count() == 0)
         await page.fill("#pace", "100"); await page.press("#pace", "Tab"); await page.wait_for_timeout(200)
         check("iki grafik", await page.locator("#charts figure").count() == 2)
-        await page.fill("#takt", "20"); await page.press("#takt", "Tab"); await page.wait_for_timeout(300)
+        # v1.12: takt tek yerde (hat dengeleme açıksa orada)
+        await page.click("#settings-box > summary"); check("takt Analiz ayarlarında yinelenmez", not await page.is_visible("#takt")); await page.click("#settings-box > summary")
+        await page.click("#tab-4"); await page.fill("#balance-takt", "20"); await page.press("#balance-takt", "Tab"); await page.wait_for_timeout(300); await page.click("#tab-3"); await page.wait_for_timeout(200)
         check("takt kartı", "Takt" in await page.inner_text("#summary") and "Gereken operatör" in await page.inner_text("#summary"))
         await page.click("#allowance-parts summary"); await page.fill("#al-Personal", "5"); await page.press("#al-Personal", "Tab")
         await page.fill("#al-Fatigue", "4"); await page.press("#al-Fatigue", "Tab"); await page.wait_for_timeout(300)
@@ -179,9 +198,9 @@ async def main():
         await page.click("#st-steps"); await page.wait_for_timeout(150)
         # v1.9.1: adım tablosunda çift tıklama → Ölçüm sekmesinde süzülmüş kayıtlar
         await page.locator("#results tbody tr", has_text="Paketleme").dblclick(); await page.wait_for_timeout(200)
-        check("adım tablosundan kayda gitme", await page.get_attribute("#tab-2", "aria-selected") == "true" and await page.input_value("#filter-step") == "Paketleme" and await rows() >= 1, await page.input_value("#filter-step"))
+        check("adım tablosundan kayda gitme", await page.get_attribute("#tab-2", "aria-selected") == "true" and await page.is_visible("#observations") and await page.input_value("#filter-step") == "Paketleme" and await rows() >= 1, await page.input_value("#filter-step"))
         await page.select_option("#filter-step", ""); await page.click("#tab-3"); await page.click("#st-steps"); await page.wait_for_timeout(150)
-        await page.locator("#results tbody tr", has_text="Toplama").click(); await page.fill("#step-pace", "90"); await page.click("#apply-step"); await page.wait_for_timeout(200)
+        await page.locator("#results tbody tr", has_text="Toplama").click(); await page.click("#sp-steps .step-settings details summary"); await page.fill("#step-pace", "90"); await page.click("#apply-step"); await page.wait_for_timeout(200)
         check("adım temposu tabloda işaretli", "90 *" in await page.locator("#results tbody tr", has_text="Toplama").inner_text())
         check("çıktılar menüde", not await page.is_visible("#print"))
         await page.click("#output-menu summary"); check("Çıktı al menüsü", await page.is_visible("#print") and await page.is_visible("#excel") and await page.is_visible("#print-story"))
@@ -266,9 +285,9 @@ async def main():
         await page.locator("#video").click(); await page.keyboard.press("x"); await page.wait_for_timeout(100)
         check("X kısayolu kapsam dışını işaretler", await page.is_checked("#excluded") and "kapsam dışı" in await now())
         await page.keyboard.press("x"); await page.wait_for_timeout(100)
-        await page.select_option("#filter-step", "Toplama"); await page.wait_for_timeout(200)
+        await page.click("#st-list"); await page.select_option("#filter-step", "Toplama"); await page.wait_for_timeout(200)
         check("kayıt süzgeci", await rows() == 3 and "14 kaydın 3 tanesi" in await page.inner_text("#obs-count"), await page.inner_text("#obs-count"))
-        await page.select_option("#filter-step", ""); await page.wait_for_timeout(100)
+        await page.select_option("#filter-step", ""); await page.wait_for_timeout(100); await page.click("#st-rec")
         # v2.3 (C1–C3): demoda Tarama eşzamanlı (iç iş). Toplama kaydının içinden Tarama ölçmeye başlamak uyarı vermez.
         await page.locator("#steps .step-chip", has_text="Tarama").click(); await goto(26000)
         await page.click("#measure"); await page.wait_for_timeout(200)
@@ -278,11 +297,13 @@ async def main():
         await page.click("#measure"); await page.wait_for_timeout(200)
         check("eşzamanlı olmayan adımda üst üste uyarısı sürer", await page.locator("#dialog[open]").count() == 1)
         if await page.locator("#dialog[open]").count(): await page.click("#dialog-no"); await page.wait_for_timeout(150)
-        await page.click("#stop"); await page.wait_for_timeout(100)
+        check("vazgeçilince ölçüm başlamaz", await page.is_hidden("#stop"))
         await page.click("#tab-1"); await page.wait_for_timeout(200)
         conc = page.locator('#step-table tbody input[type=checkbox][aria-label="Eşzamanlı (iç iş) · Tarama"]')
         check("Tanım: Tarama “Eşzamanlı (iç iş)” işaretli", await conc.count() == 1 and await conc.is_checked())
         ends = [await page.locator("#step-table tbody tr").nth(i).locator("input[type=text]").nth(1).input_value() for i in range(6)]
+        check("demo yalnız temel alanlarla açılır", await page.is_hidden("#tab-4") and not await page.is_visible("#step-table th.mod-Ideas"))
+        for m in ["Work", "Ideas"]: await page.check(f"#modules input[value={m}]"); await page.wait_for_timeout(100)
         check("C47 demo adımlarının bitiş anları dolu", all(ends) and ends[0] == "sipariş etiketi kutuya yapıştırılınca biter", str(ends))
         check("C48 demo etüt bilgileri dolu", await page.input_value("#info-fields-Operator") == "Operatör A" and await page.input_value("#info-fields-Date") == "2026-11-02")
         await page.click("#tab-3"); await page.click("#st-sum"); await page.wait_for_timeout(300)
@@ -371,7 +392,7 @@ async def main():
         text = await close_dialog(); await page.wait_for_timeout(500)
         check("silinen etüt yedekten geri gelir", "1 yeni etüt" in text and await page.locator("#studies tbody tr").count() == total and "TP-01" in await page.inner_text("#studies tbody"), text)
         # 13 İş örneklemesi
-        await page.select_option("#new-type", "sampling")
+        await page.check("input[name=purpose][value=sampling]")
         check("örneklemede kategori etiketi", "Kategoriler" in await page.inner_text("#new-steps-label"))
         await page.fill("#new-name", "Forklift kullanımı"); await page.fill("#new-code", "IO-01")
         if not await page.is_visible("#new-steps"): await page.click("#new-more summary")
@@ -406,6 +427,10 @@ async def main():
         check("yenilemede son etüde dönüş bağlantısı", await page.is_visible("#resume-last") and "IO-01" in await page.inner_text("#resume-last"), await page.inner_text("#resume-last"))
         await page.click("#resume-last-btn"); await page.wait_for_timeout(1500)
         check("son etüt açılır", "IO-01" in await page.inner_text("#header"))
+        # v1.12: geri bildirim üst satırda (kurulumda ağ isteği göndermeyen yerel pencere); köşe düğmesi yok
+        await page.click("#feedback"); await page.wait_for_timeout(500)
+        check("geri bildirim üst satırdan açılır, köşe düğmesi yok", await page.evaluate("typeof window.geriBildirim?.ac === 'function'") and "E-postayla gönder" in await page.evaluate("(()=>{const g=(n)=>[n.innerText||'',...[...n.querySelectorAll?.('*')||[]].filter(x=>x.shadowRoot).map(x=>x.shadowRoot.textContent)].join(' '); return g(document.body)})()"))
+        await page.keyboard.press("Escape")
         check("konsol hatası yok", not errors, "; ".join(errors[:3]))
         await browser.close()
     failed = [r for r in results if not r[0]]

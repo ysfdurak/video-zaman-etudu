@@ -67,7 +67,8 @@ export function build() {
   const out = { note: "Tools/Metinler/uret.mjs üretir; elle düzenlemeyin. Kaynak: Web/js/i18n.js + masaüstü farkları.", tr: {}, en: {}, results: {} };
   for (const lang of ["tr", "en"]) {
     const merged = { ...DICT[lang], ...DESKTOP[lang] };
-    for (const key of Object.keys(merged).sort()) out[lang][key] = merged[key];
+    // "w." ile başlayan metinler yalnız tarayıcı arayüzünündür (v1.12); masaüstü dosyasına yazılmaz.
+    for (const key of Object.keys(merged).sort()) if (!key.startsWith("w.")) out[lang][key] = merged[key];
   }
   for (const key of Object.keys(RESULTS)) out.results[key] = RESULTS[key];
   return out;

@@ -385,3 +385,37 @@ input.invalid, select.invalid { border-color: var(--danger); box-shadow: 0 0 0 1
   #step-table input, #step-table select { width: 100%; box-sizing: border-box; }
   .step-table-wrap { max-height: none; border: 0; background: none; }
 }
+
+/* v1.12: amaç seçimi, sade ölçüm ekranı, tempo ve tolerans adımı */
+fieldset.purposes { border: 0; padding: 0; margin: 0 0 10px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+fieldset.purposes legend { font-weight: 600; margin-bottom: 6px; padding: 0; }
+.purpose { display: flex; gap: 8px; align-items: flex-start; border: 1px solid #b9c8d1; border-radius: 8px; padding: 10px 12px; cursor: pointer; background: #fff; }
+.purpose:hover { background: var(--alt); }
+.purpose:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: var(--alt); }
+.purpose:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.purpose input { margin: 2px 0 0; width: 18px; height: 18px; flex: none; accent-color: var(--accent); }
+.purpose b, .purpose small { display: block; }
+.purpose small { color: var(--ink-soft); font-size: 12.5px; margin-top: 2px; }
+#time-side, #sp-rec, #sp-list { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+#time-side .subtabs { margin: 0; }
+#time-side .row.big { position: static; box-shadow: none; padding: 0; background: none; flex-wrap: wrap; }
+.controls { align-items: center; }
+.add-step-box { border: 0; padding: 0; }
+#keys-help p { margin-top: 8px; }
+.basis { margin-bottom: 8px; }
+.basis.pending { border: 2px solid #e0a526; background: #fffaf0; }
+#basis-summary { font-weight: 400; color: var(--ink-soft); }
+.basis-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 20px; max-width: 760px; }
+.basis-grid .field input { max-width: 120px; }
+.basis-grid .hint { margin: 4px 0 8px; }
+#allowance-parts { margin-bottom: 8px; max-width: 760px; }
+.hint.warn { color: #7a4b00; }
+#settings-adv { margin-bottom: 6px; }
+body:not(.no-mod-Balance) .no-balance-only { display: none !important; }
+@media (max-width: 900px) { fieldset.purposes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) {
+  fieldset.purposes { grid-template-columns: 1fr; gap: 6px; }
+  .purpose { padding: 8px 12px; }
+  .purpose:not(:has(input:checked)) small { display: none; } /* telefonda yalnız seçili amacın açıklaması */
+  .basis-grid { grid-template-columns: 1fr; }
+}

@@ -5,7 +5,7 @@ import {
   parseStrict, JsonError, JsonObject, RawNumber, readInt32, readInt64, readDouble, readBool, readString, readObject, readArray
 } from "./strict-json.js";
 
-export const VERSION = "1.11.1";
+export const VERSION = "1.12.0";
 export const EXTENSION = ".vzetud";
 export const CLASSES = ["", "VA", "SVA", "NVA"];
 const FORMAT = "video-zaman-etudu";
@@ -56,7 +56,7 @@ export function newStudy(fields = {}) {
     Updated: new Date().toISOString(), Observations: [], Settings: newSettings(), Frequency: new Map(),
     Steps: [], Info: {}, StepPace: new Map(), Takt: null, AllowanceParts: {},
     StudyType: "", Categories: [], Samples: [], SampleError: null,
-    Modules: null, Status: "", ApprovedBy: "", ApprovedAt: "", OriginalVideoName: "", ...fields
+    Modules: null, Status: "", ApprovedBy: "", ApprovedAt: "", OriginalVideoName: "", Basis: "", ...fields
   };
 }
 
@@ -83,6 +83,23 @@ export function cleanInfo(info) {
 export const WORK_TYPES = ["Manual", "Machine", "Walk", "Wait"];
 export const WASTES = ["Transport", "Inventory", "Motion", "Waiting", "Overproduction", "Overprocessing", "Defects"];
 const text = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+
+/**
+ * v1.12: tempo ve tolerans kullanıcı tarafından onaylandı mı? "pending" | "confirmed"; boş = alan yok (eski etüt).
+ * Onaylanana kadar sonuç "standart süre" diye gösterilmez. Eski etütte yalnız hiçbir değer girilmemişse
+ * (tempo %100, tolerans %0, adım/kayıt temposu yok) ve etüt onaylı değilse beklemede sayılır. Hesap değişmez.
+ */
+export const cleanBasis = (v) => (v === "pending" || v === "confirmed" ? v : "");
+export function standardPending(study) {
+  if (study.StudyType === "sampling") return false;
+  const basis = cleanBasis(study.Basis);
+  if (basis) return basis === "pending";
+  const s = study.Settings;
+  return study.Status !== "approved" && s.Pace === 100 && s.Allowance === 0 && !(study.StepPace?.size > 0)
+    && !study.Observations.some((o) => cleanRating(o.Rating) !== null);
+}
+/** Beklemedeki sonuç düz ortalama mı (hiçbir tempo ya da pay uygulanmadı)? */
+export const plainAverage = (study) => standardPending({ ...study, Basis: "", Status: "" }) && !study.Settings.RepeatedLow;
 
 /** Modül, durum ve onay alanları (onaylayan/tarih yalnız onaylı etütte). */
 function approval(data) {
@@ -782,7 +799,9 @@ export function exportPackage(study) {
     ...(cleanStatus(study.Status) === "approved" && text(study.ApprovedBy, 80) ? { ApprovedBy: text(study.ApprovedBy, 80) } : {}),
     ...(cleanStatus(study.Status) === "approved" && isoDate(study.ApprovedAt) ? { ApprovedAt: isoDate(study.ApprovedAt) } : {}),
     // v2.3 / v1.11: farklı adlı video bağlandıysa ilk ad (inceleme C51)
-    ...(cleanOriginalVideoName(study.OriginalVideoName, data.VideoName) ? { OriginalVideoName: cleanOriginalVideoName(study.OriginalVideoName, data.VideoName) } : {})
+    ...(cleanOriginalVideoName(study.OriginalVideoName, data.VideoName) ? { OriginalVideoName: cleanOriginalVideoName(study.OriginalVideoName, data.VideoName) } : {}),
+    // v1.12 (tarayıcı): tempo ve tolerans onayı; Windows v2.3 okurken yok sayar
+    ...(cleanBasis(study.Basis) ? { Basis: cleanBasis(study.Basis) } : {})
   });
   const bytes = new TextEncoder().encode(json);
   if (bytes.length <= 0 || bytes.length > MAX_BYTES) throw new PackageError("Etüt paketi boş olamaz ve 32 MB’ı aşamaz.", "pkg.size");
@@ -848,7 +867,7 @@ export function importPackage(bytes) {
       Samples: readOptional(root, "Samples"), SampleError: readOptional(root, "SampleError"),
       Modules: readOptional(root, "Modules"), Status: readOptional(root, "Status"),
       ApprovedBy: readOptional(root, "ApprovedBy"), ApprovedAt: readOptional(root, "ApprovedAt"),
-      OriginalVideoName: readOptional(root, "OriginalVideoName")
+      OriginalVideoName: readOptional(root, "OriginalVideoName"), Basis: readOptional(root, "Basis")
     };
   } catch (error) {
     if (error instanceof PackageError) throw error;
@@ -863,7 +882,7 @@ export function importPackage(bytes) {
     AllowanceParts: matchingParts(data.AllowanceParts, data.Settings.Allowance),
     StudyType: cleanStudyType(data.StudyType), Categories: cleanCategories(data.Categories),
     Samples: cleanSamples(data.Samples), SampleError: cleanSampleError(data.SampleError),
-    ...approval(data), OriginalVideoName: cleanOriginalVideoName(data.OriginalVideoName, fileName(data.VideoName))
+    ...approval(data), OriginalVideoName: cleanOriginalVideoName(data.OriginalVideoName, fileName(data.VideoName)), Basis: cleanBasis(data.Basis)
   });
 }
 
@@ -926,7 +945,8 @@ export function fromRecord(record) {
     StudyType: cleanStudyType(record.StudyType), Categories: cleanCategories(record.Categories),
     Samples: cleanSamples(record.Samples), SampleError: cleanSampleError(record.SampleError),
     ...approval(record),
-    OriginalVideoName: cleanOriginalVideoName(record.OriginalVideoName, String(record.Video ?? "") ? fileName(String(record.Video)) : String(record.ExpectedVideoName ?? ""))
+    OriginalVideoName: cleanOriginalVideoName(record.OriginalVideoName, String(record.Video ?? "") ? fileName(String(record.Video)) : String(record.ExpectedVideoName ?? "")),
+    Basis: cleanBasis(record.Basis)
   };
 }
 

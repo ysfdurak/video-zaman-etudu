@@ -1,6 +1,6 @@
 // Desktop/StudyExport.cs karşılığı: aynı sayfalar, sütunlar ve ayar satırları.
 // Türkçe (varsayılan) çıktı masaüstüyle birebir aynıdır; İngilizce seçildiğinde başlıklar ve metin değerleri çevrilir.
-import { analyzeSteps, analyzeCycles, seconds, videoLabel, VERSION, INFO_FIELDS, inProcessOrder, totalStandard, studyCycleSpread, deriveSteps, ALLOWANCE_PARTS, matchingParts, requiredObservations, hasModule, sufficiencyCounts, allowanceMethod, concurrentSteps, outOfScope } from "./core.js";
+import { analyzeSteps, analyzeCycles, seconds, videoLabel, VERSION, INFO_FIELDS, inProcessOrder, totalStandard, studyCycleSpread, deriveSteps, ALLOWANCE_PARTS, matchingParts, requiredObservations, hasModule, sufficiencyCounts, allowanceMethod, concurrentSteps, outOfScope, standardPending, plainAverage } from "./core.js";
 import { workbook } from "./xlsx.js";
 import { outliers, lineBalance, standardWork, improvements, analyzeSampling } from "./advanced.js";
 import { t, result } from "./i18n.js";
@@ -74,12 +74,15 @@ export function reportSheets(study, now = new Date(), lang = "tr") {
   const outCount = outliers(study).reduce((sum, g) => sum + g.Rows.length, 0);
   const out = outOfScope(study);
   const balance = lineBalance(study);
+  const pending = standardPending(study);
   const summary = [head("x.summary"),
     [tx("x.s.name"), study.Name], [tx("x.s.code"), study.Code], ...statusRows(study, lang),
     ...INFO_FIELDS.filter((k) => study.Info?.[k]).map((k) => [tx("info." + k), study.Info[k]]),
-    [tx("x.o.total"), total], ...(concurrentTotal !== null ? [[tx("x.o.concurrent"), concurrentTotal]] : []),
-    [tx("x.o.rate"), total ? 3600 / total : null],
-    ...(study.Takt ? [[tx("x.o.takt"), study.Takt], [tx("x.o.load"), total ? (total / study.Takt) * 100 : null], [tx("x.o.operators"), total ? total / study.Takt : null]] : []),
+    // v1.12: tempo ve tolerans onaylanmadıysa toplam "standart" diye yazılmaz; ondan türeyen kapasite ve takt satırları da yazılmaz
+    ...(pending ? [[tx("w.x.state"), tx("w.x.pending")]] : []),
+    [tx(pending ? (plainAverage(study) ? "w.x.average" : "w.x.provisional") : "x.o.total"), total], ...(concurrentTotal !== null ? [[tx("x.o.concurrent"), concurrentTotal]] : []),
+    ...(pending ? [] : [[tx("x.o.rate"), total ? 3600 / total : null]]),
+    ...(study.Takt && !pending ? [[tx("x.o.takt"), study.Takt], [tx("x.o.load"), total ? (total / study.Takt) * 100 : null], [tx("x.o.operators"), total ? total / study.Takt : null]] : []),
     [tx("x.o.cycles"), int(spread.Count)], [tx("x.o.cv"), spread.Variation],
     [tx("x.o.insufficient"), int(sufficiencyCounts(rows).Insufficient)],
     ...(outCount ? [[tx("x.o.outliers"), int(outCount)]] : []),

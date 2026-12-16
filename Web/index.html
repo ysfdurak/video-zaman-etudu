@@ -26,17 +26,18 @@
   <link rel="stylesheet" href="app.css">
   <script type="module" src="js/app.js"></script>
   <!-- Geri bildirim (resmî demo dışında): kurum kendi adresini data-adres ile yazar ya da data-kapali ekler -->
-  <meta name="geri-bildirim" data-proje="Video İş Etüdü" data-depo="ysfdurak/video-zaman-etudu">
+  <meta name="geri-bildirim" data-proje="Video İş Etüdü" data-depo="ysfdurak/video-zaman-etudu" data-dugme="yok">
   <script src="js/olcum.js" defer></script>
 </head>
 <body>
   <header class="top">
     <div class="top-row">
       <h1 id="header">VİDEO İŞ ETÜDÜ <span class="sep">/</span> Etütler</h1>
-      <span class="top-links"><button id="tour-open" class="link" data-i18n="tour.open">Kısa tur</button>
+      <span class="top-links"><button id="feedback" class="link" data-i18n="w.feedback">Geri bildirim ver</button>
+      <button id="tour-open" class="link" data-i18n="tour.open">Kısa tur</button>
       <button id="lang-switch" class="link lang" lang="en" data-i18n="lang.switch" data-i18n-attr="title:lang.switchTitle">English</button></span>
     </div>
-    <p class="edition"><span data-i18n="edition">Tarayıcı sürümü · Video bilgisayarınızdan çıkmaz</span><span id="desktop-link-wrap"> · <a id="desktop-link" href="https://github.com/ysfdurak/video-zaman-etudu/releases/latest" data-i18n="desktopLink">Windows sürümünü indir</a></span> · <a href="https://ysfdurak.com/tr/gizlilik/" rel="noopener" data-i18n="privacyLink" data-i18n-attr="href:privacyHref">Gizlilik</a></p>
+    <p class="edition" id="edition"><span data-i18n="edition">Tarayıcı sürümü · Video bilgisayarınızdan çıkmaz</span><span id="desktop-link-wrap"> · <a id="desktop-link" href="https://github.com/ysfdurak/video-zaman-etudu/releases/latest" data-i18n="desktopLink">Windows sürümünü indir</a></span> · <a href="https://ysfdurak.com/tr/gizlilik/" rel="noopener" data-i18n="privacyLink" data-i18n-attr="href:privacyHref">Gizlilik</a></p>
   </header>
 
   <nav class="tabs-nav" aria-label="Bölümler" data-i18n-attr="aria-label:tabs.label">
@@ -60,11 +61,18 @@
       <p id="start-import" class="hint" hidden><span data-i18n="start.import.lead">Kayıtlı etüdünüz ya da yedeğiniz mi var?</span> <button id="start-import-btn" class="link" data-i18n="start.import.btn">İçe al…</button></p>
       <p id="resume-last" class="resume" hidden><button id="resume-last-btn" class="primary"></button></p>
       <div id="home-work">
-      <ol class="how" aria-label="Nasıl çalışır" data-i18n-attr="aria-label:how.label"><li data-i18n-html="how.1"><b>Etüdü başlatın:</b> ad ve kod girin, videonuzu seçin. Video bilgisayarınızdan çıkmaz.</li><li data-i18n-html="how.2"><b>Tanımlayın ve ölçün:</b> Tanım sekmesinde adımları sırasıyla yazın ya da başka etütten alın. Ölçüm sekmesinde videoyu oynatın, her adım bittiğinde <b>Enter</b>’a basın; sıradaki adım ve çevrim kendiliğinden ilerler.</li><li data-i18n-html="how.3"><b>Analiz edin ve paylaşın:</b> standart süreyi görün, etüdü onaylayın, <b>Çıktı al</b> ile Excel ya da PDF rapor indirin.</li></ol>
+      <ol class="how" aria-label="Nasıl çalışır" data-i18n-attr="aria-label:how.label"><li data-i18n-html="how.1"><b>Etüdü başlatın:</b> ad ve kod girin, videonuzu seçin. Video bilgisayarınızdan çıkmaz.</li><li data-i18n-html="how.2"><b>Tanımlayın ve ölçün:</b> Tanım sekmesinde adımları sırasıyla yazın ya da başka etütten alın. Ölçüm sekmesinde videoyu oynatın, her adım bittiğinde <b>Enter</b>’a basın; sıradaki adım ve çevrim kendiliğinden ilerler.</li><li data-i18n-html="w.how.3"><b>Analiz edin ve paylaşın:</b> standart süreyi görün, etüdü onaylayın, <b>Çıktı al</b> ile Excel ya da PDF rapor indirin.</li></ol>
       <p class="note" data-i18n-html="home.note">Etütler yalnızca bu tarayıcıda saklanır. Tarayıcı verilerini temizlemek etütleri de siler; düzenli olarak <b>Tümünü yedekle</b> ile .zip yedeği alın.</p>
       <p class="hint"><span data-i18n="demo.before">İlk kez mi deniyorsunuz?</span> <button id="demo" class="link" data-i18n="demo.button">Demo etüdü aç</button> <span data-i18n="demo.after">— sentetik depo videosu ve hazır ölçümlerle analiz ekranını hemen görün.</span></p>
+      <fieldset class="purposes" id="purposes">
+        <legend data-i18n="w.purpose.legend">Ne öğrenmek istiyorsunuz?</legend>
+        <label class="purpose"><input type="radio" name="purpose" value="standard" checked><span><b data-i18n="w.purpose.standard">Standart süreyi bul</b><small data-i18n="w.purpose.standardText">Adımlar ölçülür, sonunda tempo ve tolerans girilir.</small></span></label>
+        <label class="purpose"><input type="radio" name="purpose" value="sampling"><span><b data-i18n="w.purpose.sampling">Zaman nereye gidiyor?</b><small data-i18n="w.purpose.samplingText">İş örneklemesi: rastgele anlarda ne yapıldığı sayılır, paylar çıkar.</small></span></label>
+        <label class="purpose"><input type="radio" name="purpose" value="balance"><span><b data-i18n="w.purpose.balance">Hattı dengele</b><small data-i18n="w.purpose.balanceText">Standart süreye ek olarak adımlar istasyonlara dağıtılır (Yamazumi).</small></span></label>
+        <label class="purpose"><input type="radio" name="purpose" value="compare"><span><b data-i18n="w.purpose.compare">Önce ve sonrayı kıyasla</b><small data-i18n="w.purpose.compareText">Eski ve yeni yöntem iki ayrı etüt olarak ölçülür.</small></span></label>
+      </fieldset>
+      <p id="purpose-compare" class="hint" hidden><span data-i18n="w.purpose.compareHow">Şimdi ölçeceğiniz hâl için etüt başlatın; öteki hâl için ikinci bir etüt açın.</span> <button id="purpose-compare-btn" type="button" class="link" data-i18n="w.purpose.compareOpen">İki etüdüm hazır, karşılaştır</button></p>
       <div class="row">
-        <label class="field"><span data-i18n="field.studyType">Etüt türü</span><select id="new-type"><option value="" data-i18n="studyType.time">Zaman etüdü</option><option value="sampling" data-i18n="studyType.sampling">İş örneklemesi</option></select></label>
         <label class="field"><span data-i18n="field.name">Etüt adı</span><input id="new-name" type="text" size="28" maxlength="120" autocomplete="off"></label>
         <label class="field"><span data-i18n="field.code">Etüt kodu</span><input id="new-code" type="text" size="14" maxlength="40" autocomplete="off"></label>
       </div>
@@ -72,14 +80,6 @@
         <label class="field grow"><span data-i18n="field.video">Video dosyası</span><input id="new-video" type="text" readonly placeholder="Video seçilmedi" data-i18n-attr="placeholder:placeholder.video"></label>
         <button id="pick-new-video" data-i18n="btn.pickFile">Dosya seç…</button>
       </div>
-      <fieldset class="modules time-only" id="new-modules">
-          <legend data-i18n="mod.legend">Standart süreye ek olarak bu etütte kullanılacak araçlar</legend>
-          <label class="check"><input type="checkbox" value="Balance"> <span data-i18n="mod.Balance">Hat dengeleme (Yamazumi)</span></label>
-          <label class="check"><input type="checkbox" value="Work"> <span data-i18n="mod.Work">Standart iş tablosu</span></label>
-          <label class="check"><input type="checkbox" value="Ideas"> <span data-i18n="mod.Ideas">İsraf ve iyileştirme fikirleri</span></label>
-          <label class="check"><input type="checkbox" value="Cards"> <span data-i18n="mod.Cards">Adım kartları (görsel talimat)</span></label>
-          <p class="hint" data-i18n="mod.hint">Seçilenler “İyileştirme” sekmesinde açılır. Sonradan Tanım sekmesinden değiştirilebilir.</p>
-        </fieldset>
       <details class="more" id="new-more">
         <summary data-i18n="new.more">Adımlar ve etüt bilgileri (isteğe bağlı, sonra da girilebilir)</summary>
         <div class="row time-only">
@@ -97,7 +97,6 @@
         <button id="export" data-i18n="btn.export">Seçili etüdü dışa aktar…</button>
         <button id="backup" data-i18n="btn.backup">Tümünü yedekle (.zip)</button>
         <button id="compare" class="gap-left" data-i18n="btn.compare">Önce / sonra karşılaştır…</button>
-        <button id="observer" data-i18n="btn.observer">İki gözlemci karşılaştır…</button>
         <button id="delete" class="danger gap-left" data-i18n="btn.delete">Seçili etüdü sil…</button>
       </div>
       <p id="create-error" class="error" role="alert" hidden></p>
@@ -160,14 +159,12 @@
           <div class="row controls">
             <output id="position" class="position">00:00:00.000</output>
             <button id="play" data-i18n="btn.play">Oynat</button>
-            <button id="pause" data-i18n="btn.pause">Duraklat</button>
             <button id="back" title="0,1 sn geri (←)" data-i18n="btn.back" data-i18n-attr="title:title.back">◀ 0,1 sn</button>
             <button id="forward" title="0,1 sn ileri (→)" data-i18n="btn.forward" data-i18n-attr="title:title.forward">0,1 sn ▶</button>
             <label class="field inline"><span data-i18n="field.speed">Hız</span><select id="speed"><option value="0.25" data-i18n="speed.0.25">0,25×</option><option value="0.5" data-i18n="speed.0.5">0,5×</option><option value="1" selected data-i18n="speed.1">1×</option><option value="1.5" data-i18n="speed.1.5">1,5×</option><option value="2" data-i18n="speed.2">2×</option></select></label>
-            <button id="relink" data-i18n="btn.relink">Videoyu yeniden seç</button>
+            <button id="relink" class="link" data-i18n="btn.relink">Videoyu yeniden seç</button>
           </div>
           <div class="legend" id="segment-legend" aria-hidden="true"></div>
-          <p class="hint" id="shortcuts" data-i18n="shortcuts">Kısayollar</p>
         </div>
         <div class="measure-side">
           <div id="sampling-side" hidden>
@@ -201,33 +198,54 @@
             </div>
           </div>
           <div id="time-side">
+          <div class="subtabs" role="tablist" aria-label="Ölçüm bölümleri" data-i18n-attr="aria-label:w.sub.measure"><button role="tab" id="st-rec" data-group="ms" aria-controls="sp-rec" aria-selected="true" data-i18n="w.sub.rec">Ölç</button><button role="tab" id="st-list" data-group="ms" aria-controls="sp-list" aria-selected="false" tabindex="-1">Kayıtlar</button></div>
+          <div class="subpanel" id="sp-rec" role="tabpanel" aria-labelledby="st-rec">
+          <div class="measure-bar">
+            <div class="now"><span class="field-label" data-i18n="now.label">Sıradaki kayıt</span><strong id="now-step">—</strong><small id="now-note" class="now-note" hidden></small><small id="now-live" class="now-live" aria-live="off" hidden></small></div>
+            <label class="check"><input id="excluded" type="checkbox"> <span data-i18n="check.excludedNext">Sonraki kayıt kapsam dışı</span></label>
+          </div>
+          <div class="row big">
+            <button id="measure" class="primary measure">Başla</button>
+            <button id="stop" data-i18n="w.stop" hidden>Ölçümü bitir</button>
+            <button id="undo" data-i18n="btn.undo" data-i18n-attr="title:title.undo">Son kaydı geri al</button>
+          </div>
           <div class="box">
             <div class="box-head"><h2 data-i18n="h.steps">Adımlar</h2><span class="hint" data-i18n="steps.hint">Tıklayarak ya da 1–9 tuşlarıyla seçin</span></div>
             <div id="steps" class="steps" role="group" aria-label="Adımlar" data-i18n-attr="aria-label:h.steps"></div>
+            <details class="more add-step-box" id="add-step-box">
+            <summary data-i18n="w.addStep">+ Adım ekle</summary>
             <div class="row add-step">
               <label class="field grow"><span data-i18n="field.newStep">Yeni adım</span><input id="new-step" type="text" autocomplete="off" data-i18n-attr="placeholder:placeholder.newStep"></label>
               <label class="field"><span data-i18n="field.class">Sınıf</span><select id="new-step-class"><option value="" data-i18n="class.none">—</option><option>VA</option><option>SVA</option><option>NVA</option></select></label>
               <button id="add-step" data-i18n="btn.addStep">Adım ekle</button>
               <button id="edit-steps" class="link" data-i18n="btn.editSteps">Adımları düzenle</button>
             </div>
-            <label class="check"><input id="auto-advance" type="checkbox" checked> <span data-i18n="check.autoAdvance">Ölç’ten sonra sıradaki adıma geç; son adımdan sonra çevrimi 1 artır</span></label>
+            </details>
           </div>
-          <div class="measure-bar">
+          <details class="more" id="measure-more">
+            <summary data-i18n="w.advanced">Gelişmiş</summary>
+            <label class="check"><input id="auto-advance" type="checkbox" checked> <span data-i18n="check.autoAdvance">Ölç’ten sonra sıradaki adıma geç; son adımdan sonra çevrimi 1 artır</span></label>
+            <div class="row">
             <div class="cycle-box">
               <span class="field-label" id="cycle-label" data-i18n="field.cycle">Çevrim</span>
               <button id="cycle-down" aria-label="Çevrimi azalt" data-i18n-attr="aria-label:title.cycleDown">−</button>
               <input id="cycle" type="text" size="3" value="1" inputmode="numeric" autocomplete="off" aria-labelledby="cycle-label">
               <button id="cycle-up" aria-label="Çevrimi artır" data-i18n-attr="aria-label:title.cycleUp">+</button>
             </div>
-            <div class="now"><span class="field-label" data-i18n="now.label">Sıradaki kayıt</span><strong id="now-step">—</strong><small id="now-note" class="now-note" hidden></small><small id="now-live" class="now-live" aria-live="off" hidden></small></div>
-            <label class="check"><input id="excluded" type="checkbox"> <span data-i18n="check.excludedNext">Sonraki kayıt kapsam dışı</span></label>
+            </div>
+            <div class="row">
+              <label class="field inline"><span data-i18n="field.rating">Tempo puanı %</span><input id="now-rating" type="text" size="4" inputmode="decimal" autocomplete="off" data-i18n-attr="placeholder:placeholder.rating;title:title.rating"></label>
+              <span class="hint" data-i18n="rating.hint">Doluysa sonraki kayda yazılır (kayıt bazında tempo).</span>
+            </div>
+            <p class="hint" data-i18n="measure.hint">Paralel bir iş için: başlangıçta “Aralık başlangıcı al”, bitişte “Aralığı ekle”. Kayıt seçili adım ve çevrimle eklenir; ardışık ölçümü etkilemez.</p>
+            <div class="row">
+              <button id="mark-start" data-i18n="btn.markStart">Aralık başlangıcı al</button>
+              <button id="add-marked" data-i18n="btn.addMarked">Aralığı ekle</button>
+              <button id="step-frame" class="gap-left mod-Cards" data-i18n="btn.stepFrame" data-i18n-attr="title:title.stepFrame">Bu kareyi adım görseli yap</button>
+            </div>
+          </details>
           </div>
-          <div class="row big">
-            <button id="measure" class="primary measure">Başla</button>
-            <button id="stop" data-i18n="btn.stop">Durdur</button>
-            <button id="undo" data-i18n="btn.undo" data-i18n-attr="title:title.undo">Son kaydı geri al</button>
-          </div>
-          <details class="help"><summary data-i18n="help.measure.title">Sınıf, çevrim ve kapsam dışı ne demek?</summary><dl data-i18n-html="help.measure.body"></dl></details>
+          <div class="subpanel" id="sp-list" role="tabpanel" aria-labelledby="st-list" hidden>
           <div class="row obs-filter">
             <label class="field"><span data-i18n="filter.step">Göster: adım</span><select id="filter-step"></select></label>
             <label class="field"><span data-i18n="filter.cycle">çevrim</span><select id="filter-cycle"></select></label>
@@ -278,21 +296,10 @@
               <button id="row-close" class="link" data-i18n="btn.rowClose">Seçimi kaldır</button>
             </div>
           </div>
-          <datalist id="step-names"></datalist>
-          <details class="more" id="measure-more">
-            <summary data-i18n="more.advanced">Gelişmiş: tempo puanı, paralel aralık, adım görseli</summary>
-            <div class="row">
-              <label class="field inline"><span data-i18n="field.rating">Tempo puanı %</span><input id="now-rating" type="text" size="4" inputmode="decimal" autocomplete="off" data-i18n-attr="placeholder:placeholder.rating;title:title.rating"></label>
-              <span class="hint" data-i18n="rating.hint">Doluysa sonraki kayda yazılır (kayıt bazında tempo).</span>
-            </div>
-            <p class="hint" data-i18n="measure.hint">Paralel bir iş için: başlangıçta “Aralık başlangıcı al”, bitişte “Aralığı ekle”. Kayıt seçili adım ve çevrimle eklenir; ardışık ölçümü etkilemez.</p>
-            <div class="row">
-              <button id="mark-start" data-i18n="btn.markStart">Aralık başlangıcı al</button>
-              <button id="add-marked" data-i18n="btn.addMarked">Aralığı ekle</button>
-              <button id="step-frame" class="gap-left mod-Cards" data-i18n="btn.stepFrame" data-i18n-attr="title:title.stepFrame">Bu kareyi adım görseli yap</button>
-            </div>
-          </details>
           </div>
+          <datalist id="step-names"></datalist>
+          </div>
+          <details class="help" id="keys-help"><summary data-i18n="w.keysHelp">Kısayollar ve terimler</summary><p class="hint" id="shortcuts" data-i18n="shortcuts">Kısayollar</p><dl class="time-only" data-i18n-html="help.measure.body"></dl></details>
         </div>
       </div>
     </section>
@@ -313,24 +320,16 @@
             <button id="excel" data-i18n="btn.excel">Excel’e aktar…</button>
             <button id="print" data-i18n="btn.print">Yazdır / PDF</button>
             <button id="print-story" class="time-only mod-Cards" data-i18n="btn.printStory">Adım kartlarını yazdır</button>
-            <button id="t-table" class="time-only" data-i18n="btn.tTable">t tablosu ve formül</button>
           </div>
         </details>
       </div>
       <div class="print-only print-head" id="print-head"></div>
-      <details class="more no-print" id="settings-box">
-      <summary><span data-i18n="h.settings">Analiz ayarları</span> · <span id="settings-summary"></span></summary>
-      <div class="row">
-        <label class="field"><span data-i18n="field.confidence">Güven %</span><input id="confidence" type="text" size="5" inputmode="decimal"></label>
-        <label class="field time-only"><span data-i18n="field.target">Hedef hata %</span><input id="target" type="text" size="5" inputmode="decimal"></label>
-        <label class="field time-only"><span data-i18n="field.pace">Tempo %</span><input id="pace" type="text" size="5" inputmode="decimal"></label>
-        <label class="field time-only"><span data-i18n="field.allowance">Tolerans %</span><input id="allowance" type="text" size="5" inputmode="decimal"></label>
-        <label class="field time-only"><span data-i18n="field.allowanceMethod">Pay yöntemi</span><select id="allowance-method"><option value="normal" data-i18n="alm.normal">Normal sürenin yüzdesi: × (1 + p)</option><option value="shift" data-i18n="alm.shift">Vardiyanın yüzdesi: ÷ (1 − p)</option></select></label>
-        <label class="field time-only"><span data-i18n="field.group">Grup (ms)</span><input id="group-ms" type="text" size="5" inputmode="numeric"></label>
-        <label class="field time-only"><span data-i18n="field.method">Baz süre yöntemi</span><select id="method"><option value="0" data-i18n="method.mean">Aritmetik ortalama</option><option value="1" data-i18n="method.repeated">En çok tekrar eden en küçük süre</option></select></label>
-        <label class="field time-only"><span data-i18n="field.takt">Takt süresi (sn)</span><input id="takt" type="text" size="6" inputmode="decimal" data-i18n-attr="placeholder:placeholder.takt"></label>
-        <label class="check time-only"><input id="stable" type="checkbox"> <span data-i18n="check.stable">Süreç kararlı</span></label>
-        <label class="field sampling-only"><span data-i18n="field.sampleError">Hedef mutlak hata (puan)</span><input id="sample-error" type="text" size="5" inputmode="decimal" data-i18n-attr="placeholder:placeholder.sampleError"></label>
+      <details class="more no-print time-only basis" id="basis-box" hidden>
+      <summary><span data-i18n="w.basis.title">Tempo ve tolerans</span> · <span id="basis-summary"></span></summary>
+      <p id="basis-lead" data-i18n="w.basis.lead">Sonuç henüz standart süre değil. İki değeri gözden geçirip onaylayın.</p>
+      <div class="basis-grid">
+        <div><label class="field time-only"><span data-i18n="field.pace">Tempo %</span><input id="pace" type="text" size="5" inputmode="decimal"></label><p class="hint" data-i18n="w.basis.pace">Çalışan normal hızdaysa 100, %10 daha hızlıysa 110, %10 daha yavaşsa 90.</p></div>
+        <div><label class="field time-only"><span data-i18n="field.allowance">Tolerans %</span><input id="allowance" type="text" size="5" inputmode="decimal"></label><p class="hint" data-i18n="w.basis.allowance">Dinlenme, kişisel ihtiyaç ve kaçınılmaz gecikme payı. İşletmenizin kullandığı oranı girin.</p></div>
       </div>
       <details class="more no-print time-only" id="allowance-parts">
         <summary><span data-i18n="al.title">Toleransı kalemlere ayır</span> · <span id="al-sum"></span></summary>
@@ -342,9 +341,29 @@
           <label class="field"><span data-i18n="al.Other">Diğer %</span><input id="al-Other" type="text" size="5" inputmode="decimal"></label>
         </div>
       </details>
+      <p id="allowance-warn" class="hint warn" data-i18n="guide.noAllowance" hidden></p>
+      <div class="row"><button id="basis-ok" class="primary" data-i18n="w.basis.ok">Onayla ve standart süreyi göster</button></div>
       </details>
       <p id="settings-error" class="error" role="alert" hidden></p>
-      <p id="analysis-status" class="hint"></p>
+      <details class="more no-print" id="settings-box">
+      <summary><span data-i18n="h.settings">Analiz ayarları</span> · <span id="settings-summary"></span></summary>
+      <div class="row">
+        <label class="field"><span data-i18n="field.confidence">Güven %</span><input id="confidence" type="text" size="5" inputmode="decimal"></label>
+        <label class="field time-only"><span data-i18n="field.target">Hedef hata %</span><input id="target" type="text" size="5" inputmode="decimal"></label>
+        <label class="field sampling-only"><span data-i18n="field.sampleError">Hedef mutlak hata (puan)</span><input id="sample-error" type="text" size="5" inputmode="decimal" data-i18n-attr="placeholder:placeholder.sampleError"></label>
+        <label class="field time-only no-balance-only"><span data-i18n="field.takt">Takt süresi (sn)</span><input id="takt" type="text" size="6" inputmode="decimal" data-i18n-attr="placeholder:placeholder.takt"></label>
+      </div>
+      <details class="more time-only" id="settings-adv">
+      <summary data-i18n="w.advanced">Gelişmiş</summary>
+      <div class="row">
+        <label class="field time-only"><span data-i18n="field.method">Baz süre yöntemi</span><select id="method"><option value="0" data-i18n="method.mean">Aritmetik ortalama</option><option value="1" data-i18n="method.repeated">En çok tekrar eden en küçük süre</option></select></label>
+        <label class="field time-only"><span data-i18n="field.group">Grup (ms)</span><input id="group-ms" type="text" size="5" inputmode="numeric"></label>
+        <label class="field time-only"><span data-i18n="field.allowanceMethod">Pay yöntemi</span><select id="allowance-method"><option value="normal" data-i18n="alm.normal">Normal sürenin yüzdesi: × (1 + p)</option><option value="shift" data-i18n="alm.shift">Vardiyanın yüzdesi: ÷ (1 − p)</option></select></label>
+        <label class="check time-only"><input id="stable" type="checkbox"> <span data-i18n="check.stable">Süreç kararlı</span></label>
+      </div>
+      <button id="t-table" class="link" data-i18n="btn.tTable">t tablosu ve formül</button>
+      </details>
+      </details>
       <div id="analysis-empty" class="empty-state" hidden>
         <p data-i18n="analysis.emptyLead">Bu etütte henüz ölçüm yok. Önce videoda adımları ölçün; sonuçlar burada görünür.</p>
         <button id="go-measure" class="primary" data-i18n="btn.goMeasure">Video ve ölçüme git</button>
@@ -355,7 +374,7 @@
         <h2 class="section-title" data-i18n="h.results">Sonuç</h2>
         <div id="summary" class="summary" aria-live="polite"></div>
         <div id="charts" class="charts"></div>
-        <details class="help"><summary data-i18n="help.analysis.title">Ayarlar ve sütunlar ne anlatıyor?</summary><dl data-i18n-html="help.analysis.body"></dl></details>
+        <details class="help"><summary data-i18n="help.analysis.title">Ayarlar ve sütunlar ne anlatıyor?</summary><p id="analysis-status" class="hint"></p><dl data-i18n-html="help.analysis.body"></dl></details>
         </div>
         <div class="subpanel" id="sp-steps" role="tabpanel" aria-labelledby="st-steps" hidden>
         <h2 class="section-title" data-i18n="h.stepTable">Adım analizi</h2>
@@ -363,9 +382,11 @@
           <div class="row">
             <span class="sel-step"><span class="field-label" data-i18n="sel.label">Seçili adım</span> <strong id="sel-step">—</strong></span>
             <label class="field"><span data-i18n="field.every">Her N çevrimde</span><input id="every" type="text" size="4" value="1" inputmode="numeric"></label>
-            <label class="field"><span data-i18n="field.stepPace">Bu adımın temposu %</span><input id="step-pace" type="text" size="5" inputmode="decimal" data-i18n-attr="placeholder:placeholder.stepPace"></label>
             <button id="apply-step" data-i18n="btn.applyStep">Seçili adıma uygula</button>
           </div>
+          <details class="more"><summary data-i18n="w.advanced">Gelişmiş</summary><div class="row">
+            <label class="field"><span data-i18n="field.stepPace">Bu adımın temposu %</span><input id="step-pace" type="text" size="5" inputmode="decimal" data-i18n-attr="placeholder:placeholder.stepPace"></label>
+          </div></details>
           <p class="hint" data-i18n="sel.hint">Tablodan bir adım seçin. Seyrek adım (ör. 3 siparişte bir kontrol) için N girin. Adım temposu boşsa genel tempo kullanılır.</p>
         </div>
         <div tabindex="0" class="table-wrap">
@@ -374,9 +395,11 @@
             <tbody></tbody>
           </table>
         </div>
+        <div id="groups-box" hidden>
         <h2 data-i18n="h.groups">Seçili adımın süre grupları</h2>
         <div tabindex="0" class="table-wrap short">
           <table id="groups" class="grid" aria-label="Süre grupları" data-i18n-attr="aria-label:h.groups"><thead><tr><th data-i18n="th.g.mean">Grup ortalaması (sn)</th><th data-i18n="th.g.count">Tekrar</th></tr></thead><tbody></tbody></table>
+        </div>
         </div>
         </div>
         <div class="subpanel" id="sp-cycles" role="tabpanel" aria-labelledby="st-cycles" hidden>
@@ -413,6 +436,7 @@
     <!-- 5 İyileştirme -->
     <section id="panel-4" role="tabpanel" aria-labelledby="tab-4" hidden>
       <p class="lead no-print" data-i18n="improve.lead">Standart süre üzerinden çalışan yalın araçlar. Hangi araçların görüneceğini Tanım sekmesinden seçersiniz.</p>
+      <p id="improve-pending" class="note" hidden><span data-i18n="w.improvePending">Tempo ve tolerans onaylanmadı: buradaki süreler henüz standart süre değil.</span> <button id="improve-basis" class="link" data-i18n="w.goBasis">Tempo ve toleransa git</button></p>
       <div id="improve-empty" class="empty-state" hidden>
         <p data-i18n="analysis.emptyLead">Bu etütte henüz ölçüm yok. Önce videoda adımları ölçün; sonuçlar burada görünür.</p>
       </div>
@@ -500,8 +524,9 @@
           <figure><figcaption id="cmp-cap-after"></figcaption><video id="cmp-video-after" playsinline muted preload="auto"></video></figure>
         </div>
       </details>
+      <p id="compare-pending" class="note" hidden></p>
       <p class="hint" data-i18n="compare.hint">Adımlar ada göre eşleşir. Değerler çevrim başına standart katkıdır (sıklık dahil); iki etüdün tempo ve tolerans ayarları farklıysa fark bunu da içerir.</p>
-      <div class="row end"><button value="close" class="primary" data-i18n="dialog.close">Kapat</button></div>
+      <div class="row end"><button type="button" id="observer" class="link" data-i18n="w.observer">Aynı videoyu iki kişi mi ölçtü? İki gözlemciyi karşılaştır</button><button value="close" class="primary" data-i18n="dialog.close">Kapat</button></div>
     </form>
   </dialog>
   <dialog id="observer-dialog" class="wide" aria-labelledby="observer-title">
