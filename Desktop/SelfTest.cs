@@ -314,7 +314,7 @@ internal static class SelfTest
         Check("örnekleme paneli açılır", window.TestSamplingVisible && window.TestStatus == L.T("s.ready"), window.TestStatus);
         long p0 = window.TestPosition;
         window.TestRecordSample(1);
-        Check("v2.5.1 listede örnekleme gözlemle sayılır", Advanced.MeasureCount(sampling) == 1 && window.TestStudyState(sampling) == L.T("state.sampleNeed", ("k", 29)), window.TestStudyState(sampling));
+        Check("v2.5.1 listede örnekleme gözlemle sayılır", Advanced.MeasureCount(window.TestCurrent!) == 1 && window.TestStudyState(window.TestCurrent!) == L.T("state.sampleNeed", ("k", 29)), window.TestStudyState(window.TestCurrent!));
         Check("v2.4 kategori seçilince sonraki ana geçer", window.TestPosition != p0, $"{p0} → {window.TestPosition}");
         window.TestUndoSample();
         Check("v2.4 geri alınca o ana döner", Math.Abs(window.TestPosition - p0) <= 1 && window.TestCurrent!.Samples.Count == 0, window.TestPosition.ToString());
