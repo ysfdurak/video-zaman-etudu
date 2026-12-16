@@ -5,7 +5,7 @@ import {
   parseStrict, JsonError, JsonObject, RawNumber, readInt32, readInt64, readDouble, readBool, readString, readObject, readArray
 } from "./strict-json.js";
 
-export const VERSION = "1.12.0";
+export const VERSION = "1.13.0";
 export const EXTENSION = ".vzetud";
 export const CLASSES = ["", "VA", "SVA", "NVA"];
 const FORMAT = "video-zaman-etudu";
@@ -43,6 +43,8 @@ export const withAllowance = (normal, settings) =>
   allowanceMethod(settings) === "normal" ? normal * (1 + settings.Allowance / 100) : normal / (1 - settings.Allowance / 100);
 /** Standart ÷ normal oranı (ör. %15: × 1,15 ya da × 1,176). */
 export const allowanceFactor = (settings) => withAllowance(1, settings);
+/** v2.5 / v1.13: makine adımına pay eklenmesin mi? Yalnız seçildiyse saklanır (varsayılan: pay eklenir). */
+export const machineAllowance = (settings) => settings?.MachineAllowance !== false;
 /** Yeni açılan etüdün ayarları: pay normal sürenin yüzdesi. */
 export const newStudySettings = () => ({ ...newSettings(), AllowanceMethod: "normal" });
 
@@ -56,7 +58,7 @@ export function newStudy(fields = {}) {
     Updated: new Date().toISOString(), Observations: [], Settings: newSettings(), Frequency: new Map(),
     Steps: [], Info: {}, StepPace: new Map(), Takt: null, AllowanceParts: {},
     StudyType: "", Categories: [], Samples: [], SampleError: null,
-    Modules: null, Status: "", ApprovedBy: "", ApprovedAt: "", OriginalVideoName: "", Basis: "", ...fields
+    Modules: null, Status: "", ApprovedBy: "", ApprovedAt: "", OriginalVideoName: "", Basis: "", ExtraVideos: [], ...fields
   };
 }
 
@@ -100,6 +102,97 @@ export function standardPending(study) {
 }
 /** Beklemedeki sonuç düz ortalama mı (hiçbir tempo ya da pay uygulanmadı)? */
 export const plainAverage = (study) => standardPending({ ...study, Basis: "", Status: "" }) && !study.Settings.RepeatedLow;
+
+// ---------------------------------------------------------------- v1.13 / Windows v2.5: kayıt işareti (kayıp / ölçüm hatası)
+
+/**
+ * Kaydın hesaptaki yeri: "" standarda girer; "loss" gözlenen kayıp (standarda girmez, israf payına girer);
+ * "error" ölçüm hatası (hiçbir analize girmez). Pakette Excluded + isteğe bağlı Loss; eski "kapsam dışı" = hata.
+ */
+export const RECORD_MARKS = ["loss", "error"];
+export const recordMark = (o) => (!o.Excluded ? "" : o.Loss === true ? "loss" : "error");
+export function setRecordMark(o, mark) {
+  o.Excluded = RECORD_MARKS.includes(mark);
+  if (mark === "loss") o.Loss = true; else delete o.Loss;
+  return o;
+}
+
+// ---------------------------------------------------------------- v1.13 / Windows v2.5: bir etütte birden çok video
+
+/**
+ * Her video kendi zaman dilimini alır: n. videonun konumu = n × CLIP_MS + videodaki konum (ilk video n = 0).
+ * Böylece sıralama, üst üste kayıt, çevrim ve adım karesi kuralları değişmeden çalışır; paket biçimi de aynı kalır.
+ */
+export const CLIP_MS = 1e9; // ≈ 11,5 gün; hiçbir video bu kadar uzun değil
+export const MAX_VIDEOS = 20;
+export const clipOf = (ms) => Math.floor(ms / CLIP_MS);
+export const localMs = (ms) => ms - clipOf(ms) * CLIP_MS;
+export const clipBase = (clip) => clip * CLIP_MS;
+/** Ek videolar: ad ve (isteğe bağlı) operatör. İlk video Study.Video, operatörü Info.Operator'dır. */
+export function cleanExtraVideos(list) {
+  if (!Array.isArray(list)) return [];
+  return list.slice(0, MAX_VIDEOS - 1).map((v) => {
+    const name = fileName(text(v?.Name, 260)), operator = text(v?.Operator, MAX_INFO);
+    return { Name: name || "video", ...(operator ? { Operator: operator } : {}) };
+  });
+}
+export const videoCount = (study) => 1 + (study.ExtraVideos?.length ?? 0);
+export const clipName = (study, clip) => (clip === 0 ? videoLabel(study) : study.ExtraVideos?.[clip - 1]?.Name ?? "");
+export const clipOperator = (study, clip) => (clip === 0 ? study.Info?.Operator : study.ExtraVideos?.[clip - 1]?.Operator) ?? "";
+
+/** Ölçümün kapsamı: ölçüm yapılan video ve adı yazılmış farklı operatör sayısı (yeterlilik yalnız bunlar için geçerlidir). */
+export function measureScope(study) {
+  const times = study.StudyType === "sampling" ? study.Samples.map((x) => x.AtMs)
+    : study.Observations.filter((o) => !o.Excluded && o.EndMs > o.StartMs).map((o) => o.StartMs);
+  const clips = [...new Set(times.map(clipOf))].sort((a, b) => a - b);
+  const names = new Set(clips.map((c) => clipOperator(study, c).trim().toLocaleLowerCase("tr")).filter(Boolean));
+  return { Videos: clips.length, Operators: names.size };
+}
+
+/** Videolara göre çevrim: tam çevrim sayısı ve ortalama çevrim süresi. Tek videoda boş liste. */
+export function videoSpread(study) {
+  if (videoCount(study) < 2) return [];
+  const clipOfCycle = new Map();
+  for (const o of study.Observations) if (!o.Excluded && o.EndMs > o.StartMs)
+    clipOfCycle.set(o.Cycle, Math.min(clipOfCycle.get(o.Cycle) ?? Infinity, clipOf(o.StartMs)));
+  const rows = studyCycleSpread(study).Rows.filter((c) => !c.Incomplete);
+  return Array.from({ length: videoCount(study) }, (_, clip) => {
+    const own = rows.filter((c) => clipOfCycle.get(c.Cycle) === clip);
+    return { Clip: clip, Name: clipName(study, clip), Operator: clipOperator(study, clip), Cycles: own.length,
+      Mean: own.length ? own.reduce((s, c) => s + c.Elapsed, 0) / own.length : null };
+  });
+}
+
+// ---------------------------------------------------------------- v1.13 / Windows v2.5: önerilen çevrim sayısı
+
+/** General Electric (Erie Works) Time Study Manual tablosu: [çevrim süresi üst sınırı (dk), önerilen çevrim]. */
+export const CYCLE_TABLE = [[0.1, 200], [0.25, 100], [0.5, 60], [0.75, 40], [1, 30], [2, 20], [5, 15], [10, 10], [20, 8], [40, 5], [Infinity, 3]];
+/**
+ * Floor: sonucun "ön sonuç" sayılmadığı en az çevrim (10, kararlı süreçte 5; tablo daha azını yeterli görüyorsa o).
+ * Table: ortalama çevrim süresine göre tablonun önerdiği sayı (henüz tam çevrim yoksa null).
+ */
+export function recommendedCycles(study, mean = studyCycleSpread(study).Mean) {
+  const table = mean > 0 ? CYCLE_TABLE.find(([m]) => mean / 60 <= m + 1e-9)[1] : null;
+  return { Floor: Math.min(study.Settings.Stable ? 5 : 10, table ?? Infinity), Table: table };
+}
+
+// ---------------------------------------------------------------- v1.13 / Windows v2.5: tolerans önerisi
+
+/**
+ * ILO'nun önerdiği paylar (Niebel ve Freivalds'ta yayımlanan tablo), normal sürenin yüzdesi.
+ * Duruş: oturarak 0; ayakta 2; ayakta ve eğilerek 2 + 2; ayakta ve çok zorlanarak (uzanarak) 2 + 7.
+ */
+export const ALLOWANCE_FACTORS = { Posture: [0, 2, 4, 9], Noise: [0, 2, 5], Monotony: [0, 1, 4], Attention: [0, 2, 5], Light: [0, 2, 5] };
+/** Kaldırılan ağırlık (libre) → pay. */
+export const WEIGHT_TABLE = [[5, 0], [10, 1], [15, 2], [20, 3], [25, 4], [30, 5], [35, 7], [40, 9], [45, 11], [50, 13], [60, 17], [70, 22]];
+/** Personal 5 + temel yorgunluk 4 + koşullar. Kg tablonun bir üst satırına yuvarlanır; 70 libreden ağırsa son satır ve OverWeight. */
+export function suggestAllowance({ Weight = 0, ...answers } = {}) {
+  const pounds = Math.max(0, Number(Weight) || 0) / 0.45359237;
+  const row = WEIGHT_TABLE.find(([lb]) => pounds <= lb + 1e-9);
+  let fatigue = 4 + (row ?? WEIGHT_TABLE.at(-1))[1];
+  for (const [k, values] of Object.entries(ALLOWANCE_FACTORS)) fatigue += values[answers[k]] ?? 0;
+  return { Personal: 5, Fatigue: fatigue, Total: 5 + fatigue, OverWeight: !row };
+}
 
 /** Modül, durum ve onay alanları (onaylayan/tarih yalnız onaylı etütte). */
 function approval(data) {
@@ -279,11 +372,16 @@ export function incompleteCycles(study, cycles = analyzeCycles(study)) {
   if (cycles.length < 2) return [];
   const stepsOf = new Map(cycles.map((c) => [c.Cycle, new Set()]));
   for (const o of study.Observations) if (!o.Excluded && o.EndMs > o.StartMs) stepsOf.get(o.Cycle)?.add(o.Step);
-  const last = cycles[cycles.length - 1].Cycle;
-  const earlier = cycles.slice(0, -1).map((c) => stepsOf.get(c.Cycle));
+  // Her videonun son çevrimi yarım kalmış olabilir (tek videoda yalnız son çevrim).
+  const lastOf = new Map(), clipOfCycle = new Map();
+  for (const o of study.Observations) if (!o.Excluded && o.EndMs > o.StartMs) clipOfCycle.set(o.Cycle, clipOf(o.StartMs));
+  for (const c of cycles) lastOf.set(clipOfCycle.get(c.Cycle), c.Cycle);
+  const ends = [...lastOf.values()];
+  const earlier = cycles.filter((c) => !ends.includes(c.Cycle)).map((c) => stepsOf.get(c.Cycle));
   const every = (step) => Math.max(1, study.Frequency?.has(step) ? study.Frequency.get(step) : 1);
+  if (!earlier.length) return [];
   const required = [...earlier[0]].filter((step) => every(step) === 1 && earlier.every((s) => s.has(step)));
-  return required.some((step) => !stepsOf.get(last).has(step)) ? [last] : [];
+  return ends.filter((cycle) => required.some((step) => !stepsOf.get(cycle).has(step))).sort((a, b) => a - b);
 }
 
 /** Etüdün çevrim değişkenliği: yarım kalan son çevrim ortalamanın dışında. */
@@ -363,26 +461,40 @@ export const recordAt = (observations, ms, skip = new Set()) => observations.fin
 export const overlappingRecord = (observations, a, b, skip = new Set()) =>
   [...observations].sort((x, y) => x.StartMs - y.StartMs).find((o) => !skip.has(o.Step) && o.StartMs < b && o.EndMs > a) ?? null;
 
-/**
- * Kapsam dışı bırakılmış kayıtların süresi (ms), adımları (ilk görülme sırasıyla) ve ölçülen bütün sürenin toplamı (ms).
- * "Ölçülen süre sınıflara göre" kartı kapsam dışını saymaz; kaybolmasın diye ayrıca gösterilir (inceleme C19).
- */
-export function outOfScope(study) {
+/** İşaretli kayıtların süresi (ms), adımları (ilk görülme sırasıyla) ve ölçülen bütün sürenin toplamı (ms). */
+function markedTime(study, mark) {
   let ms = 0, all = 0;
   const steps = [];
   for (const o of study.Observations) {
     if (!(o.EndMs > o.StartMs)) continue;
     all += o.EndMs - o.StartMs;
-    if (!o.Excluded) continue;
+    if (recordMark(o) !== mark) continue;
     ms += o.EndMs - o.StartMs;
     if (!steps.includes(o.Step)) steps.push(o.Step);
   }
   return { Ms: ms, AllMs: all, Steps: steps };
 }
+/** Gözlenen kayıp: standart süreye girmez, sınıf paylarında NVA sayılır. */
+export const lossTime = (study) => markedTime(study, "loss");
+/** Ölçüm hatası diye çıkarılan süre: hiçbir hesaba girmez, ayrıca yazılır. */
+export const errorTime = (study) => markedTime(study, "error");
 
-/** Bir adımın kapsam dışı bırakılmış kayıtlarının toplam süresi (sn); yoksa null. */
-export function stepOutOfScopeSeconds(study, step) {
-  const ms = study.Observations.filter((o) => o.Step === step && o.Excluded && o.EndMs > o.StartMs).reduce((s, o) => s + (o.EndMs - o.StartMs), 0);
+/** Ölçülen sürenin sınıflara dağılımı (ms): hata hariç; kayıp NVA sayılır. Sınıfsız = "". */
+export function classShares(study) {
+  const out = { VA: 0, SVA: 0, NVA: 0, "": 0 };
+  let all = 0;
+  for (const o of study.Observations) {
+    const mark = recordMark(o);
+    if (mark === "error" || !(o.EndMs > o.StartMs)) continue;
+    out[mark === "loss" ? "NVA" : o.Classification] += o.EndMs - o.StartMs;
+    all += o.EndMs - o.StartMs;
+  }
+  return { ByClass: out, AllMs: all };
+}
+
+/** Bir adımın kayıp olarak işaretlenmiş kayıtlarının toplam süresi (sn); yoksa null. */
+export function stepLossSeconds(study, step) {
+  const ms = study.Observations.filter((o) => o.Step === step && recordMark(o) === "loss" && o.EndMs > o.StartMs).reduce((s, o) => s + (o.EndMs - o.StartMs), 0);
   return ms > 0 ? ms / 1000 : null;
 }
 
@@ -638,6 +750,8 @@ export function analyzeSteps(study) {
   const settings = study.Settings;
   validateSettings(settings);
   const inner = concurrentSteps(study);
+  // Makinenin hızı operatörün temposuna bağlı değildir: makine adımında (adıma özel tempo yoksa) tempo 100.
+  const machine = new Set((study.Steps ?? []).filter((x) => x.Type === "Machine").map((x) => x.Name));
   const byStep = new Map();
   for (const row of study.Observations) {
     if (!byStep.has(row.Step)) byStep.set(row.Step, []);
@@ -667,7 +781,7 @@ export function analyzeSteps(study) {
 
     const basis = settings.RepeatedLow ? (repeated ? repeated.Seconds : null) : mean;
     // Adıma özel tempo (yalnız tarayıcı, v1.6) yoksa genel tempo. Windows sürümü genel tempoyu kullanır.
-    const basePace = study.StepPace instanceof Map && study.StepPace.has(key) ? study.StepPace.get(key) : settings.Pace;
+    const basePace = study.StepPace instanceof Map && study.StepPace.has(key) ? study.StepPace.get(key) : machine.has(key) ? 100 : settings.Pace;
     // v1.8: kayıt başına tempo varsa adımın temposu kayıtlardan gelir (puansız kayıt adım/genel tempoyu alır).
     // Ortalama yönteminde süreyle ağırlıklı (= kayıtların normal sürelerinin ortalaması), tekrar yönteminde düz ortalama.
     const valid = group.filter((x) => !x.Excluded && x.EndMs > x.StartMs);
@@ -679,7 +793,7 @@ export function analyzeSteps(study) {
       else pace = valid.reduce((sum, x) => sum + (x.EndMs - x.StartMs) * r(x), 0) / valid.reduce((sum, x) => sum + (x.EndMs - x.StartMs), 0);
     }
     const normal = basis === null ? null : basis * pace / 100;
-    const standard = normal === null ? null : withAllowance(normal, settings);
+    const standard = normal === null ? null : machine.has(key) && !machineAllowance(settings) ? normal : withAllowance(normal, settings);
     const every = Math.max(1, study.Frequency.has(key) ? study.Frequency.get(key) : 1);
     return {
       Step: key, Count: n, Excluded: group.length - n, Mean: mean, Median: median, Pace: pace, Rated: rated,
@@ -689,7 +803,7 @@ export function analyzeSteps(study) {
       Base: basis, Normal: normal, Standard: standard, Every: every,
       Contribution: standard === null ? null : standard / every,
       Method: settings.RepeatedLow ? (repeated === null ? "Tekrar yok; ortalamayı seçebilirsiniz" : "Tekrarlanan düşük süre") : "Ortalama",
-      Groups: groups, Concurrent: inner.has(key)
+      Groups: groups, Concurrent: inner.has(key), Machine: machine.has(key)
     };
   });
 }
@@ -774,12 +888,14 @@ export function exportPackage(study) {
       Confidence: data.Settings.Confidence, TargetError: data.Settings.TargetError, Pace: data.Settings.Pace,
       Allowance: data.Settings.Allowance, RepeatedLow: data.Settings.RepeatedLow, GroupMs: data.Settings.GroupMs, Stable: data.Settings.Stable,
       // v2.3: pay yöntemi yalnız seçilmişse yazılır (yoksa eski kural ÷ (1 − p))
-      ...(cleanAllowanceMethod(data.Settings.AllowanceMethod) ? { AllowanceMethod: cleanAllowanceMethod(data.Settings.AllowanceMethod) } : {})
+      ...(cleanAllowanceMethod(data.Settings.AllowanceMethod) ? { AllowanceMethod: cleanAllowanceMethod(data.Settings.AllowanceMethod) } : {}),
+      ...(machineAllowance(data.Settings) ? {} : { MachineAllowance: false })
     },
     Observations: data.Observations.map((o) => ({
       StartMs: o.StartMs, EndMs: o.EndMs, Seconds: seconds(o), Step: o.Step, Classification: o.Classification, Excluded: o.Excluded, Cycle: o.Cycle,
       ...(cleanNote(o.Note) ? { Note: cleanNote(o.Note) } : {}),
-      ...(cleanRating(o.Rating) !== null ? { Rating: cleanRating(o.Rating) } : {})
+      ...(cleanRating(o.Rating) !== null ? { Rating: cleanRating(o.Rating) } : {}),
+      ...(recordMark(o) === "loss" ? { Loss: true } : {})
     })),
     Frequency: Object.fromEntries(data.Frequency),
     // İsteğe bağlı (v1.5): Windows sürümü okurken yok sayar.
@@ -801,7 +917,9 @@ export function exportPackage(study) {
     // v2.3 / v1.11: farklı adlı video bağlandıysa ilk ad (inceleme C51)
     ...(cleanOriginalVideoName(study.OriginalVideoName, data.VideoName) ? { OriginalVideoName: cleanOriginalVideoName(study.OriginalVideoName, data.VideoName) } : {}),
     // v1.12 (tarayıcı): tempo ve tolerans onayı; Windows v2.3 okurken yok sayar
-    ...(cleanBasis(study.Basis) ? { Basis: cleanBasis(study.Basis) } : {})
+    ...(cleanBasis(study.Basis) ? { Basis: cleanBasis(study.Basis) } : {}),
+    // v1.13 / Windows v2.5: ek videolar (ilki VideoName'dedir)
+    ...(cleanExtraVideos(study.ExtraVideos).length ? { ExtraVideos: cleanExtraVideos(study.ExtraVideos) } : {})
   });
   const bytes = new TextEncoder().encode(json);
   if (bytes.length <= 0 || bytes.length > MAX_BYTES) throw new PackageError("Etüt paketi boş olamaz ve 32 MB’ı aşamaz.", "pkg.size");
@@ -819,6 +937,7 @@ function readSettings(node) {
     const m = obj.get("AllowanceMethod");
     if (typeof m === "string" && cleanAllowanceMethod(m)) s.AllowanceMethod = m;
   }
+  if (obj.get("MachineAllowance") === false) s.MachineAllowance = false;
   return s;
 }
 
@@ -863,11 +982,12 @@ export function importPackage(bytes) {
       StepPace: readOptional(root, "StepPace"), Takt: readOptional(root, "Takt"), AllowanceParts: readOptional(root, "AllowanceParts"),
       Notes: observations === null ? null : observations.map((node) => { try { return node instanceof JsonObject && node.has("Note") ? cleanNote(plain(node.get("Note"))) : ""; } catch { return ""; } }),
       Ratings: observations === null ? null : observations.map((node) => { try { return node instanceof JsonObject && node.has("Rating") ? cleanRating(plain(node.get("Rating"))) : null; } catch { return null; } }),
+      Losses: observations === null ? null : observations.map((node) => node instanceof JsonObject && node.has("Loss") && node.get("Loss") === true),
       StudyType: readOptional(root, "StudyType"), Categories: readOptional(root, "Categories"),
       Samples: readOptional(root, "Samples"), SampleError: readOptional(root, "SampleError"),
       Modules: readOptional(root, "Modules"), Status: readOptional(root, "Status"),
       ApprovedBy: readOptional(root, "ApprovedBy"), ApprovedAt: readOptional(root, "ApprovedAt"),
-      OriginalVideoName: readOptional(root, "OriginalVideoName"), Basis: readOptional(root, "Basis")
+      OriginalVideoName: readOptional(root, "OriginalVideoName"), Basis: readOptional(root, "Basis"), ExtraVideos: readOptional(root, "ExtraVideos")
     };
   } catch (error) {
     if (error instanceof PackageError) throw error;
@@ -877,12 +997,12 @@ export function importPackage(bytes) {
   validatePackage(data);
   return newStudy({
     Name: data.Name, Code: data.Code, ExpectedVideoName: fileName(data.VideoName),
-    Settings: data.Settings, Observations: data.Observations.map((o, i) => ({ ...o, ...(data.Notes?.[i] ? { Note: data.Notes[i] } : {}), ...(data.Ratings?.[i] != null ? { Rating: data.Ratings[i] } : {}) })), Frequency: data.Frequency,
+    Settings: data.Settings, Observations: data.Observations.map((o, i) => ({ ...o, ...(data.Notes?.[i] ? { Note: data.Notes[i] } : {}), ...(data.Ratings?.[i] != null ? { Rating: data.Ratings[i] } : {}), ...(data.Losses?.[i] && o.Excluded ? { Loss: true } : {}) })), Frequency: data.Frequency,
     Steps: cleanSteps(data.Steps), Info: cleanInfo(data.Info), StepPace: cleanStepPace(data.StepPace), Takt: cleanTakt(data.Takt),
     AllowanceParts: matchingParts(data.AllowanceParts, data.Settings.Allowance),
     StudyType: cleanStudyType(data.StudyType), Categories: cleanCategories(data.Categories),
     Samples: cleanSamples(data.Samples), SampleError: cleanSampleError(data.SampleError),
-    ...approval(data), OriginalVideoName: cleanOriginalVideoName(data.OriginalVideoName, fileName(data.VideoName)), Basis: cleanBasis(data.Basis)
+    ...approval(data), OriginalVideoName: cleanOriginalVideoName(data.OriginalVideoName, fileName(data.VideoName)), Basis: cleanBasis(data.Basis), ExtraVideos: cleanExtraVideos(data.ExtraVideos)
   });
 }
 
@@ -926,8 +1046,8 @@ export function toRecord(study) {
 
 /** Kayıttaki ayarlar: eksik alanlar varsayılandan; geçersiz pay yöntemi atılır (yoksa eski kural). */
 function cleanSettingsRecord(value) {
-  const { AllowanceMethod, ...rest } = { ...newSettings(), ...value };
-  return cleanAllowanceMethod(AllowanceMethod) ? { ...rest, AllowanceMethod } : rest;
+  const { AllowanceMethod, MachineAllowance, ...rest } = { ...newSettings(), ...value };
+  return { ...rest, ...(cleanAllowanceMethod(AllowanceMethod) ? { AllowanceMethod } : {}), ...(MachineAllowance === false ? { MachineAllowance } : {}) };
 }
 
 export function fromRecord(record) {
@@ -946,7 +1066,7 @@ export function fromRecord(record) {
     Samples: cleanSamples(record.Samples), SampleError: cleanSampleError(record.SampleError),
     ...approval(record),
     OriginalVideoName: cleanOriginalVideoName(record.OriginalVideoName, String(record.Video ?? "") ? fileName(String(record.Video)) : String(record.ExpectedVideoName ?? "")),
-    Basis: cleanBasis(record.Basis)
+    Basis: cleanBasis(record.Basis), ExtraVideos: cleanExtraVideos(record.ExtraVideos)
   };
 }
 

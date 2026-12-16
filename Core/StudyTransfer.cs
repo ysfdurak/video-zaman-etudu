@@ -76,6 +76,7 @@ public static class StudyTransfer
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ApprovedAt { get; init; }
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? OriginalVideoName { get; init; }
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Basis { get; init; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<ExtraVideo>? ExtraVideos { get; init; }
     }
 
     /// <summary>Etüt → paket baytları (UTF-8 JSON). Tarayıcı sürümüyle aynı alan adları ve sıra.</summary>
@@ -108,7 +109,8 @@ public static class StudyTransfer
             ApprovedBy = StudyRules.CleanStatus(study.Status) == "approved" && (study.ApprovedBy ?? "").Trim() is { Length: > 0 } by ? (by.Length > 80 ? by[..80] : by) : null,
             ApprovedAt = StudyRules.CleanStatus(study.Status) == "approved" && StudyRules.CleanIsoDate(study.ApprovedAt) is { Length: > 0 } at ? at : null,
             OriginalVideoName = StudyRules.CleanOriginalVideoName(study.OriginalVideoName, data.VideoName) is { Length: > 0 } first ? first : null,
-            Basis = StudyRules.CleanBasis(study.Basis) is { Length: > 0 } basis ? basis : null
+            Basis = StudyRules.CleanBasis(study.Basis) is { Length: > 0 } basis ? basis : null,
+            ExtraVideos = StudyRules.CleanExtraVideos(study.ExtraVideos) is { Count: > 0 } videos ? videos : null
         };
         var bytes = JsonSerializer.SerializeToUtf8Bytes(output, WriteOptions);
         CheckSize(bytes.Length);
@@ -185,7 +187,8 @@ public static class StudyTransfer
                 ? StudyRules.CleanModules(mods.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString())) : null,
             Status = OptionalString(root, "Status"), ApprovedBy = OptionalString(root, "ApprovedBy"), ApprovedAt = OptionalString(root, "ApprovedAt"),
             OriginalVideoName = StudyRules.CleanOriginalVideoName(OptionalString(root, "OriginalVideoName"), FileName(data.VideoName)),
-            Basis = StudyRules.CleanBasis(OptionalString(root, "Basis"))
+            Basis = StudyRules.CleanBasis(OptionalString(root, "Basis")),
+            ExtraVideos = StudyRules.CleanExtraVideos(Optional<List<ExtraVideo?>>(root, "ExtraVideos"))
         };
         StudyRules.CleanApproval(imported);
         return imported;

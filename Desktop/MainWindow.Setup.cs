@@ -150,7 +150,7 @@ public partial class MainWindow
         bool work = current.HasModule("Work"), ideas = current.HasModule("Ideas"), adv = showStepAdv.IsChecked == true;
         var heads = new List<(string Text, double Width)> { ("#", 34), (L.T("th.r.step"), 200) };
         if (adv) heads.Add((L.T("th.class"), 96));
-        if (work) heads.Add((L.T("field.workType"), 130));
+        if (adv || work) heads.Add((L.T("field.workType"), 130));
         if (adv) heads.Add((L.T("field.concurrent"), 150));
         heads.Add((L.T("field.stepNote"), 230));
         if (ideas) { heads.Add((L.T("field.waste"), 150)); heads.Add((L.T("field.idea"), 210)); }
@@ -190,7 +190,7 @@ public partial class MainWindow
             AutomationName(cls, $"{L.T("field.class")} · {st.Name}");
             cls.SelectionChanged += (_, _) => Guard(() => SetStepClassAt(index, Ui.ClassOf(cls)));
             if (adv) Put(cls, row, col++);
-            if (work)
+            if (adv || work)
             {
                 var type = Ui.TagCombo(StudyRules.WorkTypes.Select(t => (t, L.T("type." + t))), 124);
                 Ui.SetTag(type, st.Type);
@@ -267,7 +267,14 @@ public partial class MainWindow
         string? v = value.Trim().Length == 0 ? null : value.Trim();
         switch (field)
         {
-            case "Type": if (st.Type == v) return; st.Type = v; break;
+            case "Type":
+                if (st.Type == v) return;
+                // Makine adımında tempo uygulanmaz: türün makineye ya da makineden değişmesi standart süreyi değiştirir.
+                if ((st.Type == "Machine") != (v == "Machine") && StepUsed(st.Name) && !AllowChange("step")) { RenderStepTable(); return; }
+                st.Type = v;
+                SaveSteps(table: false);
+                RefreshAnalysis();
+                return;
             case "Waste": if (st.Waste == v) return; st.Waste = v; break;
             case "Idea": v = StudyRules.CleanNote(v); if (st.Idea == v) return; st.Idea = v; break;
             case "Note": v = StudyRules.CleanNote(v); if (st.Note == v) return; st.Note = v; break;
@@ -662,8 +669,7 @@ public partial class MainWindow
         bulkClass.Items.Add(new ComboBoxItem { Content = L.T("bulk.keep"), Tag = "keep" });
         foreach (var c in StudyRules.Classes) bulkClass.Items.Add(new ComboBoxItem { Content = c == "" ? "—" : c, Tag = c });
         bulkClass.SelectedIndex = 0;
-        bulkExcluded = Ui.TagCombo(new[] { ("yes", L.T("yes")), ("no", L.T("no")) }, 120);
-        ((ComboBoxItem)bulkExcluded.Items[0]).Content = L.T("bulk.keep");
+        bulkExcluded = MarkCombo("bulk.keep", withIn: true);
         bulkEditor.Child = Ui.Stack(bulkTitle, Ui.Hint(L.T("bulk.hint")),
             Ui.Row(Ui.Field(L.T("field.step"), bulkStep), Ui.Field(L.T("field.cycle"), bulkCycle), Ui.Field(L.T("field.class"), bulkClass),
                 Ui.Field(L.T("check.excluded"), bulkExcluded), Ui.Field(L.T("field.rating"), bulkRating)),
@@ -701,7 +707,7 @@ public partial class MainWindow
             if (name.Length > 0) o.Step = name;
             if (cycle is int c) o.Cycle = c;
             if (cls != "keep") o.Classification = cls;
-            if (ex.Length > 0) o.Excluded = ex == "yes";
+            if (ex.Length > 0) o.Mark = ex;
             if (rating is double r) o.Rating = r;
         }
         if (name.Length > 0 && !StepList.Any(x => x.Name == name))

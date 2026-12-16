@@ -332,7 +332,7 @@ public partial class MainWindow : Window
 
     /// <summary>Video adı; farklı adlı video bağlandıysa ilk ad da yazılır (C51, tarayıcıyla aynı).</summary>
     internal static string VideoWithOriginal(Study s) =>
-        s.VideoLabel + (s.OriginalVideoName.Length > 0 ? $" ({L.T("video.originalShort", ("name", s.OriginalVideoName))})" : "");
+        s.VideoLabel + (s.OriginalVideoName.Length > 0 ? $" ({L.T("video.originalShort", ("name", s.OriginalVideoName))})" : "") + (s.ExtraVideos.Count > 0 ? $" +{s.ExtraVideos.Count}" : "");
 
     private void ReloadStudies()
     {
@@ -529,6 +529,8 @@ public partial class MainWindow : Window
         flow.Index = point.Step;
         flow.Resume = null;
         resumeAt = point.At;
+        clip = point.At is long last ? Math.Min(StudyRules.ClipOf(last), StudyRules.VideoCount(study) - 1) : 0;
+        clipNote = null;
         SetCycle(point.Cycle);
         excludedNext.IsChecked = false;
         foreach (TabItem tab in tabs.Items) tab.IsEnabled = true;
@@ -540,7 +542,7 @@ public partial class MainWindow : Window
         settingsBox.IsExpanded = false;
         ShowRecorder();
         addStepBox.IsExpanded = study.Steps.Count == 0;
-        showStepAdv.IsChecked = study.Steps.Any(x => x.Classification.Length > 0 || x.Concurrent == true);
+        showStepAdv.IsChecked = study.Steps.Any(x => x.Classification.Length > 0 || x.Concurrent == true || x.Type != null);
         setupMore.IsExpanded = false;
         SetupError(null);
         RenderSteps();

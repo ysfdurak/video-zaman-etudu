@@ -41,6 +41,11 @@ public partial class MainWindow
     private WrapPanel basisButtons = null!;
     private FrameworkElement taktField = null!;
     private StackPanel groupsBox = null!;
+    private readonly CheckBox machineAllowanceBox = new() { Margin = new Thickness(0, 4, 0, 6) };
+    // v2.5: tolerans önerisi (ILO payları); yalnız alanları doldurur, onayı kullanıcı verir
+    private readonly Dictionary<string, ComboBox> allowanceQuestions = new();
+    private readonly TextBox allowanceWeight = Ui.Input(70);
+    private readonly TextBlock allowanceResult = new() { TextWrapping = TextWrapping.Wrap, Foreground = Ui.Ink, VerticalAlignment = VerticalAlignment.Center };
     private readonly StackPanel analysisBody = new();
     private readonly WrapPanel summary = new();
     private readonly WrapPanel charts = new();
@@ -189,7 +194,9 @@ public partial class MainWindow
         values.Children.Add(Value("field.pace", pace, "w.basis.pace"));
         values.Children.Add(Value("field.allowance", Ui.WithPlaceholder(allowance, L.T("w.basis.allowancePh")), "w.basis.allowance"));
         allowance.Width = 110;
-        basisBox.Content = Ui.Stack(basisLead, values, allowanceBox, allowanceWarn, basisButtons);
+        machineAllowanceBox.Content = L.T("w.machine.allowance");
+        machineAllowanceBox.Click += (_, _) => ApplySettingsInline();
+        basisBox.Content = Ui.Stack(basisLead, values, allowanceBox, BuildAllowanceHelp(), machineAllowanceBox, allowanceWarn, basisButtons);
         basisFrame.Child = basisBox;
         basisFrame.Visibility = Visibility.Collapsed;
         var page = Ui.Stack(
@@ -240,6 +247,7 @@ public partial class MainWindow
         method.SelectedIndex = s.RepeatedLow ? 1 : 0;
         allowanceMethod.SelectedIndex = s.Method == "normal" ? 0 : 1;
         stable.IsChecked = s.Stable;
+        machineAllowanceBox.IsChecked = s.MachineAllowance != false;
         takt.Text = current.Takt is double t ? L.Num(t, 6) : "";
         balanceTakt.Text = takt.Text;
         sampleError.Text = current.SampleError is double se ? L.Num(se, 6) : "";
@@ -265,7 +273,8 @@ public partial class MainWindow
             Pace = Number(pace.Text, "name.pace"), Allowance = blankAllowance ? 0 : Number(allowance.Text, "name.allowance"),
             GroupMs = PositiveInt(groupMs.Text, "name.group"), RepeatedLow = method.SelectedIndex == 1, Stable = stable.IsChecked == true,
             // v2.3: pay yöntemi açıkça saklanır (seçim yapılınca eski etüt de seçilen yönteme geçer)
-            AllowanceMethod = allowanceMethod.SelectedIndex switch { 0 => "normal", 1 => "shift", _ => current.Settings.AllowanceMethod }
+            AllowanceMethod = allowanceMethod.SelectedIndex switch { 0 => "normal", 1 => "shift", _ => current.Settings.AllowanceMethod },
+            MachineAllowance = machineAllowanceBox.IsChecked == false ? false : null
         };
         // Kalem girildiyse toplam tolerans kalemlerden gelir.
         var parts = new Dictionary<string, double>();
@@ -290,7 +299,7 @@ public partial class MainWindow
             || old.RepeatedLow != settings.RepeatedLow || old.GroupMs != settings.GroupMs || old.Stable != settings.Stable;
         var newParts = StudyRules.CleanAllowanceParts(parts);
         var oldParts = StudyRules.CleanAllowanceParts(current.AllowanceParts);
-        bool allowanceChanged = old.Allowance != settings.Allowance || old.Method != settings.Method
+        bool allowanceChanged = old.Allowance != settings.Allowance || old.Method != settings.Method || old.MachineAllowance != settings.MachineAllowance
             || newParts.Count != oldParts.Count || newParts.Any(p => !oldParts.TryGetValue(p.Key, out var ov) || ov != p.Value);
         if ((settingsChanged || allowanceChanged) && !AllowChange(settingsChanged ? "settings" : "allowance")) { LoadSettings(); return; }
         // Beklemedeki etütte değer girmek onay sayılmaz; "Onayla" düğmesi gerekir.
@@ -320,6 +329,55 @@ public partial class MainWindow
         }
     }
 
+    private UIElement BuildAllowanceHelp()
+    {
+        var questions = new WrapPanel();
+        void Ask(string key, UIElement input) => questions.Children.Add(Ui.Field(L.T("w.al." + key), input));
+        foreach (var (key, values) in StudyRules.AllowanceFactors)
+        {
+            var combo = new ComboBox { MinWidth = 150, MinHeight = 28 };
+            for (int i = 0; i < values.Length; i++) combo.Items.Add(L.T($"w.al.{key}.{i}"));
+            combo.SelectedIndex = 0;
+            combo.SelectionChanged += (_, _) => RenderAllowanceHelp();
+            allowanceQuestions[key] = combo;
+            Ask(key, combo);
+            if (key == "Posture") Ask("Weight", allowanceWeight);
+        }
+        allowanceWeight.Text = "0";
+        allowanceWeight.TextChanged += (_, _) => RenderAllowanceHelp();
+        var apply = Btn("w.al.apply", ApplyAllowanceHelp);
+        apply.VerticalAlignment = VerticalAlignment.Center;
+        apply.Margin = new Thickness(12, 0, 0, 0);
+        var row = new DockPanel();
+        DockPanel.SetDock(apply, Dock.Right);
+        row.Children.Add(apply);
+        row.Children.Add(allowanceResult);
+        RenderAllowanceHelp();
+        return new Expander { Header = L.T("w.al.title"), Margin = new Thickness(0, 2, 0, 6), Content = Ui.Stack(questions, Ui.Box(row, Ui.Brush("#ECF5F8")), Ui.Hint(L.T("w.al.source"))) };
+    }
+
+    private (int Personal, int Fatigue, int Total, bool OverWeight) AllowanceSuggestion()
+    {
+        double kg = double.TryParse(allowanceWeight.Text.Trim().Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : 0;
+        return StudyRules.SuggestAllowance(allowanceQuestions.ToDictionary(p => p.Key, p => p.Value.SelectedIndex), kg);
+    }
+
+    private void RenderAllowanceHelp()
+    {
+        var s = AllowanceSuggestion();
+        allowanceResult.Text = L.T("w.al.result", ("total", s.Total), ("f", s.Fatigue)) + (s.OverWeight ? ". " + L.T("w.al.over") : "");
+    }
+
+    private void ApplyAllowanceHelp()
+    {
+        var s = AllowanceSuggestion();
+        allowanceParts["Personal"].Text = s.Personal.ToString();
+        allowanceParts["Fatigue"].Text = s.Fatigue.ToString();
+        allowanceBox.IsExpanded = true;
+        allowance.Text = allowanceParts.Values.Sum(b => double.TryParse(b.Text.Trim().Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : 0).ToString("0.######", L.Culture);
+        ApplySettingsInline();
+    }
+
     private void SyncBasis(Study study)
     {
         bool pending = StudyRules.StandardPending(study), any = study.Observations.Count > 0;
@@ -328,6 +386,8 @@ public partial class MainWindow
         basisFrame.BorderBrush = pending ? Ui.Brush("#E0A526") : Ui.Line;
         basisLead.Visibility = basisButtons.Visibility = pending ? Visibility.Visible : Visibility.Collapsed;
         basisSummary.Text = pending ? L.T("w.basis.pending") : L.T("w.basis.summary", ("pace", L.Num(study.Settings.Pace)), ("al", L.Num(study.Settings.Allowance)));
+        machineAllowanceBox.Visibility = study.Steps.Any(x => x.Type == "Machine") ? Visibility.Visible : Visibility.Collapsed;
+        machineAllowanceBox.IsChecked = study.Settings.MachineAllowance != false;
         allowanceWarn.Visibility = !pending && study.Settings.Allowance == 0 ? Visibility.Visible : Visibility.Collapsed;
         improvePending.Visibility = pending && any ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -461,6 +521,15 @@ public partial class MainWindow
         return string.Join(" ", notes);
     }
 
+    /// <summary>Sonucun neyi kapsadığı: kaç video, kaç operatör; tek operatörde ekip standardı için ne yapılacağı.</summary>
+    private static List<string> ScopeNotes(Study study)
+    {
+        var (videos, operators) = StudyRules.MeasureScope(study);
+        var notes = new List<string> { L.T(operators > 0 ? "w.scope" : "w.scope.noName", ("v", videos), ("o", operators)) };
+        if (operators < 2) notes.Add(L.T("w.scope.more"));
+        return notes;
+    }
+
     /// <summary>Özet kartları: ekranda ve yazdırmada aynı içerik.</summary>
     private static List<(string Label, string Value, IReadOnlyList<string> Details)> SummaryCards(Study study, IReadOnlyList<StepResult> rows)
     {
@@ -476,11 +545,16 @@ public partial class MainWindow
         // v2.4: tempo ve tolerans onaylanmadan sayı "standart süre" diye gösterilmez; kapasite ve takt da hesaplanmaz.
         bool pending = StudyRules.StandardPending(study), plain = StudyRules.PlainAverage(study);
         if (pending) totalDetails.Add(L.T("w.summary.pending"));
-        else if (StudyRules.StudyCycleSpread(study).Count < (s.Stable ? 5 : 10) || rows.Any(r => !r.Concurrent && r.Count > 0 && r.Sufficiency != "Yeterli")) totalDetails.Add(L.T("w.summary.few"));
+        else if (StudyRules.StudyCycleSpread(study).Count < StudyRules.RecommendedCycles(study).Floor || rows.Any(r => !r.Concurrent && r.Count > 0 && r.Sufficiency != "Yeterli")) totalDetails.Add(L.T("w.summary.few"));
         if (!pending || !plain) totalDetails.Add(basis);
         // v2.3: kullanılan pay formülü ve eşzamanlı (iç iş) süre
         if (!pending) totalDetails.Add(L.T("formula." + s.Method, ("al", L.Pct(s.Allowance, 1))));
         if (StudyRules.ConcurrentStandard(rows) is double inner) totalDetails.Add(L.T("summary.concurrent", ("s", L.Seconds(inner))));
+        // v2.5: makine adımına tempo uygulanmaz; tolerans eklenmediyse o da yazılır (tarayıcı: machineNotes)
+        var machines = rows.Where(r => r.Machine && r.Count > 0).ToList();
+        var plainMachines = machines.Where(r => !study.StepPace.ContainsKey(r.Step) && r.Rated == 0).Select(r => r.Step).ToList();
+        if (plainMachines.Count > 0 && s.Pace != 100) totalDetails.Add(L.T("w.machine.note", ("steps", string.Join(", ", plainMachines))));
+        if (!pending && s.Allowance > 0 && s.MachineAllowance == false && machines.Count > 0) totalDetails.Add(L.T("w.machine.noAllowance"));
         cards.Add((L.T(!pending ? "summary.total" : plain ? "w.summary.average" : "w.summary.provisional"), L.Seconds(total), totalDetails));
         if (!pending) cards.Add((L.T("summary.rate"), total > 0 ? L.T("summary.rateUnit", ("n", L.Num(3600 / total.Value, 0))) : "—", Array.Empty<string>()));
         if (study.Takt is double takt && total > 0 && !pending)
@@ -493,34 +567,34 @@ public partial class MainWindow
         int na = rows.Count(r => r.Sufficiency == "Hesaplanamıyor" && r.Count > 0);
         var details = bad.Select(r => L.T("summary.needDetail", ("step", r.Step), ("c", r.Count), ("n", StudyRules.RequiredObservations(r, s)))).ToList();
         if (na > 0) details.Add(L.T("summary.na", ("k", na)));
+        var spread = StudyRules.StudyCycleSpread(study);
+        if (StudyRules.RecommendedCycles(study).Table is int table && table > spread.Count) details.Add(L.T("w.table.detail", ("n", table), ("c", spread.Count)));
+        details.AddRange(ScopeNotes(study));
         // Hesaplanamayan adım varken "Tüm adımlar yeterli" denmez.
         cards.Add((L.T("summary.sufficiency"), bad.Count > 0 ? L.T("summary.need", ("k", bad.Count)) : na > 0 ? L.T("summary.undecided") : L.T("summary.allOk"), details));
-        var spread = StudyRules.StudyCycleSpread(study);
         if (spread.Rows.Count > 1)
             cards.Add((L.T("summary.cycles"), L.T("summary.cyclesValue", ("n", spread.Count), ("cv", L.Pct(spread.Variation, 1))),
                 spread.Rows.Where(c => c.Outlier).Select(c => L.T("summary.outlier", ("c", c.Cycle), ("d", L.Pct(c.DiffPercent, 0, true))))
                     .Concat(spread.Rows.Where(c => c.Incomplete).Select(c => L.T("summary.cycleIncomplete", ("c", c.Cycle)))).ToList()));
-        var byClass = new Dictionary<string, long>();
-        long all = 0;
-        foreach (var o in study.Observations.Where(o => !o.Excluded && o.EndMs > o.StartMs))
+        var byVideo = StudyRules.VideoSpread(study).Where(x => x.Cycles > 0).ToList();
+        if (byVideo.Count > 1)
         {
-            string k = o.Classification.Length > 0 ? o.Classification : L.T("summary.noClass");
-            byClass[k] = byClass.GetValueOrDefault(k) + (o.EndMs - o.StartMs);
-            all += o.EndMs - o.StartMs;
+            double low = byVideo.Min(x => x.Mean!.Value), high = byVideo.Max(x => x.Mean!.Value);
+            cards.Add((L.T("summary.videos"), L.T("summary.videosValue", ("d", Math.Round((high - low) / low * 100, MidpointRounding.AwayFromZero))),
+                byVideo.Select(x => L.T("summary.videosRow", ("who", L.T("w.clip.short", ("n", x.Clip + 1)) + (x.Operator.Length > 0 ? " · " + x.Operator : "")), ("s", L.Seconds(x.Mean)), ("n", x.Cycles))).ToList()));
         }
         int outs = Advanced.Outliers(study).Sum(g => g.Rows.Count);
         if (outs > 0) cards.Add((L.T("summary.outliersLabel"), L.T("summary.outliers", ("n", outs)), new[] { L.T("summary.outliersDetail") }));
-        // Kapsam dışı süre sınıf dağılımına girmez; kaybolmasın diye kartın altında ayrıca yazılır (C19, tarayıcıyla aynı).
-        var outside = StudyRules.OutOfScope(study);
-        string[] outLine = outside.Ms > 0
-            ? new[] { L.T("summary.outOfScope", ("s", L.Seconds(outside.Ms / 1000d)), ("p", L.Pct((double)outside.Ms / outside.AllMs * 100)), ("steps", string.Join(", ", outside.Steps))) }
-            : Array.Empty<string>();
+        // Kayıp NVA payındadır, hata hiç sayılmaz; ikisi de kartın altında ayrıca yazılır (C19, tarayıcıyla aynı).
+        var (byClass, all) = StudyRules.ClassShares(study);
+        var marks = new[] { ("summary.loss", StudyRules.LossTime(study)), ("summary.error", StudyRules.ErrorTime(study)) }.Where(x => x.Item2.Ms > 0)
+            .Select(x => L.T(x.Item1, ("s", L.Seconds(x.Item2.Ms / 1000d)), ("steps", string.Join(", ", x.Item2.Steps)))).ToList();
         // Hiç sınıf verilmediyse "sınıfsız %100" bir şey söylemez.
-        bool classed = byClass.Keys.Any(k => k != L.T("summary.noClass"));
-        if (all > 0 && (classed || outLine.Length > 0))
-            cards.Add((L.T("summary.classes"), string.Join(" · ", byClass.OrderByDescending(x => x.Value).Select(x => x.Key + " " + L.Pct((double)x.Value / all * 100))), outLine));
-        else if (all == 0 && outside.Ms > 0)
-            cards.Add((L.T("summary.classes"), L.T("summary.allOutOfScope"), outLine));
+        bool classed = byClass["VA"] + byClass["SVA"] + byClass["NVA"] > 0;
+        if (all > 0 && (classed || marks.Count > 0))
+            cards.Add((L.T("summary.classes"), string.Join(" · ", byClass.Where(x => x.Value > 0).OrderByDescending(x => x.Value).Select(x => (x.Key.Length > 0 ? x.Key : L.T("summary.noClass")) + " " + L.Pct((double)x.Value / all * 100))), marks));
+        else if (all == 0 && marks.Count > 0)
+            cards.Add((L.T("summary.classes"), L.T("summary.allError"), marks));
         return cards;
     }
 
@@ -694,7 +768,8 @@ public partial class MainWindow
             foreach (var (m, cap) in new[] { (mediaBefore, capBefore), (mediaAfter, capAfter) })
             {
                 var s = Side(m);
-                var first = s?.Observations.Where(o => o.Step == step && !o.Excluded && o.EndMs > o.StartMs).OrderBy(o => o.StartMs).FirstOrDefault();
+                // Yan yana izlemede yalnız ilk video kullanılır.
+                var first = s?.Observations.Where(o => StudyRules.ClipOf(o.StartMs) == 0 && o.Step == step && !o.Excluded && o.EndMs > o.StartMs).OrderBy(o => o.StartMs).FirstOrDefault();
                 cap.Text = s is null ? "" : $"{s.Code} · {s.Name} · {step} · " + (first is null ? L.T("cmp.missing") : L.Clock(first.StartMs));
                 if (first != null && m.Source != null) { m.Pause(); m.Position = TimeSpan.FromMilliseconds(first.StartMs); }
             }

@@ -15,8 +15,10 @@ public record Comparison(IReadOnlyList<CompareRow> Rows, double? Before, double?
 public record ResumePoint(int Step, int Cycle, long? At);
 /// <summary>Onaydan önce sorulan adım: Kind "insufficient" (Required: yaklaşık gereken gözlem) ya da "na" (hesaplanamıyor).</summary>
 public record ApprovalIssue(string Step, string Kind, int Count, int? Required);
-/// <summary>Kapsam dışı bırakılmış kayıtlar (tarayıcıdaki outOfScope): süre (ms), adımlar ve ölçülen bütün süre (ms).</summary>
-public record OutOfScopeResult(long Ms, long AllMs, IReadOnlyList<string> Steps);
+/// <summary>Kayıp ya da hata işaretli kayıtlar (Web: lossTime, errorTime): süre (ms), adımlar ve ölçülen bütün süre (ms).</summary>
+public record MarkedTimeResult(long Ms, long AllMs, IReadOnlyList<string> Steps);
+/// <summary>v2.5: bir videodan gelen tam çevrimler ve ortalama çevrim süresi (sn).</summary>
+public record VideoSpreadRow(int Clip, string Name, string Operator, int Cycles, double? Mean);
 
 /// <summary>
 /// v2 kuralları: tarayıcı sürümündeki Web/js/core.js (v1.5–v1.7) işlevlerinin C# karşılığı.
@@ -270,10 +272,14 @@ public static class StudyRules
         var stepsOf = cycles.ToDictionary(c => c.Cycle, _ => new HashSet<string>());
         foreach (var o in study.Observations)
             if (!o.Excluded && o.EndMs > o.StartMs && stepsOf.TryGetValue(o.Cycle, out var set)) set.Add(o.Step);
-        int last = cycles[cycles.Count - 1].Cycle;
-        var earlier = cycles.Take(cycles.Count - 1).Select(c => stepsOf[c.Cycle]).ToList();
-        var required = earlier[0].Where(step => Math.Max(1, study.Frequency.GetValueOrDefault(step, 1)) == 1 && earlier.All(s => s.Contains(step)));
-        return required.Any(step => !stepsOf[last].Contains(step)) ? new[] { last } : Array.Empty<int>();
+        // Her videonun son çevrimi yarım kalmış olabilir (tek videoda yalnız son çevrim).
+        var clipOfCycle = new Dictionary<int, int>();
+        foreach (var o in study.Observations) if (!o.Excluded && o.EndMs > o.StartMs) clipOfCycle[o.Cycle] = ClipOf(o.StartMs);
+        var ends = cycles.GroupBy(c => clipOfCycle[c.Cycle]).Select(g => g.Last().Cycle).ToList();
+        var earlier = cycles.Where(c => !ends.Contains(c.Cycle)).Select(c => stepsOf[c.Cycle]).ToList();
+        if (earlier.Count == 0) return Array.Empty<int>();
+        var required = earlier[0].Where(step => Math.Max(1, study.Frequency.GetValueOrDefault(step, 1)) == 1 && earlier.All(s => s.Contains(step))).ToList();
+        return ends.Where(cycle => required.Any(step => !stepsOf[cycle].Contains(step))).Order().ToList();
     }
 
     /// <summary>Etüdün çevrim değişkenliği: yarım kalan son çevrim ortalamanın dışında (Web: studyCycleSpread).</summary>
@@ -416,29 +422,118 @@ public static class StudyRules
         return true;
     }
 
-    /// <summary>
-    /// Kapsam dışı bırakılmış kayıtların süresi, adımları (ilk görülme sırasıyla) ve ölçülen bütün süre (tarayıcıdaki outOfScope).
-    /// "Ölçülen süre sınıflara göre" kartı kapsam dışını saymaz; kaybolmasın diye ayrıca gösterilir (inceleme C19).
-    /// </summary>
-    public static OutOfScopeResult OutOfScope(Study study)
+    /// <summary>İşaretli kayıtların süresi, adımları (ilk görülme sırasıyla) ve ölçülen bütün süre.</summary>
+    private static MarkedTimeResult MarkedTime(Study study, string mark)
     {
         long ms = 0, all = 0;
         var steps = new List<string>();
         foreach (var o in study.Observations.Where(o => o.EndMs > o.StartMs))
         {
             all += o.EndMs - o.StartMs;
-            if (!o.Excluded) continue;
+            if (o.Mark != mark) continue;
             ms += o.EndMs - o.StartMs;
             if (!steps.Contains(o.Step)) steps.Add(o.Step);
         }
-        return new OutOfScopeResult(ms, all, steps);
+        return new MarkedTimeResult(ms, all, steps);
+    }
+    /// <summary>Gözlenen kayıp: standart süreye girmez, sınıf paylarında NVA sayılır (inceleme C19).</summary>
+    public static MarkedTimeResult LossTime(Study study) => MarkedTime(study, "loss");
+    /// <summary>Ölçüm hatası diye çıkarılan süre: hiçbir hesaba girmez, ayrıca yazılır.</summary>
+    public static MarkedTimeResult ErrorTime(Study study) => MarkedTime(study, "error");
+
+    /// <summary>Ölçülen sürenin sınıflara dağılımı (ms): hata hariç; kayıp NVA sayılır. Sınıfsız = "". Web: classShares.</summary>
+    public static (Dictionary<string, long> ByClass, long AllMs) ClassShares(Study study)
+    {
+        var by = new Dictionary<string, long> { ["VA"] = 0, ["SVA"] = 0, ["NVA"] = 0, [""] = 0 };
+        long all = 0;
+        foreach (var o in study.Observations.Where(o => o.Mark != "error" && o.EndMs > o.StartMs))
+        {
+            by[o.Mark == "loss" ? "NVA" : o.Classification] += o.EndMs - o.StartMs;
+            all += o.EndMs - o.StartMs;
+        }
+        return (by, all);
     }
 
-    /// <summary>Bir adımın kapsam dışı bırakılmış kayıtlarının toplam süresi (sn); yoksa null.</summary>
-    public static double? StepOutOfScopeSeconds(Study study, string step)
+    /// <summary>Bir adımın kayıp olarak işaretlenmiş kayıtlarının toplam süresi (sn); yoksa null.</summary>
+    public static double? StepLossSeconds(Study study, string step)
     {
-        long ms = study.Observations.Where(o => o.Step == step && o.Excluded && o.EndMs > o.StartMs).Sum(o => o.EndMs - o.StartMs);
+        long ms = study.Observations.Where(o => o.Step == step && o.Mark == "loss" && o.EndMs > o.StartMs).Sum(o => o.EndMs - o.StartMs);
         return ms > 0 ? ms / 1000d : null;
+    }
+
+    // ------------------------------------------------------------ v2.5: bir etütte birden çok video (Web: CLIP_MS ve ardından gelenler)
+
+    /// <summary>Her video kendi zaman dilimini alır: n. videonun konumu = n × ClipMs + videodaki konum (ilk video n = 0).</summary>
+    public const long ClipMs = 1_000_000_000;
+    public const int MaxVideos = 20;
+    public static int ClipOf(long ms) => (int)(ms / ClipMs);
+    public static long LocalMs(long ms) => ms % ClipMs;
+    public static long ClipBase(int clip) => clip * ClipMs;
+    public static int VideoCount(Study study) => 1 + study.ExtraVideos.Count;
+    public static string ClipName(Study study, int clip) => clip == 0 ? study.VideoLabel : clip <= study.ExtraVideos.Count ? study.ExtraVideos[clip - 1].Name : "";
+    public static string ClipOperator(Study study, int clip) =>
+        (clip == 0 ? study.Info.GetValueOrDefault("Operator") : clip <= study.ExtraVideos.Count ? study.ExtraVideos[clip - 1].Operator : null) ?? "";
+
+    /// <summary>Ad ve operatör temizlenir; bilgisayardaki yol (Path) paketten alınmaz ve pakete yazılmaz.</summary>
+    public static List<ExtraVideo> CleanExtraVideos(IEnumerable<ExtraVideo?>? list) =>
+        (list ?? Array.Empty<ExtraVideo?>()).Take(MaxVideos - 1).Select(v => new ExtraVideo
+        {
+            Name = (Clip(v?.Name, 260) ?? "").Replace('\\', '/').Split('/')[^1] is { Length: > 0 } name ? name : "video",
+            Operator = Clip(v?.Operator, MaxText)
+        }).ToList();
+
+    /// <summary>Ölçümün kapsamı: ölçüm yapılan video ve adı yazılmış farklı operatör sayısı.</summary>
+    public static (int Videos, int Operators) MeasureScope(Study study)
+    {
+        var times = study.IsSampling ? study.Samples.Select(x => x.AtMs ?? 0)
+            : study.Observations.Where(o => !o.Excluded && o.EndMs > o.StartMs).Select(o => o.StartMs);
+        var clips = times.Select(ClipOf).Distinct().ToList();
+        var tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+        return (clips.Count, clips.Select(c => ClipOperator(study, c).Trim().ToLower(tr)).Where(x => x.Length > 0).Distinct().Count());
+    }
+
+    /// <summary>Videolara göre çevrim: tam çevrim sayısı ve ortalama çevrim süresi. Tek videoda boş liste.</summary>
+    public static IReadOnlyList<VideoSpreadRow> VideoSpread(Study study)
+    {
+        if (VideoCount(study) < 2) return Array.Empty<VideoSpreadRow>();
+        var clipOfCycle = study.Observations.Where(o => !o.Excluded && o.EndMs > o.StartMs).GroupBy(o => o.Cycle).ToDictionary(g => g.Key, g => g.Min(o => ClipOf(o.StartMs)));
+        var rows = StudyCycleSpread(study).Rows.Where(c => !c.Incomplete).ToList();
+        return Enumerable.Range(0, VideoCount(study)).Select(clip =>
+        {
+            var own = rows.Where(c => clipOfCycle[c.Cycle] == clip).ToList();
+            return new VideoSpreadRow(clip, ClipName(study, clip), ClipOperator(study, clip), own.Count, own.Count > 0 ? own.Sum(c => c.Elapsed) / own.Count : null);
+        }).ToList();
+    }
+
+    /// <summary>General Electric (Erie Works) Time Study Manual tablosu: çevrim süresi üst sınırı (dk) → önerilen çevrim.</summary>
+    private static readonly (double Minutes, int Cycles)[] CycleTable =
+        { (0.1, 200), (0.25, 100), (0.5, 60), (0.75, 40), (1, 30), (2, 20), (5, 15), (10, 10), (20, 8), (40, 5), (double.PositiveInfinity, 3) };
+
+    /// <summary>Floor: sonucun "ön sonuç" sayılmadığı en az çevrim; Table: tablonun önerisi (tam çevrim yoksa null). Web: recommendedCycles.</summary>
+    public static (int Floor, int? Table) RecommendedCycles(Study study, double? mean = null)
+    {
+        double m = mean ?? StudyCycleSpread(study).Mean ?? 0;
+        int? table = m > 0 ? CycleTable.First(x => m / 60 <= x.Minutes + 1e-9).Cycles : null;
+        return (Math.Min(study.Settings.Stable ? 5 : 10, table ?? int.MaxValue), table);
+    }
+
+    /// <summary>ILO'nun önerdiği paylar (Niebel ve Freivalds'ta yayımlanan tablo), normal sürenin yüzdesi. Web: ALLOWANCE_FACTORS.</summary>
+    public static readonly IReadOnlyDictionary<string, int[]> AllowanceFactors = new Dictionary<string, int[]>
+    {
+        ["Posture"] = new[] { 0, 2, 4, 9 }, ["Noise"] = new[] { 0, 2, 5 }, ["Monotony"] = new[] { 0, 1, 4 }, ["Attention"] = new[] { 0, 2, 5 }, ["Light"] = new[] { 0, 2, 5 }
+    };
+    private static readonly (int Pounds, int Percent)[] WeightTable =
+        { (5, 0), (10, 1), (15, 2), (20, 3), (25, 4), (30, 5), (35, 7), (40, 9), (45, 11), (50, 13), (60, 17), (70, 22) };
+
+    /// <summary>Kişisel ihtiyaç 5 + temel yorgunluk 4 + koşullar; kg tablonun bir üst satırına yuvarlanır. Web: suggestAllowance.</summary>
+    public static (int Personal, int Fatigue, int Total, bool OverWeight) SuggestAllowance(IReadOnlyDictionary<string, int> answers, double weightKg)
+    {
+        double pounds = double.IsFinite(weightKg) ? Math.Max(0, weightKg) / 0.45359237 : 0;
+        int row = Array.FindIndex(WeightTable, x => pounds <= x.Pounds + 1e-9);
+        int fatigue = 4 + (row < 0 ? WeightTable[^1] : WeightTable[row]).Percent;
+        foreach (var (key, values) in AllowanceFactors)
+            if (answers.TryGetValue(key, out int i) && i >= 0 && i < values.Length) fatigue += values[i];
+        return (5, fatigue, 5 + fatigue, row < 0);
     }
 
     /// <summary>İlk video adı (inceleme C51): yalnız dosya adı, en çok 260 karakter; bugünkü adla aynıysa boş (tarayıcıdaki cleanOriginalVideoName).</summary>

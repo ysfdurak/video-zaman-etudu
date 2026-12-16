@@ -1,6 +1,6 @@
 // Desktop/StudyExport.cs karşılığı: aynı sayfalar, sütunlar ve ayar satırları.
 // Türkçe (varsayılan) çıktı masaüstüyle birebir aynıdır; İngilizce seçildiğinde başlıklar ve metin değerleri çevrilir.
-import { analyzeSteps, analyzeCycles, seconds, videoLabel, VERSION, INFO_FIELDS, inProcessOrder, totalStandard, studyCycleSpread, deriveSteps, ALLOWANCE_PARTS, matchingParts, requiredObservations, hasModule, sufficiencyCounts, allowanceMethod, concurrentSteps, outOfScope, standardPending, plainAverage } from "./core.js";
+import { analyzeSteps, analyzeCycles, seconds, videoLabel, VERSION, INFO_FIELDS, inProcessOrder, totalStandard, studyCycleSpread, deriveSteps, ALLOWANCE_PARTS, matchingParts, requiredObservations, hasModule, sufficiencyCounts, allowanceMethod, concurrentSteps, lossTime, errorTime, classShares, recordMark, localMs, clipOf, videoCount, clipName, videoSpread, measureScope, recommendedCycles, machineAllowance, standardPending, plainAverage } from "./core.js";
 import { workbook } from "./xlsx.js";
 import { outliers, lineBalance, standardWork, improvements, analyzeSampling, sampleGoal } from "./advanced.js";
 import { t, result } from "./i18n.js";
@@ -21,6 +21,9 @@ export function statusRows(study, lang = "tr") {
     ...(study.ApprovedAt ? [[tx("x.s.approvedAt"), study.ApprovedAt]] : [])];
 }
 
+/** v1.13: ek videolar (ad ve operatör); yoksa satır yok. */
+const extraVideoRows = (study, lang) => (study.ExtraVideos ?? []).map((v, i) => [t("x.s.extraVideo", { n: i + 2 }, lang), [clipName(study, i + 1), v.Operator].filter(Boolean).join(" · ")]);
+
 export function reportSheets(study, now = new Date(), lang = "tr") {
   if (study.StudyType === "sampling") return samplingSheets(study, now, lang);
   const tx = (key) => t(key, {}, lang);
@@ -31,10 +34,11 @@ export function reportSheets(study, now = new Date(), lang = "tr") {
   // Not ve tempo puanı sütunları yalnız veri varsa (yoksa ham sayfa Windows v1.2 çıktısıyla aynıdır).
   const notes = study.Observations.some((o) => o.Note);
   const ratings = study.Observations.some((o) => o.Rating);
-  const raw = [[...head("x.raw"), ...(notes ? [tx("x.note")] : []), ...(ratings ? [tx("x.rating")] : [])]];
+  const many = videoCount(study) > 1; // birden çok videoda konumlar videoya göredir; son sütun video numarası
+  const raw = [[...head("x.raw"), ...(notes ? [tx("x.note")] : []), ...(ratings ? [tx("x.rating")] : []), ...(many ? [tx("x.rawVideo")] : [])]];
   for (const row of [...study.Observations].sort((a, b) => a.StartMs - b.StartMs || a.EndMs - b.EndMs))
-    raw.push([int(row.Cycle), row.Step, int(row.StartMs), int(row.EndMs), row.StartMs / 1000, row.EndMs / 1000,
-      seconds(row), row.Classification, yesNo(row.Excluded), ...(notes ? [row.Note ?? ""] : []), ...(ratings ? [row.Rating ?? null] : [])]);
+    raw.push([int(row.Cycle), row.Step, int(localMs(row.StartMs)), int(localMs(row.EndMs)), localMs(row.StartMs) / 1000, localMs(row.EndMs) / 1000,
+      seconds(row), row.Classification, tx("mark.short." + (recordMark(row) || "in")), ...(notes ? [row.Note ?? ""] : []), ...(ratings ? [row.Rating ?? null] : []), ...(many ? [int(clipOf(row.StartMs) + 1)] : [])]);
 
   const steps = [head("x.steps")];
   const groups = [head("x.groups")];
@@ -49,15 +53,16 @@ export function reportSheets(study, now = new Date(), lang = "tr") {
   const cycles = [[...head("x.cycles"), ...(inner ? [tx("x.cycles.concurrent")] : [])]];
   for (const c of analyzeCycles(study)) cycles.push([int(c.Cycle), c.Elapsed, c.Workload, ...(inner ? [c.Concurrent] : [])]);
 
-  const s = study.Settings;
+  const s = study.Settings, rec = recommendedCycles(study);
   const config = [head("x.settings"),
     [tx("x.s.name"), study.Name], [tx("x.s.code"), study.Code], [tx("x.s.video"), videoLabel(study)],
-    ...(study.OriginalVideoName ? [[tx("x.s.originalVideo"), study.OriginalVideoName]] : []),
+    ...(study.OriginalVideoName ? [[tx("x.s.originalVideo"), study.OriginalVideoName]] : []), ...extraVideoRows(study, lang),
     [tx("x.s.raw"), int(study.Observations.length)], [tx("x.s.excluded"), int(study.Observations.filter((x) => x.Excluded).length)],
     [tx("x.s.pace"), s.Pace], [tx("x.s.allowance"), s.Allowance], [tx("x.s.allowanceMethod"), tx("x.alm." + allowanceMethod(s))],
+    ...(machineAllowance(s) ? [] : [[tx("x.s.machineAllowance"), yesNo(false)]]),
     [tx("x.s.confidence"), s.Confidence], [tx("x.s.target"), s.TargetError],
     [tx("x.s.method"), tx(s.RepeatedLow ? "x.s.methodRepeated" : "x.s.methodMean")], [tx("x.s.group"), int(s.GroupMs)],
-    [tx("x.s.stable"), yesNo(s.Stable)], [tx("x.s.guide"), int(s.Stable ? 5 : 10)],
+    [tx("x.s.stable"), yesNo(s.Stable)], [tx("x.s.guide"), int(rec.Floor)], ...(rec.Table ? [[tx("x.s.table"), int(rec.Table)]] : []),
     [tx("x.s.exported"), formatDate(now, lang)], [tx("x.s.version"), `${VERSION} (${tx("x.s.edition")})`]];
 
   // v1.5: ilk sayfa özet (yalnız tarayıcı sürümü). Diğer sayfalar masaüstüyle aynı kalır.
@@ -65,14 +70,9 @@ export function reportSheets(study, now = new Date(), lang = "tr") {
   const { Total: total, Concurrent: concurrentTotal } = totalStandard(rows);
   const spread = studyCycleSpread(study);
   const defs = new Map(deriveSteps(study).map((x) => [x.Name, x]));
-  const byClass = new Map(); let all = 0;
-  for (const o of study.Observations) {
-    if (o.Excluded || o.EndMs <= o.StartMs) continue;
-    const k = o.Classification || tx("x.o.noClass");
-    byClass.set(k, (byClass.get(k) ?? 0) + (o.EndMs - o.StartMs)); all += o.EndMs - o.StartMs;
-  }
+  const { ByClass: byClass, AllMs: all } = classShares(study);
   const outCount = outliers(study).reduce((sum, g) => sum + g.Rows.length, 0);
-  const out = outOfScope(study);
+  const loss = lossTime(study), error = errorTime(study), scope = measureScope(study);
   const balance = lineBalance(study);
   const pending = standardPending(study);
   const summary = [head("x.summary"),
@@ -89,9 +89,12 @@ export function reportSheets(study, now = new Date(), lang = "tr") {
     ...(balance.Stations.length && hasModule(study, "Balance") ? [[tx("x.o.eff"), balance.Efficiency], [tx("x.o.bottleneck"), balance.Bottleneck]] : []),
     ...(balance.MinOperators !== null && hasModule(study, "Balance") ? [[tx("x.o.minOps"), int(balance.MinOperators)]] : []),
     [tx("x.o.notComputable"), int(sufficiencyCounts(rows).NotComputable)],
-    ...[...byClass.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => [tx("x.o.share") + " " + k, (v / all) * 100]),
-    // C19: kapsam dışı süre paylara girmez; ayrı satırda (yoksa satır yok)
-    ...(out.Ms > 0 ? [[tx("x.o.outOfScope"), out.Ms / 1000], [tx("x.o.outOfScopeShare"), (out.Ms / out.AllMs) * 100]] : []),
+    ...Object.entries(byClass).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).map(([k, v]) => [tx("x.o.share") + " " + (k || tx("x.o.noClass")), (v / all) * 100]),
+    // C19: kayıp NVA payındadır, hata hiç sayılmaz; ikisi de ayrı satırda (yoksa satır yok)
+    ...(loss.Ms > 0 ? [[tx("x.o.loss"), loss.Ms / 1000], [tx("x.o.lossShare"), (loss.Ms / loss.AllMs) * 100]] : []),
+    ...(error.Ms > 0 ? [[tx("x.o.error"), error.Ms / 1000]] : []),
+    [tx("x.o.videos"), int(scope.Videos)], [tx("x.o.operatorNames"), int(scope.Operators)],
+    ...videoSpread(study).filter((x) => x.Cycles).map((x) => [t("x.o.video", { n: x.Clip + 1 }, lang) + (x.Operator ? " · " + x.Operator : ""), x.Mean]),
     [tx("x.s.pace"), s.Pace], [tx("x.s.allowance"), s.Allowance], [tx("x.s.allowanceMethod"), tx("x.alm." + allowanceMethod(s))],
     ...ALLOWANCE_PARTS.filter((k) => matchingParts(study.AllowanceParts, s.Allowance)[k] !== undefined)
       .map((k) => [`${tx("x.o.al")} ${tx("al." + k)}`, matchingParts(study.AllowanceParts, s.Allowance)[k]]),
@@ -115,7 +118,7 @@ export function reportSheets(study, now = new Date(), lang = "tr") {
     ...balance.Unassigned.map((p) => [tx("balance.unassigned"), p.Step, p.Classification, p.Contribution, null])] });
   const ideas = improvements(study);
   if (ideas.length && hasModule(study, "Ideas")) extra.push({ name: tx("x.sheet.ideas"), rows: [head("x.ideas"),
-    ...ideas.map((x) => [x.Step, x.Classification, x.Waste ? tx("waste." + x.Waste) : "", x.Idea, x.Contribution, x.Share, x.OutOfScope])] });
+    ...ideas.map((x) => [x.Step, x.Classification, x.Waste ? tx("waste." + x.Waste) : "", x.Idea, x.Contribution, x.Share, x.Loss])] });
 
   return [
     { name: tx("x.sheet.summary"), rows: summary },
@@ -137,9 +140,10 @@ function samplingSheets(study, now, lang) {
     [tx("x.s.confidence"), study.Settings.Confidence], [tx("x.s.sampleError"), r.Error], [tx("x.o.z"), r.Z],
     ...(r.ByClass ? ["VA", "SVA", "NVA", ""].filter((c) => r.ByClass[c] > 0).map((c) => [tx("x.o.share") + " " + (c || tx("x.o.noClass")), r.ByClass[c]]) : [])];
   const results = [head("x.sampling"), ...r.Rows.map((x) => [x.Category, x.Classification, int(x.Count), x.Share, x.Low, x.High, x.Required === null ? null : int(x.Required)])];
-  const samples = [head("x.samples"), ...[...study.Samples].sort((a, b) => a.AtMs - b.AtMs).map((x) => [int(x.AtMs), x.AtMs / 1000, x.Category, cls.get(x.Category) ?? "", x.Note ?? ""])];
+  const many = videoCount(study) > 1;
+  const samples = [[...head("x.samples"), ...(many ? [tx("x.rawVideo")] : [])], ...[...study.Samples].sort((a, b) => a.AtMs - b.AtMs).map((x) => [int(localMs(x.AtMs)), localMs(x.AtMs) / 1000, x.Category, cls.get(x.Category) ?? "", x.Note ?? "", ...(many ? [int(clipOf(x.AtMs) + 1)] : [])])];
   const config = [head("x.settings"), [tx("x.s.name"), study.Name], [tx("x.s.code"), study.Code], [tx("x.s.video"), videoLabel(study)],
-    ...(study.OriginalVideoName ? [[tx("x.s.originalVideo"), study.OriginalVideoName]] : []),
+    ...(study.OriginalVideoName ? [[tx("x.s.originalVideo"), study.OriginalVideoName]] : []), ...extraVideoRows(study, lang),
     [tx("x.s.confidence"), study.Settings.Confidence], [tx("x.s.sampleError"), r.Error],
     [tx("x.s.exported"), formatDate(now, lang)], [tx("x.s.version"), `${VERSION} (${tx("x.s.edition")})`]];
   return [

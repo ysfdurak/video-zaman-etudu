@@ -55,7 +55,8 @@ export class StudyStore {
 
   async delete(id) {
     await request((await this.#store(STUDIES, "readwrite")).delete(id));
-    await request((await this.#store(HANDLES, "readwrite")).delete(id));
+    // Ek videoların tutamaçları "Id#n" anahtarıyladır; hepsi birlikte silinir.
+    await request((await this.#store(HANDLES, "readwrite")).delete(IDBKeyRange.bound(id, id + "\uffff")));
   }
 
   async saveHandle(id, handle) {

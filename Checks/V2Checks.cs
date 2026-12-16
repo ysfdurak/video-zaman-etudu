@@ -42,6 +42,8 @@ internal static class V2Checks
     private static Observation R(long start, long end, string step, int cycle = 1, bool excluded = false, string cls = "") =>
         new() { StartMs = start, EndMs = end, Step = step, Cycle = cycle, Excluded = excluded, Classification = cls };
 
+    private static Observation Loss(Observation o) { o.Mark = "loss"; return o; }
+
     private static void Rules()
     {
         Check("Tolerans kalemleri temizlenir", () =>
@@ -159,14 +161,14 @@ internal static class V2Checks
     /// </summary>
     private static void Remaining(string? demoPath)
     {
-        var s = new Study { Name = "E", Code = "K", Observations = new() { R(0, 2000, "A"), R(2000, 3000, "B", excluded: true, cls: "NVA"), R(3000, 4000, "A", cycle: 2) } };
-        Check("C19: kapsam dışı süre, adımları ve ölçülen toplam", () =>
-            StudyRules.OutOfScope(s) is { Ms: 1000, AllMs: 4000 } o && o.Steps.SequenceEqual(new[] { "B" }) &&
-            StudyRules.StepOutOfScopeSeconds(s, "B") == 1 && StudyRules.StepOutOfScopeSeconds(s, "A") is null);
+        var s = new Study { Name = "E", Code = "K", Observations = new() { R(0, 2000, "A"), Loss(R(2000, 3000, "B", cls: "NVA")), R(3000, 4000, "A", cycle: 2) } };
+        Check("C19: kayıp süre, adımları ve ölçülen toplam", () =>
+            StudyRules.LossTime(s) is { Ms: 1000, AllMs: 4000 } o && o.Steps.SequenceEqual(new[] { "B" }) &&
+            StudyRules.StepLossSeconds(s, "B") == 1 && StudyRules.StepLossSeconds(s, "A") is null);
         s.Steps.Add(new StepDef { Name = "A", Classification = "VA" });
         s.Steps.Add(new StepDef { Name = "B", Classification = "NVA" });
-        Check("C19: kapsam dışı NVA adımı iyileştirme satırında ölçülen süreyle", () =>
-            Advanced.Improvements(s) is [{ Step: "B", Contribution: null, Share: null, OutOfScope: 1 }]);
+        Check("C19: kayıp NVA adımı iyileştirme satırında ölçülen süreyle", () =>
+            Advanced.Improvements(s) is [{ Step: "B", Contribution: null, Share: null, Loss: 1 }]);
 
         var v = new Study { Name = "E", Code = "K", ExpectedVideoName = "test.mp4", Observations = new() { R(0, 1000, "A") } };
         StudyRules.RelinkVideo(v, "C:/videolar/test.webm");
@@ -221,7 +223,7 @@ internal static class V2Checks
         Check("C47: demo adımlarının hepsinde bitiş anı yazılı", () => demo.Steps.Count == 6 && demo.Steps.All(x => !string.IsNullOrWhiteSpace(x.Note)));
         Check("C48: demo etüt bilgileri dolu", () => StudyRules.InfoFields.All(k => demo.Info.TryGetValue(k, out var x) && x.Length > 0));
         Check("C19: demoda Bekleme 2 sn kapsam dışı, ölçülen toplamın parçası", () =>
-            StudyRules.OutOfScope(demo) is { Ms: 2000 } o && o.Steps.SequenceEqual(new[] { "Bekleme" }) && o.AllMs > o.Ms);
+            StudyRules.LossTime(demo) is { Ms: 2000 } o && o.Steps.SequenceEqual(new[] { "Bekleme" }) && o.AllMs > o.Ms);
     }
 
     private static void Transfer()
@@ -472,7 +474,7 @@ internal static class V2Checks
             imp.Count == e.GetProperty("Improvements").GetArrayLength() &&
             imp.Zip(e.GetProperty("Improvements").EnumerateArray()).All(p => p.First.Step == p.Second.GetProperty("Step").GetString() &&
                 p.First.Waste == p.Second.GetProperty("Waste").GetString() && p.First.Idea == p.Second.GetProperty("Idea").GetString() &&
-                Same(p.First.Share, Num(p.Second.GetProperty("Share"))) && Same(p.First.OutOfScope, Num(p.Second.GetProperty("OutOfScope")))));
+                Same(p.First.Share, Num(p.Second.GetProperty("Share"))) && Same(p.First.Loss, Num(p.Second.GetProperty("Loss")))));
         Check("v2.2 ortak: modüller, durum ve onay", () =>
             study.Modules!.SequenceEqual(e.GetProperty("Modules").EnumerateArray().Select(x => x.GetString()!)) &&
             study.Status == e.GetProperty("Status").GetString() && study.ApprovedBy == e.GetProperty("ApprovedBy").GetString() &&
@@ -507,6 +509,55 @@ internal static class V2Checks
                 p.First.Required == p.Second.GetProperty("Required").GetInt32()));
         Check("v2.1 ortak: örnekleme sınıf payları", () =>
             es.GetProperty("ByClass").EnumerateObject().All(p => Same(r.ByClass![p.Name], p.Value.GetDouble())));
+
+        // v2.5: uzman incelemesi (tarayıcı karşılığı: Web/tests/v26.test.mjs, aynı sayılar)
+        Check("v2.5: makine adımına genel tempo uygulanmaz, tolerans isteğe bağlı, adım temposu geçerli", () =>
+        {
+            var m = new Study { Name = "E", Code = "K", Steps = new() { new StepDef { Name = "El" }, new StepDef { Name = "Mak", Type = "Machine" } },
+                Observations = new() { R(0, 1000, "El"), R(1000, 3000, "Mak") }, Settings = new Settings { AllowanceMethod = "normal", Pace = 110, Allowance = 10 } };
+            StepResult By(string n) => Analysis.Steps(m).First(x => x.Step == n);
+            bool ok = Same(By("El").Standard, 1.21) && Same(By("Mak").Standard, 2.2) && By("Mak").Pace == 100;
+            m.Settings.MachineAllowance = false;
+            ok &= Same(By("Mak").Standard, 2) && StudyTransfer.ImportBytes(StudyTransfer.ExportBytes(m)).Settings.MachineAllowance == false;
+            m.StepPace["Mak"] = 90;
+            return ok && Same(By("Mak").Normal, 1.8);
+        });
+        Check("v2.5: kayıp NVA payına girer, hata girmez; paket taşır, eski kapsam dışı hata sayılır", () =>
+        {
+            var m = new Study { Name = "E", Code = "K", Observations = new() { R(0, 6000, "A", cls: "VA"), Loss(R(6000, 8000, "B")), R(8000, 9000, "A", excluded: true) } };
+            var (by, all) = StudyRules.ClassShares(m);
+            return by["VA"] == 6000 && by["NVA"] == 2000 && all == 8000 && StudyRules.ErrorTime(m) is { Ms: 1000, AllMs: 9000 } &&
+                StudyTransfer.ImportBytes(StudyTransfer.ExportBytes(m)).Observations.Select(o => o.Mark).SequenceEqual(new[] { "", "loss", "error" }) &&
+                new Observation { Loss = true }.Loss is null;
+        });
+        Check("v2.5: ikinci videonun kayıtları ayrı dilimde; kapsam, yarım çevrim ve video ortalamaları", () =>
+        {
+            long c = StudyRules.ClipMs;
+            var m = new Study { Name = "E", Code = "K", Video = "a.mp4", Info = new() { ["Operator"] = "Ali" },
+                ExtraVideos = StudyRules.CleanExtraVideos(new[] { new ExtraVideo { Name = "x/b.mp4", Operator = " Veli ", Path = "C:/gizli/b.mp4" }, new ExtraVideo() }),
+                Observations = new() { R(0, 1000, "A"), R(1000, 2000, "B"), R(2000, 3200, "A", 2), R(c, c + 2000, "A", 3), R(c + 2000, c + 4000, "B", 3) } };
+            string json = System.Text.Encoding.UTF8.GetString(StudyTransfer.ExportBytes(m));
+            var back = StudyTransfer.ImportBytes(System.Text.Encoding.UTF8.GetBytes(json));
+            return m.ExtraVideos is [{ Name: "b.mp4", Operator: "Veli", Path: null }, { Name: "video" }] &&
+                Analysis.Cycles(m).Select(x => x.Elapsed).SequenceEqual(new[] { 2, 1.2, 4 }) && StudyRules.IncompleteCycles(m, Analysis.Cycles(m)).SequenceEqual(new[] { 2 }) &&
+                StudyRules.MeasureScope(m) == (2, 2) && StudyRules.VideoSpread(m).Select(x => (x.Cycles, x.Mean)).SequenceEqual(new (int, double?)[] { (1, 2), (1, 4), (0, null) }) &&
+                json.Contains("\"ExtraVideos\":[{\"Name\":\"b.mp4\",\"Operator\":\"Veli\"},{\"Name\":\"video\"}]") && back.ExtraVideos.Count == 2 && back.Observations[3].StartMs == c;
+        });
+        Check("v2.5: önerilen çevrim tablosu ve alt sınır", () =>
+        {
+            var m = new Study();
+            bool ok = new[] { 0.05, 0.1, 0.2, 0.25, 0.5, 0.75, 1, 2, 4, 10, 15, 40, 41 }.Select(x => StudyRules.RecommendedCycles(m, x * 60).Table ?? 0)
+                .SequenceEqual(new[] { 200, 200, 100, 100, 60, 40, 30, 20, 15, 10, 8, 5, 3 }) && StudyRules.RecommendedCycles(m) == (10, (int?)null) && StudyRules.RecommendedCycles(m, 900).Floor == 8;
+            m.Settings.Stable = true;
+            return ok && StudyRules.RecommendedCycles(m, 12).Floor == 5 && StudyRules.RecommendedCycles(m, 3600).Floor == 3;
+        });
+        Check("v2.5: tolerans önerisi ILO payları", () =>
+        {
+            var none = new Dictionary<string, int>();
+            return StudyRules.SuggestAllowance(none, 0) == (5, 4, 9, false) && StudyRules.SuggestAllowance(new Dictionary<string, int> { ["Posture"] = 1 }, 0).Total == 11 &&
+                new[] { 0, 2, 4.5, 8, 9.2, 27, 31, 40 }.Select(kg => StudyRules.SuggestAllowance(none, kg).Fatigue - 4).SequenceEqual(new[] { 0, 0, 1, 3, 4, 17, 22, 22 }) &&
+                StudyRules.SuggestAllowance(none, 40).OverWeight;
+        });
 
         // v2.4: tempo ve tolerans onayı (tarayıcı karşılığı: Web/tests/v25.test.mjs)
         static Study Plain() => new() { Name = "A", Code = "E-01", ExpectedVideoName = "a.mp4", Observations = new() { new Observation { Cycle = 1, Step = "Al", StartMs = 0, EndMs = 2000 } } };

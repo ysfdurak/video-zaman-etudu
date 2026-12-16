@@ -60,7 +60,7 @@ public partial class MainWindow
             selectedSample = row.Source;
             sampleNote.Text = row.Source.Note ?? "";
             sampleEditor.Visibility = Visibility.Visible;
-            if (ready) Seek(row.Source.AtMs ?? 0);
+            if (ready || StudyRules.ClipOf(row.Source.AtMs ?? 0) != clip) Seek(row.Source.AtMs ?? 0);
         };
         sampleEditor.Child = Ui.Row(Ui.Field(L.T("field.rowNote"), sampleNote), Btn("btn.editRow", SaveSampleNote, primary: true), Btn("btn.deleteRow", DeleteSample, danger: true));
         sampleEditor.Visibility = Visibility.Collapsed;
@@ -200,10 +200,12 @@ public partial class MainWindow
     {
         RequireVideo();
         Pause();
-        if (Advanced.RandomMoment(current!, (long)timeline.Maximum, random) is long at)
+        // Yalnız oynatıcıdaki videonun gözlemlerinden uzak durulur.
+        var here = new Study { Samples = ClipSamples.Select(x => new Sample { AtMs = StudyRules.LocalMs(x.AtMs ?? 0), Category = x.Category }).ToList() };
+        if (Advanced.RandomMoment(here, (long)timeline.Maximum, random) is long at)
         {
             video.Position = TimeSpan.FromMilliseconds(at);
-            playFrom = at;
+            playFrom = StudyRules.ClipBase(clip) + at;
             UpdatePosition();
         }
     }
@@ -213,8 +215,8 @@ public partial class MainWindow
         RequireVideo();
         Pause();
         int step = PositiveInt(sampleStep.Text, "s.every");
-        long at = Math.Min((long)timeline.Maximum, PositionMs + step * 1000L);
-        video.Position = TimeSpan.FromMilliseconds(at);
+        long at = Math.Min(VideoEnd, PositionMs + step * 1000L);
+        video.Position = TimeSpan.FromMilliseconds(StudyRules.LocalMs(at));
         playFrom = at;
         UpdatePosition();
     }

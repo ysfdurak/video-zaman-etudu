@@ -12,8 +12,8 @@ public record WorkRow(string Step, string Type, double Start, double End, double
 /// <summary>v2.3: eşzamanlı adımın ev sahibi adımı ve onun kaydı içindeki ortalama göreli başlangıcı (0–1).</summary>
 public record ConcurrentPlace(string Host, double Offset);
 public record StandardWorkResult(IReadOnlyList<WorkRow> Rows, double Operator, double Total);
-/// <summary>OutOfScope (v2.3): adımın kapsam dışı bırakılmış ölçülen süresi (sn); katkısı boş NVA satırı boş görünmesin (inceleme C19).</summary>
-public record Improvement(string Step, string Classification, string Waste, string Idea, double? Contribution, double? Share, double? OutOfScope = null);
+/// <summary>Loss (v2.5): adımın kayıp olarak işaretlenmiş ölçülen süresi (sn); katkısı boş NVA satırı boş görünmesin (inceleme C19).</summary>
+public record Improvement(string Step, string Classification, string Waste, string Idea, double? Contribution, double? Share, double? Loss = null);
 public record SamplingRow(string Category, string Classification, int Count, double? Share, double? Half, double? Low, double? High, int? Required);
 public record SamplingResult(int N, double Z, double Error, IReadOnlyList<SamplingRow> Rows, int? Required, IReadOnlyDictionary<string, double>? ByClass)
 {
@@ -194,12 +194,12 @@ public static class Advanced
         // v2.3: pay operatörün çevrim standardına göredir; eşzamanlı adım bu toplama girmez, payı boş kalır.
         double total = rows.Aggregate(0d, (s, r) => s + (r.Concurrent ? 0 : r.Contribution ?? 0));
         var defs = StudyRules.DeriveSteps(study).GroupBy(x => x.Name).ToDictionary(g => g.Key, g => g.First());
-        return rows.Where(r => defs.TryGetValue(r.Step, out var d) && (d.Waste != null || d.Idea != null || d.Classification == "NVA"))
+        return rows.Where(r => defs.TryGetValue(r.Step, out var d) && (d.Waste != null || d.Idea != null || d.Classification == "NVA" || StudyRules.StepLossSeconds(study, r.Step) is not null))
             .Select(r =>
             {
                 var d = defs[r.Step];
                 return new Improvement(r.Step, d.Classification, d.Waste ?? "", d.Idea ?? "", r.Contribution,
-                    total > 0 && r.Contribution is double c && !r.Concurrent ? c / total * 100 : null, StudyRules.StepOutOfScopeSeconds(study, r.Step));
+                    total > 0 && r.Contribution is double c && !r.Concurrent ? c / total * 100 : null, StudyRules.StepLossSeconds(study, r.Step));
             }).ToList();
     }
 

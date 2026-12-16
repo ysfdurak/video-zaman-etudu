@@ -21,14 +21,7 @@ internal static class StudyExport
         var (total, _) = StudyRules.TotalStandard(rows);
         var spread = StudyRules.StudyCycleSpread(study);
         var defs = StudyRules.DeriveSteps(study).GroupBy(x => x.Name).ToDictionary(g => g.Key, g => g.First());
-        var byClass = new Dictionary<string, long>();
-        long all = 0;
-        foreach (var o in study.Observations.Where(o => !o.Excluded && o.EndMs > o.StartMs))
-        {
-            string k = o.Classification.Length > 0 ? o.Classification : Tx("x.o.noClass");
-            byClass[k] = byClass.GetValueOrDefault(k) + (o.EndMs - o.StartMs);
-            all += o.EndMs - o.StartMs;
-        }
+        var (byClass, all) = StudyRules.ClassShares(study);
         var s = study.Settings;
         var parts = StudyRules.MatchingParts(study.AllowanceParts, s.Allowance);
         var summary = new List<object?[]>
@@ -64,15 +57,23 @@ internal static class StudyExport
         }
         if (balance.MinOperators is int minOps && study.HasModule("Balance")) summary.Add(new object?[] { Tx("x.o.minOps"), minOps });
         summary.Add(new object?[] { Tx("x.o.notComputable"), rows.Count(r => r.Sufficiency == "Hesaplanamıyor" && r.Count > 0) });
-        foreach (var (k, v) in byClass.OrderByDescending(x => x.Value))
-            summary.Add(new object?[] { Tx("x.o.share") + " " + k, (double)v / all * 100 });
-        // C19: kapsam dışı süre paylara girmez; ayrı satırda (yoksa satır yok, tarayıcıyla aynı)
-        var outside = StudyRules.OutOfScope(study);
-        if (outside.Ms > 0)
+        foreach (var (k, v) in byClass.Where(x => x.Value > 0).OrderByDescending(x => x.Value))
+            summary.Add(new object?[] { Tx("x.o.share") + " " + (k.Length > 0 ? k : Tx("x.o.noClass")), (double)v / all * 100 });
+        // C19: kayıp NVA payındadır, hata hiç sayılmaz; ikisi de ayrı satırda (yoksa satır yok, tarayıcıyla aynı)
+        var loss = StudyRules.LossTime(study);
+        if (loss.Ms > 0)
         {
-            summary.Add(new object?[] { Tx("x.o.outOfScope"), outside.Ms / 1000d });
-            summary.Add(new object?[] { Tx("x.o.outOfScopeShare"), (double)outside.Ms / outside.AllMs * 100 });
+            summary.Add(new object?[] { Tx("x.o.loss"), loss.Ms / 1000d });
+            summary.Add(new object?[] { Tx("x.o.lossShare"), (double)loss.Ms / loss.AllMs * 100 });
         }
+        var error = StudyRules.ErrorTime(study);
+        if (error.Ms > 0) summary.Add(new object?[] { Tx("x.o.error"), error.Ms / 1000d });
+        // v2.5: sonucun kapsamı
+        var (videos, operators) = StudyRules.MeasureScope(study);
+        summary.Add(new object?[] { Tx("x.o.videos"), videos });
+        summary.Add(new object?[] { Tx("x.o.operatorNames"), operators });
+        foreach (var row in StudyRules.VideoSpread(study).Where(x => x.Cycles > 0))
+            summary.Add(new object?[] { L.TIn(lang, "x.o.video", ("n", row.Clip + 1)) + (row.Operator.Length > 0 ? " · " + row.Operator : ""), row.Mean });
         summary.Add(new object?[] { Tx("x.s.pace"), s.Pace });
         summary.Add(new object?[] { Tx("x.s.allowance"), s.Allowance });
         summary.Add(new object?[] { Tx("x.s.allowanceMethod"), Tx("x.alm." + s.Method) });
@@ -102,6 +103,9 @@ internal static class StudyExport
         var rawHead = Head("x.raw").ToList();
         if (notes) rawHead.Add(Tx("x.note"));
         if (ratings) rawHead.Add(Tx("x.rating"));
+        // v2.5: birden çok videoda konumlar videoya göredir; son sütun video numarası
+        bool many = study.ExtraVideos.Count > 0;
+        if (many) rawHead.Add(Tx("x.rawVideo"));
         var raw = Sheet(workbook, Tx("x.sheet.raw"), rawHead.ToArray());
         var steps = Sheet(workbook, Tx("x.sheet.steps"), Head("x.steps"));
         // v2.3: eşzamanlı adım varsa Çevrimler sayfasına "Eşzamanlı iş (sn)" sütunu (yoksa sayfa v1.2 ile aynı).
@@ -113,10 +117,11 @@ internal static class StudyExport
         index = 2;
         foreach (var row in study.Observations.OrderBy(x => x.StartMs).ThenBy(x => x.EndMs))
         {
-            var values = new List<object?> { row.Cycle, row.Step, row.StartMs, row.EndMs, row.StartMs / 1000d, row.EndMs / 1000d,
-                row.Seconds, row.Classification, YesNo(row.Excluded) };
+            var values = new List<object?> { row.Cycle, row.Step, StudyRules.LocalMs(row.StartMs), StudyRules.LocalMs(row.EndMs), StudyRules.LocalMs(row.StartMs) / 1000d, StudyRules.LocalMs(row.EndMs) / 1000d,
+                row.Seconds, row.Classification, Tx("mark.short." + (row.Mark.Length > 0 ? row.Mark : "in")) };
             if (notes) values.Add(row.Note ?? "");
             if (ratings) values.Add(row.Rating);
+            if (many) values.Add(StudyRules.ClipOf(row.StartMs) + 1);
             Row(raw, index++, values.ToArray());
         }
 
@@ -137,12 +142,14 @@ internal static class StudyExport
             else Row(cycles, index++, row.Cycle, row.Elapsed, row.Workload);
 
         string version = typeof(StudyExport).Assembly.GetName().Version?.ToString(3) ?? "";
+        var recommended = StudyRules.RecommendedCycles(study);
         var info = new (string Name, object? Value)[]
         {
             (Tx("x.s.name"), study.Name),
             (Tx("x.s.code"), study.Code),
             (Tx("x.s.video"), study.VideoLabel),
         }.Concat(study.OriginalVideoName.Length > 0 ? new (string Name, object? Value)[] { (Tx("x.s.originalVideo"), study.OriginalVideoName) } : Array.Empty<(string Name, object? Value)>())
+        .Concat(ExtraVideoRows(study, lang))
         .Concat(new (string Name, object? Value)[]
         {
             (Tx("x.s.raw"), study.Observations.Count),
@@ -150,12 +157,18 @@ internal static class StudyExport
             (Tx("x.s.pace"), s.Pace),
             (Tx("x.s.allowance"), s.Allowance),
             (Tx("x.s.allowanceMethod"), Tx("x.alm." + s.Method)),
+        }).Concat(s.MachineAllowance == false ? new (string Name, object? Value)[] { (Tx("x.s.machineAllowance"), YesNo(false)) } : Array.Empty<(string Name, object? Value)>())
+        .Concat(new (string Name, object? Value)[]
+        {
             (Tx("x.s.confidence"), s.Confidence),
             (Tx("x.s.target"), s.TargetError),
             (Tx("x.s.method"), Tx(s.RepeatedLow ? "x.s.methodRepeated" : "x.s.methodMean")),
             (Tx("x.s.group"), s.GroupMs),
             (Tx("x.s.stable"), YesNo(s.Stable)),
-            (Tx("x.s.guide"), s.Stable ? 5 : 10),
+            (Tx("x.s.guide"), recommended.Floor),
+        }).Concat(recommended.Table is int table ? new (string Name, object? Value)[] { (Tx("x.s.table"), table) } : Array.Empty<(string Name, object? Value)>())
+        .Concat(new (string Name, object? Value)[]
+        {
             (Tx("x.s.exported"), lang == "tr" ? DateTime.Now.ToString("dd.MM.yyyy HH:mm") : DateTime.Now.ToString("yyyy-MM-dd HH:mm")),
             (Tx("x.s.version"), $"{version} ({Tx("x.s.edition")})")
         }).ToArray();
@@ -187,7 +200,7 @@ internal static class StudyExport
             for (int i = 0; i < ideas.Count; i++)
             {
                 var x = ideas[i];
-                Row(sheet, i + 2, x.Step, x.Classification, x.Waste.Length > 0 ? Tx("waste." + x.Waste) : "", x.Idea, x.Contribution, x.Share, x.OutOfScope);
+                Row(sheet, i + 2, x.Step, x.Classification, x.Waste.Length > 0 ? Tx("waste." + x.Waste) : "", x.Idea, x.Contribution, x.Share, x.Loss);
             }
         }
         Finish(workbook, path);
@@ -208,6 +221,10 @@ internal static class StudyExport
         foreach (var sheet in workbook.Worksheets) sheet.ColumnsUsed().AdjustToContents(10d, 48d);
         workbook.SaveAs(path);
     }
+
+    /// <summary>v2.5: ek videolar (ad ve operatör); yoksa satır yok.</summary>
+    private static IEnumerable<(string, object?)> ExtraVideoRows(Study study, string lang) =>
+        study.ExtraVideos.Select((v, i) => (L.TIn(lang, "x.s.extraVideo", ("n", i + 2)), (object?)(v.Name + (string.IsNullOrEmpty(v.Operator) ? "" : " · " + v.Operator))));
 
     /// <summary>İş örneklemesi raporu: Özet, kategori sonuçları, gözlemler, ayarlar (tarayıcıyla aynı).</summary>
     private static void WriteSampling(Study study, string path, string lang)
@@ -239,17 +256,24 @@ internal static class StudyExport
             var x = r.Rows[i];
             Row(results, i + 2, x.Category, x.Classification, x.Count, x.Share, x.Low, x.High, x.Required);
         }
-        var samples = Sheet(workbook, Tx("x.sheet.samples"), Head("x.samples"));
+        bool many = study.ExtraVideos.Count > 0;
+        var samples = Sheet(workbook, Tx("x.sheet.samples"), many ? Head("x.samples").Append(Tx("x.rawVideo")).ToArray() : Head("x.samples"));
         var cls = study.Categories.GroupBy(c => c.Name).ToDictionary(g => g.Key, g => g.First().Classification);
         int line = 2;
         foreach (var x in study.Samples.OrderBy(x => x.AtMs))
-            Row(samples, line++, x.AtMs ?? 0, (x.AtMs ?? 0) / 1000d, x.Category, cls.GetValueOrDefault(x.Category) ?? "", x.Note ?? "");
+        {
+            long at = x.AtMs ?? 0, local = StudyRules.LocalMs(at);
+            var values = new List<object?> { local, local / 1000d, x.Category, cls.GetValueOrDefault(x.Category) ?? "", x.Note ?? "" };
+            if (many) values.Add(StudyRules.ClipOf(at) + 1);
+            Row(samples, line++, values.ToArray());
+        }
         string version = typeof(StudyExport).Assembly.GetName().Version?.ToString(3) ?? "";
         var config = Sheet(workbook, Tx("x.sheet.settings"), Head("x.settings"));
         var info = new (string, object?)[]
         {
             (Tx("x.s.name"), study.Name), (Tx("x.s.code"), study.Code), (Tx("x.s.video"), study.VideoLabel),
         }.Concat(study.OriginalVideoName.Length > 0 ? new (string, object?)[] { (Tx("x.s.originalVideo"), study.OriginalVideoName) } : Array.Empty<(string, object?)>())
+        .Concat(ExtraVideoRows(study, lang))
         .Concat(new (string, object?)[]
         {
             (Tx("x.s.confidence"), study.Settings.Confidence), (Tx("x.s.sampleError"), r.Error),

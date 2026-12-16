@@ -122,7 +122,7 @@
         <p class="hint" data-i18n="setup.stepsHint">Süreç sırasıyla yazın. Ad değişikliği kayıtlara da yansır. “Bitiş anı”, adımın bittiğini gösteren olaydır (ör. ürün kutuya bırakılınca).</p>
         <div tabindex="0" class="table-wrap step-table-wrap">
           <table id="step-table" class="grid editor" aria-label="Adım listesi" data-i18n-attr="aria-label:setup.tableLabel">
-            <thead><tr><th>#</th><th data-i18n="th.r.step">Adım</th><th class="step-adv" data-i18n="th.class">Sınıf</th><th class="mod-Work" data-i18n="field.workType">Tür</th><th class="step-adv" data-i18n="field.concurrent" data-i18n-attr="title:concurrent.hint">Eşzamanlı (iç iş)</th><th data-i18n="field.stepNote">Bitiş anı / açıklama</th><th class="mod-Ideas" data-i18n="field.waste">İsraf</th><th class="mod-Ideas" data-i18n="field.idea">İyileştirme fikri</th><th data-i18n="th.count">Ölçüm</th><th data-i18n="setup.thActions">İşlem</th></tr></thead>
+            <thead><tr><th>#</th><th data-i18n="th.r.step">Adım</th><th class="step-adv" data-i18n="th.class">Sınıf</th><th class="step-type" data-i18n="field.workType">Tür</th><th class="step-adv" data-i18n="field.concurrent" data-i18n-attr="title:concurrent.hint">Eşzamanlı (iç iş)</th><th data-i18n="field.stepNote">Bitiş anı / açıklama</th><th class="mod-Ideas" data-i18n="field.waste">İsraf</th><th class="mod-Ideas" data-i18n="field.idea">İyileştirme fikri</th><th data-i18n="th.count">Ölçüm</th><th data-i18n="setup.thActions">İşlem</th></tr></thead>
             <tbody></tbody>
           </table>
         </div>
@@ -133,7 +133,7 @@
           <button id="copy-steps" class="gap-left" data-i18n="btn.copySteps">Başka etütten al…</button>
         </div>
         <label class="check step-adv"><input id="class-to-records" type="checkbox" checked> <span data-i18n="setup.classToRecords">Adımın sınıfı değişince ölçülmüş kayıtlarının sınıfını da değiştir</span></label>
-        <label class="check"><input id="show-step-adv" type="checkbox"> <span data-i18n="w.stepAdv">Sınıf (VA / SVA / NVA) ve eşzamanlı iş sütunlarını göster</span></label>
+        <label class="check"><input id="show-step-adv" type="checkbox"> <span data-i18n="w.stepAdv">Sınıf (VA / SVA / NVA), tür (el işi / makine) ve eşzamanlı iş sütunlarını göster</span></label>
       </div>
       <p id="setup-error" class="error" role="alert" hidden></p>
       <div class="row"><button id="go-measure-setup" class="primary" data-i18n="btn.goMeasureNext">Ölçüme geç</button></div>
@@ -175,6 +175,12 @@
             <button id="relink" class="link" data-i18n="btn.relink">Videoyu yeniden seç</button>
           </div>
           <div class="legend" id="segment-legend" aria-hidden="true"></div>
+          <div class="row clip-row" id="clip-row" hidden>
+            <label class="field grow"><span data-i18n="w.clip.label">Video</span><select id="clip"></select></label>
+            <label class="field"><span data-i18n="w.clip.operator">Bu videodaki operatör</span><input id="clip-operator" type="text" size="16" maxlength="200" autocomplete="off"></label>
+            <button id="clip-remove" class="link" data-i18n="w.clip.remove">Bu videoyu çıkar</button>
+          </div>
+          <div class="row"><button id="clip-add" class="link" data-i18n="w.clip.add" data-i18n-attr="title:w.clip.addHint">+ Başka video ekle</button></div>
         </div>
         <div class="measure-side">
           <div id="sampling-side" hidden>
@@ -220,7 +226,7 @@
           <div class="subpanel" id="sp-rec" role="tabpanel" aria-labelledby="st-rec">
           <div class="measure-bar">
             <div class="now"><span class="field-label" data-i18n="now.label">Sıradaki kayıt</span><strong id="now-step">—</strong><small id="now-note" class="now-note" hidden></small><small id="now-live" class="now-live" aria-live="off" hidden></small></div>
-            <label class="check"><input id="excluded" type="checkbox"> <span data-i18n="check.excludedNext">Sonraki kayıt kapsam dışı</span></label>
+            <label class="check"><input id="excluded" type="checkbox"> <span data-i18n="check.excludedNext">Sonraki kayıt kayıp (ör. araya giren bekleme)</span></label>
           </div>
           <div class="row big">
             <button id="measure" class="primary measure">Başla</button>
@@ -273,7 +279,7 @@
           </div>
           <div tabindex="0" class="table-wrap">
             <table id="observations" class="grid" aria-label="Ölçümler" data-i18n-attr="aria-label:observations.label">
-              <thead><tr><th><input id="obs-all" type="checkbox" aria-label="Görünen kayıtların hepsini seç" data-i18n-attr="aria-label:bulk.all"></th><th data-i18n="th.start">Başlangıç</th><th data-i18n="th.end">Bitiş</th><th data-i18n="th.duration">Süre (sn)</th><th data-i18n="th.step">İş adımı</th><th data-i18n="th.class">Sınıf</th><th data-i18n="th.excluded">Kapsam dışı</th><th data-i18n="th.cycle">Çevrim</th><th data-i18n="th.rating">Tempo</th><th data-i18n="th.note">Not</th></tr></thead>
+              <thead><tr><th><input id="obs-all" type="checkbox" aria-label="Görünen kayıtların hepsini seç" data-i18n-attr="aria-label:bulk.all"></th><th data-i18n="th.start">Başlangıç</th><th data-i18n="th.end">Bitiş</th><th data-i18n="th.duration">Süre (sn)</th><th data-i18n="th.step">İş adımı</th><th data-i18n="th.class">Sınıf</th><th data-i18n="th.excluded">Durum</th><th data-i18n="th.cycle">Çevrim</th><th data-i18n="th.rating">Tempo</th><th data-i18n="th.note">Not</th></tr></thead>
               <tbody></tbody>
             </table>
           </div>
@@ -284,7 +290,7 @@
               <label class="field"><span data-i18n="field.step">İş adımı</span><input id="bulk-step" type="text" size="16" list="step-names" autocomplete="off"></label>
               <label class="field"><span data-i18n="field.cycle">Çevrim</span><input id="bulk-cycle" type="text" size="3" inputmode="numeric" autocomplete="off"></label>
               <label class="field"><span data-i18n="field.class">Sınıf</span><select id="bulk-class"><option value="keep" data-i18n="bulk.keep">(değişmez)</option><option value="" data-i18n="class.none">—</option><option>VA</option><option>SVA</option><option>NVA</option></select></label>
-              <label class="field"><span data-i18n="check.excluded">Kapsam dışı</span><select id="bulk-excluded"><option value="keep" data-i18n="bulk.keep">(değişmez)</option><option value="yes" data-i18n="yes">Evet</option><option value="no" data-i18n="no">Hayır</option></select></label>
+              <label class="field"><span data-i18n="check.excluded">Hesaptaki yeri</span><select id="bulk-mark"><option value="keep" data-i18n="bulk.keep">(değişmez)</option><option value="" data-i18n="mark.in">Standarda girer</option><option value="loss" data-i18n="mark.loss">Kayıp</option><option value="error" data-i18n="mark.error">Ölçüm hatası</option></select></label>
               <label class="field"><span data-i18n="field.rating">Tempo puanı %</span><input id="bulk-rating" type="text" size="4" inputmode="decimal" autocomplete="off"></label>
             </div>
             <div class="row">
@@ -299,7 +305,7 @@
               <label class="field"><span data-i18n="field.step">İş adımı</span><input id="row-step" type="text" size="16" list="step-names" autocomplete="off"></label>
               <label class="field"><span data-i18n="field.cycle">Çevrim</span><input id="row-cycle" type="text" size="3" inputmode="numeric" autocomplete="off"></label>
               <label class="field"><span data-i18n="field.class">Sınıf</span><select id="row-class"><option value="" data-i18n="class.none">—</option><option>VA</option><option>SVA</option><option>NVA</option></select></label>
-              <label class="check"><input id="row-excluded" type="checkbox"> <span data-i18n="check.excluded">Kapsam dışı</span></label>
+              <label class="field"><span data-i18n="check.excluded">Hesaptaki yeri</span><select id="row-mark"><option value="" data-i18n="mark.in">Standarda girer</option><option value="loss" data-i18n="mark.loss">Kayıp</option><option value="error" data-i18n="mark.error">Ölçüm hatası</option></select></label>
               <label class="field"><span data-i18n="field.rating">Tempo puanı %</span><input id="row-rating" type="text" size="4" inputmode="decimal" autocomplete="off" data-i18n-attr="placeholder:placeholder.rating"></label>
               <label class="field grow"><span data-i18n="field.rowNote">Not</span><input id="row-note" type="text" maxlength="200" autocomplete="off" data-i18n-attr="placeholder:placeholder.rowNote"></label>
             </div>
@@ -361,6 +367,20 @@
           <label class="field"><span data-i18n="al.Other">Diğer %</span><input id="al-Other" type="text" size="5" inputmode="decimal"></label>
         </div>
       </details>
+      <details class="more no-print" id="allowance-help">
+        <summary data-i18n="w.al.title">Oranı bilmiyorum: birkaç soruyla öneri al</summary>
+        <div class="row al-questions">
+          <label class="field"><span data-i18n="w.al.Posture"></span><select id="alq-Posture"><option value="0" data-i18n="w.al.Posture.0"></option><option value="1" data-i18n="w.al.Posture.1"></option><option value="2" data-i18n="w.al.Posture.2"></option><option value="3" data-i18n="w.al.Posture.3"></option></select></label>
+          <label class="field"><span data-i18n="w.al.Weight"></span><input id="alq-Weight" type="text" size="5" inputmode="decimal" value="0"></label>
+          <label class="field"><span data-i18n="w.al.Noise"></span><select id="alq-Noise"><option value="0" data-i18n="w.al.Noise.0"></option><option value="1" data-i18n="w.al.Noise.1"></option><option value="2" data-i18n="w.al.Noise.2"></option></select></label>
+          <label class="field"><span data-i18n="w.al.Monotony"></span><select id="alq-Monotony"><option value="0" data-i18n="w.al.Monotony.0"></option><option value="1" data-i18n="w.al.Monotony.1"></option><option value="2" data-i18n="w.al.Monotony.2"></option></select></label>
+          <label class="field"><span data-i18n="w.al.Attention"></span><select id="alq-Attention"><option value="0" data-i18n="w.al.Attention.0"></option><option value="1" data-i18n="w.al.Attention.1"></option><option value="2" data-i18n="w.al.Attention.2"></option></select></label>
+          <label class="field"><span data-i18n="w.al.Light"></span><select id="alq-Light"><option value="0" data-i18n="w.al.Light.0"></option><option value="1" data-i18n="w.al.Light.1"></option><option value="2" data-i18n="w.al.Light.2"></option></select></label>
+        </div>
+        <div class="progress"><span id="al-result" aria-live="polite"></span> <button id="al-apply" data-i18n="w.al.apply">Bu oranı yaz</button></div>
+        <p class="hint" data-i18n="w.al.source"></p>
+      </details>
+      <label class="check" id="machine-allowance-box" hidden><input id="machine-allowance" type="checkbox"> <span data-i18n="w.machine.allowance">Makine adımlarına da tolerans ekle</span></label>
       <p id="allowance-warn" class="hint warn" data-i18n="guide.noAllowance" hidden></p>
       <div class="row"><button id="basis-ok" class="primary" data-i18n="w.basis.ok">Onayla ve standart süreyi göster</button> <button id="basis-skip" data-i18n="w.basis.skip">Bilmiyorum, ortalama süreyle devam et</button></div>
       </details>
@@ -433,12 +453,12 @@
         </div>
         <div class="subpanel" id="sp-dist" role="tabpanel" aria-labelledby="st-dist" hidden>
         <h2 class="section-title" data-i18n="h.dist">Dağılım ve aykırı değerler</h2>
-        <p class="hint" data-i18n="dist.hint">Seçili adımın sürelerinin dağılımı. Aykırı kayıt: çeyrekler arası açıklığın 1,5 katından uzak süre (en az 4 kayıtlı adımlarda). Kayıtlar silinmez; isterseniz kapsam dışı bırakırsınız.</p>
+        <p class="hint" data-i18n="dist.hint">Seçili adımın sürelerinin dağılımı. Aykırı kayıt: çeyrekler arası açıklığın 1,5 katından uzak süre (en az 4 kayıtlı adımlarda). Kayıtlar silinmez; isterseniz hesaptan çıkarırsınız.</p>
         <div class="charts"><figure class="chart" id="hist-box"></figure></div>
         <div tabindex="0" class="table-wrap short">
           <table id="outliers" class="grid" aria-label="Aykırı kayıtlar" data-i18n-attr="aria-label:h.outliers"><thead><tr><th data-i18n="th.r.step">Adım</th><th data-i18n="th.c.cycle">Çevrim</th><th data-i18n="th.start">Başlangıç</th><th data-i18n="th.duration">Süre (sn)</th><th data-i18n="th.o.range">Olağan aralık (sn)</th></tr></thead><tbody></tbody></table>
         </div>
-        <div class="row"><button id="exclude-outliers" data-i18n="btn.excludeOutliers">Aykırıları kapsam dışı bırak</button></div>
+        <div class="row"><button id="exclude-outliers" data-i18n="btn.excludeOutliers">Aykırıları hesaptan çıkar</button></div>
 
         </div>
       </div>

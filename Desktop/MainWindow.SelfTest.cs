@@ -90,11 +90,31 @@ public partial class MainWindow
     {
         if (current == null) return;
         SelectRow(current.Observations.OrderBy(o => o.StartMs).ThenBy(o => o.EndMs).ElementAt(index));
-        rowExcluded.IsChecked = rowExcluded.IsChecked != true;
+        Ui.SetTag(rowMark, Ui.TagOf(rowMark) == "" ? "loss" : "");
         Guard(EditRow);
     }
     internal string TestInfoNote => infoBoxes.TryGetValue("Note", out var box) ? box.Text : "";
     internal bool TestApprovedNoteVisible => approvedNoteBox.Visibility == Visibility.Visible;
+
+    // v2.5
+    internal int TestClip => clip;
+    internal bool TestClipRowVisible => clipRow.Visibility == Visibility.Visible;
+    internal void TestAddClip(string path) => Guard(() => AddClip(path));
+    internal void TestClipOperator(string name) { clipOperator.Text = name; Guard(SaveClipOperator); }
+    internal void TestRemoveClip() => Guard(RemoveClip);
+    internal void TestSelectRecord(int index) => observations.SelectedIndex = index;
+    internal void TestMark(int index, string mark)
+    {
+        SelectRow(current!.Observations.OrderBy(o => o.StartMs).ThenBy(o => o.EndMs).ElementAt(index));
+        Ui.SetTag(rowMark, mark);
+        Guard(EditRow);
+    }
+    internal void TestStepType(int index, string type) => Guard(() => SetStepFieldAt(index, "Type", type));
+    internal void TestPace(string text) { pace.Text = text; ApplySettingsInline(); }
+    internal void TestAllowanceHelp(int posture, string kg) { allowanceQuestions["Posture"].SelectedIndex = posture; allowanceWeight.Text = kg; ApplyAllowanceHelp(); }
+    internal string TestAllowanceResult => allowanceResult.Text;
+    internal void TestMachineAllowance(bool on) { machineAllowanceBox.IsChecked = on; ApplySettingsInline(); }
+    internal int TestSegments => segments.Children.Count;
 
     // v2.4
     internal void TestNew(string purpose, string video) => Guard(() => { purposes[purpose].IsChecked = true; SetNewVideo(video); CreateStudy(); });

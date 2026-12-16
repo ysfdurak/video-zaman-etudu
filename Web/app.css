@@ -173,12 +173,14 @@ input[type="date"] { font: inherit; color: var(--ink); padding: 4px 7px; border:
 .timeline-wrap { position: relative; padding-top: 10px; }
 .segments { position: absolute; left: 8px; right: 8px; top: 0; height: 8px; border-radius: 3px; background: #e8eef1; overflow: hidden; }
 .seg { position: absolute; top: 0; bottom: 0; background: var(--cls); border-right: 1px solid #fff; }
+.seg.loss { background: repeating-linear-gradient(135deg, #d95f3b 0 3px, #fff 3px 5px); }
 .seg.excluded { background: repeating-linear-gradient(135deg, #8a979f 0 3px, #fff 3px 5px); }
 .seg.selected { outline: 2px solid var(--ink); outline-offset: -2px; z-index: 1; }
 .seg.live { background: repeating-linear-gradient(90deg, var(--ink) 0 6px, #5b7383 6px 9px); opacity: .85; z-index: 2; }
 .seg.live.behind { background: var(--danger); }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--ink-soft); }
 .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; background: var(--c); }
+.legend span.loss::before { background: repeating-linear-gradient(135deg, #d95f3b 0 3px, #fff 3px 5px); border: 1px solid #b9c8d1; }
 .legend span.ex::before { background: repeating-linear-gradient(135deg, #8a979f 0 3px, #fff 3px 5px); border: 1px solid #b9c8d1; }
 
 /* analiz grafikleri */
@@ -420,7 +422,7 @@ body:not(.no-mod-Balance) .no-balance-only { display: none !important; }
 }
 
 /* Hiç bilmeyen kullanıcı: yalnız gereken alanlar, sonraki adım hep görünür */
-body.no-step-adv .step-adv { display: none !important; }
+body.no-step-adv .step-adv, body.no-step-adv.no-mod-Work .step-type { display: none !important; }
 #sampling-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .progress { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; background: var(--alt); }
 .progress span { flex: 1 1 200px; }
@@ -428,3 +430,7 @@ body.no-step-adv .step-adv { display: none !important; }
 #time-side .row.big #measure { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #sampling-side .row.big { margin: 0; position: static; box-shadow: none; padding: 0; background: none; flex-wrap: wrap; }
 #sampling-side .step-chip { min-height: 42px; padding: 8px 14px; font-weight: 600; }
+.clip-row { align-items: flex-end; }
+.clip-row .field.grow { min-width: 0; }
+.clip-row select { width: 100%; max-width: 100%; text-overflow: ellipsis; }
+.al-questions .field select { max-width: 240px; }

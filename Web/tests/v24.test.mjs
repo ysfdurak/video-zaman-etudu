@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  newStudy, newObservation, importPackage, exportPackage, toRecord, fromRecord, outOfScope, stepOutOfScopeSeconds,
+  newStudy, newObservation, importPackage, exportPackage, toRecord, fromRecord, lossTime, stepLossSeconds,
   relinkVideoName, cleanOriginalVideoName, videoLabel, INFO_FIELDS,
   revokeApproval, appendApprovalNote, UNAPPROVE_REASONS, UNAPPROVE_PREFIXES, analyzeSteps
 } from "../js/core.js";
@@ -18,40 +18,40 @@ const demo = () => load("sentetik-depo-etudu.vzetud");
 const enc = (text) => new TextEncoder().encode(text);
 const R = (start, end, Step, Cycle = 1, extra = {}) => newObservation({ StartMs: start, EndMs: end, Step, Cycle, ...extra });
 
-// ---------------------------------------------------------------- C19 kapsam dışı süre
+// ---------------------------------------------------------------- C19 kayıp süre
 
-test("C19: kapsam dışı süre, adımları ve ölçülen toplam (demoda Bekleme 2 sn)", () => {
-  const o = outOfScope(demo());
+test("C19: kayıp süre, adımları ve ölçülen toplam (demoda Bekleme 2 sn)", () => {
+  const o = lossTime(demo());
   assert.equal(o.Ms, 2000);
   assert.deepEqual(o.Steps, ["Bekleme"]);
   const all = demo().Observations.reduce((s, x) => s + (x.EndMs - x.StartMs), 0);
-  assert.equal(o.AllMs, all, "ölçülen toplam kapsam dışını da içerir");
-  assert.equal(stepOutOfScopeSeconds(demo(), "Bekleme"), 2);
-  assert.equal(stepOutOfScopeSeconds(demo(), "Toplama"), null);
-  assert.deepEqual(outOfScope(newStudy()), { Ms: 0, AllMs: 0, Steps: [] });
+  assert.equal(o.AllMs, all, "ölçülen toplam kaybı da içerir");
+  assert.equal(stepLossSeconds(demo(), "Bekleme"), 2);
+  assert.equal(stepLossSeconds(demo(), "Toplama"), null);
+  assert.deepEqual(lossTime(newStudy()), { Ms: 0, AllMs: 0, Steps: [] });
 });
 
-test("C19: kapsam dışı NVA adımının iyileştirme satırı boş kalmaz", () => {
+test("C19: kayıp NVA adımının iyileştirme satırı boş kalmaz", () => {
   const bekleme = improvements(demo()).find((x) => x.Step === "Bekleme");
   assert.equal(bekleme.Contribution, null);
   assert.equal(bekleme.Share, null);
-  assert.equal(bekleme.OutOfScope, 2);
+  assert.equal(bekleme.Loss, 2);
   const st = newStudy({ Steps: [{ Name: "A", Classification: "NVA" }], Observations: [R(0, 1000, "A")] });
-  assert.equal(improvements(st)[0].OutOfScope, null, "kapsam içindeki adımda kapsam dışı süre yok");
+  assert.equal(improvements(st)[0].Loss, null, "standarda giren adımda kayıp yok");
 });
 
-test("C19: Excel özetinde kapsam dışı süre ayrı satırda, iyileştirme sayfasında sütun", () => {
+test("C19: Excel özetinde kayıp süre ayrı satırda, iyileştirme sayfasında sütun", () => {
   const st = demo();
   st.Modules = ["Ideas"];
   const [summary, ...rest] = reportSheets(st, new Date(2026, 11, 14), "tr");
   const sum = new Map(summary.rows.filter((r) => r.length === 2).map((r) => [r[0], r[1]]));
-  assert.equal(sum.get(DICT.tr["x.o.outOfScope"]), 2);
-  assert.ok(Math.abs(sum.get(DICT.tr["x.o.outOfScopeShare"]) - (2000 / outOfScope(st).AllMs) * 100) < 1e-9);
+  assert.equal(sum.get(DICT.tr["x.o.loss"]), 2);
+  assert.ok(Math.abs(sum.get(DICT.tr["x.o.lossShare"]) - (2000 / lossTime(st).AllMs) * 100) < 1e-9);
   const ideas = rest.find((s) => s.name === DICT.tr["x.sheet.ideas"]);
   assert.deepEqual(ideas.rows[0], DICT.tr["x.ideas"].split("|"));
   assert.equal(ideas.rows.find((r) => r[0] === "Bekleme")[6], 2);
   const none = newStudy({ Name: "E", Code: "K", Observations: [R(0, 1000, "A")] });
-  assert.ok(!reportSheets(none, new Date(), "tr")[0].rows.some((r) => r[0] === DICT.tr["x.o.outOfScope"]), "kapsam dışı yoksa satır yok");
+  assert.ok(!reportSheets(none, new Date(), "tr")[0].rows.some((r) => r[0] === DICT.tr["x.o.loss"]), "kayıp yoksa satır yok");
 });
 
 // ---------------------------------------------------------------- C51 ilk video adı
