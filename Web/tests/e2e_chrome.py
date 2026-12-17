@@ -66,6 +66,11 @@ async def main():
         await page.check("input[name=purpose][value=balance]")
         await page.fill("#new-steps", "Hazırlık\nToplama\nPaketleme")
         await page.fill("#new-info-Operator", "A. Kaya"); await page.fill("#new-info-Station", "Hat 2")
+        # Hoyrat testi (Aralık 2026): açılamayan video seçildiği anda söylenir, etüt oluşturulana kadar beklenmez
+        async with page.expect_file_chooser() as fc: await page.click("#pick-new-video")
+        await (await fc.value).set_files({"name": "bozuk.mp4", "mimeType": "video/mp4", "buffer": b"MZ" * 900}); await page.wait_for_timeout(800)
+        check("bozuk video seçilince uyarır", "Video açılamadı" in await page.inner_text("#create-error"), await page.inner_text("#create-error"))
+        await page.fill("#new-name", "")
         async with page.expect_file_chooser() as fc: await page.click("#pick-new-video")
         await (await fc.value).set_files(os.path.join(ROOT, "demo", "sentetik-depo-etudu.mp4"))
         await page.click("#create"); await page.wait_for_function("document.getElementById('status').textContent.includes('Video hazır')")
