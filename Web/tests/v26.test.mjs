@@ -65,7 +65,9 @@ test("önerilen çevrim: General Electric tablosu; alt sınır 10 (kararlı 5), 
 });
 
 test("tolerans önerisi: ILO payları", () => {
-  assert.deepEqual(suggestAllowance(), { Personal: 5, Fatigue: 4, Total: 9, OverWeight: false });
+  // v1.14: sonuç kalemleri (Lines) ve ikinci sütun işareti de döner; sayılar aynı.
+  const { Personal, Fatigue, Total, OverWeight } = suggestAllowance();
+  assert.deepEqual({ Personal, Fatigue, Total, OverWeight }, { Personal: 5, Fatigue: 4, Total: 9, OverWeight: false });
   assert.equal(suggestAllowance({ Posture: 1 }).Total, 11);
   assert.deepEqual([0, 2, 4.5, 8, 9.2, 27, 31, 40].map((Weight) => suggestAllowance({ Weight }).Fatigue - 4), [0, 0, 1, 3, 4, 17, 22, 22]);
   assert.equal(suggestAllowance({ Weight: 40 }).OverWeight, true);

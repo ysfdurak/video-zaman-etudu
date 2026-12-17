@@ -84,6 +84,9 @@ internal static class StudyExport
         summary.Add(new object?[] { Tx("x.s.allowanceMethod"), Tx("x.alm." + s.Method) });
         foreach (var k in StudyRules.AllowancePartNames.Where(parts.ContainsKey))
             summary.Add(new object?[] { Tx("x.o.al") + " " + Tx("al." + k), parts[k] });
+        // v2.6: "Bu oranı yaz" ile gelen ILO önerisinin kalemleri, her biri ayrı satırda (kalemler değiştiyse yazılmaz; tarayıcıyla aynı)
+        foreach (var line in StudyRules.AllowanceBreakdown(study))
+            summary.Add(new object?[] { Tx("x.o.alIlo") + " · " + AllowanceLineLabel(line, lang), line.Value });
         var sumSheet = Sheet(workbook, Tx("x.sheet.summary"), Head("x.summary"));
         int index = 2;
         foreach (var r in summary) Row(sumSheet, index++, r);
@@ -214,6 +217,18 @@ internal static class StudyExport
     }
 
     /// <summary>v2.2: etüt durumu satırları (taslakta yok; eski çıktılar aynı kalır).</summary>
+    /// <summary>v2.6: ILO önerisinin bir kalemi için okunur ad (ekran ve Excel), ör. "Duruş: Ayakta", "Yük: 12,5 kg". Web: allowanceLineLabel.</summary>
+    public static string AllowanceLineLabel(AllowanceLine line, string lang)
+    {
+        if (line.Key is "Personal" or "Basic") return L.TIn(lang, "w.al.line." + line.Key);
+        if (line.Key == "Weight")
+        {
+            string kg = (line.Kg ?? 0).ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+            return L.TIn(lang, "w.al.line.Weight", ("kg", lang == "tr" ? kg.Replace('.', ',') : kg));
+        }
+        return L.TIn(lang, "w.al." + line.Key) + ": " + L.TIn(lang, $"w.al.{line.Key}.{line.Index}");
+    }
+
     public static IEnumerable<object?[]> StatusRows(Study study, Func<string, string> tx)
     {
         if (study.Status.Length == 0) yield break;

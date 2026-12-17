@@ -434,3 +434,17 @@ body.no-step-adv .step-adv, body.no-step-adv.no-mod-Work .step-type { display: n
 .clip-row .field.grow { min-width: 0; }
 .clip-row select { width: 100%; max-width: 100%; text-overflow: ellipsis; }
 .al-questions .field select { max-width: 240px; }
+
+/* v1.14: ILO pay önerisi üç başlıkta (Bedensel, Ortam, Zihinsel); her sorunun altında depodan kısa örnek */
+.al-group { border: 1px solid var(--line); border-radius: var(--radius); padding: 4px 10px 8px; margin: 8px 0 0; min-width: 0; }
+.al-group legend { font-weight: 600; color: var(--ink); padding: 0 4px; font-size: 13px; }
+.al-q { flex: 1 1 210px; max-width: 340px; min-width: 0; }
+.al-q select { max-width: 100%; }
+.al-q input { width: 8em; max-width: 100%; }
+.al-group .al-questions, .al-personal { align-items: flex-start; }
+.al-q small.hint { font-size: 12px; line-height: 1.35; }
+.al-out > div { flex: 1 1 240px; min-width: 0; }
+.al-lines { margin: 0 0 4px; padding-left: 18px; font-size: 13px; }
+.al-lines li { margin: 1px 0; }
+.al-out .hint.warn { margin: 4px 0 0; }
+@media (max-width: 520px) { .al-q { flex-basis: 100%; max-width: none; } }

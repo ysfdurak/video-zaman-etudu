@@ -681,5 +681,439 @@
    ],
    "Records": 1
   }
+ },
+ "PayOnerisi": {
+  "Cases": [
+   {
+    "Answers": {},
+    "Expected": {
+     "Personal": 5,
+     "Fatigue": 4,
+     "Total": 9,
+     "Lines": [
+      {
+       "Key": "Personal",
+       "Value": 5
+      },
+      {
+       "Key": "Basic",
+       "Value": 4
+      }
+     ],
+     "OverWeight": false,
+     "WeightFirstColumn": false
+    }
+   },
+   {
+    "Answers": {
+     "Personal": 7
+    },
+    "Expected": {
+     "Personal": 7,
+     "Fatigue": 4,
+     "Total": 11,
+     "Lines": [
+      {
+       "Key": "Personal",
+       "Value": 7
+      },
+      {
+       "Key": "Basic",
+       "Value": 4
+      }
+     ],
+     "OverWeight": false,
+     "WeightFirstColumn": false
+    }
+   },
+   {
+    "Answers": {
+     "Personal": 7,
+     "Posture": 1
+    },
+    "Expected": {
+     "Personal": 7,
+     "Fatigue": 8,
+     "Total": 15,
+     "Lines": [
+      {
+       "Key": "Personal",
+       "Value": 7
+      },
+      {
+       "Key": "Basic",
+       "Value": 4
+      },
+      {
+       "Key": "Posture",
+       "Index": 1,
+       "Value": 4
+      }
+     ],
+     "OverWeight": false,
+     "WeightFirstColumn": false
+    }
+   },
+   {
+    "Answers": {
+     "Personal": 5,
+     "Posture": 1
+    },
+    "Expected": {
+     "Personal": 5,
+     "Fatigue": 6,
+     "Total": 11,
+     "Lines": [
+      {
+       "Key": "Personal",
+       "Value": 5
+      },
+      {
+       "Key": "Basic",
+       "Value": 4
+      },
+      {
+       "Key": "Posture",
+       "Index": 1,
+       "Value": 2
+      }
+     ],
+     "OverWeight": false,
+     "WeightFirstColumn": false
+    }
+   },
+   {
+    "Answers": {
+     "Posture": 1,
+     "Weight": 8,
+     "MentalStrain": 2,
+     "Tediousness": 2
+    },
+    "Expected": {
+     "Personal": 5,
+     "Fatigue": 18,
+     "Total": 23,
+     "Lines": [
+      {
+       "Key": "Personal",
+       "Value": 5
+      },
+      {
+       "Key": "Basic",
+       "Value": 4
+      },
+      {
+       "Key": "Posture",
+       "Index": 1,
+       "Value": 2
+      },
+      {
+       "Key": "Weight",
+       "Kg": 8,
+       "Value": 3
+      },
+      {
+       "Key": "MentalStrain",
+       "Index": 2,
+       "Value": 4
+      },
+      {
+       "Key": "Tediousness",
+       "Index": 2,
+       "Value": 5
+      }
+     ],
+     "OverWeight": false,
+     "WeightFirstColumn": false
+    }
+   },
+   {
+    "Answers": {
+     "Personal": 7,
+     "Posture": 1,
+     "Weight": 8,
+     "MentalStrain": 2,
+     "Tediousness": 2
+    },
+    "Expected": {
+     "Personal": 7,
+     "Fatigue": 17,
+     "Total": 24,
+     "Lines": [
+      {
+       "Key": "Personal",
+       "Value": 7
+      },
+      {
+       "Key": "Basic",
+       "Value": 4
+      },
+      {
+       "Key": "Posture",
+       "Index": 1,
+       "Value": 4
+      },
+      {
+       "Key": "Weight",
+       "Kg": 8,
+       "Value": 3
+      },
+      {
+       "Key": "MentalStrain",
+       "Index": 2,
+       "Value": 4
+      },
+      {
+       "Key": "Tediousness",
+       "Index": 2,
+       "Value": 2
+      }
+     ],
+     "OverWeight": false,
+     "WeightFirstColumn": true
+    }
+   },
+   {
+    "Answers": {
+     "Personal": 7,
+     "Posture": 3,
+     "Tediousness": 1,
+     "Monotony": 2
+    },
+    "Expected": {
+     "Personal": 7,
+     "Fatigue": 20,
+     "Total": 27,
+     "Lines": [
+      {
+       "Key": "Personal",
+       "Value": 7
+      },
+      {
+       "Key": "Basic",
+       "Value": 4
+      },
+      {
+       "Key": "Posture",
+       "Index": 3,
+       "Value": 11
+      },
+      {
+       "Key": "Monotony",
+       "Index": 2,
+       "Value": 4
+      },
+      {
+       "Key": "Tediousness",
+       "Index": 1,
+       "Value": 1
+      }
+     ],
+     "OverWeight": false,
+     "WeightFirstColumn": false
+    }
+   },
+   {
+    "Answers": {
+     "Personal": 7,
+     "Weight": 25
+    },
+    "Expected": {
+     "Personal": 7,
+     "Fatigue": 21,
+     "Total": 28,
+     "Lines": [
+      {
+       "Key": "Personal",
+       "Value": 7
+      },
+      {
+       "Key": "Basic",
+       "Value": 4
+      },
+      {
+       "Key": "Weight",
+       "Kg": 25,
+       "Value": 17
+      }
+     ],
+     "OverWeight": true,
+     "WeightFirstColumn": true
+    }
+   },
+   {
+    "Answers": {
+     "Personal": 5,
+     "Weight": 40,
+     "Light": 2,
+     "Noise": 1,
+     "Attention": 1,
+     "MentalStrain": 3
+    },
+    "Expected": {
+     "Personal": 5,
+     "Fatigue": 43,
+     "Total": 48,
+     "Lines": [
+      {
+       "Key": "Personal",
+       "Value": 5
+      },
+      {
+       "Key": "Basic",
+       "Value": 4
+      },
+      {
+       "Key": "Weight",
+       "Kg": 40,
+       "Value": 22
+      },
+      {
+       "Key": "Light",
+       "Index": 2,
+       "Value": 5
+      },
+      {
+       "Key": "Noise",
+       "Index": 1,
+       "Value": 2
+      },
+      {
+       "Key": "Attention",
+       "Index": 1,
+       "Value": 2
+      },
+      {
+       "Key": "MentalStrain",
+       "Index": 3,
+       "Value": 8
+      }
+     ],
+     "OverWeight": true,
+     "WeightFirstColumn": false
+    }
+   },
+   {
+    "Answers": {
+     "Personal": 7,
+     "Posture": 2,
+     "Weight": 12.5,
+     "Light": 1,
+     "Noise": 2,
+     "Attention": 2,
+     "MentalStrain": 1,
+     "Monotony": 1,
+     "Tediousness": 2
+    },
+    "Expected": {
+     "Personal": 7,
+     "Fatigue": 32,
+     "Total": 39,
+     "Lines": [
+      {
+       "Key": "Personal",
+       "Value": 7
+      },
+      {
+       "Key": "Basic",
+       "Value": 4
+      },
+      {
+       "Key": "Posture",
+       "Index": 2,
+       "Value": 7
+      },
+      {
+       "Key": "Weight",
+       "Kg": 12.5,
+       "Value": 5
+      },
+      {
+       "Key": "Light",
+       "Index": 1,
+       "Value": 2
+      },
+      {
+       "Key": "Noise",
+       "Index": 2,
+       "Value": 5
+      },
+      {
+       "Key": "Attention",
+       "Index": 2,
+       "Value": 5
+      },
+      {
+       "Key": "MentalStrain",
+       "Index": 1,
+       "Value": 1
+      },
+      {
+       "Key": "Monotony",
+       "Index": 1,
+       "Value": 1
+      },
+      {
+       "Key": "Tediousness",
+       "Index": 2,
+       "Value": 2
+      }
+     ],
+     "OverWeight": false,
+     "WeightFirstColumn": true
+    }
+   }
+  ],
+  "Applied": {
+   "Package": "{\"Kind\":\"video-zaman-etudu\",\"Version\":1,\"Name\":\"Sentetik depo etüdü\",\"Code\":\"DEMO-01\",\"VideoName\":\"sentetik-depo-etudu.mp4\",\"Settings\":{\"Confidence\":95,\"TargetError\":5,\"Pace\":110,\"Allowance\":24,\"RepeatedLow\":false,\"GroupMs\":100,\"Stable\":false,\"AllowanceMethod\":\"normal\"},\"Observations\":[{\"StartMs\":0,\"EndMs\":2000,\"Seconds\":2,\"Step\":\"Hazırlık\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":2000,\"EndMs\":7000,\"Seconds\":5,\"Step\":\"Toplama\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":5000,\"EndMs\":7000,\"Seconds\":2,\"Step\":\"Tarama\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":7000,\"EndMs\":10000,\"Seconds\":3,\"Step\":\"Paketleme\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":10000,\"EndMs\":12000,\"Seconds\":2,\"Step\":\"Bekleme\",\"Classification\":\"NVA\",\"Excluded\":true,\"Cycle\":1,\"Loss\":true},{\"StartMs\":12000,\"EndMs\":14000,\"Seconds\":2,\"Step\":\"Hazırlık\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":14000,\"EndMs\":20000,\"Seconds\":6,\"Step\":\"Toplama\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":18000,\"EndMs\":20000,\"Seconds\":2,\"Step\":\"Tarama\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":20000,\"EndMs\":23000,\"Seconds\":3,\"Step\":\"Paketleme\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":23000,\"EndMs\":25000,\"Seconds\":2,\"Step\":\"Hazırlık\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":25000,\"EndMs\":30000,\"Seconds\":5,\"Step\":\"Toplama\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":28000,\"EndMs\":30000,\"Seconds\":2,\"Step\":\"Tarama\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":30000,\"EndMs\":33000,\"Seconds\":3,\"Step\":\"Paketleme\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":33000,\"EndMs\":35000,\"Seconds\":2,\"Step\":\"Seyrek kontrol\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":3}],\"Frequency\":{\"Seyrek kontrol\":3},\"Steps\":[{\"Name\":\"Hazırlık\",\"Classification\":\"SVA\",\"Note\":\"sipariş etiketi kutuya yapıştırılınca biter\"},{\"Name\":\"Toplama\",\"Classification\":\"VA\",\"Note\":\"son ürün kutuya bırakılınca biter\"},{\"Name\":\"Tarama\",\"Classification\":\"SVA\",\"Note\":\"son ürün okutulunca biter (toplama sürerken)\",\"Concurrent\":true},{\"Name\":\"Paketleme\",\"Classification\":\"VA\",\"Note\":\"kutu bantlanıp konveyöre bırakılınca biter\"},{\"Name\":\"Bekleme\",\"Classification\":\"NVA\",\"Note\":\"sıradaki sipariş terminale düşünce biter\"},{\"Name\":\"Seyrek kontrol\",\"Classification\":\"SVA\",\"Note\":\"kontrol listesi işaretlenince biter\"}],\"Info\":{\"Operator\":\"Operatör A\",\"Station\":\"Toplama-paketleme masası 1\",\"Shift\":\"Gündüz (08:00–16:00)\",\"Date\":\"2026-11-02\",\"Observer\":\"Gözlemci A\",\"Note\":\"Sentetik demo videosu; operatör, istasyon ve tarih örnektir.\"},\"AllowanceParts\":{\"Personal\":7,\"Fatigue\":17},\"AllowanceAnswers\":{\"Personal\":7,\"Posture\":1,\"Weight\":8,\"MentalStrain\":2,\"Tediousness\":2}}",
+   "Breakdown": [
+    {
+     "Key": "Personal",
+     "Value": 7
+    },
+    {
+     "Key": "Basic",
+     "Value": 4
+    },
+    {
+     "Key": "Posture",
+     "Index": 1,
+     "Value": 4
+    },
+    {
+     "Key": "Weight",
+     "Kg": 8,
+     "Value": 3
+    },
+    {
+     "Key": "MentalStrain",
+     "Index": 2,
+     "Value": 4
+    },
+    {
+     "Key": "Tediousness",
+     "Index": 2,
+     "Value": 2
+    }
+   ],
+   "Total": 15.004
+  },
+  "Dirty": {
+   "Input": {
+    "Personal": 5,
+    "Posture": 9,
+    "Noise": -1,
+    "Light": 1.5,
+    "MentalStrain": 3,
+    "Foo": 1,
+    "Weight": 5000,
+    "Tediousness": 0
+   },
+   "Clean": {
+    "Personal": 5,
+    "Weight": 1000,
+    "MentalStrain": 3
+   }
+  }
  }
 }

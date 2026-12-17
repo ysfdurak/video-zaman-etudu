@@ -419,6 +419,17 @@ async def main():
         await page.click("#tab-3"); await page.click("#st-sum"); await page.wait_for_timeout(200)
         await page.fill("#pace", "110"); await page.press("#pace", "Tab"); await page.wait_for_timeout(150)
         await page.click("#allowance-help summary"); await page.select_option("#alq-Posture", "1"); await page.fill("#alq-Weight", "8"); await page.wait_for_timeout(100)
+        # v1.14 (yöntem uygunluğu kararları): kişisel ihtiyaç en üstte, sorular üç başlıkta, sonuç kalem kalem; ikinci sütun, zihinsel yük, usandırıcılık
+        legends = await page.locator("#allowance-help legend").all_inner_texts()
+        check("v1.14 öneri soruları üç başlıkta (Bedensel, Ortam, Zihinsel)", [x.strip() for x in legends] == ["Bedensel", "Ortam", "Zihinsel"], legends)
+        await page.select_option("#alq-Personal", "7"); await page.select_option("#alq-MentalStrain", "2"); await page.select_option("#alq-Tediousness", "2"); await page.wait_for_timeout(100)
+        lines = await page.locator("#al-lines li").all_inner_texts()
+        check("v1.14 ikinci sütun + karışık adres + çok usandırıcı: %24, altı kalem", "%24" in await page.inner_text("#al-result") and len(lines) == 6
+              and "İş yapılırken duruş: Ayakta: %4" in lines and "Usandırıcılık: Çok usandırıcı: %2" in lines and "Zihinsel yük: Karmaşık ya da geniş dikkat: %4" in lines, lines)
+        note = await page.inner_text("#al-note") if await page.is_visible("#al-note") else ""
+        check("v1.14 ikinci sütunda yük payının birinci sütundan alındığı yazar", "birinci sütunundan" in note, note)
+        await page.select_option("#alq-Personal", "5"); await page.select_option("#alq-MentalStrain", "0"); await page.select_option("#alq-Tediousness", "0"); await page.wait_for_timeout(100)
+        check("v1.14 varsayılan cevaplarda not yok, dört kalem", await page.is_hidden("#al-note") and await page.locator("#al-lines li").count() == 4)
         check("v1.13 tolerans önerisi: 5 + 4 + ayakta 2 + 8 kg 3 = 14", "%14" in await page.inner_text("#al-result"), await page.inner_text("#al-result"))
         await page.click("#al-apply"); await page.wait_for_timeout(200)
         check("v1.13 öneri alanı doldurur ama onaylamaz", await page.input_value("#allowance") == "14" and "onay bekliyor" in await page.inner_text("#basis-summary"))

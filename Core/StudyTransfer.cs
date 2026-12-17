@@ -66,6 +66,7 @@ public static class StudyTransfer
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Dictionary<string, double>? StepPace { get; init; }
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public double? Takt { get; init; }
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Dictionary<string, double>? AllowanceParts { get; init; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Dictionary<string, double>? AllowanceAnswers { get; init; }
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? StudyType { get; init; }
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<SampleCategory>? Categories { get; init; }
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<Sample>? Samples { get; init; }
@@ -100,6 +101,8 @@ public static class StudyTransfer
             Steps = steps.Count > 0 ? steps : null, Info = info.Count > 0 ? info : null,
             StepPace = pace.Count > 0 ? pace : null, Takt = StudyRules.CleanTakt(study.Takt),
             AllowanceParts = parts.Count > 0 ? parts : null,
+            // v2.6: ILO önerisinin cevapları, yalnız kalemler hâlâ öneriyle aynıysa (tarayıcıyla aynı)
+            AllowanceAnswers = StudyRules.AllowanceBreakdown(study).Count > 0 ? StudyRules.CleanAllowanceAnswers(study.AllowanceAnswers) : null,
             StudyType = StudyRules.CleanStudyType(study.StudyType) is { Length: > 0 } type ? type : null,
             Categories = StudyRules.CleanCategories(study.Categories) is { Count: > 0 } cats ? cats : null,
             Samples = StudyRules.CleanSamples(study.Samples) is { Count: > 0 } samples ? samples : null,
@@ -179,6 +182,7 @@ public static class StudyTransfer
             StepPace = StudyRules.CleanStepPace(OptionalNumbers(root, "StepPace")),
             Takt = StudyRules.CleanTakt(root.TryGetProperty("Takt", out var takt) && takt.ValueKind == JsonValueKind.Number && takt.TryGetDouble(out var t) ? t : null),
             AllowanceParts = StudyRules.MatchingParts(OptionalNumbers(root, "AllowanceParts"), settings.Allowance),
+            AllowanceAnswers = StudyRules.CleanAllowanceAnswers(OptionalNumbers(root, "AllowanceAnswers")),
             StudyType = StudyRules.CleanStudyType(root.TryGetProperty("StudyType", out var st) && st.ValueKind == JsonValueKind.String ? st.GetString() : null),
             Categories = StudyRules.CleanCategories(Optional<List<SampleCategory?>>(root, "Categories")),
             Samples = StudyRules.CleanSamples(Optional<List<Sample?>>(root, "Samples")),

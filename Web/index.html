@@ -369,16 +369,31 @@
       </details>
       <details class="more no-print" id="allowance-help">
         <summary data-i18n="w.al.title">Oranı bilmiyorum: birkaç soruyla öneri al</summary>
-        <div class="row al-questions">
-          <label class="field"><span data-i18n="w.al.Posture"></span><select id="alq-Posture"><option value="0" data-i18n="w.al.Posture.0"></option><option value="1" data-i18n="w.al.Posture.1"></option><option value="2" data-i18n="w.al.Posture.2"></option><option value="3" data-i18n="w.al.Posture.3"></option></select></label>
-          <label class="field"><span data-i18n="w.al.Weight"></span><input id="alq-Weight" type="text" size="5" inputmode="decimal" value="0"></label>
-          <label class="field"><span data-i18n="w.al.Noise"></span><select id="alq-Noise"><option value="0" data-i18n="w.al.Noise.0"></option><option value="1" data-i18n="w.al.Noise.1"></option><option value="2" data-i18n="w.al.Noise.2"></option></select></label>
-          <label class="field"><span data-i18n="w.al.Monotony"></span><select id="alq-Monotony"><option value="0" data-i18n="w.al.Monotony.0"></option><option value="1" data-i18n="w.al.Monotony.1"></option><option value="2" data-i18n="w.al.Monotony.2"></option></select></label>
-          <label class="field"><span data-i18n="w.al.Attention"></span><select id="alq-Attention"><option value="0" data-i18n="w.al.Attention.0"></option><option value="1" data-i18n="w.al.Attention.1"></option><option value="2" data-i18n="w.al.Attention.2"></option></select></label>
-          <label class="field"><span data-i18n="w.al.Light"></span><select id="alq-Light"><option value="0" data-i18n="w.al.Light.0"></option><option value="1" data-i18n="w.al.Light.1"></option><option value="2" data-i18n="w.al.Light.2"></option></select></label>
+        <div class="row al-personal">
+          <label class="field al-q"><span data-i18n="w.al.Personal"></span><select id="alq-Personal" aria-describedby="alx-Personal"><option value="5" data-i18n="w.al.Personal.5"></option><option value="7" data-i18n="w.al.Personal.7"></option></select><small class="hint" id="alx-Personal" data-i18n="w.al.Personal.ex"></small></label>
         </div>
+        <fieldset class="al-group" id="alg-Body"><legend data-i18n="w.al.g.Body"></legend>
+        <div class="row al-questions">
+          <label class="field al-q"><span data-i18n="w.al.Posture"></span><select id="alq-Posture" aria-describedby="alx-Posture"><option value="0" data-i18n="w.al.Posture.0"></option><option value="1" data-i18n="w.al.Posture.1"></option><option value="2" data-i18n="w.al.Posture.2"></option><option value="3" data-i18n="w.al.Posture.3"></option></select><small class="hint" id="alx-Posture" data-i18n="w.al.Posture.ex"></small></label>
+          <label class="field al-q"><span data-i18n="w.al.Weight"></span><input id="alq-Weight" type="text" size="5" inputmode="decimal" value="0" maxlength="12" aria-describedby="alx-Weight"><small class="hint" id="alx-Weight" data-i18n="w.al.Weight.ex"></small></label>
+        </div>
+        </fieldset>
+        <fieldset class="al-group" id="alg-Environment"><legend data-i18n="w.al.g.Environment"></legend>
+        <div class="row al-questions">
+          <label class="field al-q"><span data-i18n="w.al.Light"></span><select id="alq-Light" aria-describedby="alx-Light"><option value="0" data-i18n="w.al.Light.0"></option><option value="1" data-i18n="w.al.Light.1"></option><option value="2" data-i18n="w.al.Light.2"></option></select><small class="hint" id="alx-Light" data-i18n="w.al.Light.ex"></small></label>
+          <label class="field al-q"><span data-i18n="w.al.Noise"></span><select id="alq-Noise" aria-describedby="alx-Noise"><option value="0" data-i18n="w.al.Noise.0"></option><option value="1" data-i18n="w.al.Noise.1"></option><option value="2" data-i18n="w.al.Noise.2"></option></select><small class="hint" id="alx-Noise" data-i18n="w.al.Noise.ex"></small></label>
+        </div>
+        </fieldset>
+        <fieldset class="al-group" id="alg-Mental"><legend data-i18n="w.al.g.Mental"></legend>
+        <div class="row al-questions">
+          <label class="field al-q"><span data-i18n="w.al.Attention"></span><select id="alq-Attention" aria-describedby="alx-Attention"><option value="0" data-i18n="w.al.Attention.0"></option><option value="1" data-i18n="w.al.Attention.1"></option><option value="2" data-i18n="w.al.Attention.2"></option></select><small class="hint" id="alx-Attention" data-i18n="w.al.Attention.ex"></small></label>
+          <label class="field al-q"><span data-i18n="w.al.MentalStrain"></span><select id="alq-MentalStrain" aria-describedby="alx-MentalStrain"><option value="0" data-i18n="w.al.MentalStrain.0"></option><option value="1" data-i18n="w.al.MentalStrain.1"></option><option value="2" data-i18n="w.al.MentalStrain.2"></option><option value="3" data-i18n="w.al.MentalStrain.3"></option></select><small class="hint" id="alx-MentalStrain" data-i18n="w.al.MentalStrain.ex"></small></label>
+          <label class="field al-q"><span data-i18n="w.al.Monotony"></span><select id="alq-Monotony" aria-describedby="alx-Monotony"><option value="0" data-i18n="w.al.Monotony.0"></option><option value="1" data-i18n="w.al.Monotony.1"></option><option value="2" data-i18n="w.al.Monotony.2"></option></select><small class="hint" id="alx-Monotony" data-i18n="w.al.Monotony.ex"></small></label>
+          <label class="field al-q"><span data-i18n="w.al.Tediousness"></span><select id="alq-Tediousness" aria-describedby="alx-Tediousness"><option value="0" data-i18n="w.al.Tediousness.0"></option><option value="1" data-i18n="w.al.Tediousness.1"></option><option value="2" data-i18n="w.al.Tediousness.2"></option></select><small class="hint" id="alx-Tediousness" data-i18n="w.al.Tediousness.ex"></small></label>
+        </div>
+        </fieldset>
         <p id="al-shift-warn" class="hint warn" data-i18n="w.al.shiftWarn" hidden></p>
-        <div class="progress"><span id="al-result" aria-live="polite"></span> <button id="al-apply" data-i18n="w.al.apply">Bu oranı yaz</button></div>
+        <div class="progress al-out"><div><ul id="al-lines" class="al-lines"></ul><span id="al-result" aria-live="polite"></span><p id="al-note" class="hint warn" hidden></p></div> <button id="al-apply" data-i18n="w.al.apply">Bu oranı yaz</button></div>
         <p class="hint" data-i18n="w.al.source"></p>
       </details>
       <label class="check" id="machine-allowance-box" hidden><input id="machine-allowance" type="checkbox"> <span data-i18n="w.machine.allowance">Makine adımlarına da tolerans ekle</span></label>

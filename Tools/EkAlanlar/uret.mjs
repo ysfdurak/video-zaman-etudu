@@ -5,7 +5,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
   importPackage, exportPackage, analyzeSteps, analyzeCycles, inProcessOrder, cycleSpread, totalStandard,
-  compareStudies, requiredObservations, deriveSteps, stepOrder, matchingParts, newStudy, copySteps, newSettings, classShares, paceWarnings
+  compareStudies, requiredObservations, deriveSteps, stepOrder, matchingParts, newStudy, copySteps, newSettings, classShares, paceWarnings,
+  suggestAllowance, cleanAllowanceAnswers, allowanceBreakdown
 } from "../../Web/js/core.js";
 import { outliers, histogram, lineBalance, autoBalance, taktCheck, standardWork, improvements, analyzeSampling, stepFrame, normalInv } from "../../Web/js/advanced.js";
 
@@ -73,7 +74,8 @@ export function build() {
     },
     Sampling: sampling(),
     V23: v23(),
-    Yontem: yontem()
+    Yontem: yontem(),
+    PayOnerisi: payOnerisi()
   };
 }
 
@@ -157,6 +159,34 @@ function yontem() {
       AutoBalance: Object.fromEntries(autoBalance(mcStudy, 15)), StandardWorkOperator: standardWork(mcStudy).Operator },
     Shares: classShares(shares),
     Pace: { Package: paceText, General: pw.General, OverMax: pw.OverMax, Steps: pw.Steps, Records: pw.Records }
+  };
+}
+
+/**
+ * v1.14 / Windows v2.6: ILO pay önerisi (yöntem uygunluğu kararları, 17 Aralık 2026).
+ *  Cases: cevaplar → toplam ve kalemler (kişisel ihtiyaç sütunu, zihinsel yük, usandırıcılık, yük); C# SuggestAllowance aynısını bulmalı.
+ *  Applied: demo + "Bu oranı yaz" (ikinci sütun, tekrarlı depo işi) → paket AllowanceAnswers taşır; C# aynı metinle yazar.
+ *  Dirty: cevaplarda bozuk değerler; temizlenmiş hâli.
+ */
+function payOnerisi() {
+  const cases = [
+    {}, { Personal: 7 }, { Personal: 7, Posture: 1 }, { Personal: 5, Posture: 1 },
+    { Posture: 1, Weight: 8, MentalStrain: 2, Tediousness: 2 }, { Personal: 7, Posture: 1, Weight: 8, MentalStrain: 2, Tediousness: 2 },
+    { Personal: 7, Posture: 3, Tediousness: 1, Monotony: 2 }, { Personal: 7, Weight: 25 }, { Personal: 5, Weight: 40, Light: 2, Noise: 1, Attention: 1, MentalStrain: 3 },
+    { Personal: 7, Posture: 2, Weight: 12.5, Light: 1, Noise: 2, Attention: 2, MentalStrain: 1, Monotony: 1, Tediousness: 2 }
+  ].map((answers) => ({ Answers: answers, Expected: suggestAllowance(answers) }));
+  const st = importPackage(demoBytes());
+  const answers = { Personal: 7, Posture: 1, Weight: 8, MentalStrain: 2, Tediousness: 2 };
+  const s = suggestAllowance(answers);
+  st.Settings = { ...st.Settings, Allowance: s.Total };
+  st.AllowanceParts = { Personal: s.Personal, Fatigue: s.Fatigue };
+  st.AllowanceAnswers = cleanAllowanceAnswers(answers);
+  const text = exportPackage(st);
+  const dirty = { Personal: 5, Posture: 9, Noise: -1, Light: 1.5, MentalStrain: 3, Foo: 1, Weight: 5000, Tediousness: 0 };
+  return {
+    Cases: cases,
+    Applied: { Package: text, Breakdown: allowanceBreakdown(importPackage(enc.encode(text))), Total: totalStandard(analyzeSteps(importPackage(enc.encode(text)))).Total },
+    Dirty: { Input: dirty, Clean: cleanAllowanceAnswers(dirty) }
   };
 }
 
