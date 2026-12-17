@@ -1,4 +1,4 @@
-# v1.13.3 (tarayıcı) · Video İş Etüdü — açılamayan video hemen söylenir
+# v2.5.2 (Windows, değişmedi) · v1.13.3 (tarayıcı) · Video İş Etüdü — açılamayan video hemen söylenir
 
 - **Düzeltme:** Boş, bozuk ya da tarayıcının açamadığı bir video seçilince uyarı ancak etüt oluşturulduktan sonra çıkıyordu. Artık seçildiği anda yazar.
 - **Düzeltme:** Telefonda ölçüm ekranındaki zaman çizgisi 4 piksel yana taşmıyor.
