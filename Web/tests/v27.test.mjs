@@ -148,6 +148,8 @@ test("H2-2: tekrar eden süre seçiliyse yeterlilik 'ortalamaya göre' yazar (Ex
 
 test("H4-1 ve H5-1: ILO önerisinin kaynak notu sütun seçimini ve tabanı söyler (v1.14'te iki soru eklendi: v28.test.mjs)", () => {
   const tr = DICT.tr["w.al.source"], en = DICT.en["w.al.source"];
-  for (const word of ["sütununu seçer", "usandırıcılık", "yük payı birinci sütundandır", "× (1 + p)"]) assert.ok(tr.includes(word), word);
-  for (const word of ["picks the table’s column", "tediousness", "load allowance from the first column", "× (1 + p)"]) assert.ok(en.includes(word), word);
+  for (const word of ["sütununu seçer", "yük payı birinci sütundandır", "× (1 + p)"]) assert.ok(tr.includes(word), word);
+  for (const word of ["picks the table’s column", "load allowance from the first column", "× (1 + p)"]) assert.ok(en.includes(word), word);
+  // v1.14.1: zihinsel yük ve usandırıcılık soru değil; kutunun altında kısa not
+  assert.ok(DICT.tr["w.al.noMental"].includes("usandırıcılık") && DICT.en["w.al.noMental"].includes("tediousness"));
 });

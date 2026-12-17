@@ -475,10 +475,10 @@ internal static class SelfTest
         Check("v2.5 tek videoda video satırı gizli", !window.TestClipRowVisible);
         window.TestSelectTab(3);
         window.TestPace("110");
-        // v2.6: ikinci sütun, zihinsel yük ve usandırıcılık (tarayıcı: Web/tests/v28.test.mjs): 7 + 4 + ayakta 4 + 8 kg 3 + 4 + 2 = 24
-        window.TestAllowanceHelp(1, "8", personal: 1, mental: 2, tedious: 2);
-        Check("v2.6 tolerans önerisi kalem kalem: ikinci sütun, zihinsel yük, usandırıcılık (%24)", window.TestAllowanceText == "24" && s.AllowanceAnswers.Count == 5 &&
-            StudyRules.AllowanceBreakdown(s).Count == 6 && window.TestAllowanceLines.Split('\n').Length == 6, window.TestAllowanceLines + " | " + window.TestAllowanceResult);
+        // v2.6.1: ikinci sütun (tarayıcı: Web/tests/v28.test.mjs): 7 + 4 + ayakta 4 + 8 kg 3 = 18; zihinsel yük ve usandırıcılık sorusu yok
+        window.TestAllowanceHelp(1, "8", personal: 1);
+        Check("v2.6.1 tolerans önerisi kalem kalem: ikinci sütun (%18), zihinsel yük ve usandırıcılık sorusu yok", window.TestAllowanceText == "18" && s.AllowanceAnswers.Count == 3 &&
+            StudyRules.AllowanceBreakdown(s).Count == 4 && window.TestAllowanceLines.Split('\n').Length == 4 && !window.TestAllowanceHasMental, window.TestAllowanceLines + " | " + window.TestAllowanceResult);
         Pump(200);
         Shot(Full(window.TestTab(3)), Path.Combine(outDirectory, $"{lang}-16b-tolerans-uc-baslik.png"));
         window.TestAllowanceHelp(1, "8");

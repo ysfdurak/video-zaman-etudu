@@ -5,7 +5,7 @@ import {
   parseStrict, JsonError, JsonObject, RawNumber, readInt32, readInt64, readDouble, readBool, readString, readObject, readArray
 } from "./strict-json.js";
 
-export const VERSION = "1.14.0";
+export const VERSION = "1.14.1";
 export const EXTENSION = ".vzetud";
 export const CLASSES = ["", "VA", "SVA", "NVA"];
 const FORMAT = "video-zaman-etudu";
@@ -216,28 +216,26 @@ export function recommendedCycles(study, mean = studyCycleSpread(study).Mean) {
  * ILO'nun önerdiği paylar, normal sürenin yüzdesi: Kanawaty (ed.), *Introduction to Work Study*, ILO 1992;
  * Niebel ve Freivalds (2009) Tabla 11.9. Dizinin sırası sorudaki seçeneklerin sırasıdır; değerler tablonun birinci sütunudur.
  * Duruş: oturarak 0; ayakta 2; ayakta ve eğilerek 2 + 2; ayakta ve çok zorlanarak (uzanarak) 2 + 7.
- * v1.14 / Windows v2.6 (yöntem uygunluğu kararları, 17 Aralık 2026):
- *  - Zihinsel yük (mental strain): oldukça karmaşık 1, karmaşık ya da geniş dikkat 4, çok karmaşık 8; basit iş 0 (tabloda satırı yok).
- *  - Usandırıcılık (tediousness): biraz 0, usandırıcı 2, çok usandırıcı 5. ILO tanımı: "belirli vücut uzuvlarının (parmak, el, kol,
- *    bacak) tekrar tekrar kullanılması"; tekdüzelik (monotony) ise "belirli zihinsel yetilerin tekrar tekrar kullanılması, ör. akıldan
- *    hesap" (Niebel ve Freivalds 2009, s. 376, ILO'dan aktararak; ILO 1957 slaytı aynı değerler).
+ * v1.14.1 / Windows v2.6.1 (kullanıcı kararı, 17 Aralık 2026): tablodaki zihinsel yük (1/4/8) ve usandırıcılık (0/2/5) etmenleri
+ * soru olarak yoktur; kutunun altındaki not, gerekiyorsa kendi tolerans ya da tempo değerine eklenmesini söyler. Tekdüzelik ILO
+ * tanımıyla zihinsel yetinin tekrarıdır (akıldan hesap gibi; Niebel ve Freivalds 2009, s. 376).
  */
 export const ALLOWANCE_FACTORS = {
   Posture: [0, 2, 4, 9], Light: [0, 2, 5], Noise: [0, 2, 5],
-  Attention: [0, 2, 5], MentalStrain: [0, 1, 4, 8], Monotony: [0, 1, 4], Tediousness: [0, 2, 5]
+  Attention: [0, 2, 5], Monotony: [0, 1, 4]
 };
 /**
- * Tablonun ikinci sütunu (kişisel ihtiyaç %7) yalnız farklı olduğu satırlarda: ayakta 4, eğilerek (incómoda) 3, çok zorlanarak 7;
- * usandırıcı 1, çok usandırıcı 2. Kaynak: Abu Bakar vd. Tablo 2, 3 ve 14 (Freivalds ve Niebel 2009 ile Kanawaty 1992'den).
- * Tekdüzelik ikinci sütunu bu kaynakta zihinsel yük satırıyla aynı sayıları taşıdığı için (0/1 · 1/4 · 4/8) doğrulanmış sayılmadı:
- * iki sütunda aynı kalır. Yük (libre) satırlarının ikinci sütunu erişilebilir bir kaynakta doğrulanamadı: yük payı birinci sütundan
- * alınır ve ekranda söylenir; ikinci sütun 20 kg'da biter (aynı kaynak, Tablo 4), daha ağır yükte OverWeight.
+ * Tablonun ikinci sütunu (kişisel ihtiyaç %7) yalnız farklı olduğu satırlarda: ayakta 4, eğilerek (incómoda) 3, çok zorlanarak 7.
+ * Kaynak: Abu Bakar vd. Tablo 2 ve 3 (Freivalds ve Niebel 2009 ile Kanawaty 1992'den). Tekdüzelik ikinci sütunu bu kaynakta zihinsel
+ * yük satırıyla aynı sayıları taşıdığı için (0/1 · 1/4 · 4/8) doğrulanmış sayılmadı: iki sütunda aynı kalır. Yük (libre) satırlarının
+ * ikinci sütunu erişilebilir bir kaynakta doğrulanamadı: yük payı birinci sütundan alınır ve ekranda söylenir; ikinci sütun 20 kg'da
+ * biter (aynı kaynak, Tablo 4), daha ağır yükte OverWeight.
  */
-export const ALLOWANCE_FACTORS_SECOND = { Posture: [0, 4, 7, 11], Tediousness: [0, 1, 2] };
+export const ALLOWANCE_FACTORS_SECOND = { Posture: [0, 4, 7, 11] };
 /** Kişisel ihtiyaç payı seçenekleri: tablonun birinci ve ikinci sütunu. Etütte cinsiyet saklanmaz, yalnız bu oran. */
 export const PERSONAL_OPTIONS = [5, 7];
 /** Öneri kutusundaki başlıklar ve sorular (ekranda bu sırayla); "Weight" kg kutusudur. */
-export const ALLOWANCE_GROUPS = [["Body", ["Posture", "Weight"]], ["Environment", ["Light", "Noise"]], ["Mental", ["Attention", "MentalStrain", "Monotony", "Tediousness"]]];
+export const ALLOWANCE_GROUPS = [["Body", ["Posture", "Weight"]], ["Environment", ["Light", "Noise"]], ["Mental", ["Attention", "Monotony"]]];
 /** Kaldırılan ağırlık (libre) → pay (birinci sütun). */
 export const WEIGHT_TABLE = [[5, 0], [10, 1], [15, 2], [20, 3], [25, 4], [30, 5], [35, 7], [40, 9], [45, 11], [50, 13], [60, 17], [70, 22]];
 /** İkinci sütunun yük satırlarının bittiği ağırlık (kg). */

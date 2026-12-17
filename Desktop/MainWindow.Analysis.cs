@@ -387,7 +387,7 @@ public partial class MainWindow
         row.Children.Add(Ui.Stack(allowanceLines, allowanceResult, allowanceNote));
         RenderAllowanceHelp();
         allowanceShiftWarn.Text = L.T("w.al.shiftWarn");
-        return new Expander { Header = L.T("w.al.title"), Margin = new Thickness(0, 2, 0, 6), Content = Ui.Stack(personalRow, groups, allowanceShiftWarn, Ui.Box(row, Ui.Brush("#ECF5F8")), Ui.Hint(L.T("w.al.source"))) };
+        return new Expander { Header = L.T("w.al.title"), Margin = new Thickness(0, 2, 0, 6), Content = Ui.Stack(personalRow, groups, allowanceShiftWarn, Ui.Box(row, Ui.Brush("#ECF5F8")), Ui.Hint(L.T("w.al.source")), Ui.Hint(L.T("w.al.noMental"))) };
     }
 
     private Dictionary<string, double> AllowanceAnswers()

@@ -499,7 +499,7 @@ internal static class V2Checks
             demo.Settings.Method == "normal" && Same(StudyRules.TotalStandard(Analysis.Steps(demo)).Total, 13.915));
     }
 
-    /// <summary>v2.6 (tarayıcı v1.14): ILO pay önerisi; kişisel ihtiyaç sütunu, zihinsel yük, usandırıcılık, kalem dökümü (Web/tests/v28.test.mjs).</summary>
+    /// <summary>v2.6 (tarayıcı v1.14): ILO pay önerisi; kişisel ihtiyaç sütunu, kalem dökümü; v2.6.1 zihinsel yük ve usandırıcılık yok (Web/tests/v28.test.mjs).</summary>
     private static void PayOnerisiShared(JsonElement y)
     {
         static Dictionary<string, double> Numbers(JsonElement e) => e.EnumerateObject().Where(p => p.Value.ValueKind == JsonValueKind.Number).ToDictionary(p => p.Name, p => p.Value.GetDouble());
@@ -508,21 +508,22 @@ internal static class V2Checks
             p.First.Index == (p.Second.TryGetProperty("Index", out var i) ? i.GetInt32() : null) &&
             (p.Second.TryGetProperty("Kg", out var kg) ? p.First.Kg is double k && Same(k, kg.GetDouble()) : p.First.Kg is null));
         var cases = y.GetProperty("Cases").EnumerateArray().ToList();
-        Check($"v2.6: ILO önerisi {cases.Count} örnekte tarayıcıyla aynı (kişisel 5/7, ikinci sütun duruş ve usandırıcılık, zihinsel yük, yük)", () => cases.All(c =>
+        Check($"v2.6: ILO önerisi {cases.Count} örnekte tarayıcıyla aynı (kişisel 5/7, ikinci sütun duruş, yük; zihinsel yük ve usandırıcılık yok sayılır)", () => cases.All(c =>
         {
             var s = StudyRules.SuggestAllowance(Numbers(c.GetProperty("Answers")));
             var e = c.GetProperty("Expected");
             return s.Personal == e.GetProperty("Personal").GetInt32() && s.Fatigue == e.GetProperty("Fatigue").GetInt32() && s.Total == e.GetProperty("Total").GetInt32() &&
                 s.OverWeight == e.GetProperty("OverWeight").GetBoolean() && s.WeightFirstColumn == e.GetProperty("WeightFirstColumn").GetBoolean() && Lines(s.Lines, e.GetProperty("Lines"));
         }));
-        Check("v2.6: ayakta iş ikinci sütunda %15 (7 + 4 + 4), tekrarlı depo işi %23 (önce %11 ve %14)", () =>
+        Check("v2.6.1: ayakta iş ikinci sütunda %15 (7 + 4 + 4); tekrarlı depo işi %14, zihinsel yük ve usandırıcılık cevabı sayılmaz", () =>
             StudyRules.SuggestAllowance(new Dictionary<string, int> { ["Posture"] = 1 }, 0, 7).Total == 15 &&
-            StudyRules.SuggestAllowance(new Dictionary<string, int> { ["Posture"] = 1, ["MentalStrain"] = 2, ["Tediousness"] = 2 }, 8).Total == 23);
+            StudyRules.SuggestAllowance(new Dictionary<string, int> { ["Posture"] = 1, ["MentalStrain"] = 2, ["Tediousness"] = 2 }, 8).Total == 14 &&
+            !StudyRules.AllowanceFactors.ContainsKey("MentalStrain") && !StudyRules.AllowanceFactors.ContainsKey("Tediousness"));
         var applied = y.GetProperty("Applied");
         string text = applied.GetProperty("Package").GetString()!;
         var study = StudyTransfer.ImportBytes(System.Text.Encoding.UTF8.GetBytes(text));
         Check("v2.6: yazılan öneri paketten okunur, kalem dökümü ve standart süre aynı; C# aynı metinle yazar (AllowanceAnswers)", () =>
-            study.AllowanceAnswers.Count == 5 && Lines(StudyRules.AllowanceBreakdown(study), applied.GetProperty("Breakdown")) &&
+            study.AllowanceAnswers.Count == 4 && Lines(StudyRules.AllowanceBreakdown(study), applied.GetProperty("Breakdown")) &&
             Same(StudyRules.TotalStandard(Analysis.Steps(study)).Total, Num(applied.GetProperty("Total"))) &&
             System.Text.Encoding.UTF8.GetString(StudyTransfer.ExportBytes(study)) == text);
         Check("v2.6: kalemler elle değişirse döküm düşer ve pakete yazılmaz; alanı olmayan etüt değişmez", () =>
@@ -533,6 +534,13 @@ internal static class V2Checks
             return StudyRules.AllowanceBreakdown(changed).Count == 0 && !System.Text.Encoding.UTF8.GetString(StudyTransfer.ExportBytes(changed)).Contains("AllowanceAnswers") &&
                 old.AllowanceAnswers.Count == 0 && StudyRules.AllowanceBreakdown(old).Count == 0 && Same(StudyRules.TotalStandard(Analysis.Steps(old)).Total, Num(applied.GetProperty("Total")));
         });
+        if (y.TryGetProperty("Legacy", out var legacy))
+            Check("v2.6.1: v1.14.0 paketi (cevaplarda zihinsel yük ve usandırıcılık) hata vermeden açılır; iki alan atılır, tolerans ve sonuç aynı", () =>
+            {
+                var old = StudyTransfer.ImportBytes(System.Text.Encoding.UTF8.GetBytes(legacy.GetProperty("Package").GetString()!));
+                return old.AllowanceAnswers.Count == 4 && !old.AllowanceAnswers.ContainsKey("MentalStrain") && !old.AllowanceAnswers.ContainsKey("Tediousness") &&
+                    old.Settings.Allowance == study.Settings.Allowance && Same(StudyRules.TotalStandard(Analysis.Steps(old)).Total, Num(applied.GetProperty("Total")));
+            });
         var dirty = y.GetProperty("Dirty");
         Check("v2.6: bozuk öneri cevapları atılır (tarayıcıyla aynı)", () =>
         {

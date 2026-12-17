@@ -1803,7 +1803,7 @@ for (const id of ["confidence", "target", "pace", "allowance", "allowance-method
   $(id).addEventListener("change", applySettingsInline);
 
 // ---- v1.13: tolerans önerisi (ILO payları); yalnız alanları doldurur, onayı kullanıcı verir
-// v1.14: kişisel ihtiyaç (tablonun sütunu: 5 ya da 7), zihinsel yük ve usandırıcılık; sorular Bedensel / Ortam / Zihinsel başlıklarında.
+// v1.14: kişisel ihtiyaç (tablonun sütunu: 5 ya da 7); sorular Bedensel / Ortam / Zihinsel başlıklarında.
 const ALQ = ["Personal", ...Object.keys(ALLOWANCE_FACTORS), "Weight"];
 function allowanceAnswers() {
   const out = Object.fromEntries(Object.keys(ALLOWANCE_FACTORS).map((k) => [k, Number($("alq-" + k).value)]));

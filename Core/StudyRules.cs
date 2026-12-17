@@ -571,24 +571,25 @@ public static class StudyRules
 
     /// <summary>
     /// ILO'nun önerdiği paylar, normal sürenin yüzdesi (Kanawaty 1992; Niebel ve Freivalds 2009, Tabla 11.9); tablonun birinci sütunu.
-    /// v2.6: zihinsel yük 0/1/4/8 ve usandırıcılık 0/2/5 eklendi (ILO tanımı: usandırıcılık vücut uzvunun, tekdüzelik zihinsel yetinin
-    /// tekrar tekrar kullanılması; Niebel ve Freivalds 2009, s. 376). Sıra ekrandaki sıradır. Web: ALLOWANCE_FACTORS.
+    /// v2.6.1 (kullanıcı kararı): tablodaki zihinsel yük ve usandırıcılık soru değildir; kutunun altındaki not kendi tolerans ya da
+    /// tempo değerine eklenmesini söyler. Tekdüzelik zihinsel yetinin tekrarıdır (Niebel ve Freivalds 2009, s. 376). Sıra ekrandaki sıradır.
+    /// Web: ALLOWANCE_FACTORS.
     /// </summary>
     public static readonly IReadOnlyDictionary<string, int[]> AllowanceFactors = new Dictionary<string, int[]>
     {
         ["Posture"] = new[] { 0, 2, 4, 9 }, ["Light"] = new[] { 0, 2, 5 }, ["Noise"] = new[] { 0, 2, 5 },
-        ["Attention"] = new[] { 0, 2, 5 }, ["MentalStrain"] = new[] { 0, 1, 4, 8 }, ["Monotony"] = new[] { 0, 1, 4 }, ["Tediousness"] = new[] { 0, 2, 5 }
+        ["Attention"] = new[] { 0, 2, 5 }, ["Monotony"] = new[] { 0, 1, 4 }
     };
-    /// <summary>Tablonun ikinci sütunu (kişisel ihtiyaç %7), yalnız farklı satırlar (Abu Bakar vd. Tablo 3 ve 14). Web: ALLOWANCE_FACTORS_SECOND.</summary>
+    /// <summary>Tablonun ikinci sütunu (kişisel ihtiyaç %7), yalnız farklı satırlar (Abu Bakar vd. Tablo 3). Web: ALLOWANCE_FACTORS_SECOND.</summary>
     public static readonly IReadOnlyDictionary<string, int[]> AllowanceFactorsSecond = new Dictionary<string, int[]>
     {
-        ["Posture"] = new[] { 0, 4, 7, 11 }, ["Tediousness"] = new[] { 0, 1, 2 }
+        ["Posture"] = new[] { 0, 4, 7, 11 }
     };
     /// <summary>Kişisel ihtiyaç payı seçenekleri: birinci ve ikinci sütun. Web: PERSONAL_OPTIONS.</summary>
     public static readonly int[] PersonalOptions = { 5, 7 };
     /// <summary>Öneri kutusundaki başlıklar ve sorular; "Weight" kg kutusudur. Web: ALLOWANCE_GROUPS.</summary>
     public static readonly (string Group, string[] Keys)[] AllowanceGroups =
-        { ("Body", new[] { "Posture", "Weight" }), ("Environment", new[] { "Light", "Noise" }), ("Mental", new[] { "Attention", "MentalStrain", "Monotony", "Tediousness" }) };
+        { ("Body", new[] { "Posture", "Weight" }), ("Environment", new[] { "Light", "Noise" }), ("Mental", new[] { "Attention", "Monotony" }) };
     /// <summary>İkinci sütunun yük satırlarının bittiği ağırlık (kg; Abu Bakar vd. Tablo 4). Web: SECOND_COLUMN_MAX_KG.</summary>
     public const double SecondColumnMaxKg = 20;
     private static readonly (int Pounds, int Percent)[] WeightTable =

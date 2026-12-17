@@ -785,14 +785,12 @@
    {
     "Answers": {
      "Posture": 1,
-     "Weight": 8,
-     "MentalStrain": 2,
-     "Tediousness": 2
+     "Weight": 8
     },
     "Expected": {
      "Personal": 5,
-     "Fatigue": 18,
-     "Total": 23,
+     "Fatigue": 9,
+     "Total": 14,
      "Lines": [
       {
        "Key": "Personal",
@@ -811,16 +809,6 @@
        "Key": "Weight",
        "Kg": 8,
        "Value": 3
-      },
-      {
-       "Key": "MentalStrain",
-       "Index": 2,
-       "Value": 4
-      },
-      {
-       "Key": "Tediousness",
-       "Index": 2,
-       "Value": 5
       }
      ],
      "OverWeight": false,
@@ -831,14 +819,12 @@
     "Answers": {
      "Personal": 7,
      "Posture": 1,
-     "Weight": 8,
-     "MentalStrain": 2,
-     "Tediousness": 2
+     "Weight": 8
     },
     "Expected": {
      "Personal": 7,
-     "Fatigue": 17,
-     "Total": 24,
+     "Fatigue": 11,
+     "Total": 18,
      "Lines": [
       {
        "Key": "Personal",
@@ -857,16 +843,42 @@
        "Key": "Weight",
        "Kg": 8,
        "Value": 3
+      }
+     ],
+     "OverWeight": false,
+     "WeightFirstColumn": true
+    }
+   },
+   {
+    "Answers": {
+     "Personal": 7,
+     "Posture": 1,
+     "Weight": 8,
+     "MentalStrain": 2,
+     "Tediousness": 2
+    },
+    "Expected": {
+     "Personal": 7,
+     "Fatigue": 11,
+     "Total": 18,
+     "Lines": [
+      {
+       "Key": "Personal",
+       "Value": 7
       },
       {
-       "Key": "MentalStrain",
-       "Index": 2,
+       "Key": "Basic",
        "Value": 4
       },
       {
-       "Key": "Tediousness",
-       "Index": 2,
-       "Value": 2
+       "Key": "Posture",
+       "Index": 1,
+       "Value": 4
+      },
+      {
+       "Key": "Weight",
+       "Kg": 8,
+       "Value": 3
       }
      ],
      "OverWeight": false,
@@ -877,13 +889,12 @@
     "Answers": {
      "Personal": 7,
      "Posture": 3,
-     "Tediousness": 1,
      "Monotony": 2
     },
     "Expected": {
      "Personal": 7,
-     "Fatigue": 20,
-     "Total": 27,
+     "Fatigue": 19,
+     "Total": 26,
      "Lines": [
       {
        "Key": "Personal",
@@ -902,11 +913,6 @@
        "Key": "Monotony",
        "Index": 2,
        "Value": 4
-      },
-      {
-       "Key": "Tediousness",
-       "Index": 1,
-       "Value": 1
       }
      ],
      "OverWeight": false,
@@ -947,13 +953,12 @@
      "Weight": 40,
      "Light": 2,
      "Noise": 1,
-     "Attention": 1,
-     "MentalStrain": 3
+     "Attention": 1
     },
     "Expected": {
      "Personal": 5,
-     "Fatigue": 43,
-     "Total": 48,
+     "Fatigue": 35,
+     "Total": 40,
      "Lines": [
       {
        "Key": "Personal",
@@ -982,11 +987,6 @@
        "Key": "Attention",
        "Index": 1,
        "Value": 2
-      },
-      {
-       "Key": "MentalStrain",
-       "Index": 3,
-       "Value": 8
       }
      ],
      "OverWeight": true,
@@ -1001,14 +1001,12 @@
      "Light": 1,
      "Noise": 2,
      "Attention": 2,
-     "MentalStrain": 1,
-     "Monotony": 1,
-     "Tediousness": 2
+     "Monotony": 1
     },
     "Expected": {
      "Personal": 7,
-     "Fatigue": 32,
-     "Total": 39,
+     "Fatigue": 29,
+     "Total": 36,
      "Lines": [
       {
        "Key": "Personal",
@@ -1044,19 +1042,9 @@
        "Value": 5
       },
       {
-       "Key": "MentalStrain",
-       "Index": 1,
-       "Value": 1
-      },
-      {
        "Key": "Monotony",
        "Index": 1,
        "Value": 1
-      },
-      {
-       "Key": "Tediousness",
-       "Index": 2,
-       "Value": 2
       }
      ],
      "OverWeight": false,
@@ -1065,7 +1053,7 @@
    }
   ],
   "Applied": {
-   "Package": "{\"Kind\":\"video-zaman-etudu\",\"Version\":1,\"Name\":\"Sentetik depo etüdü\",\"Code\":\"DEMO-01\",\"VideoName\":\"sentetik-depo-etudu.mp4\",\"Settings\":{\"Confidence\":95,\"TargetError\":5,\"Pace\":110,\"Allowance\":24,\"RepeatedLow\":false,\"GroupMs\":100,\"Stable\":false,\"AllowanceMethod\":\"normal\"},\"Observations\":[{\"StartMs\":0,\"EndMs\":2000,\"Seconds\":2,\"Step\":\"Hazırlık\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":2000,\"EndMs\":7000,\"Seconds\":5,\"Step\":\"Toplama\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":5000,\"EndMs\":7000,\"Seconds\":2,\"Step\":\"Tarama\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":7000,\"EndMs\":10000,\"Seconds\":3,\"Step\":\"Paketleme\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":10000,\"EndMs\":12000,\"Seconds\":2,\"Step\":\"Bekleme\",\"Classification\":\"NVA\",\"Excluded\":true,\"Cycle\":1,\"Loss\":true},{\"StartMs\":12000,\"EndMs\":14000,\"Seconds\":2,\"Step\":\"Hazırlık\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":14000,\"EndMs\":20000,\"Seconds\":6,\"Step\":\"Toplama\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":18000,\"EndMs\":20000,\"Seconds\":2,\"Step\":\"Tarama\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":20000,\"EndMs\":23000,\"Seconds\":3,\"Step\":\"Paketleme\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":23000,\"EndMs\":25000,\"Seconds\":2,\"Step\":\"Hazırlık\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":25000,\"EndMs\":30000,\"Seconds\":5,\"Step\":\"Toplama\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":28000,\"EndMs\":30000,\"Seconds\":2,\"Step\":\"Tarama\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":30000,\"EndMs\":33000,\"Seconds\":3,\"Step\":\"Paketleme\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":33000,\"EndMs\":35000,\"Seconds\":2,\"Step\":\"Seyrek kontrol\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":3}],\"Frequency\":{\"Seyrek kontrol\":3},\"Steps\":[{\"Name\":\"Hazırlık\",\"Classification\":\"SVA\",\"Note\":\"sipariş etiketi kutuya yapıştırılınca biter\"},{\"Name\":\"Toplama\",\"Classification\":\"VA\",\"Note\":\"son ürün kutuya bırakılınca biter\"},{\"Name\":\"Tarama\",\"Classification\":\"SVA\",\"Note\":\"son ürün okutulunca biter (toplama sürerken)\",\"Concurrent\":true},{\"Name\":\"Paketleme\",\"Classification\":\"VA\",\"Note\":\"kutu bantlanıp konveyöre bırakılınca biter\"},{\"Name\":\"Bekleme\",\"Classification\":\"NVA\",\"Note\":\"sıradaki sipariş terminale düşünce biter\"},{\"Name\":\"Seyrek kontrol\",\"Classification\":\"SVA\",\"Note\":\"kontrol listesi işaretlenince biter\"}],\"Info\":{\"Operator\":\"Operatör A\",\"Station\":\"Toplama-paketleme masası 1\",\"Shift\":\"Gündüz (08:00–16:00)\",\"Date\":\"2026-11-02\",\"Observer\":\"Gözlemci A\",\"Note\":\"Sentetik demo videosu; operatör, istasyon ve tarih örnektir.\"},\"AllowanceParts\":{\"Personal\":7,\"Fatigue\":17},\"AllowanceAnswers\":{\"Personal\":7,\"Posture\":1,\"Weight\":8,\"MentalStrain\":2,\"Tediousness\":2}}",
+   "Package": "{\"Kind\":\"video-zaman-etudu\",\"Version\":1,\"Name\":\"Sentetik depo etüdü\",\"Code\":\"DEMO-01\",\"VideoName\":\"sentetik-depo-etudu.mp4\",\"Settings\":{\"Confidence\":95,\"TargetError\":5,\"Pace\":110,\"Allowance\":19,\"RepeatedLow\":false,\"GroupMs\":100,\"Stable\":false,\"AllowanceMethod\":\"normal\"},\"Observations\":[{\"StartMs\":0,\"EndMs\":2000,\"Seconds\":2,\"Step\":\"Hazırlık\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":2000,\"EndMs\":7000,\"Seconds\":5,\"Step\":\"Toplama\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":5000,\"EndMs\":7000,\"Seconds\":2,\"Step\":\"Tarama\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":7000,\"EndMs\":10000,\"Seconds\":3,\"Step\":\"Paketleme\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":10000,\"EndMs\":12000,\"Seconds\":2,\"Step\":\"Bekleme\",\"Classification\":\"NVA\",\"Excluded\":true,\"Cycle\":1,\"Loss\":true},{\"StartMs\":12000,\"EndMs\":14000,\"Seconds\":2,\"Step\":\"Hazırlık\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":14000,\"EndMs\":20000,\"Seconds\":6,\"Step\":\"Toplama\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":18000,\"EndMs\":20000,\"Seconds\":2,\"Step\":\"Tarama\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":20000,\"EndMs\":23000,\"Seconds\":3,\"Step\":\"Paketleme\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":23000,\"EndMs\":25000,\"Seconds\":2,\"Step\":\"Hazırlık\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":25000,\"EndMs\":30000,\"Seconds\":5,\"Step\":\"Toplama\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":28000,\"EndMs\":30000,\"Seconds\":2,\"Step\":\"Tarama\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":30000,\"EndMs\":33000,\"Seconds\":3,\"Step\":\"Paketleme\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":33000,\"EndMs\":35000,\"Seconds\":2,\"Step\":\"Seyrek kontrol\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":3}],\"Frequency\":{\"Seyrek kontrol\":3},\"Steps\":[{\"Name\":\"Hazırlık\",\"Classification\":\"SVA\",\"Note\":\"sipariş etiketi kutuya yapıştırılınca biter\"},{\"Name\":\"Toplama\",\"Classification\":\"VA\",\"Note\":\"son ürün kutuya bırakılınca biter\"},{\"Name\":\"Tarama\",\"Classification\":\"SVA\",\"Note\":\"son ürün okutulunca biter (toplama sürerken)\",\"Concurrent\":true},{\"Name\":\"Paketleme\",\"Classification\":\"VA\",\"Note\":\"kutu bantlanıp konveyöre bırakılınca biter\"},{\"Name\":\"Bekleme\",\"Classification\":\"NVA\",\"Note\":\"sıradaki sipariş terminale düşünce biter\"},{\"Name\":\"Seyrek kontrol\",\"Classification\":\"SVA\",\"Note\":\"kontrol listesi işaretlenince biter\"}],\"Info\":{\"Operator\":\"Operatör A\",\"Station\":\"Toplama-paketleme masası 1\",\"Shift\":\"Gündüz (08:00–16:00)\",\"Date\":\"2026-11-02\",\"Observer\":\"Gözlemci A\",\"Note\":\"Sentetik demo videosu; operatör, istasyon ve tarih örnektir.\"},\"AllowanceParts\":{\"Personal\":7,\"Fatigue\":12},\"AllowanceAnswers\":{\"Personal\":7,\"Posture\":1,\"Weight\":8,\"Monotony\":1}}",
    "Breakdown": [
     {
      "Key": "Personal",
@@ -1086,17 +1074,12 @@
      "Value": 3
     },
     {
-     "Key": "MentalStrain",
-     "Index": 2,
-     "Value": 4
-    },
-    {
-     "Key": "Tediousness",
-     "Index": 2,
-     "Value": 2
+     "Key": "Monotony",
+     "Index": 1,
+     "Value": 1
     }
    ],
-   "Total": 15.004
+   "Total": 14.399
   },
   "Dirty": {
    "Input": {
@@ -1107,13 +1090,17 @@
     "MentalStrain": 3,
     "Foo": 1,
     "Weight": 5000,
-    "Tediousness": 0
+    "Tediousness": 2,
+    "Attention": 2
    },
    "Clean": {
     "Personal": 5,
     "Weight": 1000,
-    "MentalStrain": 3
+    "Attention": 2
    }
+  },
+  "Legacy": {
+   "Package": "{\"Kind\":\"video-zaman-etudu\",\"Version\":1,\"Name\":\"Sentetik depo etüdü\",\"Code\":\"DEMO-01\",\"VideoName\":\"sentetik-depo-etudu.mp4\",\"Settings\":{\"Confidence\":95,\"TargetError\":5,\"Pace\":110,\"Allowance\":19,\"RepeatedLow\":false,\"GroupMs\":100,\"Stable\":false,\"AllowanceMethod\":\"normal\"},\"Observations\":[{\"StartMs\":0,\"EndMs\":2000,\"Seconds\":2,\"Step\":\"Hazırlık\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":2000,\"EndMs\":7000,\"Seconds\":5,\"Step\":\"Toplama\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":5000,\"EndMs\":7000,\"Seconds\":2,\"Step\":\"Tarama\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":7000,\"EndMs\":10000,\"Seconds\":3,\"Step\":\"Paketleme\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":10000,\"EndMs\":12000,\"Seconds\":2,\"Step\":\"Bekleme\",\"Classification\":\"NVA\",\"Excluded\":true,\"Cycle\":1,\"Loss\":true},{\"StartMs\":12000,\"EndMs\":14000,\"Seconds\":2,\"Step\":\"Hazırlık\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":14000,\"EndMs\":20000,\"Seconds\":6,\"Step\":\"Toplama\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":18000,\"EndMs\":20000,\"Seconds\":2,\"Step\":\"Tarama\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":20000,\"EndMs\":23000,\"Seconds\":3,\"Step\":\"Paketleme\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":23000,\"EndMs\":25000,\"Seconds\":2,\"Step\":\"Hazırlık\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":25000,\"EndMs\":30000,\"Seconds\":5,\"Step\":\"Toplama\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":28000,\"EndMs\":30000,\"Seconds\":2,\"Step\":\"Tarama\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":30000,\"EndMs\":33000,\"Seconds\":3,\"Step\":\"Paketleme\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":33000,\"EndMs\":35000,\"Seconds\":2,\"Step\":\"Seyrek kontrol\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":3}],\"Frequency\":{\"Seyrek kontrol\":3},\"Steps\":[{\"Name\":\"Hazırlık\",\"Classification\":\"SVA\",\"Note\":\"sipariş etiketi kutuya yapıştırılınca biter\"},{\"Name\":\"Toplama\",\"Classification\":\"VA\",\"Note\":\"son ürün kutuya bırakılınca biter\"},{\"Name\":\"Tarama\",\"Classification\":\"SVA\",\"Note\":\"son ürün okutulunca biter (toplama sürerken)\",\"Concurrent\":true},{\"Name\":\"Paketleme\",\"Classification\":\"VA\",\"Note\":\"kutu bantlanıp konveyöre bırakılınca biter\"},{\"Name\":\"Bekleme\",\"Classification\":\"NVA\",\"Note\":\"sıradaki sipariş terminale düşünce biter\"},{\"Name\":\"Seyrek kontrol\",\"Classification\":\"SVA\",\"Note\":\"kontrol listesi işaretlenince biter\"}],\"Info\":{\"Operator\":\"Operatör A\",\"Station\":\"Toplama-paketleme masası 1\",\"Shift\":\"Gündüz (08:00–16:00)\",\"Date\":\"2026-11-02\",\"Observer\":\"Gözlemci A\",\"Note\":\"Sentetik demo videosu; operatör, istasyon ve tarih örnektir.\"},\"AllowanceParts\":{\"Personal\":7,\"Fatigue\":12},\"AllowanceAnswers\":{\"Personal\":7,\"Posture\":1,\"Weight\":8,\"Monotony\":1,\"MentalStrain\":2,\"Tediousness\":2}}"
   }
  }
 }
