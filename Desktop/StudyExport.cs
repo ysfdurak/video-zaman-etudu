@@ -21,8 +21,10 @@ internal static class StudyExport
         var (total, _) = StudyRules.TotalStandard(rows);
         var spread = StudyRules.StudyCycleSpread(study);
         var defs = StudyRules.DeriveSteps(study).GroupBy(x => x.Name).ToDictionary(g => g.Key, g => g.First());
-        var (byClass, all) = StudyRules.ClassShares(study);
+        var (byClass, all, _) = StudyRules.ClassShares(study);
         var s = study.Settings;
+        // v2.5.3 (H2-2): yeterlilik ortalamanın güven aralığıdır; baz tekrar eden süreyse "(ortalamaya göre)" yazılır.
+        string Suff(StepResult r) => s.RepeatedLow && r.Sufficiency != "Hesaplanamıyor" ? L.TIn(lang, "suff.ofMean", ("s", L.Result(r.Sufficiency, lang))) : L.Result(r.Sufficiency, lang);
         var parts = StudyRules.MatchingParts(study.AllowanceParts, s.Allowance);
         var summary = new List<object?[]>
         {
@@ -40,9 +42,12 @@ internal static class StudyExport
         if (!pending) summary.Add(new object?[] { Tx("x.o.rate"), total > 0 ? 3600 / total : null });
         if (study.Takt is double takt && !pending)
         {
+            // v2.5.3 (H1-1): takt doluluğu ve gereken operatör yalnız operatör işiyle; taktı aşan makine adımı ayrı satırda.
+            var tc = Advanced.TaktCheck(rows, takt);
             summary.Add(new object?[] { Tx("x.o.takt"), takt });
-            summary.Add(new object?[] { Tx("x.o.load"), total > 0 ? total / takt * 100 : null });
-            summary.Add(new object?[] { Tx("x.o.operators"), total > 0 ? total / takt : null });
+            summary.Add(new object?[] { Tx("x.o.load"), total > 0 ? tc.Load : null });
+            summary.Add(new object?[] { Tx("x.o.operators"), total > 0 ? tc.Operators : null });
+            if (tc.MachineOver.Count > 0) summary.Add(new object?[] { Tx("x.o.machineOver"), string.Join(", ", tc.MachineOver) });
         }
         summary.Add(new object?[] { Tx("x.o.cycles"), spread.Count });
         summary.Add(new object?[] { Tx("x.o.cv"), spread.Variation });
@@ -91,7 +96,7 @@ internal static class StudyExport
         {
             var def = defs.GetValueOrDefault(r.Step);
             Row(sumSheet, index++, r.Step, def?.Classification ?? "", r.Count, r.Pace, r.Standard, r.Every, r.Contribution,
-                total > 0 && r.Contribution is double c && !r.Concurrent ? c / total * 100 : null, L.Result(r.Sufficiency, lang),
+                total > 0 && r.Contribution is double c && !r.Concurrent ? c / total * 100 : null, Suff(r),
                 r.Sufficiency == "Yetersiz" ? StudyRules.RequiredObservations(r, s) : null,
                 // v2.3: eşzamanlı adımın payı boş; açıklama sütununda "Eşzamanlı (iç iş), eklenmedi"
                 string.Join(" · ", new[] { r.Concurrent ? Tx("x.o.concNote") : "", def?.Note ?? "" }.Where(x => x.Length > 0)));
@@ -131,7 +136,7 @@ internal static class StudyExport
         foreach (var row in StudyRules.InProcessOrder(study, Analysis.Steps(study)))
         {
             Row(steps, index++, row.Step, row.Count, row.Excluded, row.Mean, row.Median, row.Min, row.Max,
-                row.Deviation, row.CriticalT, row.ErrorPercent, L.Result(row.Sufficiency, lang), row.Base, row.Normal, row.Standard,
+                row.Deviation, row.CriticalT, row.ErrorPercent, Suff(row), row.Base, row.Normal, row.Standard,
                 row.Every, row.Contribution, L.Result(row.Method, lang));
             foreach (var group in row.Groups) Row(groups, groupIndex++, row.Step, group.Seconds, group.Count);
         }
@@ -162,7 +167,7 @@ internal static class StudyExport
         {
             (Tx("x.s.confidence"), s.Confidence),
             (Tx("x.s.target"), s.TargetError),
-            (Tx("x.s.method"), Tx(s.RepeatedLow ? "x.s.methodRepeated" : "x.s.methodMean")),
+            (Tx("x.s.method"), Tx(!s.RepeatedLow ? "x.s.methodMean" : s.Rule == "lowest" ? "x.s.methodLowest" : "x.s.methodRepeated")),
             (Tx("x.s.group"), s.GroupMs),
             (Tx("x.s.stable"), YesNo(s.Stable)),
             (Tx("x.s.guide"), recommended.Floor),
@@ -188,10 +193,12 @@ internal static class StudyExport
         {
             var sheet = Sheet(workbook, Tx("x.sheet.balance"), Head("x.balance"));
             int line = 2;
+            // v2.5.3: makine adımı işaretli; istasyon yükü yalnız operatör işi.
+            string Tag(BalanceStep p) => p.Machine ? $"{p.Step} ({Tx("x.machineTag")})" : p.Step;
             foreach (var st in balance.Stations)
                 for (int i = 0; i < st.Steps.Count; i++)
-                    Row(sheet, line++, st.Station, st.Steps[i].Step, st.Steps[i].Classification, st.Steps[i].Contribution, i == 0 ? st.Load : null);
-            foreach (var p in balance.Unassigned) Row(sheet, line++, Tx("balance.unassigned"), p.Step, p.Classification, p.Contribution, null);
+                    Row(sheet, line++, st.Station, Tag(st.Steps[i]), st.Steps[i].Classification, st.Steps[i].Contribution, i == 0 ? st.Load : null);
+            foreach (var p in balance.Unassigned) Row(sheet, line++, Tx("balance.unassigned"), Tag(p), p.Classification, p.Contribution, null);
         }
         var ideas = Advanced.Improvements(study);
         if (ideas.Count > 0 && study.HasModule("Ideas"))

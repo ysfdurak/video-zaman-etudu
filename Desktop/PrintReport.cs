@@ -143,7 +143,7 @@ internal static class PrintReport
         var s = study.Settings;
         var parts = StudyRules.MatchingParts(study.AllowanceParts, s.Allowance);
         string line = L.T("print.settings", ("conf", L.Num(s.Confidence)), ("target", L.Num(s.TargetError)), ("pace", L.Num(s.Pace)),
-            ("al", L.Num(s.Allowance)), ("method", L.T(s.RepeatedLow ? "method.repeated" : "method.mean")));
+            ("al", L.Num(s.Allowance)), ("method", L.T(!s.RepeatedLow ? "method.mean" : s.Rule == "lowest" ? "method.lowest" : "method.repeated")));
         if (parts.Count > 0)
             line += " (" + string.Join(" + ", StudyRules.AllowancePartNames.Where(parts.ContainsKey).Select(k => PartName(k) + " " + L.Num(parts[k]))) + ")";
         if (study.Takt is double takt) line += " · " + L.T("print.takt", ("takt", L.Num(takt)));

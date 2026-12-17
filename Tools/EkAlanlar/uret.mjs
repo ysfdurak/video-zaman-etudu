@@ -5,9 +5,9 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
   importPackage, exportPackage, analyzeSteps, analyzeCycles, inProcessOrder, cycleSpread, totalStandard,
-  compareStudies, requiredObservations, deriveSteps, stepOrder, matchingParts, newStudy, copySteps
+  compareStudies, requiredObservations, deriveSteps, stepOrder, matchingParts, newStudy, copySteps, newSettings, classShares, paceWarnings
 } from "../../Web/js/core.js";
-import { outliers, histogram, lineBalance, autoBalance, standardWork, improvements, analyzeSampling, stepFrame, normalInv } from "../../Web/js/advanced.js";
+import { outliers, histogram, lineBalance, autoBalance, taktCheck, standardWork, improvements, analyzeSampling, stepFrame, normalInv } from "../../Web/js/advanced.js";
 
 const root = new URL("../../", import.meta.url);
 const enc = new TextEncoder();
@@ -72,13 +72,15 @@ export function build() {
       CopiedSteps: copySteps(study)
     },
     Sampling: sampling(),
-    V23: v23()
+    V23: v23(),
+    Yontem: yontem()
   };
 }
 
 /**
  * v2.3: eşzamanlı (iç iş) adım ve pay yöntemi. Demo paketinde Tarama eşzamanlıdır; burada pay yöntemi
- * "normal" (× (1 + p)) seçilir, istasyon ve israf eklenir. Legacy: demo olduğu gibi (alan yok → ÷ (1 − p)).
+ * "normal" (× (1 + p)) seçilir, istasyon ve israf eklenir. Legacy: paketten pay yöntemi alanı çıkarılır (alan yok → ÷ (1 − p));
+ * C# (Checks/V2Checks.cs › V23Shared) aynı çıkarmayı yapar.
  */
 function v23() {
   const st = importPackage(demoBytes());
@@ -89,7 +91,7 @@ function v23() {
   const study = importPackage(enc.encode(text));
   const rows = inProcessOrder(study, analyzeSteps(study));
   const total = totalStandard(rows);
-  const legacy = importPackage(demoBytes());
+  const legacy = importPackage(enc.encode(text.replace(',"AllowanceMethod":"normal"', "")));
   const legacyTotal = totalStandard(analyzeSteps(legacy));
   return {
     Package: text,
@@ -104,6 +106,57 @@ function v23() {
       Improvements: improvements(study),
       Legacy: { AllowanceMethod: legacy.Settings.AllowanceMethod ?? null, Total: legacyTotal.Total, Concurrent: legacyTotal.Concurrent }
     }
+  };
+}
+
+/**
+ * v1.13.4 / Windows v2.5.3: yöntem uygunluğu denetimi (H grubu, 17 Aralık 2026).
+ *  Repeated: 10, 10, 12, 12, 12, 13 sn → "lowest" kuralı 10 sn (Rother ve Harris 2001), alanı yoksa v1.13.3 kuralı 12 sn (mod).
+ *  Machine: Yükle 10 (el) + Pres 40 (makine) + Boşalt 10 (el), %15 × (1 + p), takt 30 → operatör 23 sn, 1 operatör; Pres taktı aşar.
+ *  Shares: demo; eşzamanlı Tarama ev sahibi Toplama'nın içinde bir kez sayılır (Hines ve Rich 1997).
+ *  Pace: genel 160, adım temposu 40 ve 120, bir kayıt puanı 200 → ölçek dışı uyarıları (Niebel ve Freivalds 2009, s. 362).
+ */
+function yontem() {
+  const one = (ms, step, cycle, extra = {}) => ({ StartMs: ms[0], EndMs: ms[1], Step: step, Classification: "", Excluded: false, Cycle: cycle, ...extra });
+  const durations = [10000, 10000, 12000, 12000, 12000, 13000];
+  let at = 0;
+  const rep = newStudy({ Name: "Tekrar", Code: "H5-2", Video: "a.mp4",
+    Observations: durations.map((d, i) => { const o = one([at, at + d], "A", i + 1); at += d; return o; }) });
+  rep.Settings = { ...newSettings(), RepeatedLow: true, RepeatedRule: "lowest" };
+  const repText = exportPackage(rep);
+  const repStudy = importPackage(enc.encode(repText));
+  const modeStudy = importPackage(enc.encode(repText.replace(',"RepeatedRule":"lowest"', "")));
+  const row = (st) => (({ Base, Method, Sufficiency }) => ({ Base, Method, Sufficiency }))(analyzeSteps(st)[0]);
+
+  const obs = [];
+  for (let c = 1; c <= 10; c++) {
+    const b = (c - 1) * 60000;
+    obs.push(one([b, b + 10000], "Yükle", c), one([b + 10000, b + 50000], "Pres", c), one([b + 50000, b + 60000], "Boşalt", c));
+  }
+  const mc = newStudy({ Name: "Pres", Code: "H1-1", Video: "b.mp4", Observations: obs, Takt: 30,
+    Steps: [{ Name: "Yükle", Classification: "VA", Station: "1" }, { Name: "Pres", Classification: "VA", Type: "Machine", Station: "1" }, { Name: "Boşalt", Classification: "SVA", Station: "1" }] });
+  mc.Settings = { ...newSettings(), Allowance: 15, AllowanceMethod: "normal" };
+  const mcText = exportPackage(mc);
+  const mcStudy = importPackage(enc.encode(mcText));
+  const b = lineBalance(mcStudy);
+  const tc = taktCheck(mcStudy, inProcessOrder(mcStudy, analyzeSteps(mcStudy)));
+
+  const shares = importPackage(demoBytes());
+  const pace = importPackage(demoBytes());
+  pace.Settings = { ...pace.Settings, Pace: 160 };
+  pace.StepPace = new Map([["Toplama", 40], ["Paketleme", 120]]);
+  pace.Observations = pace.Observations.map((o, i) => (i === 1 ? { ...o, Rating: 200 } : o));
+  const paceText = exportPackage(pace);
+  const pw = paceWarnings(importPackage(enc.encode(paceText)));
+  return {
+    Repeated: { Package: repText, Lowest: row(repStudy), Mode: row(modeStudy) },
+    Machine: { Package: mcText,
+      Balance: { Total: b.Total, MachineTotal: b.MachineTotal, MinOperators: b.MinOperators, OverTakt: b.OverTakt, MachineOverTakt: b.MachineOverTakt,
+        Stations: b.Stations.map((x) => ({ Station: x.Station, Load: x.Load, MachineLoad: x.MachineLoad, Machine: x.Steps.filter((y) => y.Machine).map((y) => y.Step) })) },
+      Takt: { Operator: tc.Operator, Load: tc.Load, Operators: tc.Operators, MachineOver: tc.MachineOver },
+      AutoBalance: Object.fromEntries(autoBalance(mcStudy, 15)), StandardWorkOperator: standardWork(mcStudy).Operator },
+    Shares: classShares(shares),
+    Pace: { Package: paceText, General: pw.General, OverMax: pw.OverMax, Steps: pw.Steps, Records: pw.Records }
   };
 }
 

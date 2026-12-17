@@ -233,6 +233,18 @@ public sealed class Settings
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonConverter(typeof(LenientBoolConverter))]
     public bool? MachineAllowance { get => machineAllowance; set => machineAllowance = value == false ? false : null; }
+    private string? repeatedRule;
+    /// <summary>
+    /// v2.5.3 (tarayıcı v1.13.4: Settings.RepeatedRule): "tekrar eden süre" yönteminin kuralı. "lowest" = en az iki kez görülen
+    /// grupların en kısası; Toyota'nın "lowest repeatable time" tanımı (Rother, M. &amp; Harris, R. (2001). Creating Continuous Flow.
+    /// Lean Enterprise Institute, "What Is the Work?"). Yoksa (null) v2.5.2 ve önceki kural, en kalabalık grup (mod): kaydedilmiş
+    /// etütlerin standart süresi sessizce değişmez. Geçersiz değer null okunur; null ise pakete yazılmaz.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonConverter(typeof(LenientStringConverter))]
+    public string? RepeatedRule { get => repeatedRule; set => repeatedRule = value == "lowest" ? value : null; }
+    /// <summary>Kullanılan tekrar kuralı: "lowest" ya da "mode".</summary>
+    [JsonIgnore] public string Rule => RepeatedRule ?? "mode";
     /// <summary>Normal süreye payı uygular.</summary>
     public double WithAllowance(double normal) => Method == "normal" ? normal * (1 + Allowance / 100) : normal / (1 - Allowance / 100);
     /// <summary>Yeni açılan etüdün ayarları: pay normal sürenin yüzdesi.</summary>
@@ -278,7 +290,10 @@ public static class Analysis
                     MidpointRounding.AwayFromZero) * settings.GroupMs)
                 .Select(g => new DurationGroup(g.Average() / 1000, g.Count()))
                 .OrderByDescending(g => g.Count).ThenBy(g => g.Seconds).ToArray();
-            var repeated = groups.FirstOrDefault(g => g.Count >= 2);
+            // "mode": en kalabalık grup (groups bu sırada); "lowest": en az iki kayıtlı grupların en kısası (Rother & Harris 2001).
+            bool lowestRule = settings.Rule == "lowest";
+            var twice = groups.Where(g => g.Count >= 2).ToList();
+            var repeated = lowestRule ? twice.OrderBy(g => g.Seconds).FirstOrDefault() : twice.FirstOrDefault();
             double? basis = settings.RepeatedLow ? repeated?.Seconds : mean;
             // Adıma özel tempo (v2) yoksa genel tempo.
             double basePace = study.StepPace != null && study.StepPace.TryGetValue(group.Key, out var stepPace) ? stepPace : machine.Contains(group.Key) ? 100 : settings.Pace;
@@ -300,7 +315,8 @@ public static class Analysis
                 n == 0 ? null : values[0] / 1000d, n == 0 ? null : values[^1] / 1000d,
                 sd, t, error, error is null ? "Hesaplanamıyor" : error <= settings.TargetError ? "Yeterli" : "Yetersiz",
                 basis, normal, standard, every, standard / every,
-                settings.RepeatedLow ? repeated is null ? "Tekrar yok; ortalamayı seçebilirsiniz" : "Tekrarlanan düşük süre" : "Ortalama", groups, pace, rated,
+                // "Tekrarlanan düşük süre" anahtarı v2.5.2'den kalır (eşdeğerlik dosyası); ekranda "En sık görülen süre (mod)" diye çevrilir.
+                settings.RepeatedLow ? repeated is null ? "Tekrar yok; ortalamayı seçebilirsiniz" : lowestRule ? "En düşük tekrar eden süre" : "Tekrarlanan düşük süre" : "Ortalama", groups, pace, rated,
                 inner.Contains(group.Key), machine.Contains(group.Key));
         }).ToList();
     }

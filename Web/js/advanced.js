@@ -47,9 +47,16 @@ export function histogram(study, step) {
 }
 
 /**
- * Hat dengeleme (Yamazumi): adımlar istasyonlara (StepDef.Station) atanır; yük = katkıların toplamı (sn/çevrim).
- * Dönen: { Stations: [{ Station, Load, Steps: [{Step, Contribution, Classification}] }], Unassigned: [...], Total,
- *          Max, Bottleneck, Efficiency (%), Loss (%), MinOperators (takt varsa), OverTakt: [istasyon] }
+ * Hat dengeleme (Yamazumi): adımlar istasyonlara (StepDef.Station) atanır.
+ * v1.13.4 / Windows v2.5.3: istasyon yükü, toplam, denge verimi, en az operatör ve taktı aşan istasyon yalnız operatörün işiyle
+ * hesaplanır; türü "Makine" olan adımın süresi operatör iş içeriği değildir. Makine kendi çevrimiyle ayrıca taktla
+ * karşılaştırılır (MachineOverTakt). Kaynak: Rother, M. & Harris, R. (2001). Creating Continuous Flow. Lean Enterprise
+ * Institute, "What Is the Work?" ve "Distributing the Work" bölümleri: "yalnız operatörün elle iş ve yürüme süresi iş
+ * içeriğidir"; makine çevrimi süreç kapasitesi tablosunda ayrı denetlenir (ikincil: The Lean Suite, "How Many Operators
+ * Does a Line Need?"). Örnek: Yükle 10 + Pres 40 (makine) + Boşalt 10, takt 30 → operatör 20 sn, 1 operatör; Pres taktı aşar.
+ * Dönen: { Stations: [{ Station, Load, MachineLoad, Steps: [{Step, Contribution, Classification, Machine}] }], Unassigned,
+ *          Total (operatör), MachineTotal, Max, Bottleneck, Efficiency (%), Loss (%), MinOperators (takt varsa), OverTakt: [istasyon],
+ *          MachineOverTakt: [adım] }
  */
 export function lineBalance(study, takt = study.Takt) {
   // v2.3: eşzamanlı (iç iş) adımlar istasyon yüküne girmez.
@@ -58,29 +65,51 @@ export function lineBalance(study, takt = study.Takt) {
   const stations = [], unassigned = [];
   for (const r of rows) {
     const def = defs.get(r.Step);
-    const item = { Step: r.Step, Contribution: r.Contribution, Classification: def?.Classification ?? "" };
+    const item = { Step: r.Step, Contribution: r.Contribution, Classification: def?.Classification ?? "", Machine: r.Machine === true };
     const name = def?.Station ?? "";
     if (!name) { unassigned.push(item); continue; }
     let st = stations.find((s) => s.Station === name);
-    if (!st) { st = { Station: name, Load: 0, Steps: [] }; stations.push(st); }
+    if (!st) { st = { Station: name, Load: 0, MachineLoad: 0, Steps: [] }; stations.push(st); }
     st.Steps.push(item);
-    st.Load += r.Contribution;
+    if (item.Machine) st.MachineLoad += r.Contribution; else st.Load += r.Contribution;
   }
-  const total = rows.reduce((s, r) => s + r.Contribution, 0);
+  const operatorRows = rows.filter((r) => !r.Machine), machineRows = rows.filter((r) => r.Machine);
+  const total = operatorRows.reduce((s, r) => s + r.Contribution, 0);
   const assigned = stations.reduce((s, x) => s + x.Load, 0);
   const max = stations.length ? Math.max(...stations.map((s) => s.Load)) : null;
   const bottleneck = stations.length ? stations.find((s) => s.Load === max).Station : null;
   const efficiency = stations.length && max > 0 ? (assigned / (stations.length * max)) * 100 : null;
   return {
-    Stations: stations, Unassigned: unassigned, Total: rows.length ? total : null, Max: max, Bottleneck: bottleneck,
+    Stations: stations, Unassigned: unassigned, Total: operatorRows.length ? total : null,
+    MachineTotal: machineRows.length ? machineRows.reduce((s, r) => s + r.Contribution, 0) : null,
+    Max: max, Bottleneck: bottleneck,
     Efficiency: efficiency, Loss: efficiency === null ? null : 100 - efficiency,
-    MinOperators: takt > 0 && rows.length ? Math.ceil(total / takt - 1e-9) : null,
-    OverTakt: takt > 0 ? stations.filter((s) => s.Load > takt + 1e-9).map((s) => s.Station) : []
+    MinOperators: takt > 0 && operatorRows.length ? Math.ceil(total / takt - 1e-9) : null,
+    OverTakt: takt > 0 ? stations.filter((s) => s.Load > takt + 1e-9).map((s) => s.Station) : [],
+    MachineOverTakt: takt > 0 ? machineRows.filter((r) => r.Contribution > takt + 1e-9).map((r) => r.Step) : []
   };
 }
 
 /**
- * Otomatik dengeleme: süreç sırası korunur, istasyon dolunca (yük + adım > takt) sonrakine geçilir.
+ * v1.13.4 / Windows v2.5.3: Özet'teki takt uyumu. Operator: makine ve eşzamanlı olmayan adımların katkı toplamı (sn/çevrim);
+ * Load = Operator ÷ takt (%); Operators = Operator ÷ takt (gereken operatör, ondalıklı). Makine adımları ayrı:
+ * Machines [{Step, Seconds}], MachineOver: taktı aşan makine adımları. Kaynak lineBalance ile aynı (Rother & Harris 2001).
+ * Makine adımı yoksa Operator = çevrim başına standart süre (eski sonuçla aynı).
+ */
+export function taktCheck(study, rows, takt = study.Takt) {
+  const own = rows.filter((r) => r.Contribution !== null && !r.Concurrent);
+  const op = own.filter((r) => !r.Machine), machines = own.filter((r) => r.Machine).map((r) => ({ Step: r.Step, Seconds: r.Contribution }));
+  const operator = op.length ? op.reduce((s, r) => s + r.Contribution, 0) : null;
+  return {
+    Operator: operator, Machines: machines,
+    Load: takt > 0 && operator !== null ? (operator / takt) * 100 : null,
+    Operators: takt > 0 && operator !== null ? operator / takt : null,
+    MachineOver: takt > 0 ? machines.filter((m) => m.Seconds > takt + 1e-9).map((m) => m.Step) : []
+  };
+}
+
+/**
+ * Otomatik dengeleme: süreç sırası korunur, istasyon dolunca (operatör yükü + adım > takt) sonrakine geçilir.
  * Takttan uzun tek adım kendi istasyonunda kalır. Dönen: Map(adım → "1", "2", …).
  */
 export function autoBalance(study, takt = study.Takt) {
@@ -89,7 +118,8 @@ export function autoBalance(study, takt = study.Takt) {
   const out = new Map();
   let station = 1, load = 0;
   for (const r of rows) {
-    const c = r.Concurrent ? 0 : r.Contribution ?? 0;
+    // v1.13.4: makine adımının süresi operatör yükü değildir (lineBalance); istasyonu doldurmaz.
+    const c = r.Concurrent || r.Machine ? 0 : r.Contribution ?? 0;
     if (load > 0 && load + c > takt + 1e-9) { station++; load = 0; }
     out.set(r.Step, String(station));
     load += c;

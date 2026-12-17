@@ -221,19 +221,20 @@ internal static class ExtraChecks
     private static void Demo(string path)
     {
         var steps = Analysis.Steps(StudyTransfer.Import(path)).ToDictionary(x => x.Step);
-        Check("A10 toplama 5,333 / 5,867 / 6,902 sn", () =>
+        // v2.5.3: demo × (1 + p): 5,867 × 1,15 = 6,747
+        Check("A10 toplama 5,333 / 5,867 / 6,747 sn", () =>
             steps["Toplama"] is var r && Math.Round(r.Base!.Value, 3) == 5.333 &&
-            Math.Round(r.Normal!.Value, 3) == 5.867 && Math.Round(r.Standard!.Value, 3) == 6.902);
-        Check("A10 seyrek katkı 0,863 sn/çevrim", () => Math.Round(steps["Seyrek kontrol"].Contribution!.Value, 3) == 0.863);
+            Math.Round(r.Normal!.Value, 3) == 5.867 && Math.Round(r.Standard!.Value, 3) == 6.747);
+        Check("A10 seyrek katkı 0,843 sn/çevrim", () => Math.Round(steps["Seyrek kontrol"].Contribution!.Value, 3) == 0.843);
 
         // İngilizce demo (tarayıcı sürümünün İngilizce arayüzü için): masaüstü de açar, sonuçlar aynıdır.
         string english = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, "synthetic-warehouse-study.vzetud");
         if (!File.Exists(english)) return;
         var en = StudyTransfer.Import(english);
         var enSteps = Analysis.Steps(en).ToDictionary(x => x.Step);
-        Check("İngilizce demo: Picking 6,902 sn, Periodic check 0,863 sn/çevrim, video adı", () =>
-            Math.Round(enSteps["Picking"].Standard!.Value, 3) == 6.902 &&
-            Math.Round(enSteps["Periodic check"].Contribution!.Value, 3) == 0.863 &&
+        Check("İngilizce demo: Picking 6,747 sn, Periodic check 0,843 sn/çevrim, video adı", () =>
+            Math.Round(enSteps["Picking"].Standard!.Value, 3) == 6.747 &&
+            Math.Round(enSteps["Periodic check"].Contribution!.Value, 3) == 0.843 &&
             en.ExpectedVideoName == "synthetic-warehouse-study.mp4" && enSteps.Count == steps.Count);
         Check("İngilizce demo: çevrimler Türkçe demoyla aynı", () =>
             Analysis.Cycles(en).SequenceEqual(Analysis.Cycles(StudyTransfer.Import(path))));

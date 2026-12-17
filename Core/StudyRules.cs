@@ -458,17 +458,52 @@ public static class StudyRules
         return low.Select(v => v / k).ToArray();
     }
 
-    /// <summary>Ölçülen sürenin sınıflara dağılımı (ms): hata hariç; kayıp NVA sayılır. Sınıfsız = "". Web: classShares.</summary>
-    public static (Dictionary<string, long> ByClass, long AllMs) ClassShares(Study study)
+    /// <summary>
+    /// Ölçülen sürenin sınıflara dağılımı (ms): hata hariç; kayıp NVA sayılır. Sınıfsız = "". Web: classShares.
+    /// v2.5.3: aynı an iki kez sayılmaz. Eşzamanlı (iç iş) adımın kaydının başka bir kaydın içine düşen kısmı ev sahibinin
+    /// sınıfında zaten sayılmıştır; yalnız dışarıda kalan kısmı kendi sınıfına eklenir, içeride kalan ConcurrentMs olarak döner
+    /// (Hines, P. &amp; Rich, N. (1997). The seven value stream mapping tools. IJOPM 17(1), 46–64).
+    /// </summary>
+    public static (Dictionary<string, long> ByClass, long AllMs, long ConcurrentMs) ClassShares(Study study)
     {
         var by = new Dictionary<string, long> { ["VA"] = 0, ["SVA"] = 0, ["NVA"] = 0, [""] = 0 };
-        long all = 0;
-        foreach (var o in study.Observations.Where(o => o.Mark != "error" && o.EndMs > o.StartMs))
+        var inner = ConcurrentSteps(study);
+        var counted = study.Observations.Where(o => o.Mark != "error" && o.EndMs > o.StartMs).ToList();
+        var union = new List<long[]>();
+        foreach (var o in counted.Where(x => !inner.Contains(x.Step)).OrderBy(x => x.StartMs).ThenBy(x => x.EndMs))
         {
-            by[o.Mark == "loss" ? "NVA" : o.Classification] += o.EndMs - o.StartMs;
-            all += o.EndMs - o.StartMs;
+            if (union.Count > 0 && o.StartMs <= union[^1][1]) union[^1][1] = Math.Max(union[^1][1], o.EndMs);
+            else union.Add(new[] { o.StartMs, o.EndMs });
         }
-        return (by, all);
+        long all = 0, concurrent = 0;
+        foreach (var o in counted)
+        {
+            long ms = o.EndMs - o.StartMs;
+            if (inner.Contains(o.Step))
+            {
+                long covered = union.Sum(u => Math.Max(0, Math.Min(u[1], o.EndMs) - Math.Max(u[0], o.StartMs)));
+                concurrent += covered;
+                ms -= covered;
+            }
+            by[o.Mark == "loss" ? "NVA" : o.Classification] += ms;
+            all += ms;
+        }
+        return (by, all, concurrent);
+    }
+
+    /// <summary>v2.5.3: tempo için kaynak ölçek (Niebel &amp; Freivalds 2009, 12. bs., s. 362: 50–150). Web: PACE_SCALE.</summary>
+    public const double PaceLow = 50, PaceHigh = 150, PaceMax = 300;
+    public static bool PaceOutOfScale(double v) => double.IsFinite(v) && (v < PaceLow - 1e-9 || v > PaceHigh + 1e-9);
+    /// <summary>
+    /// v2.5.3: kaynak ölçeğin dışındaki tempolar: genel tempo (yoksa null), 300'ü aşıyor mu, adıma özel tempolar ve puanlı
+    /// kayıt sayısı. Hesap değişmez, değer engellenmez; yalnız uyarı içindir. Web: paceWarnings.
+    /// </summary>
+    public static (double? General, bool OverMax, IReadOnlyList<(string Step, double Pace)> Steps, int Records) PaceWarnings(Study study)
+    {
+        var s = study.Settings;
+        var steps = (study.StepPace ?? new Dictionary<string, double>()).Where(p => PaceOutOfScale(p.Value)).Select(p => (p.Key, p.Value)).ToList();
+        int records = study.Observations.Count(o => o.Rating is double r && PaceOutOfScale(r));
+        return (PaceOutOfScale(s.Pace) ? s.Pace : null, s.Pace > PaceMax + 1e-9, steps, records);
     }
 
     /// <summary>Bir adımın kayıp olarak işaretlenmiş kayıtlarının toplam süresi (sn); yoksa null.</summary>

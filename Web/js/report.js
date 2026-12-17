@@ -1,8 +1,8 @@
 // Desktop/StudyExport.cs karşılığı: aynı sayfalar, sütunlar ve ayar satırları.
 // Türkçe (varsayılan) çıktı masaüstüyle birebir aynıdır; İngilizce seçildiğinde başlıklar ve metin değerleri çevrilir.
-import { analyzeSteps, analyzeCycles, seconds, videoLabel, VERSION, INFO_FIELDS, inProcessOrder, totalStandard, studyCycleSpread, deriveSteps, ALLOWANCE_PARTS, matchingParts, requiredObservations, hasModule, sufficiencyCounts, allowanceMethod, concurrentSteps, lossTime, errorTime, classShares, recordMark, localMs, clipOf, videoCount, clipName, videoSpread, measureScope, recommendedCycles, machineAllowance, standardPending, plainAverage } from "./core.js";
+import { analyzeSteps, analyzeCycles, seconds, videoLabel, VERSION, INFO_FIELDS, inProcessOrder, totalStandard, studyCycleSpread, deriveSteps, ALLOWANCE_PARTS, matchingParts, requiredObservations, hasModule, sufficiencyCounts, allowanceMethod, concurrentSteps, lossTime, errorTime, classShares, recordMark, localMs, clipOf, videoCount, clipName, videoSpread, measureScope, recommendedCycles, machineAllowance, standardPending, plainAverage, repeatedRule } from "./core.js";
 import { workbook } from "./xlsx.js";
-import { outliers, lineBalance, standardWork, improvements, analyzeSampling, sampleGoal } from "./advanced.js";
+import { outliers, lineBalance, taktCheck, standardWork, improvements, analyzeSampling, sampleGoal } from "./advanced.js";
 import { t, result } from "./i18n.js";
 
 const int = (n) => ({ int: n });
@@ -40,12 +40,14 @@ export function reportSheets(study, now = new Date(), lang = "tr") {
     raw.push([int(row.Cycle), row.Step, int(localMs(row.StartMs)), int(localMs(row.EndMs)), localMs(row.StartMs) / 1000, localMs(row.EndMs) / 1000,
       seconds(row), row.Classification, tx("mark.short." + (recordMark(row) || "in")), ...(notes ? [row.Note ?? ""] : []), ...(ratings ? [row.Rating ?? null] : []), ...(many ? [int(clipOf(row.StartMs) + 1)] : [])]);
 
+  // v1.13.4 (H2-2): yeterlilik ortalamanın güven aralığıdır; baz tekrar eden süreyse "(ortalamaya göre)" yazılır.
+  const suff = (r) => (study.Settings.RepeatedLow && r.Sufficiency !== "Hesaplanamıyor" ? t("suff.ofMean", { s: result(r.Sufficiency, lang) }, lang) : result(r.Sufficiency, lang));
   const steps = [head("x.steps")];
   const groups = [head("x.groups")];
   // Süreç sırası (Özet sayfası ve ekranla aynı).
   for (const r of inProcessOrder(study, analyzeSteps(study))) {
     steps.push([r.Step, int(r.Count), int(r.Excluded), r.Mean, r.Median, r.Min, r.Max, r.Deviation, r.CriticalT, r.ErrorPercent,
-      result(r.Sufficiency, lang), r.Base, r.Normal, r.Standard, int(r.Every), r.Contribution, result(r.Method, lang)]);
+      suff(r), r.Base, r.Normal, r.Standard, int(r.Every), r.Contribution, result(r.Method, lang)]);
     for (const g of r.Groups) groups.push([r.Step, g.Seconds, int(g.Count)]);
   }
   // v2.3: eşzamanlı adım varsa Çevrimler sayfasına "Eşzamanlı iş (sn)" sütunu eklenir (yoksa sayfa eskisiyle aynı).
@@ -61,7 +63,7 @@ export function reportSheets(study, now = new Date(), lang = "tr") {
     [tx("x.s.pace"), s.Pace], [tx("x.s.allowance"), s.Allowance], [tx("x.s.allowanceMethod"), tx("x.alm." + allowanceMethod(s))],
     ...(machineAllowance(s) ? [] : [[tx("x.s.machineAllowance"), yesNo(false)]]),
     [tx("x.s.confidence"), s.Confidence], [tx("x.s.target"), s.TargetError],
-    [tx("x.s.method"), tx(s.RepeatedLow ? "x.s.methodRepeated" : "x.s.methodMean")], [tx("x.s.group"), int(s.GroupMs)],
+    [tx("x.s.method"), tx(!s.RepeatedLow ? "x.s.methodMean" : repeatedRule(s) === "lowest" ? "x.s.methodLowest" : "x.s.methodRepeated")], [tx("x.s.group"), int(s.GroupMs)],
     [tx("x.s.stable"), yesNo(s.Stable)], [tx("x.s.guide"), int(rec.Floor)], ...(rec.Table ? [[tx("x.s.table"), int(rec.Table)]] : []),
     [tx("x.s.exported"), formatDate(now, lang)], [tx("x.s.version"), `${VERSION} (${tx("x.s.edition")})`]];
 
@@ -74,6 +76,7 @@ export function reportSheets(study, now = new Date(), lang = "tr") {
   const outCount = outliers(study).reduce((sum, g) => sum + g.Rows.length, 0);
   const loss = lossTime(study), error = errorTime(study), scope = measureScope(study);
   const balance = lineBalance(study);
+  const takt = taktCheck(study, rows);
   const pending = standardPending(study);
   const summary = [head("x.summary"),
     [tx("x.s.name"), study.Name], [tx("x.s.code"), study.Code], ...statusRows(study, lang),
@@ -82,7 +85,9 @@ export function reportSheets(study, now = new Date(), lang = "tr") {
     ...(pending ? [[tx("w.x.state"), tx("w.x.pending")]] : []),
     [tx(pending ? (plainAverage(study) ? "w.x.average" : "w.x.provisional") : "x.o.total"), total], ...(concurrentTotal !== null ? [[tx("x.o.concurrent"), concurrentTotal]] : []),
     ...(pending ? [] : [[tx("x.o.rate"), total ? 3600 / total : null]]),
-    ...(study.Takt && !pending ? [[tx("x.o.takt"), study.Takt], [tx("x.o.load"), total ? (total / study.Takt) * 100 : null], [tx("x.o.operators"), total ? total / study.Takt : null]] : []),
+    // v1.13.4 (H1-1): takt doluluğu ve gereken operatör yalnız operatör işiyle; taktı aşan makine adımı ayrı satırda
+    ...(study.Takt && !pending ? [[tx("x.o.takt"), study.Takt], [tx("x.o.load"), total ? takt.Load : null], [tx("x.o.operators"), total ? takt.Operators : null],
+      ...(takt.MachineOver.length ? [[tx("x.o.machineOver"), takt.MachineOver.join(", ")]] : [])] : []),
     [tx("x.o.cycles"), int(spread.Count)], [tx("x.o.cv"), spread.Variation],
     [tx("x.o.insufficient"), int(sufficiencyCounts(rows).Insufficient)],
     ...(outCount ? [[tx("x.o.outliers"), int(outCount)]] : []),
@@ -102,20 +107,21 @@ export function reportSheets(study, now = new Date(), lang = "tr") {
     head("x.o.steps")];
   for (const r of rows)
     summary.push([r.Step, defs.get(r.Step)?.Classification ?? "", int(r.Count), r.Pace, r.Standard, int(r.Every), r.Contribution,
-      total && r.Contribution !== null && !r.Concurrent ? (r.Contribution / total) * 100 : null, result(r.Sufficiency, lang),
+      total && r.Contribution !== null && !r.Concurrent ? (r.Contribution / total) * 100 : null, suff(r),
       r.Sufficiency === "Yetersiz" ? int(requiredObservations(r, s)) : null,
       // v2.3: eşzamanlı adımın payı boş; açıklama sütununda "Eşzamanlı (iç iş), eklenmedi"
       [r.Concurrent ? tx("x.o.concNote") : "", defs.get(r.Step)?.Note ?? ""].filter(Boolean).join(" · ")]);
 
-  // v1.8 sayfaları (eski sayfaların ardından).
+  // v1.8 sayfaları (eski sayfaların ardından). v1.13.4: makine adımı Dengeleme sayfasında işaretli; istasyon yüküne girmez.
+  const machineTag = (p) => (p.Machine ? `${p.Step} (${tx("x.machineTag")})` : p.Step);
   const extra = [];
   const work = standardWork(study);
   if (work.Rows.length && hasModule(study, "Work")) extra.push({ name: tx("x.sheet.work"), rows: [head("x.work"),
     // Tür girilmemiş adım el işi sayılır; bu, sayfada "(varsayılan)" diye belirtilir.
     ...work.Rows.map((r, i) => [int(i + 1), r.Step, defs.get(r.Step)?.Type ? tx("type." + r.Type) : tx("type.ManualDefault"), r.Start, r.End, r.Seconds])] });
   if (balance.Stations.length && hasModule(study, "Balance")) extra.push({ name: tx("x.sheet.balance"), rows: [head("x.balance"),
-    ...balance.Stations.flatMap((st) => st.Steps.map((p, i) => [st.Station, p.Step, p.Classification, p.Contribution, i === 0 ? st.Load : null])),
-    ...balance.Unassigned.map((p) => [tx("balance.unassigned"), p.Step, p.Classification, p.Contribution, null])] });
+    ...balance.Stations.flatMap((st) => st.Steps.map((p, i) => [st.Station, machineTag(p), p.Classification, p.Contribution, i === 0 ? st.Load : null])),
+    ...balance.Unassigned.map((p) => [tx("balance.unassigned"), machineTag(p), p.Classification, p.Contribution, null])] });
   const ideas = improvements(study);
   if (ideas.length && hasModule(study, "Ideas")) extra.push({ name: tx("x.sheet.ideas"), rows: [head("x.ideas"),
     ...ideas.map((x) => [x.Step, x.Classification, x.Waste ? tx("waste." + x.Waste) : "", x.Idea, x.Contribution, x.Share, x.Loss])] });

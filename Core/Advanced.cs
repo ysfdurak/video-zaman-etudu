@@ -4,10 +4,19 @@ namespace VideoZamanEtudu;
 
 public record OutlierGroup(string Step, double Q1, double Q3, double Low, double High, IReadOnlyList<Observation> Rows);
 public record HistogramBin(double From, double To, int Count);
-public record BalanceStep(string Step, double Contribution, string Classification);
-public record BalanceStation(string Station, double Load, IReadOnlyList<BalanceStep> Steps);
+/// <summary>Machine (v2.5.3): türü "Makine" olan adım; istasyonun operatör yüküne girmez.</summary>
+public record BalanceStep(string Step, double Contribution, string Classification, bool Machine = false);
+/// <summary>Load: operatör işi (sn/çevrim); MachineLoad (v2.5.3): istasyondaki makine adımlarının süresi, yüke girmez.</summary>
+public record BalanceStation(string Station, double Load, IReadOnlyList<BalanceStep> Steps, double MachineLoad = 0);
+/// <summary>Total: operatör işi; MachineTotal ve MachineOverTakt (v2.5.3): makine adımları ayrı (Rother &amp; Harris 2001).</summary>
 public record BalanceResult(IReadOnlyList<BalanceStation> Stations, IReadOnlyList<BalanceStep> Unassigned, double? Total, double? Max,
-    string? Bottleneck, double? Efficiency, double? Loss, int? MinOperators, IReadOnlyList<string> OverTakt);
+    string? Bottleneck, double? Efficiency, double? Loss, int? MinOperators, IReadOnlyList<string> OverTakt,
+    double? MachineTotal = null, IReadOnlyList<string>? MachineOverTakt = null);
+/// <summary>
+/// v2.5.3 takt uyumu (Web: taktCheck): Operator = makine ve eşzamanlı olmayan adımların katkı toplamı; Load (%) ve Operators
+/// (gereken operatör) bundan; makine adımları ayrı, MachineOver taktı aşanlar. Makine adımı yoksa Operator = standart süre.
+/// </summary>
+public record TaktResult(double? Operator, IReadOnlyList<(string Step, double Seconds)> Machines, double? Load, double? Operators, IReadOnlyList<string> MachineOver);
 public record WorkRow(string Step, string Type, double Start, double End, double Seconds, bool Concurrent = false);
 /// <summary>v2.3: eşzamanlı adımın ev sahibi adımı ve onun kaydı içindeki ortalama göreli başlangıcı (0–1).</summary>
 public record ConcurrentPlace(string Host, double Offset);
@@ -74,36 +83,59 @@ public static class Advanced
         return Enumerable.Range(0, bins).Select(i => new HistogramBin(min + i * width, min + (i + 1) * width, counts[i])).ToList();
     }
 
-    /// <summary>Hat dengeleme: istasyon yükleri, darboğaz, denge verimi ve kaybı, takt varsa en az operatör.</summary>
+    /// <summary>
+    /// Hat dengeleme: istasyon yükleri, darboğaz, denge verimi ve kaybı, takt varsa en az operatör.
+    /// v2.5.3: yük, toplam, verim, en az operatör ve taktı aşan istasyon yalnız operatörün işiyle; makine adımının süresi iş
+    /// içeriği değildir, makine çevrimi taktla ayrı karşılaştırılır (Rother, M. &amp; Harris, R. (2001). Creating Continuous Flow.
+    /// LEI, "What Is the Work?" ve "Distributing the Work"). Web: lineBalance.
+    /// </summary>
     public static BalanceResult LineBalance(Study study, double? takt = null)
     {
         takt ??= study.Takt;
         // v2.3: eşzamanlı (iç iş) adımlar istasyon yüküne girmez.
         var rows = Rows(study).Where(r => r.Contribution is not null && !r.Concurrent).ToList();
         var defs = StudyRules.DeriveSteps(study).GroupBy(x => x.Name).ToDictionary(g => g.Key, g => g.First());
-        var stations = new List<(string Station, double Load, List<BalanceStep> Steps)>();
+        var stations = new List<(string Station, double Load, double MachineLoad, List<BalanceStep> Steps)>();
         var unassigned = new List<BalanceStep>();
         foreach (var r in rows)
         {
             var def = defs.GetValueOrDefault(r.Step);
-            var item = new BalanceStep(r.Step, r.Contribution!.Value, def?.Classification ?? "");
+            var item = new BalanceStep(r.Step, r.Contribution!.Value, def?.Classification ?? "", r.Machine);
             string name = def?.Station ?? "";
             if (name.Length == 0) { unassigned.Add(item); continue; }
             int i = stations.FindIndex(s => s.Station == name);
-            if (i < 0) { stations.Add((name, 0, new List<BalanceStep>())); i = stations.Count - 1; }
+            if (i < 0) { stations.Add((name, 0, 0, new List<BalanceStep>())); i = stations.Count - 1; }
             stations[i].Steps.Add(item);
-            stations[i] = (name, stations[i].Load + item.Contribution, stations[i].Steps);
+            var st = stations[i];
+            stations[i] = item.Machine ? (name, st.Load, st.MachineLoad + item.Contribution, st.Steps) : (name, st.Load + item.Contribution, st.MachineLoad, st.Steps);
         }
-        double total = rows.Aggregate(0d, (s, r) => s + r.Contribution!.Value);
+        var operatorRows = rows.Where(r => !r.Machine).ToList();
+        var machineRows = rows.Where(r => r.Machine).ToList();
+        double total = operatorRows.Aggregate(0d, (s, r) => s + r.Contribution!.Value);
         double assigned = stations.Aggregate(0d, (s, x) => s + x.Load);
         double? max = stations.Count > 0 ? stations.Max(s => s.Load) : null;
         string? bottleneck = max is double m ? stations.First(s => s.Load == m).Station : null;
         double? efficiency = stations.Count > 0 && max > 0 ? assigned / (stations.Count * max.Value) * 100 : null;
         return new BalanceResult(
-            stations.Select(s => new BalanceStation(s.Station, s.Load, s.Steps)).ToList(), unassigned,
-            rows.Count > 0 ? total : null, max, bottleneck, efficiency, efficiency is null ? null : 100 - efficiency,
-            takt > 0 && rows.Count > 0 ? (int)Math.Ceiling(total / takt.Value - 1e-9) : null,
-            takt > 0 ? stations.Where(s => s.Load > takt.Value + 1e-9).Select(s => s.Station).ToList() : new List<string>());
+            stations.Select(s => new BalanceStation(s.Station, s.Load, s.Steps, s.MachineLoad)).ToList(), unassigned,
+            operatorRows.Count > 0 ? total : null, max, bottleneck, efficiency, efficiency is null ? null : 100 - efficiency,
+            takt > 0 && operatorRows.Count > 0 ? (int)Math.Ceiling(total / takt.Value - 1e-9) : null,
+            takt > 0 ? stations.Where(s => s.Load > takt.Value + 1e-9).Select(s => s.Station).ToList() : new List<string>(),
+            machineRows.Count > 0 ? machineRows.Aggregate(0d, (s, r) => s + r.Contribution!.Value) : null,
+            takt > 0 ? machineRows.Where(r => r.Contribution!.Value > takt.Value + 1e-9).Select(r => r.Step).ToList() : new List<string>());
+    }
+
+    /// <summary>v2.5.3 takt uyumu (Özet kartı ve Excel): operatör işi ÷ takt; makine adımları ayrı. Web: taktCheck.</summary>
+    public static TaktResult TaktCheck(IEnumerable<StepResult> rows, double? takt)
+    {
+        var own = rows.Where(r => r.Contribution is not null && !r.Concurrent).ToList();
+        var op = own.Where(r => !r.Machine).ToList();
+        var machines = own.Where(r => r.Machine).Select(r => (r.Step, r.Contribution!.Value)).ToList();
+        double? operatorTime = op.Count > 0 ? op.Aggregate(0d, (s, r) => s + r.Contribution!.Value) : null;
+        return new TaktResult(operatorTime, machines,
+            takt > 0 && operatorTime is double a ? a / takt.Value * 100 : null,
+            takt > 0 && operatorTime is double b ? b / takt.Value : null,
+            takt > 0 ? machines.Where(x => x.Item2 > takt.Value + 1e-9).Select(x => x.Step).ToList() : new List<string>());
     }
 
     /// <summary>Otomatik dengeleme: süreç sırası korunur, yük + adım > takt olunca sonraki istasyon ("1", "2", …).</summary>
@@ -116,7 +148,8 @@ public static class Advanced
         double load = 0;
         foreach (var r in Rows(study))
         {
-            double c = r.Concurrent ? 0 : r.Contribution ?? 0;
+            // v2.5.3: makine adımının süresi operatör yükü değildir; istasyonu doldurmaz.
+            double c = r.Concurrent || r.Machine ? 0 : r.Contribution ?? 0;
             if (load > 0 && load + c > takt.Value + 1e-9) { station++; load = 0; }
             result.Add((r.Step, station.ToString()));
             load += c;

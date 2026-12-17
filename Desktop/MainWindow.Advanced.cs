@@ -140,17 +140,22 @@ public partial class MainWindow
             : L.T("balance.none"));
         if (b.MinOperators is int n) parts.Add(L.T("balance.minOps", ("n", n), ("takt", L.Num(study.Takt ?? 0))));
         if (b.OverTakt.Count > 0) parts.Add(L.T("balance.over", ("list", string.Join(", ", b.OverTakt.Select(StationLabel)))));
+        // v2.5.3 (H1-1): makine adımı operatör yükü değildir; taktı aşan makine ayrıca söylenir.
+        var machineSteps = rows.Where(r => r.Machine && r.Contribution is not null && !r.Concurrent).Select(r => r.Step).ToList();
+        if (machineSteps.Count > 0) parts.Add(L.T("balance.machine", ("steps", string.Join(", ", machineSteps))));
+        if (b.MachineOverTakt is { Count: > 0 } over) parts.Add(L.T("balance.machineOver", ("list", string.Join(", ", over))));
         var innerSteps = rows.Where(r => r.Concurrent).Select(r => r.Step).ToList();
         if (innerSteps.Count > 0) parts.Add(L.T("balance.concurrent", ("steps", string.Join(", ", innerSteps))));
         balanceSummary.Text = string.Join(" ", parts);
         yamazumiBox.Children.Clear();
         if (b.Stations.Count > 0)
         {
-            var bars = b.Stations.Select(s => new StackBar(StationLabel(s.Station), s.Steps.Select(p => new StackPart(p.Step, p.Contribution, p.Classification)).ToList(), s.Load, L.Num3(s.Load))).ToList();
-            if (b.Unassigned.Count > 0)
+            var bars = b.Stations.Select(s => new StackBar(StationLabel(s.Station), s.Steps.Where(p => !p.Machine).Select(p => new StackPart(p.Step, p.Contribution, p.Classification)).ToList(), s.Load, L.Num3(s.Load))).ToList();
+            var unassigned = b.Unassigned.Where(p => !p.Machine).ToList();
+            if (unassigned.Count > 0)
             {
-                double load = b.Unassigned.Sum(p => p.Contribution);
-                bars.Add(new StackBar(L.T("balance.unassigned"), b.Unassigned.Select(p => new StackPart(p.Step, p.Contribution, p.Classification)).ToList(), load, L.Num3(load)));
+                double load = unassigned.Sum(p => p.Contribution);
+                bars.Add(new StackBar(L.T("balance.unassigned"), unassigned.Select(p => new StackPart(p.Step, p.Contribution, p.Classification)).ToList(), load, L.Num3(load)));
             }
             yamazumiBox.Children.Add(Ui.Box(Ui.Stack(Ui.Text(L.T("chart.yamazumi"), 13.5, true),
                 Charts.YamazumiChart(bars, ChartWidth, study.Takt, L.T("chart.takt", ("v", Sec(study.Takt))), AxisFormat, c => c.Length > 0 ? c : L.T("summary.noClass")))));

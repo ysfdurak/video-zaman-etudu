@@ -30,7 +30,7 @@ test("makine adımına genel tempo uygulanmaz; adıma özel tempo girilirse o ge
 test("kayıp NVA payına girer, hata hiçbir yere girmez; ikisi de standarda girmez", () => {
   const st = newStudy({ Name: "E", Code: "K", Observations: [R(0, 6000, "A", 1, { Classification: "VA" }), setRecordMark(R(6000, 8000, "B"), "loss"), setRecordMark(R(8000, 9000, "A"), "error")] });
   assert.deepEqual(st.Observations.map(recordMark), ["", "loss", "error"]);
-  assert.deepEqual(classShares(st), { ByClass: { VA: 6000, SVA: 0, NVA: 2000, "": 0 }, AllMs: 8000 });
+  assert.deepEqual(classShares(st), { ByClass: { VA: 6000, SVA: 0, NVA: 2000, "": 0 }, AllMs: 8000, ConcurrentMs: 0 });
   assert.equal(lossTime(st).Ms, 2000); assert.equal(errorTime(st).Ms, 1000); assert.equal(errorTime(st).AllMs, 9000);
   assert.equal(analyzeSteps(st).find((r) => r.Step === "A").Count, 1);
   assert.deepEqual(pack(st).Observations.map(recordMark), ["", "loss", "error"]);
