@@ -5,7 +5,7 @@ import {
   parseStrict, JsonError, JsonObject, RawNumber, readInt32, readInt64, readDouble, readBool, readString, readObject, readArray
 } from "./strict-json.js";
 
-export const VERSION = "1.13.3";
+export const VERSION = "1.13.4";
 export const EXTENSION = ".vzetud";
 export const CLASSES = ["", "VA", "SVA", "NVA"];
 const FORMAT = "video-zaman-etudu";
@@ -47,6 +47,40 @@ export const allowanceFactor = (settings) => withAllowance(1, settings);
 export const machineAllowance = (settings) => settings?.MachineAllowance !== false;
 /** Yeni açılan etüdün ayarları: pay normal sürenin yüzdesi. */
 export const newStudySettings = () => ({ ...newSettings(), AllowanceMethod: "normal" });
+
+/**
+ * v1.13.4 / Windows v2.5.3: "tekrar eden süre" yöntemindeki kural (Settings.RepeatedRule, isteğe bağlı).
+ *  "lowest" — en az iki kez görülen grupların en düşüğü. Toyota'nın "lowest repeatable time" tanımı:
+ *             "on çevrimde en az iki kez çıkan en düşük süre" (Rother, M. & Harris, R. (2001). Creating Continuous Flow.
+ *             Lean Enterprise Institute, "What Is the Work?" bölümü; ikincil anlatım: The Lean Suite, "How Many Operators
+ *             Does a Line Need?"). Ayarda seçilince yazılır.
+ *  "mode"   — en kalabalık grup (eşitlikte küçük olan): v1.13.3 ve önceki kural. Alan yoksa bu kural geçerlidir,
+ *             böylece kaydedilmiş etütlerin standart süresi sessizce değişmez; ekranda adıyla ("en sık görülen süre") görünür.
+ * Core/Study.cs › Settings.RepeatedRule ile aynı kural.
+ */
+export const REPEATED_RULES = ["lowest", "mode"];
+export const cleanRepeatedRule = (v) => (v === "lowest" ? v : null);
+export const repeatedRule = (settings) => cleanRepeatedRule(settings?.RepeatedRule) ?? "mode";
+
+/**
+ * v1.13.4: tempo (hız derecelendirmesi) için kaynak ölçek. Niebel, B. & Freivalds, A. (2009). Ingeniería industrial: métodos,
+ * estándares y diseño del trabajo, 12. bs., s. 362 ("calificación de velocidad"): 100 normal, ölçek 50–150 aralığında. Dışındaki değer engellenmez, uyarılır.
+ * PACE_MAX: adım ve kayıt temposunun zaten kabul edilen üst sınırı (cleanStepPace, cleanRating); genel tempo bunu aşarsa
+ * yazım hatası olasılığı ayrıca söylenir.
+ */
+export const PACE_SCALE = [50, 150];
+export const PACE_MAX = 300;
+export const paceOutOfScale = (v) => Number.isFinite(v) && (v < PACE_SCALE[0] - 1e-9 || v > PACE_SCALE[1] + 1e-9);
+/**
+ * Etütte kaynak ölçeğin dışındaki tempolar: genel tempo, adıma özel tempolar ve kayıt başına puanlar. Hesap değişmez; yalnız uyarı içindir. Core/StudyRules.cs › PaceOutOfScale.
+ */
+export function paceWarnings(study) {
+  const s = study.Settings;
+  const steps = [...(study.StepPace instanceof Map ? study.StepPace.entries() : [])].filter(([, v]) => paceOutOfScale(v)).map(([Step, Pace]) => ({ Step, Pace }));
+  const records = study.Observations.filter((o) => cleanRating(o.Rating) !== null && paceOutOfScale(cleanRating(o.Rating))).length;
+  return { General: paceOutOfScale(s.Pace) ? s.Pace : null, OverMax: s.Pace > PACE_MAX + 1e-9, Steps: steps, Records: records,
+    Any: paceOutOfScale(s.Pace) || steps.length > 0 || records > 0 };
+}
 
 export function newObservation(fields = {}) {
   return { StartMs: 0, EndMs: 0, Step: "Adım", Classification: "", Excluded: false, Cycle: 1, ...fields };
@@ -491,17 +525,37 @@ export function roundShares(values, digits = 0) {
   return low.map((v) => v / k);
 }
 
-/** Ölçülen sürenin sınıflara dağılımı (ms): hata hariç; kayıp NVA sayılır. Sınıfsız = "". */
+/**
+ * Ölçülen sürenin sınıflara dağılımı (ms): hata hariç; kayıp NVA sayılır. Sınıfsız = "".
+ * v1.13.4 / Windows v2.5.3: paylar zaman çizelgesinden hesaplanır; aynı an iki kez sayılmaz. Eşzamanlı (iç iş) adımın
+ * kaydı başka bir kaydın (ev sahibi) içine düşen kısmıyla ev sahibinin sınıfında zaten sayılmıştır; yalnız dışarıda kalan
+ * kısmı kendi sınıfına eklenir. İçeride kalan süre ConcurrentMs olarak ayrıca döner. VA/SVA/NVA bir zaman diliminin hangi
+ * kısmının değer kattığını gösterir (Hines, P. & Rich, N. (1997). The seven value stream mapping tools. IJOPM 17(1), 46–64);
+ * aynı dilim iki sınıfa yazılırsa oran bozulur. Core/StudyRules.cs › ClassShares ile aynı kural.
+ */
 export function classShares(study) {
   const out = { VA: 0, SVA: 0, NVA: 0, "": 0 };
-  let all = 0;
-  for (const o of study.Observations) {
-    const mark = recordMark(o);
-    if (mark === "error" || !(o.EndMs > o.StartMs)) continue;
-    out[mark === "loss" ? "NVA" : o.Classification] += o.EndMs - o.StartMs;
-    all += o.EndMs - o.StartMs;
+  const inner = concurrentSteps(study);
+  const counted = study.Observations.filter((o) => recordMark(o) !== "error" && o.EndMs > o.StartMs);
+  // Eşzamanlı olmayan kayıtların birleşimi (sıralı, örtüşmeyen aralıklar).
+  const union = [];
+  for (const o of counted.filter((x) => !inner.has(x.Step)).sort((a, b) => a.StartMs - b.StartMs || a.EndMs - b.EndMs)) {
+    const last = union.at(-1);
+    if (last && o.StartMs <= last[1]) last[1] = Math.max(last[1], o.EndMs);
+    else union.push([o.StartMs, o.EndMs]);
   }
-  return { ByClass: out, AllMs: all };
+  let all = 0, concurrent = 0;
+  for (const o of counted) {
+    let ms = o.EndMs - o.StartMs;
+    if (inner.has(o.Step)) {
+      const covered = union.reduce((sum, [a, b]) => sum + Math.max(0, Math.min(b, o.EndMs) - Math.max(a, o.StartMs)), 0);
+      concurrent += covered;
+      ms -= covered;
+    }
+    out[recordMark(o) === "loss" ? "NVA" : o.Classification] += ms;
+    all += ms;
+  }
+  return { ByClass: out, AllMs: all, ConcurrentMs: concurrent };
 }
 
 /** Bir adımın kayıp olarak işaretlenmiş kayıtlarının toplam süresi (sn); yoksa null. */
@@ -789,7 +843,10 @@ export function analyzeSteps(study) {
     const groups = [...buckets.values()]
       .map((g) => ({ Seconds: g.reduce((s, x) => s + x, 0) / g.length / 1000, Count: g.length }))
       .sort((a, b) => b.Count - a.Count || a.Seconds - b.Seconds);
-    const repeated = groups.find((g) => g.Count >= 2) ?? null;
+    // "mode": en kalabalık grup (groups bu sırada); "lowest": en az iki kayıtlı grupların en kısası (Rother & Harris 2001).
+    const twice = groups.filter((g) => g.Count >= 2);
+    const lowestRule = repeatedRule(settings) === "lowest";
+    const repeated = (lowestRule ? twice.reduce((a, g) => (a === null || g.Seconds < a.Seconds ? g : a), null) : twice[0]) ?? null;
 
     const basis = settings.RepeatedLow ? (repeated ? repeated.Seconds : null) : mean;
     // Adıma özel tempo (yalnız tarayıcı, v1.6) yoksa genel tempo. Windows sürümü genel tempoyu kullanır.
@@ -814,7 +871,8 @@ export function analyzeSteps(study) {
       Sufficiency: error === null ? "Hesaplanamıyor" : error <= settings.TargetError ? "Yeterli" : "Yetersiz",
       Base: basis, Normal: normal, Standard: standard, Every: every,
       Contribution: standard === null ? null : standard / every,
-      Method: settings.RepeatedLow ? (repeated === null ? "Tekrar yok; ortalamayı seçebilirsiniz" : "Tekrarlanan düşük süre") : "Ortalama",
+      // "Tekrarlanan düşük süre" anahtarı v1.13'ten kalır (eşdeğerlik dosyası); ekranda "En sık görülen süre (mod)" diye çevrilir.
+      Method: settings.RepeatedLow ? (repeated === null ? "Tekrar yok; ortalamayı seçebilirsiniz" : lowestRule ? "En düşük tekrar eden süre" : "Tekrarlanan düşük süre") : "Ortalama",
       Groups: groups, Concurrent: inner.has(key), Machine: machine.has(key)
     };
   });
@@ -901,7 +959,9 @@ export function exportPackage(study) {
       Allowance: data.Settings.Allowance, RepeatedLow: data.Settings.RepeatedLow, GroupMs: data.Settings.GroupMs, Stable: data.Settings.Stable,
       // v2.3: pay yöntemi yalnız seçilmişse yazılır (yoksa eski kural ÷ (1 − p))
       ...(cleanAllowanceMethod(data.Settings.AllowanceMethod) ? { AllowanceMethod: cleanAllowanceMethod(data.Settings.AllowanceMethod) } : {}),
-      ...(machineAllowance(data.Settings) ? {} : { MachineAllowance: false })
+      ...(machineAllowance(data.Settings) ? {} : { MachineAllowance: false }),
+      // v1.13.4: tekrar kuralı yalnız "lowest" seçildiyse yazılır (yoksa v1.13 kuralı: en kalabalık grup)
+      ...(cleanRepeatedRule(data.Settings.RepeatedRule) ? { RepeatedRule: "lowest" } : {})
     },
     Observations: data.Observations.map((o) => ({
       StartMs: o.StartMs, EndMs: o.EndMs, Seconds: seconds(o), Step: o.Step, Classification: o.Classification, Excluded: o.Excluded, Cycle: o.Cycle,
@@ -950,6 +1010,7 @@ function readSettings(node) {
     if (typeof m === "string" && cleanAllowanceMethod(m)) s.AllowanceMethod = m;
   }
   if (obj.get("MachineAllowance") === false) s.MachineAllowance = false;
+  if (obj.get("RepeatedRule") === "lowest") s.RepeatedRule = "lowest";
   return s;
 }
 
@@ -1058,8 +1119,9 @@ export function toRecord(study) {
 
 /** Kayıttaki ayarlar: eksik alanlar varsayılandan; geçersiz pay yöntemi atılır (yoksa eski kural). */
 function cleanSettingsRecord(value) {
-  const { AllowanceMethod, MachineAllowance, ...rest } = { ...newSettings(), ...value };
-  return { ...rest, ...(cleanAllowanceMethod(AllowanceMethod) ? { AllowanceMethod } : {}), ...(MachineAllowance === false ? { MachineAllowance } : {}) };
+  const { AllowanceMethod, MachineAllowance, RepeatedRule, ...rest } = { ...newSettings(), ...value };
+  return { ...rest, ...(cleanAllowanceMethod(AllowanceMethod) ? { AllowanceMethod } : {}), ...(MachineAllowance === false ? { MachineAllowance } : {}),
+    ...(cleanRepeatedRule(RepeatedRule) ? { RepeatedRule } : {}) };
 }
 
 export function fromRecord(record) {

@@ -354,7 +354,7 @@
       <summary><span data-i18n="w.basis.title">Tempo ve tolerans</span> · <span id="basis-summary"></span></summary>
       <p id="basis-lead" data-i18n="w.basis.lead">Sonuç henüz standart süre değil. İki değeri gözden geçirip onaylayın.</p>
       <div class="basis-grid">
-        <div><label class="field time-only"><span data-i18n="field.pace">Tempo %</span><input id="pace" type="text" size="5" inputmode="decimal"></label><p class="hint" data-i18n="w.basis.pace">Çalışan normal hızdaysa 100, %10 daha hızlıysa 110, %10 daha yavaşsa 90.</p></div>
+        <div><label class="field time-only"><span data-i18n="field.pace">Tempo %</span><input id="pace" type="text" size="5" inputmode="decimal"></label><p class="hint" data-i18n="w.basis.pace">Çalışan normal hızdaysa 100, %10 daha hızlıysa 110, %10 daha yavaşsa 90.</p><p id="pace-warn" class="hint warn" role="status" hidden></p></div>
         <div><label class="field time-only"><span data-i18n="field.allowance">Tolerans %</span><input id="allowance" type="text" size="5" inputmode="decimal" data-i18n-attr="placeholder:w.basis.allowancePh"></label><p class="hint" data-i18n="w.basis.allowance">Dinlenme, kişisel ihtiyaç ve kaçınılmaz gecikme payı. İşletmenizin kullandığı oranı girin.</p></div>
       </div>
       <details class="more no-print time-only" id="allowance-parts">
@@ -377,6 +377,7 @@
           <label class="field"><span data-i18n="w.al.Attention"></span><select id="alq-Attention"><option value="0" data-i18n="w.al.Attention.0"></option><option value="1" data-i18n="w.al.Attention.1"></option><option value="2" data-i18n="w.al.Attention.2"></option></select></label>
           <label class="field"><span data-i18n="w.al.Light"></span><select id="alq-Light"><option value="0" data-i18n="w.al.Light.0"></option><option value="1" data-i18n="w.al.Light.1"></option><option value="2" data-i18n="w.al.Light.2"></option></select></label>
         </div>
+        <p id="al-shift-warn" class="hint warn" data-i18n="w.al.shiftWarn" hidden></p>
         <div class="progress"><span id="al-result" aria-live="polite"></span> <button id="al-apply" data-i18n="w.al.apply">Bu oranı yaz</button></div>
         <p class="hint" data-i18n="w.al.source"></p>
       </details>
@@ -396,7 +397,7 @@
       <details class="more time-only" id="settings-adv">
       <summary data-i18n="w.advanced">Gelişmiş</summary>
       <div class="row">
-        <label class="field time-only"><span data-i18n="field.method">Baz süre yöntemi</span><select id="method"><option value="0" data-i18n="method.mean">Aritmetik ortalama</option><option value="1" data-i18n="method.repeated">En çok tekrar eden en küçük süre</option></select></label>
+        <label class="field time-only"><span data-i18n="field.method">Baz süre yöntemi</span><select id="method"><option value="0" data-i18n="method.mean">Aritmetik ortalama</option><option value="1" data-i18n="method.lowest">En düşük tekrar eden süre (Toyota)</option><option value="2" data-i18n="method.repeated">En sık görülen süre (mod)</option></select></label>
         <label class="field time-only"><span data-i18n="field.group">Grup (ms)</span><input id="group-ms" type="text" size="5" inputmode="numeric"></label>
         <label class="field time-only"><span data-i18n="field.allowanceMethod">Pay yöntemi</span><select id="allowance-method"><option value="normal" data-i18n="alm.normal">Normal sürenin yüzdesi: × (1 + p)</option><option value="shift" data-i18n="alm.shift">Vardiyanın yüzdesi: ÷ (1 − p)</option></select></label>
         <label class="check time-only"><input id="stable" type="checkbox"> <span data-i18n="check.stable">Süreç kararlı</span></label>

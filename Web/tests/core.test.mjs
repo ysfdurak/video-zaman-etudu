@@ -86,8 +86,9 @@ test("A10 demo sonuçları", () => {
   const demo = importPackage(new Uint8Array(readFileSync(new URL("../../demo/sentetik-depo-etudu.vzetud", import.meta.url))));
   const steps = new Map(analyzeSteps(demo).map((x) => [x.Step, x]));
   const t = steps.get("Toplama");
-  assert.deepEqual([t.Base, t.Normal, t.Standard].map((x) => x.toFixed(3)), ["5.333", "5.867", "6.902"]);
-  assert.equal(steps.get("Seyrek kontrol").Contribution.toFixed(3), "0.863");
+  // v1.13.4: demo paketi pay yöntemini taşır, × (1 + p): 5,867 × 1,15 = 6,747 (H3-1)
+  assert.deepEqual([t.Base, t.Normal, t.Standard].map((x) => x.toFixed(3)), ["5.333", "5.867", "6.747"]);
+  assert.equal(steps.get("Seyrek kontrol").Contribution.toFixed(3), "0.843");
   assert.deepEqual(analyzeCycles(demo).map((c) => [c.Elapsed, c.Workload]), [[10, 12], [11, 13], [12, 14]]);
 });
 
@@ -166,11 +167,11 @@ test("Excel: özet sayfası + masaüstüyle aynı sayfalar, İngilizce çevrilmi
   // Özet: künye, toplam, kapasite, süreç sırasındaki adım tablosu.
   const sum = new Map(tr[0].rows.filter((r) => r.length === 2).map((r) => [r[0], r[1]]));
   assert.equal(sum.get("Operatör"), "A. Kaya");
-  // v2.3: Tarama eşzamanlı (iç iş): toplama girmez, ayrı satırda; 11 sn ortalama çevrim × 1,10 ÷ 0,85 = 14,235 sn
-  assert.ok(Math.abs(sum.get("Çevrim başına standart süre (sn)") - 14.235) < 0.001);
-  assert.ok(Math.abs(sum.get("Eşzamanlı iş (sn/çevrim; diğer adımların içinde, eklenmedi)") - 2.588) < 0.001);
-  assert.ok(Math.abs(sum.get("Saatlik kapasite (çevrim/saat)") - 3600 / 14.2353) < 0.1);
-  assert.equal(sum.get("Pay yöntemi"), "Vardiyanın yüzdesi: Standart = Normal ÷ (1 − tolerans)", "eski demo paketi eski yöntemle kalır");
+  // v2.3: Tarama eşzamanlı (iç iş): toplama girmez, ayrı satırda; v1.13.4: 11 sn ortalama çevrim × 1,10 × 1,15 = 13,915 sn
+  assert.ok(Math.abs(sum.get("Çevrim başına standart süre (sn)") - 13.915) < 0.001);
+  assert.ok(Math.abs(sum.get("Eşzamanlı iş (sn/çevrim; diğer adımların içinde, eklenmedi)") - 2.53) < 0.001);
+  assert.ok(Math.abs(sum.get("Saatlik kapasite (çevrim/saat)") - 3600 / 13.915) < 0.1);
+  assert.equal(sum.get("Pay yöntemi"), "Normal sürenin yüzdesi: Standart = Normal × (1 + tolerans)", "demo paketi ILO önerisiyle aynı yöntemle gelir");
   assert.deepEqual(tr[3].rows[0], ["Çevrim", "Ölçülen geçen süre (sn)", "İş yükü (sn)", "Eşzamanlı iş (sn)"]);
   assert.deepEqual(tr[3].rows.slice(1).map((r) => r[3]), [2, 2, 2]);
   const head = tr[0].rows.findIndex((r) => r[0] === "Adım|Sınıf|Geçerli n|Standart (sn)|Her N çevrimde|Katkı (sn/çevrim)|Pay (%)|Yeterlilik".split("|")[0] && r[1] === "Sınıf");

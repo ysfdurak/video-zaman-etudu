@@ -12,6 +12,9 @@ import { lineBalance, standardWork, improvements, concurrentHost } from "../js/a
 const enc = (s) => new TextEncoder().encode(s);
 const load = (f) => importPackage(new Uint8Array(readFileSync(new URL(`../../demo/${f}`, import.meta.url))));
 const demo = () => load("sentetik-depo-etudu.vzetud");
+// v1.13.4: demo paketi pay yöntemini (× (1 + p)) taşır. Alanı olmayan eski paket, demodan alan çıkarılarak denenir.
+const legacyText = () => readFileSync(new URL("../../demo/sentetik-depo-etudu.vzetud", import.meta.url), "utf8").replace(',\n    "AllowanceMethod": "normal"', "");
+const legacyDemo = () => importPackage(enc(legacyText()));
 const near = (a, b, eps = 1e-9, msg = "") => assert.ok(Math.abs(a - b) <= eps, `${msg} ${a} ≠ ${b}`);
 const R = (s, e, step, cycle = 1) => ({ StartMs: s, EndMs: e, Step: step, Classification: "", Excluded: false, Cycle: cycle });
 
@@ -25,10 +28,10 @@ test("eşzamanlı adım çevrim standardına girmez, ayrı döner; adım satır�
   const tarama = rows.find((r) => r.Step === "Tarama");
   assert.equal(tarama.Concurrent, true);
   assert.equal(tarama.Count, 3);
-  near(tarama.Contribution, 2 * 1.1 / 0.85, 1e-12, "Tarama katkısı yine hesaplanır");
+  near(tarama.Contribution, 2 * 1.1 * 1.15, 1e-12, "Tarama katkısı yine hesaplanır");
   const t = totalStandard(rows);
-  near(t.Total, 14.235294117647058, 1e-12, "toplam");
-  near(t.Concurrent, 2.588235294117647, 1e-12, "eşzamanlı");
+  near(t.Total, 13.915, 1e-12, "toplam");
+  near(t.Concurrent, 2.53, 1e-12, "eşzamanlı");
   assert.equal(t.Incomplete, false);
   assert.equal(totalStandard(rows.map((r) => ({ ...r, Concurrent: false }))).Concurrent, null, "eşzamanlı yoksa null");
 });
@@ -37,11 +40,10 @@ test("demo uzlaşır: ortalama çevrim × tempo × pay = çevrim başına standa
   const st = demo();
   const spread = studyCycleSpread(st);
   near(spread.Mean, 11, 1e-12, "ortalama geçen süre");
-  const total = totalStandard(analyzeSteps(st)).Total;
-  near(total, spread.Mean * 1.1 / (1 - 0.15), 1e-9, "eski yöntem (÷ (1 − p))");
-  st.Settings = { ...st.Settings, AllowanceMethod: "normal" };
-  near(totalStandard(analyzeSteps(st)).Total, spread.Mean * 1.1 * 1.15, 1e-9, "yeni yöntem (× (1 + p))");
+  near(totalStandard(analyzeSteps(st)).Total, spread.Mean * 1.1 * 1.15, 1e-9, "demo: × (1 + p)");
   near(totalStandard(analyzeSteps(st)).Total, 13.915, 1e-9);
+  const old = legacyDemo();
+  near(totalStandard(analyzeSteps(old)).Total, spread.Mean * 1.1 / (1 - 0.15), 1e-9, "alanı olmayan eski paket: ÷ (1 − p)");
 });
 
 test("çevrimler: eşzamanlı süre ayrı; iş yükü − eşzamanlı = geçen süre (C3)", () => {
@@ -69,12 +71,13 @@ test("pay yöntemi: × (1 + p) ve ÷ (1 − p)", () => {
 });
 
 test("göç: eski ve içe alınan etüt eski yöntemle kalır, yeni etüt × (1 + p) ile açılır", () => {
-  assert.equal(allowanceMethod(demo().Settings), "shift", "alanı olmayan paket");
-  assert.equal("AllowanceMethod" in demo().Settings, false, "alan eklenmez (paket eşdeğerliği)");
+  assert.equal(allowanceMethod(legacyDemo().Settings), "shift", "alanı olmayan paket");
+  assert.equal("AllowanceMethod" in legacyDemo().Settings, false, "alan eklenmez (paket eşdeğerliği)");
+  assert.equal(allowanceMethod(demo().Settings), "normal", "v1.13.4 demo paketi × (1 + p) ile gelir (H3-1)");
   assert.equal(allowanceMethod(newStudySettings()), "normal");
   assert.equal(allowanceMethod(newStudy().Settings), "shift", "newStudy() varsayılanı eski kural (içe alma bunu kullanır)");
   // Tarayıcı deposundaki eski kayıt
-  const rec = toRecord(demo());
+  const rec = toRecord(legacyDemo());
   delete rec.Settings.AllowanceMethod;
   assert.equal(allowanceMethod(fromRecord(rec).Settings), "shift");
   rec.Settings.AllowanceMethod = "normal";
@@ -84,7 +87,7 @@ test("göç: eski ve içe alınan etüt eski yöntemle kalır, yeni etüt × (1 
 });
 
 test("paket: pay yöntemi yalnız seçilmişse yazılır, geri okunur; bozuksa paket yine açılır", () => {
-  const st = demo();
+  const st = legacyDemo();
   assert.equal(exportPackage(st).includes("AllowanceMethod"), false, "eski etüt paketi değişmez");
   st.Settings = { ...st.Settings, AllowanceMethod: "normal" };
   const text = exportPackage(st);
@@ -118,7 +121,7 @@ test("hat dengeleme ve iyileştirme: eşzamanlı adım yüke ve paya girmez", ()
   st.Steps = st.Steps.map((x) => ({ ...x, Station: x.Name === "Paketleme" || x.Name === "Seyrek kontrol" ? "2" : "1", ...(x.Name === "Tarama" ? { Waste: "Overprocessing" } : {}) }));
   const b = lineBalance(st);
   assert.deepEqual(b.Stations.map((s) => s.Steps.map((x) => x.Step)), [["Hazırlık", "Toplama"], ["Paketleme", "Seyrek kontrol"]]);
-  near(b.Total, 14.235294117647058, 1e-12);
+  near(b.Total, 13.915, 1e-12);
   const tarama = improvements(st).find((x) => x.Step === "Tarama");
   assert.equal(tarama.Share, null);
 });
@@ -130,7 +133,7 @@ test("standart iş: eşzamanlı adım ev sahibi adımın içinde, operatör sür
   near(host.Offset, (3 / 5 + 4 / 6 + 3 / 5) / 3, 1e-12, "Toplama kaydı içindeki ortalama göreli başlangıç");
   const w = standardWork(st);
   const by = new Map(w.Rows.map((r) => [r.Step, r]));
-  near(w.Operator, 14.235294117647058, 1e-9, "operatör süresi");
+  near(w.Operator, 13.915, 1e-9, "operatör süresi");
   near(w.Total, w.Operator, 1e-9, "çevrim = operatör (eşzamanlı iş içeride kalır)");
   assert.equal(by.get("Tarama").Concurrent, true);
   assert.ok(by.get("Tarama").Start > by.get("Toplama").Start && by.get("Tarama").End <= by.get("Toplama").End + 1e-9, "Toplama çubuğunun içinde");

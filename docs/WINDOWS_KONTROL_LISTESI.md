@@ -90,6 +90,14 @@ Otomatik uçtan uca test Chrome'da 48 adımı kapsadı. Kendi bilgisayarında ş
 - [ ] "Oranı bilmiyorum…": ayakta, 8 kg → %14. **Bu oranı yaz** → alanlar doluyor, sonuç hâlâ onay bekliyor.
 - [ ] Bir kaydı "Ölçüm hatası", birini "Kayıp" yap: kayıp NVA payında, hata ayrı satırda.
 
+
+## v2.5.3: yöntem uygunluğu
+- [ ] Demo etüdü: Özet 13,915 sn ve "Standart = Normal × (1 + %15"; dağılım kartı "VA %71 · SVA %23 · NVA %6" ve altında "Eşzamanlı iş 6,000 sn".
+- [ ] Gelişmiş › Pay yöntemi "Vardiyanın yüzdesi" seç, sonra "Oranı bilmiyorum…" › **Bu oranı yaz**: soru çıkıyor; **Hayır** → hiçbir şey değişmiyor; **Evet** → yöntem "Normal sürenin yüzdesi", oran yazılıyor.
+- [ ] Tempo 1000 yaz: kabul ediliyor, altında 50–150 ve 300 uyarısı; 110'a dönünce uyarı kayboluyor.
+- [ ] Baz süre yöntemi üç seçenekli: ortalama · en düşük tekrar eden (Toyota) · en sık görülen (mod). Tekrar yönteminde Yeterlilik "(ortalamaya göre)".
+- [ ] Makine adımlı etütte takt ver: takt kartı "Operatör işi … (makine adımları hariç)" ve makine satırı; Hat dengelemede makine adımı çubukta yok, özet satırında yazıyor.
+
 ## Sonuç
 | Kriter | Durum (Geçti / Kaldı / Doğrulanmadı) | Not |
 |---|---|---|

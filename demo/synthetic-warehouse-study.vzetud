@@ -11,7 +11,8 @@
     "Allowance": 15,
     "RepeatedLow": false,
     "GroupMs": 100,
-    "Stable": false
+    "Stable": false,
+    "AllowanceMethod": "normal"
   },
   "Observations": [
     {

@@ -1,3 +1,17 @@
+# v2.5.3 (Windows) · v1.13.4 (tarayıcı) · Video İş Etüdü — yöntem uygunluğu (kaynağa göre düzeltmeler)
+
+Yöntem uygunluğu denetiminde (17 Aralık 2026) her formül kaynağıyla karşılaştırıldı. İki sürüm aynı düzeltmeleri taşır. `.vzetud` paketine isteğe bağlı bir alan eklendi: ayarlarda `RepeatedRule`.
+
+- **Gereken operatör ve istasyon yalnız operatörün işiyle hesaplanır** (Rother ve Harris, *Creating Continuous Flow*). Türü "Makine" olan adımın süresi takt doluluğuna, gereken operatöre, istasyon yüküne ve en az istasyon sayısına girmez; makine taktla ayrıca karşılaştırılır ("Makine Pres: 46 sn, taktı aşıyor; operatör eklemek bunu çözmez"). Örnek: Yükle 10 + Pres 40 (makine) + Boşalt 10 sn, takt 30 → artık 1 operatör (önce 3). Çevrim başına standart süre değişmez. **Hesap değişikliği:** makine adımı olan eski etütlerde takt ve dengeleme sonuçları değişir; standart süreleri değişmez.
+- **"En düşük tekrar eden süre" eklendi** (Toyota tanımı: en az iki kez görülen en kısa süre). Örnek: 10, 10, 12, 12, 12, 13 → 10 sn. Eski kural (en kalabalık grup, 12 sn) **"En sık görülen süre (mod)"** adıyla kalır; bu sürümden önce kaydedilmiş etütler o kuralla açılır, standart süreleri değişmez. Ayarda üç seçenek var.
+- **ILO tolerans önerisi doğru tabanla yazılır.** ILO payları normal sürenin yüzdesidir: × (1 + p). Etüt ÷ (1 − p) ile hesaplıyorsa öneri kutusu bunu söyler ve "Bu oranı yaz" önce pay yöntemini değiştirmeyi sorar; hayır derseniz hiçbir şey değişmez. Demo etüdü artık × (1 + p) ile gelir: çevrim başına 13,915 sn (önce 14,235 sn).
+- **Sınıf payları aynı anı iki kez saymaz.** Eşzamanlı adımın ev sahibinin içine düşen süresi bir kez sayılır, ne kadar olduğu kartın altında yazar. Demo: VA %71 · SVA %23 · NVA %6 (önce 61 · 34 · 5).
+- **Tempo uyarısı:** 50–150 dışındaki tempo (Niebel ve Freivalds) kabul edilir ama uyarılır; genel tempo 300'ü aşarsa yazım hatası olabileceği de söylenir.
+- **Yeterlilik etiketi:** baz tekrar eden süreyse "Yeterli (ortalamaya göre)" yazar; hesap ortalamanın güven aralığıdır.
+- **ILO önerisinin sınırı ekranda:** değerler tablonun erkek sütunudur; zihinsel yük ve usandırıcılık etmenleri öneride yoktur.
+
+Testler: `Web/tests/v27.test.mjs` (rapordaki sayılı örnekler), `Shared/ek-alanlar.json` › `Yontem` ile `Checks/V2Checks.cs` (aynı sayılar C#'ta), `Web/tests/e2e_chrome.py`, Windows öz-denemesi.
+
 # v2.5.2 (Windows, değişmedi) · v1.13.3 (tarayıcı) · Video İş Etüdü — açılamayan video hemen söylenir
 
 - **Düzeltme:** Boş, bozuk ya da tarayıcının açamadığı bir video seçilince uyarı ancak etüt oluşturulduktan sonra çıkıyordu. Artık seçildiği anda yazar.

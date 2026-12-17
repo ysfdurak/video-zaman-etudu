@@ -355,6 +355,7 @@ internal static class V2Checks
             study.Info["Operator"] == "A. Kaya" && study.Steps[0].Note == "kutu masaya konunca biter" && study.Takt == 18.5);
         V21Shared(root, study);
         if (root.TryGetProperty("V23", out var v23)) V23Shared(v23);
+        if (root.TryGetProperty("Yontem", out var yontem)) YontemShared(yontem, demoPath);
         if (demoPath == null) return;
         var plain = StudyTransfer.Import(demoPath);
         Check("Ortak: adım listesi olmayan demoda çıkarılan adımlar", () =>
@@ -427,6 +428,74 @@ internal static class V2Checks
             legacy.GetProperty("AllowanceMethod").ValueKind == JsonValueKind.Null && old.Settings.Method == "shift" &&
             Same(StudyRules.TotalStandard(oldRows).Total, Num(legacy.GetProperty("Total"))) &&
             Same(StudyRules.ConcurrentStandard(oldRows), Num(legacy.GetProperty("Concurrent"))));
+    }
+
+    /// <summary>
+    /// v2.5.3 (tarayıcı v1.13.4): yöntem uygunluğu denetimi, 17 Aralık 2026. Tarayıcı: Web/tests/v27.test.mjs, aynı sayılar.
+    /// H5-2 en düşük tekrar eden süre, H1-1 makine süresi operatör işi değildir, H5-3 eşzamanlı adım payda bir kez, H2-3 tempo ölçeği.
+    /// </summary>
+    private static void YontemShared(JsonElement y, string? demoPath)
+    {
+        Study Read(JsonElement e) => StudyTransfer.ImportBytes(System.Text.Encoding.UTF8.GetBytes(e.GetProperty("Package").GetString()!));
+        var rep = y.GetProperty("Repeated");
+        string repText = rep.GetProperty("Package").GetString()!;
+        var lowest = StudyTransfer.ImportBytes(System.Text.Encoding.UTF8.GetBytes(repText));
+        var mode = StudyTransfer.ImportBytes(System.Text.Encoding.UTF8.GetBytes(repText.Replace(",\"RepeatedRule\":\"lowest\"", "")));
+        bool Row(Study s, JsonElement e) { var r = Analysis.Steps(s)[0]; return Same(r.Base, Num(e.GetProperty("Base"))) && r.Method == e.GetProperty("Method").GetString() && r.Sufficiency == e.GetProperty("Sufficiency").GetString(); }
+        Check("v2.5.3 H5-2: 10, 10, 12, 12, 12, 13 → en düşük tekrar eden 10 sn; alanı olmayan etüt eski kuralla 12 sn", () =>
+            Row(lowest, rep.GetProperty("Lowest")) && Row(mode, rep.GetProperty("Mode")) && lowest.Settings.RepeatedRule == "lowest" && mode.Settings.RepeatedRule is null &&
+            Analysis.Steps(lowest)[0].Base == 10 && Analysis.Steps(mode)[0].Base == 12);
+        Check("v2.5.3 H5-2: C# aynı paketi aynı metinle yazar (RepeatedRule)", () => System.Text.Encoding.UTF8.GetString(StudyTransfer.ExportBytes(lowest)) == repText);
+        Check("v2.5.3 H5-2: bozuk kural yok sayılır (eski kural)", () =>
+            new[] { "\"RepeatedRule\":\"mode\"", "\"RepeatedRule\":5", "\"RepeatedRule\":null" }.All(bad =>
+                Analysis.Steps(StudyTransfer.ImportBytes(System.Text.Encoding.UTF8.GetBytes(repText.Replace("\"RepeatedRule\":\"lowest\"", bad))))[0].Base == 12));
+
+        var mc = y.GetProperty("Machine");
+        var press = Read(mc);
+        var b = Advanced.LineBalance(press);
+        var eb = mc.GetProperty("Balance");
+        Check("v2.5.3 H1-1: Yükle 10 + Pres 40 (makine) + Boşalt 10, takt 30 → operatör 23 sn, 1 operatör; Pres taktı aşar", () =>
+            Same(b.Total, Num(eb.GetProperty("Total"))) && Same(b.MachineTotal, Num(eb.GetProperty("MachineTotal"))) &&
+            b.MinOperators == eb.GetProperty("MinOperators").GetInt32() && b.MinOperators == 1 && b.OverTakt.Count == 0 &&
+            b.MachineOverTakt!.SequenceEqual(eb.GetProperty("MachineOverTakt").EnumerateArray().Select(x => x.GetString()!)) &&
+            b.Stations.Zip(eb.GetProperty("Stations").EnumerateArray()).All(p => Same(p.First.Load, p.Second.GetProperty("Load").GetDouble()) &&
+                Same(p.First.MachineLoad, p.Second.GetProperty("MachineLoad").GetDouble()) &&
+                p.First.Steps.Where(x => x.Machine).Select(x => x.Step).SequenceEqual(p.Second.GetProperty("Machine").EnumerateArray().Select(x => x.GetString()!))));
+        var tc = Advanced.TaktCheck(Analysis.Steps(press), press.Takt);
+        var et = mc.GetProperty("Takt");
+        Check("v2.5.3 H1-1: takt uyumu operatör işiyle (gereken operatör 23 ÷ 30)", () =>
+            Same(tc.Operator, Num(et.GetProperty("Operator"))) && Same(tc.Load, Num(et.GetProperty("Load"))) && Same(tc.Operators, Num(et.GetProperty("Operators"))) &&
+            tc.MachineOver.SequenceEqual(et.GetProperty("MachineOver").EnumerateArray().Select(x => x.GetString()!)));
+        Check("v2.5.3 H1-1: otomatik dengeleme makine süresiyle istasyon doldurmaz; standart iş operatör süresi aynı", () =>
+            Advanced.AutoBalance(press, 15).SequenceEqual(mc.GetProperty("AutoBalance").EnumerateObject().Select(p => (p.Name, p.Value.GetString()!))) &&
+            Same(Advanced.StandardWork(press).Operator, mc.GetProperty("StandardWorkOperator").GetDouble()));
+
+        var pc = y.GetProperty("Pace");
+        var pw = StudyRules.PaceWarnings(Read(pc));
+        Check("v2.5.3 H2-3: tempo 50–150 dışı uyarı (genel, adım, kayıt); değer engellenmez", () =>
+            Same(pw.General, Num(pc.GetProperty("General"))) && pw.OverMax == pc.GetProperty("OverMax").GetBoolean() && pw.Records == pc.GetProperty("Records").GetInt32() &&
+            pw.Steps.Select(x => (x.Step, x.Pace)).SequenceEqual(pc.GetProperty("Steps").EnumerateArray().Select(x => (x.GetProperty("Step").GetString()!, x.GetProperty("Pace").GetDouble()))));
+        Check("v2.5.3 H2-3: 1000 ve 20 kabul edilir, uyarılır; 1000 > 300", () =>
+        {
+            var s = new Study { Settings = new Settings { Pace = 1000 } };
+            s.Settings.Validate();
+            bool high = StudyRules.PaceWarnings(s) is { General: 1000, OverMax: true };
+            s.Settings.Pace = 20; s.Settings.Validate();
+            bool low = StudyRules.PaceWarnings(s) is { General: 20, OverMax: false };
+            s.Settings.Pace = 150;
+            return high && low && StudyRules.PaceWarnings(s).General is null;
+        });
+
+        if (demoPath == null) return;
+        var demo = StudyTransfer.Import(demoPath);
+        var (by, all, inner) = StudyRules.ClassShares(demo);
+        var es = y.GetProperty("Shares");
+        Check("v2.5.3 H5-3: demo sınıf payları eşzamanlı Taramayı bir kez sayar (VA 71 · SVA 23 · NVA 6)", () =>
+            all == es.GetProperty("AllMs").GetInt64() && inner == es.GetProperty("ConcurrentMs").GetInt64() &&
+            es.GetProperty("ByClass").EnumerateObject().All(p => by[p.Name] == p.Value.GetInt64()) &&
+            StudyRules.RoundShares(new[] { by["VA"], by["SVA"], by["NVA"] }.Select(v => v * 100d / all).ToList()).SequenceEqual(new double[] { 71, 23, 6 }));
+        Check("v2.5.3 H3-1: demo × (1 + p) ile gelir (11 × 1,10 × 1,15 = 13,915 sn)", () =>
+            demo.Settings.Method == "normal" && Same(StudyRules.TotalStandard(Analysis.Steps(demo)).Total, 13.915));
     }
 
     /// <summary>v2.1 (tarayıcı v1.8): kayıt temposu, aykırı değer, histogram, hat dengeleme, standart iş, iyileştirme, kare, iş örneklemesi.</summary>
@@ -525,7 +594,7 @@ internal static class V2Checks
         Check("v2.5: kayıp NVA payına girer, hata girmez; paket taşır, eski kapsam dışı hata sayılır", () =>
         {
             var m = new Study { Name = "E", Code = "K", Observations = new() { R(0, 6000, "A", cls: "VA"), Loss(R(6000, 8000, "B")), R(8000, 9000, "A", excluded: true) } };
-            var (by, all) = StudyRules.ClassShares(m);
+            var (by, all, _) = StudyRules.ClassShares(m);
             return by["VA"] == 6000 && by["NVA"] == 2000 && all == 8000 && StudyRules.ErrorTime(m) is { Ms: 1000, AllMs: 9000 } &&
                 StudyTransfer.ImportBytes(StudyTransfer.ExportBytes(m)).Observations.Select(o => o.Mark).SequenceEqual(new[] { "", "loss", "error" }) &&
                 new Observation { Loss = true }.Loss is null;
