@@ -98,6 +98,15 @@ Otomatik uçtan uca test Chrome'da 48 adımı kapsadı. Kendi bilgisayarında ş
 - [ ] Baz süre yöntemi üç seçenekli: ortalama · en düşük tekrar eden (Toyota) · en sık görülen (mod). Tekrar yönteminde Yeterlilik "(ortalamaya göre)".
 - [ ] Makine adımlı etütte takt ver: takt kartı "Operatör işi … (makine adımları hariç)" ve makine satırı; Hat dengelemede makine adımı çubukta yok, özet satırında yazıyor.
 
+## v2.6.1: ILO pay önerisi
+
+- [ ] Analiz › Tempo ve tolerans › **Oranı bilmiyorum**: en üstte "Kişisel ihtiyaç payı" (%5 / %7), altında Bedensel, Ortam, Zihinsel (dikkat, tekdüzelik) başlıkları; her sorunun altında depodan örnek. Etiketlerde cinsiyet geçmiyor. Zihinsel yük ve usandırıcılık sorusu yok; en altta "kendi tolerans (ya da tempo) değerinize ekleyin" notu.
+- [ ] %7 + Ayakta → "Öneri: %15 = kişisel ihtiyaç 7 + yorgunluk 8"; kalem listesinde "İş yapılırken duruş: Ayakta: %4".
+- [ ] %5, Ayakta, 8 kg → %14; %7 seçilince %18 ve "Yük payı tablonun birinci sütunundan alındı" notu.
+- [ ] %7 ve 25 kg → "yük satırları 20 kg’da biter" uyarısı.
+- [ ] **Bu oranı yaz** → Excel Özet'te "ILO önerisi · …" satırları (kalemlerin toplamı tolerans). Yorgunluk kalemini elle değiştirince satırlar Excel'den kalkar.
+- [ ] v2.5.3 ile kaydedilmiş bir etüdü aç: tolerans, kalemler ve standart süre aynı.
+
 ## Sonuç
 | Kriter | Durum (Geçti / Kaldı / Doğrulanmadı) | Not |
 |---|---|---|

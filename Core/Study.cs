@@ -182,6 +182,8 @@ public sealed class Study
     public double? Takt { get; set; }
     /// <summary>Tolerans kalemleri (Personal, Fatigue, Delay, Other); toplamları Settings.Allowance'a eşittir.</summary>
     public Dictionary<string, double> AllowanceParts { get; set; } = new();
+    /// <summary>v2.6: "Bu oranı yaz" ile yazılan ILO önerisinin cevapları (Personal 5/7, Weight kg, soru dizinleri). Web: Study.AllowanceAnswers.</summary>
+    public Dictionary<string, double> AllowanceAnswers { get; set; } = new();
 
     // v2.1 iş örneklemesi: StudyType "sampling" ise ölçüm yerine Samples kullanılır.
     public string StudyType { get; set; } = "";
@@ -338,3 +340,9 @@ public static class Analysis
         }).ToList();
     }
 }
+
+/// <summary>ILO önerisinin bir kalemi: Key (Personal, Basic, Weight ya da soru), seçilen dizin, kg ve pay. Web: suggestAllowance().Lines.</summary>
+public sealed record AllowanceLine(string Key, int? Index, double? Kg, int Value);
+
+/// <summary>ILO önerisi: toplam, kalemler; ikinci sütunda yük payı birinci sütundan alındıysa WeightFirstColumn. Web: suggestAllowance.</summary>
+public sealed record AllowanceSuggestion(int Personal, int Fatigue, int Total, bool OverWeight, IReadOnlyList<AllowanceLine> Lines, bool WeightFirstColumn);

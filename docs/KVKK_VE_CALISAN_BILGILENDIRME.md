@@ -12,6 +12,8 @@ Video İş Etüdü, iş adımlarının süresini videodan ölçer. Video çalı�
 | Etüt: istasyon, operatör adı ya da kodu, tarih, ölçülen süreler, tempo puanı | Etüdü yapan girer | Standart süre hesabı |
 | Notlar ve iyileştirme fikirleri | Etüdü yapan girer | Süreç iyileştirme |
 
+Tolerans önerisindeki "Kişisel ihtiyaç payı" sorusu (v1.14 / v2.6) ILO tablosunun sütununu (%5 ya da %7) seçer. Kaynakta sütun başlıkları erkek ve kadın çalışandır; uygulama cinsiyet sormaz ve saklamaz, etütte yalnız seçilen oran durur.
+
 ## Nerede durur, kim görür, ne kadar kalır?
 
 - **Yer:** Video bilgisayarda kalır; uygulama videoyu hiçbir yere yüklemez (Windows'ta yalnız dosya yolu, tarayıcıda yalnız dosya izni hatırlanır). Etütler Windows'ta `%LOCALAPPDATA%\VideoZamanEtudu\studies.sqlite`, tarayıcıda tarayıcının yerel deposunda (IndexedDB) tutulur.

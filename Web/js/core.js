@@ -5,7 +5,7 @@ import {
   parseStrict, JsonError, JsonObject, RawNumber, readInt32, readInt64, readDouble, readBool, readString, readObject, readArray
 } from "./strict-json.js";
 
-export const VERSION = "1.13.4";
+export const VERSION = "1.14.1";
 export const EXTENSION = ".vzetud";
 export const CLASSES = ["", "VA", "SVA", "NVA"];
 const FORMAT = "video-zaman-etudu";
@@ -90,7 +90,7 @@ export function newStudy(fields = {}) {
   return {
     Id: crypto.randomUUID(), Name: "", Code: "", Video: "", ExpectedVideoName: "",
     Updated: new Date().toISOString(), Observations: [], Settings: newSettings(), Frequency: new Map(),
-    Steps: [], Info: {}, StepPace: new Map(), Takt: null, AllowanceParts: {},
+    Steps: [], Info: {}, StepPace: new Map(), Takt: null, AllowanceParts: {}, AllowanceAnswers: {},
     StudyType: "", Categories: [], Samples: [], SampleError: null,
     Modules: null, Status: "", ApprovedBy: "", ApprovedAt: "", OriginalVideoName: "", Basis: "", ExtraVideos: [], ...fields
   };
@@ -213,19 +213,88 @@ export function recommendedCycles(study, mean = studyCycleSpread(study).Mean) {
 // ---------------------------------------------------------------- v1.13 / Windows v2.5: tolerans önerisi
 
 /**
- * ILO'nun önerdiği paylar (Niebel ve Freivalds'ta yayımlanan tablo), normal sürenin yüzdesi.
+ * ILO'nun önerdiği paylar, normal sürenin yüzdesi: Kanawaty (ed.), *Introduction to Work Study*, ILO 1992;
+ * Niebel ve Freivalds (2009) Tabla 11.9. Dizinin sırası sorudaki seçeneklerin sırasıdır; değerler tablonun birinci sütunudur.
  * Duruş: oturarak 0; ayakta 2; ayakta ve eğilerek 2 + 2; ayakta ve çok zorlanarak (uzanarak) 2 + 7.
+ * v1.14.1 / Windows v2.6.1 (kullanıcı kararı, 17 Aralık 2026): tablodaki zihinsel yük (1/4/8) ve usandırıcılık (0/2/5) etmenleri
+ * soru olarak yoktur; kutunun altındaki not, gerekiyorsa kendi tolerans ya da tempo değerine eklenmesini söyler. Tekdüzelik ILO
+ * tanımıyla zihinsel yetinin tekrarıdır (akıldan hesap gibi; Niebel ve Freivalds 2009, s. 376).
  */
-export const ALLOWANCE_FACTORS = { Posture: [0, 2, 4, 9], Noise: [0, 2, 5], Monotony: [0, 1, 4], Attention: [0, 2, 5], Light: [0, 2, 5] };
-/** Kaldırılan ağırlık (libre) → pay. */
+export const ALLOWANCE_FACTORS = {
+  Posture: [0, 2, 4, 9], Light: [0, 2, 5], Noise: [0, 2, 5],
+  Attention: [0, 2, 5], Monotony: [0, 1, 4]
+};
+/**
+ * Tablonun ikinci sütunu (kişisel ihtiyaç %7) yalnız farklı olduğu satırlarda: ayakta 4, eğilerek (incómoda) 3, çok zorlanarak 7.
+ * Kaynak: Abu Bakar vd. Tablo 2 ve 3 (Freivalds ve Niebel 2009 ile Kanawaty 1992'den). Tekdüzelik ikinci sütunu bu kaynakta zihinsel
+ * yük satırıyla aynı sayıları taşıdığı için (0/1 · 1/4 · 4/8) doğrulanmış sayılmadı: iki sütunda aynı kalır. Yük (libre) satırlarının
+ * ikinci sütunu erişilebilir bir kaynakta doğrulanamadı: yük payı birinci sütundan alınır ve ekranda söylenir; ikinci sütun 20 kg'da
+ * biter (aynı kaynak, Tablo 4), daha ağır yükte OverWeight.
+ */
+export const ALLOWANCE_FACTORS_SECOND = { Posture: [0, 4, 7, 11] };
+/** Kişisel ihtiyaç payı seçenekleri: tablonun birinci ve ikinci sütunu. Etütte cinsiyet saklanmaz, yalnız bu oran. */
+export const PERSONAL_OPTIONS = [5, 7];
+/** Öneri kutusundaki başlıklar ve sorular (ekranda bu sırayla); "Weight" kg kutusudur. */
+export const ALLOWANCE_GROUPS = [["Body", ["Posture", "Weight"]], ["Environment", ["Light", "Noise"]], ["Mental", ["Attention", "Monotony"]]];
+/** Kaldırılan ağırlık (libre) → pay (birinci sütun). */
 export const WEIGHT_TABLE = [[5, 0], [10, 1], [15, 2], [20, 3], [25, 4], [30, 5], [35, 7], [40, 9], [45, 11], [50, 13], [60, 17], [70, 22]];
-/** Personal 5 + temel yorgunluk 4 + koşullar. Kg tablonun bir üst satırına yuvarlanır; 70 libreden ağırsa son satır ve OverWeight. */
-export function suggestAllowance({ Weight = 0, ...answers } = {}) {
-  const pounds = Math.max(0, Number(Weight) || 0) / 0.45359237;
-  const row = WEIGHT_TABLE.find(([lb]) => pounds <= lb + 1e-9);
-  let fatigue = 4 + (row ?? WEIGHT_TABLE.at(-1))[1];
-  for (const [k, values] of Object.entries(ALLOWANCE_FACTORS)) fatigue += values[answers[k]] ?? 0;
-  return { Personal: 5, Fatigue: fatigue, Total: 5 + fatigue, OverWeight: !row };
+/** İkinci sütunun yük satırlarının bittiği ağırlık (kg). */
+export const SECOND_COLUMN_MAX_KG = 20;
+/**
+ * Kişisel ihtiyaç (5 ya da 7) + temel yorgunluk 4 + koşullar. Kg tablonun bir üst satırına yuvarlanır; 70 libreden ağırsa son satır
+ * ve OverWeight. Lines: sonucun kalemleri (sıfır olan koşul yazılmaz): Personal, Basic, sonra soruların sırasıyla.
+ * WeightFirstColumn: ikinci sütun seçiliyken yük payı birinci sütundan alındı.
+ */
+export function suggestAllowance({ Weight = 0, Personal = 5, ...answers } = {}) {
+  const personal = PERSONAL_OPTIONS.includes(Number(Personal)) ? Number(Personal) : 5;
+  const second = personal === PERSONAL_OPTIONS[1];
+  const kg = Math.max(0, Number(Weight) || 0);
+  const row = WEIGHT_TABLE.find(([lb]) => kg / 0.45359237 <= lb + 1e-9);
+  const weight = (row ?? WEIGHT_TABLE.at(-1))[1];
+  const lines = [{ Key: "Personal", Value: personal }, { Key: "Basic", Value: 4 }];
+  let fatigue = 4;
+  for (const [, keys] of ALLOWANCE_GROUPS)
+    for (const k of keys) {
+      if (k === "Weight") { if (weight > 0) lines.push({ Key: "Weight", Kg: kg, Value: weight }); fatigue += weight; continue; }
+      const i = answers[k];
+      const value = ((second && ALLOWANCE_FACTORS_SECOND[k]) || ALLOWANCE_FACTORS[k])[i] ?? 0;
+      if (value > 0) lines.push({ Key: k, Index: i, Value: value });
+      fatigue += value;
+    }
+  return {
+    Personal: personal, Fatigue: fatigue, Total: personal + fatigue, Lines: lines,
+    OverWeight: !row || (second && kg > SECOND_COLUMN_MAX_KG), WeightFirstColumn: second && weight > 0
+  };
+}
+/**
+ * "Bu oranı yaz" ile etüde yazılan öneri cevapları (v1.14 / Windows v2.6, isteğe bağlı). Personal 5 ya da 7 zorunlu; soru cevabı
+ * 1..n−1 tamsayı (0 yazılmaz), Weight 0 < kg (1000 ile sınırlı; tablonun son satırı zaten 32 kg). Bilinmeyen anahtar ve geçersiz değer atılır; Personal geçersizse hepsi atılır.
+ */
+export function cleanAllowanceAnswers(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  // Yalnız sayı kabul edilir (metin "7" Windows'ta da okunmaz).
+  const personal = value.Personal;
+  if (typeof personal !== "number" || !PERSONAL_OPTIONS.includes(personal)) return {};
+  const out = { Personal: personal };
+  for (const [, keys] of ALLOWANCE_GROUPS)
+    for (const k of keys) {
+      const n = value[k];
+      if (typeof n !== "number") continue;
+      if (k === "Weight") { if (Number.isFinite(n) && n > 0) out.Weight = Math.min(n, 1000); }
+      else if (Number.isInteger(n) && n > 0 && n < ALLOWANCE_FACTORS[k].length) out[k] = n;
+    }
+  return out;
+}
+/**
+ * Excel ve ekran için öneri kalemleri: cevaplar saklıysa ve önerinin kişisel ihtiyaç ile yorgunluk payı etütteki kalemlerle hâlâ
+ * aynıysa (kullanıcı kalemleri sonradan değiştirmediyse); değilse boş. Kayıtlı (v1.13 ve önceki) etütte alan olmadığı için boştur.
+ */
+export function allowanceBreakdown(study) {
+  const answers = cleanAllowanceAnswers(study.AllowanceAnswers);
+  if (!Object.keys(answers).length) return [];
+  const s = suggestAllowance(answers);
+  const parts = matchingParts(study.AllowanceParts, study.Settings.Allowance);
+  return parts.Personal === s.Personal && parts.Fatigue === s.Fatigue ? s.Lines : [];
 }
 
 /** Modül, durum ve onay alanları (onaylayan/tarih yalnız onaylı etütte). */
@@ -976,6 +1045,8 @@ export function exportPackage(study) {
     ...(cleanStepPace(study.StepPace).size ? { StepPace: Object.fromEntries(cleanStepPace(study.StepPace)) } : {}),
     ...(cleanTakt(study.Takt) !== null ? { Takt: cleanTakt(study.Takt) } : {}),
     ...(Object.keys(matchingParts(study.AllowanceParts, data.Settings.Allowance)).length ? { AllowanceParts: matchingParts(study.AllowanceParts, data.Settings.Allowance) } : {}),
+    // v1.14 / Windows v2.6: ILO önerisinin cevapları, yalnız kalemler hâlâ öneriyle aynıysa
+    ...(allowanceBreakdown({ ...study, Settings: data.Settings }).length ? { AllowanceAnswers: cleanAllowanceAnswers(study.AllowanceAnswers) } : {}),
     // v1.8 iş örneklemesi
     ...(cleanStudyType(study.StudyType) ? { StudyType: cleanStudyType(study.StudyType) } : {}),
     ...(cleanCategories(study.Categories).length ? { Categories: cleanCategories(study.Categories) } : {}),
@@ -1053,6 +1124,7 @@ export function importPackage(bytes) {
       Frequency: readFrequency(root.get("Frequency")),
       Steps: readOptional(root, "Steps"), Info: readOptional(root, "Info"),
       StepPace: readOptional(root, "StepPace"), Takt: readOptional(root, "Takt"), AllowanceParts: readOptional(root, "AllowanceParts"),
+      AllowanceAnswers: readOptional(root, "AllowanceAnswers"),
       Notes: observations === null ? null : observations.map((node) => { try { return node instanceof JsonObject && node.has("Note") ? cleanNote(plain(node.get("Note"))) : ""; } catch { return ""; } }),
       Ratings: observations === null ? null : observations.map((node) => { try { return node instanceof JsonObject && node.has("Rating") ? cleanRating(plain(node.get("Rating"))) : null; } catch { return null; } }),
       Losses: observations === null ? null : observations.map((node) => node instanceof JsonObject && node.has("Loss") && node.get("Loss") === true),
@@ -1072,7 +1144,7 @@ export function importPackage(bytes) {
     Name: data.Name, Code: data.Code, ExpectedVideoName: fileName(data.VideoName),
     Settings: data.Settings, Observations: data.Observations.map((o, i) => ({ ...o, ...(data.Notes?.[i] ? { Note: data.Notes[i] } : {}), ...(data.Ratings?.[i] != null ? { Rating: data.Ratings[i] } : {}), ...(data.Losses?.[i] && o.Excluded ? { Loss: true } : {}) })), Frequency: data.Frequency,
     Steps: cleanSteps(data.Steps), Info: cleanInfo(data.Info), StepPace: cleanStepPace(data.StepPace), Takt: cleanTakt(data.Takt),
-    AllowanceParts: matchingParts(data.AllowanceParts, data.Settings.Allowance),
+    AllowanceParts: matchingParts(data.AllowanceParts, data.Settings.Allowance), AllowanceAnswers: cleanAllowanceAnswers(data.AllowanceAnswers),
     StudyType: cleanStudyType(data.StudyType), Categories: cleanCategories(data.Categories),
     Samples: cleanSamples(data.Samples), SampleError: cleanSampleError(data.SampleError),
     ...approval(data), OriginalVideoName: cleanOriginalVideoName(data.OriginalVideoName, fileName(data.VideoName)), Basis: cleanBasis(data.Basis), ExtraVideos: cleanExtraVideos(data.ExtraVideos)
@@ -1136,6 +1208,7 @@ export function fromRecord(record) {
     Steps: cleanSteps(record.Steps), Info: cleanInfo(record.Info),
     StepPace: cleanStepPace(new Map(Array.isArray(record.StepPace) ? record.StepPace : [])), Takt: cleanTakt(record.Takt),
     AllowanceParts: matchingParts(record.AllowanceParts, { ...newSettings(), ...record.Settings }.Allowance),
+    AllowanceAnswers: cleanAllowanceAnswers(record.AllowanceAnswers),
     StudyType: cleanStudyType(record.StudyType), Categories: cleanCategories(record.Categories),
     Samples: cleanSamples(record.Samples), SampleError: cleanSampleError(record.SampleError),
     ...approval(record),

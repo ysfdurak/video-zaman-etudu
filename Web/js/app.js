@@ -10,11 +10,11 @@ import {
   approvalIssues, approverName, revokeApproval, newStudySettings, allowanceMethod, cleanAllowanceMethod, concurrentSteps,
   lossTime, errorTime, classShares, roundShares, recordMark, setRecordMark, relinkVideoName, standardPending, plainAverage,
   clipOf, localMs, clipBase, clipName, clipOperator, videoCount, videoSpread, measureScope, cleanExtraVideos, MAX_VIDEOS,
-  recommendedCycles, suggestAllowance, machineAllowance, ALLOWANCE_FACTORS, repeatedRule, cleanRepeatedRule, paceWarnings, PACE_MAX
+  recommendedCycles, suggestAllowance, machineAllowance, ALLOWANCE_FACTORS, cleanAllowanceAnswers, SECOND_COLUMN_MAX_KG, repeatedRule, cleanRepeatedRule, paceWarnings, PACE_MAX
 } from "./core.js";
 import { outliers, histogram, lineBalance, autoBalance, taktCheck, standardWork, improvements, analyzeSampling, sampleGoal, samplesLeft, measureCount, SAMPLE_MIN, randomMoment, stepFrame } from "./advanced.js";
 import { stepChart, cycleChart, CLASS_COLORS, histogramChart, yamazumiChart, workChart, samplingChart } from "./charts.js";
-import { reportBytes } from "./report.js";
+import { reportBytes, allowanceLineLabel } from "./report.js";
 import { makeBackup, readBackup, isZip } from "./backup.js";
 import { StudyStore } from "./store.js";
 import { t, result, getLang, setLang, locale, applyStatic } from "./i18n.js";
@@ -1803,15 +1803,27 @@ for (const id of ["confidence", "target", "pace", "allowance", "allowance-method
   $(id).addEventListener("change", applySettingsInline);
 
 // ---- v1.13: tolerans önerisi (ILO payları); yalnız alanları doldurur, onayı kullanıcı verir
-const ALQ = [...Object.keys(ALLOWANCE_FACTORS), "Weight"];
+// v1.14: kişisel ihtiyaç (tablonun sütunu: 5 ya da 7); sorular Bedensel / Ortam / Zihinsel başlıklarında.
+const ALQ = ["Personal", ...Object.keys(ALLOWANCE_FACTORS), "Weight"];
 function allowanceAnswers() {
   const out = Object.fromEntries(Object.keys(ALLOWANCE_FACTORS).map((k) => [k, Number($("alq-" + k).value)]));
   const kg = Number($("alq-Weight").value.trim().replace(",", "."));
-  return { ...out, Weight: Number.isFinite(kg) ? kg : 0 };
+  return { Personal: Number($("alq-Personal").value), ...out, Weight: Number.isFinite(kg) ? kg : 0 };
 }
 function renderAllowanceHelp() {
   const s = suggestAllowance(allowanceAnswers());
-  $("al-result").textContent = t("w.al.result", { total: s.Total, f: s.Fatigue }) + (s.OverWeight ? ". " + t("w.al.over") : "");
+  const list = $("al-lines");
+  list.replaceChildren(...s.Lines.map((line) => {
+    const li = document.createElement("li");
+    li.textContent = t("w.al.lineValue", { label: allowanceLineLabel(line, getLang()), v: line.Value });
+    return li;
+  }));
+  $("al-result").textContent = t("w.al.result", { total: s.Total, p: s.Personal, f: s.Fatigue });
+  const notes = [];
+  if (s.OverWeight) notes.push(t(s.Personal === 7 && allowanceAnswers().Weight > SECOND_COLUMN_MAX_KG ? "w.al.over2" : "w.al.over", { kg: SECOND_COLUMN_MAX_KG }));
+  if (s.WeightFirstColumn) notes.push(t("w.al.weight2"));
+  $("al-note").textContent = notes.join(" ");
+  $("al-note").hidden = notes.length === 0;
 }
 for (const k of ALQ) $("alq-" + k).addEventListener(k === "Weight" ? "input" : "change", renderAllowanceHelp);
 on("al-apply", async () => {
@@ -1825,6 +1837,8 @@ on("al-apply", async () => {
     $("allowance-method").value = "normal";
   }
   $("al-Personal").value = String(s.Personal); $("al-Fatigue").value = String(s.Fatigue);
+  // v1.14: cevaplar etütte saklanır (Excel'de kalem kalem); yalnız kalemler öneriyle aynı kaldıkça kullanılır.
+  state.current.AllowanceAnswers = cleanAllowanceAnswers(allowanceAnswers());
   $("allowance-parts").open = true;
   syncAllowanceField();
   $("allowance").value = String(s.Total);

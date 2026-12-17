@@ -1,11 +1,17 @@
 // Desktop/StudyExport.cs karşılığı: aynı sayfalar, sütunlar ve ayar satırları.
 // Türkçe (varsayılan) çıktı masaüstüyle birebir aynıdır; İngilizce seçildiğinde başlıklar ve metin değerleri çevrilir.
-import { analyzeSteps, analyzeCycles, seconds, videoLabel, VERSION, INFO_FIELDS, inProcessOrder, totalStandard, studyCycleSpread, deriveSteps, ALLOWANCE_PARTS, matchingParts, requiredObservations, hasModule, sufficiencyCounts, allowanceMethod, concurrentSteps, lossTime, errorTime, classShares, recordMark, localMs, clipOf, videoCount, clipName, videoSpread, measureScope, recommendedCycles, machineAllowance, standardPending, plainAverage, repeatedRule } from "./core.js";
+import { analyzeSteps, analyzeCycles, seconds, videoLabel, VERSION, INFO_FIELDS, inProcessOrder, totalStandard, studyCycleSpread, deriveSteps, ALLOWANCE_PARTS, matchingParts, requiredObservations, hasModule, sufficiencyCounts, allowanceMethod, concurrentSteps, lossTime, errorTime, classShares, recordMark, localMs, clipOf, videoCount, clipName, videoSpread, measureScope, recommendedCycles, machineAllowance, standardPending, plainAverage, repeatedRule, allowanceBreakdown } from "./core.js";
 import { workbook } from "./xlsx.js";
 import { outliers, lineBalance, taktCheck, standardWork, improvements, analyzeSampling, sampleGoal } from "./advanced.js";
 import { t, result } from "./i18n.js";
 
 const int = (n) => ({ int: n });
+/** v1.14: ILO önerisinin bir kalemi için okunur ad (ekran ve Excel aynı adı kullanır), ör. "Duruş: Ayakta", "Yük: 12,5 kg". */
+export function allowanceLineLabel(line, lang = "tr") {
+  if (line.Key === "Personal" || line.Key === "Basic") return t("w.al.line." + line.Key, {}, lang);
+  if (line.Key === "Weight") return t("w.al.line.Weight", { kg: lang === "tr" ? String(line.Kg).replace(".", ",") : String(line.Kg) }, lang);
+  return `${t("w.al." + line.Key, {}, lang)}: ${t(`w.al.${line.Key}.${line.Index}`, {}, lang)}`;
+}
 const pad = (n) => String(n).padStart(2, "0");
 export const formatDate = (d, lang = "tr") => {
   const time = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -103,6 +109,8 @@ export function reportSheets(study, now = new Date(), lang = "tr") {
     [tx("x.s.pace"), s.Pace], [tx("x.s.allowance"), s.Allowance], [tx("x.s.allowanceMethod"), tx("x.alm." + allowanceMethod(s))],
     ...ALLOWANCE_PARTS.filter((k) => matchingParts(study.AllowanceParts, s.Allowance)[k] !== undefined)
       .map((k) => [`${tx("x.o.al")} ${tx("al." + k)}`, matchingParts(study.AllowanceParts, s.Allowance)[k]]),
+    // v1.14 / Windows v2.6: "Bu oranı yaz" ile gelen ILO önerisinin kalemleri, her biri ayrı satırda (kalemler değiştiyse yazılmaz)
+    ...allowanceBreakdown(study).map((line) => [`${tx("x.o.alIlo")} · ${allowanceLineLabel(line, lang)}`, line.Value]),
     [],
     head("x.o.steps")];
   for (const r of rows)

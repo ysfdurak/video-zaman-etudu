@@ -1,3 +1,15 @@
+# v2.6.1 (Windows) · v1.14.1 (tarayıcı) · Video İş Etüdü — ILO pay önerisi
+
+Yöntem uygunluğu denetiminden sonra verilen kararlarla (17 Aralık 2026) "Oranı bilmiyorum" kutusu yenilendi. İki sürüm aynı. `.vzetud` paketine isteğe bağlı bir alan eklendi: `AllowanceAnswers`. (v1.14.0 / v2.6.0 yayımlanmadı; o ara sürümdeki zihinsel yük ve usandırıcılık soruları kullanıcı kararıyla v1.14.1 / v2.6.1'de kaldırıldı.)
+
+- **Kişisel ihtiyaç payı sorusu (%5 ya da %7).** Kaynak tablonun iki sütunu vardır; soru sütunu seçer, cinsiyet sormaz ve saklamaz. İkinci sütunda ayakta ve eğilerek çalışma payı daha yüksektir. Örnek: ayakta iş, ikinci sütun **%15** (önce her durumda %11).
+- **Üç başlık ve depo örnekleri.** Sorular Bedensel (duruş, yük), Ortam (ışık, gürültü) ve Zihinsel (dikkat, tekdüzelik) başlıklarında; her birinin altında depodan kısa örnek var. Sonuç kalem kalem yazılır; "Bu oranı yaz" ile yazılan öneri Excel'de de her kalem ayrı satırda görünür.
+- **Zihinsel yük ve usandırıcılık soru değil.** Kutunun altındaki kısa not, gerekiyorsa bunları kendi tolerans (ya da tempo) değerinize eklemenizi söyler. Örnek: tekrarlı depo toplama (ayakta, 8 kg) %14; ikinci sütunda %18.
+- **Kayıtlı etütler değişmez.** Öneri yalnız siz "Bu oranı yaz" deyince toleransı değiştirir. Cevaplarında zihinsel yük ya da usandırıcılık olan bir paket hata vermeden açılır; bu iki alan yok sayılır, tolerans ve standart süre aynı kalır.
+- **Sınır:** tablonun ikinci sütunundaki yük değerleri kaynaklarda doğrulanamadı; bu sütunda yük payı birinci sütundan alınır ve ekranda yazar.
+
+Testler: `Web/tests/v28.test.mjs`, `Shared/ek-alanlar.json` › `PayOnerisi` ile `Checks/V2Checks.cs`, `Web/tests/e2e_chrome.py`, Windows öz-denemesi.
+
 # v2.5.3 (Windows) · v1.13.4 (tarayıcı) · Video İş Etüdü — yöntem uygunluğu (kaynağa göre düzeltmeler)
 
 Yöntem uygunluğu denetiminde (17 Aralık 2026) her formül kaynağıyla karşılaştırıldı. İki sürüm aynı düzeltmeleri taşır. `.vzetud` paketine isteğe bağlı bir alan eklendi: ayarlarda `RepeatedRule`.

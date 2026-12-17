@@ -569,23 +569,91 @@ public static class StudyRules
         return (Math.Min(study.Settings.Stable ? 5 : 10, table ?? int.MaxValue), table);
     }
 
-    /// <summary>ILO'nun önerdiği paylar (Niebel ve Freivalds'ta yayımlanan tablo), normal sürenin yüzdesi. Web: ALLOWANCE_FACTORS.</summary>
+    /// <summary>
+    /// ILO'nun önerdiği paylar, normal sürenin yüzdesi (Kanawaty 1992; Niebel ve Freivalds 2009, Tabla 11.9); tablonun birinci sütunu.
+    /// v2.6.1 (kullanıcı kararı): tablodaki zihinsel yük ve usandırıcılık soru değildir; kutunun altındaki not kendi tolerans ya da
+    /// tempo değerine eklenmesini söyler. Tekdüzelik zihinsel yetinin tekrarıdır (Niebel ve Freivalds 2009, s. 376). Sıra ekrandaki sıradır.
+    /// Web: ALLOWANCE_FACTORS.
+    /// </summary>
     public static readonly IReadOnlyDictionary<string, int[]> AllowanceFactors = new Dictionary<string, int[]>
     {
-        ["Posture"] = new[] { 0, 2, 4, 9 }, ["Noise"] = new[] { 0, 2, 5 }, ["Monotony"] = new[] { 0, 1, 4 }, ["Attention"] = new[] { 0, 2, 5 }, ["Light"] = new[] { 0, 2, 5 }
+        ["Posture"] = new[] { 0, 2, 4, 9 }, ["Light"] = new[] { 0, 2, 5 }, ["Noise"] = new[] { 0, 2, 5 },
+        ["Attention"] = new[] { 0, 2, 5 }, ["Monotony"] = new[] { 0, 1, 4 }
     };
+    /// <summary>Tablonun ikinci sütunu (kişisel ihtiyaç %7), yalnız farklı satırlar (Abu Bakar vd. Tablo 3). Web: ALLOWANCE_FACTORS_SECOND.</summary>
+    public static readonly IReadOnlyDictionary<string, int[]> AllowanceFactorsSecond = new Dictionary<string, int[]>
+    {
+        ["Posture"] = new[] { 0, 4, 7, 11 }
+    };
+    /// <summary>Kişisel ihtiyaç payı seçenekleri: birinci ve ikinci sütun. Web: PERSONAL_OPTIONS.</summary>
+    public static readonly int[] PersonalOptions = { 5, 7 };
+    /// <summary>Öneri kutusundaki başlıklar ve sorular; "Weight" kg kutusudur. Web: ALLOWANCE_GROUPS.</summary>
+    public static readonly (string Group, string[] Keys)[] AllowanceGroups =
+        { ("Body", new[] { "Posture", "Weight" }), ("Environment", new[] { "Light", "Noise" }), ("Mental", new[] { "Attention", "Monotony" }) };
+    /// <summary>İkinci sütunun yük satırlarının bittiği ağırlık (kg; Abu Bakar vd. Tablo 4). Web: SECOND_COLUMN_MAX_KG.</summary>
+    public const double SecondColumnMaxKg = 20;
     private static readonly (int Pounds, int Percent)[] WeightTable =
         { (5, 0), (10, 1), (15, 2), (20, 3), (25, 4), (30, 5), (35, 7), (40, 9), (45, 11), (50, 13), (60, 17), (70, 22) };
 
-    /// <summary>Kişisel ihtiyaç 5 + temel yorgunluk 4 + koşullar; kg tablonun bir üst satırına yuvarlanır. Web: suggestAllowance.</summary>
-    public static (int Personal, int Fatigue, int Total, bool OverWeight) SuggestAllowance(IReadOnlyDictionary<string, int> answers, double weightKg)
+    /// <summary>
+    /// Kişisel ihtiyaç (5 ya da 7) + temel yorgunluk 4 + koşullar; kg tablonun bir üst satırına yuvarlanır. İkinci sütunda yük payı
+    /// birinci sütundan alınır (WeightFirstColumn) ve 20 kg üstü OverWeight. Web: suggestAllowance.
+    /// </summary>
+    public static AllowanceSuggestion SuggestAllowance(IReadOnlyDictionary<string, int> answers, double weightKg, int personal = 5)
     {
-        double pounds = double.IsFinite(weightKg) ? Math.Max(0, weightKg) / 0.45359237 : 0;
+        if (!PersonalOptions.Contains(personal)) personal = PersonalOptions[0];
+        bool second = personal == PersonalOptions[1];
+        double kg = double.IsFinite(weightKg) ? Math.Max(0, weightKg) : (weightKg > 0 ? double.MaxValue : 0);
+        double pounds = kg / 0.45359237;
         int row = Array.FindIndex(WeightTable, x => pounds <= x.Pounds + 1e-9);
-        int fatigue = 4 + (row < 0 ? WeightTable[^1] : WeightTable[row]).Percent;
-        foreach (var (key, values) in AllowanceFactors)
-            if (answers.TryGetValue(key, out int i) && i >= 0 && i < values.Length) fatigue += values[i];
-        return (5, fatigue, 5 + fatigue, row < 0);
+        int weight = (row < 0 ? WeightTable[^1] : WeightTable[row]).Percent;
+        var lines = new List<AllowanceLine> { new("Personal", null, null, personal), new("Basic", null, null, 4) };
+        int fatigue = 4;
+        foreach (var (_, keys) in AllowanceGroups)
+            foreach (var key in keys)
+            {
+                if (key == "Weight") { if (weight > 0) lines.Add(new("Weight", null, kg, weight)); fatigue += weight; continue; }
+                var values = second && AllowanceFactorsSecond.TryGetValue(key, out var alt) ? alt : AllowanceFactors[key];
+                if (!answers.TryGetValue(key, out int i) || i < 0 || i >= values.Length) continue;
+                if (values[i] > 0) lines.Add(new(key, i, null, values[i]));
+                fatigue += values[i];
+            }
+        return new AllowanceSuggestion(personal, fatigue, personal + fatigue, row < 0 || (second && kg > SecondColumnMaxKg), lines, second && weight > 0);
+    }
+
+    /// <summary>Saklanan cevaplarla öneri (Personal, Weight ve soru dizinleri tek sözlükte). Web: suggestAllowance(answers).</summary>
+    public static AllowanceSuggestion SuggestAllowance(IReadOnlyDictionary<string, double> answers) =>
+        SuggestAllowance(answers.Where(p => AllowanceFactors.ContainsKey(p.Key)).ToDictionary(p => p.Key, p => (int)p.Value),
+            answers.TryGetValue("Weight", out var kg) ? kg : 0, answers.TryGetValue("Personal", out var pe) ? (int)pe : 5);
+
+    /// <summary>
+    /// "Bu oranı yaz" ile saklanan cevaplar (v2.6, isteğe bağlı): Personal 5 ya da 7 zorunlu, soru dizini 1..n−1 tamsayı, Weight &gt; 0
+    /// (1000 ile sınırlı). Sıra: Personal, sonra soruların sırası. Web: cleanAllowanceAnswers.
+    /// </summary>
+    public static Dictionary<string, double> CleanAllowanceAnswers(IDictionary<string, double>? value)
+    {
+        var result = new Dictionary<string, double>();
+        if (value is null || !value.TryGetValue("Personal", out var personal) || !PersonalOptions.Any(x => x == personal)) return result;
+        result["Personal"] = personal;
+        foreach (var (_, keys) in AllowanceGroups)
+            foreach (var key in keys)
+            {
+                if (!value.TryGetValue(key, out var v) || !double.IsFinite(v)) continue;
+                if (key == "Weight") { if (v > 0) result[key] = Math.Min(v, 1000); }
+                else if (v == Math.Floor(v) && v > 0 && v < AllowanceFactors[key].Length) result[key] = v;
+            }
+        return result;
+    }
+
+    /// <summary>Excel ve ekran için öneri kalemleri: cevaplar saklıysa ve kişisel ihtiyaç ile yorgunluk kalemleri hâlâ önerininse. Web: allowanceBreakdown.</summary>
+    public static IReadOnlyList<AllowanceLine> AllowanceBreakdown(Study study)
+    {
+        var answers = CleanAllowanceAnswers(study.AllowanceAnswers);
+        if (answers.Count == 0) return Array.Empty<AllowanceLine>();
+        var s = SuggestAllowance(answers);
+        var parts = MatchingParts(study.AllowanceParts, study.Settings.Allowance);
+        return parts.TryGetValue("Personal", out var p) && p == s.Personal && parts.TryGetValue("Fatigue", out var f) && f == s.Fatigue
+            ? s.Lines : Array.Empty<AllowanceLine>();
     }
 
     /// <summary>İlk video adı (inceleme C51): yalnız dosya adı, en çok 260 karakter; bugünkü adla aynıysa boş (tarayıcıdaki cleanOriginalVideoName).</summary>

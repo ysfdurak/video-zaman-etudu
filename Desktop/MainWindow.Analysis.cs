@@ -49,6 +49,9 @@ public partial class MainWindow
     private readonly Dictionary<string, ComboBox> allowanceQuestions = new();
     private readonly TextBox allowanceWeight = Ui.Input(70);
     private readonly TextBlock allowanceResult = new() { TextWrapping = TextWrapping.Wrap, Foreground = Ui.Ink, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock allowanceLines = new() { TextWrapping = TextWrapping.Wrap, Foreground = Ui.Ink, FontSize = 13, Margin = new Thickness(0, 0, 0, 4) };
+    private readonly TextBlock allowanceNote = Ui.Text("", 12.5, false, Ui.Brush("#7A4B00"));
+    private readonly ComboBox allowancePersonal = new() { MinWidth = 220, MinHeight = 28 };
     private readonly StackPanel analysisBody = new();
     private readonly WrapPanel summary = new();
     private readonly WrapPanel charts = new();
@@ -338,19 +341,42 @@ public partial class MainWindow
 
     private UIElement BuildAllowanceHelp()
     {
-        var questions = new WrapPanel();
-        void Ask(string key, UIElement input) => questions.Children.Add(Ui.Field(L.T("w.al." + key), input));
-        foreach (var (key, values) in StudyRules.AllowanceFactors)
+        // v2.6: kişisel ihtiyaç (tablonun sütunu) en üstte; sorular Bedensel / Ortam / Zihinsel başlıklarında, her birinin altında depodan örnek.
+        StackPanel Question(string key, UIElement input)
         {
-            var combo = new ComboBox { MinWidth = 150, MinHeight = 28 };
-            for (int i = 0; i < values.Length; i++) combo.Items.Add(L.T($"w.al.{key}.{i}"));
-            combo.SelectedIndex = 0;
-            combo.SelectionChanged += (_, _) => RenderAllowanceHelp();
-            allowanceQuestions[key] = combo;
-            Ask(key, combo);
-            if (key == "Posture") Ask("Weight", allowanceWeight);
+            var field = Ui.Field(L.T("w.al." + key), input);
+            field.Width = 250;
+            var example = Ui.Hint(L.T($"w.al.{key}.ex"));
+            example.FontSize = 12; example.Margin = new Thickness(0, 2, 0, 0);
+            field.Children.Add(example);
+            System.Windows.Automation.AutomationProperties.SetHelpText(input, example.Text);
+            return field;
+        }
+        allowancePersonal.Items.Clear();
+        foreach (var p in StudyRules.PersonalOptions) allowancePersonal.Items.Add(L.T($"w.al.Personal.{p}"));
+        allowancePersonal.SelectedIndex = 0;
+        allowancePersonal.SelectionChanged += (_, _) => RenderAllowanceHelp();
+        var personalRow = new WrapPanel();
+        personalRow.Children.Add(Question("Personal", allowancePersonal));
+        ((FrameworkElement)personalRow.Children[0]).Width = 520;
+        var groups = new StackPanel();
+        foreach (var (group, keys) in StudyRules.AllowanceGroups)
+        {
+            var questions = new WrapPanel();
+            foreach (var key in keys)
+            {
+                if (key == "Weight") { questions.Children.Add(Question("Weight", allowanceWeight)); continue; }
+                var combo = new ComboBox { MinWidth = 150, MinHeight = 28 };
+                for (int i = 0; i < StudyRules.AllowanceFactors[key].Length; i++) combo.Items.Add(L.T($"w.al.{key}.{i}"));
+                combo.SelectedIndex = 0;
+                combo.SelectionChanged += (_, _) => RenderAllowanceHelp();
+                allowanceQuestions[key] = combo;
+                questions.Children.Add(Question(key, combo));
+            }
+            groups.Children.Add(new GroupBox { Header = L.T("w.al.g." + group), Content = questions, Margin = new Thickness(0, 4, 0, 4), Padding = new Thickness(6, 4, 6, 4) });
         }
         allowanceWeight.Text = "0";
+        allowanceWeight.MaxLength = 12;
         allowanceWeight.TextChanged += (_, _) => RenderAllowanceHelp();
         var apply = Btn("w.al.apply", ApplyAllowanceHelp);
         apply.VerticalAlignment = VerticalAlignment.Center;
@@ -358,27 +384,39 @@ public partial class MainWindow
         var row = new DockPanel();
         DockPanel.SetDock(apply, Dock.Right);
         row.Children.Add(apply);
-        row.Children.Add(allowanceResult);
+        row.Children.Add(Ui.Stack(allowanceLines, allowanceResult, allowanceNote));
         RenderAllowanceHelp();
         allowanceShiftWarn.Text = L.T("w.al.shiftWarn");
-        return new Expander { Header = L.T("w.al.title"), Margin = new Thickness(0, 2, 0, 6), Content = Ui.Stack(questions, allowanceShiftWarn, Ui.Box(row, Ui.Brush("#ECF5F8")), Ui.Hint(L.T("w.al.source"))) };
+        return new Expander { Header = L.T("w.al.title"), Margin = new Thickness(0, 2, 0, 6), Content = Ui.Stack(personalRow, groups, allowanceShiftWarn, Ui.Box(row, Ui.Brush("#ECF5F8")), Ui.Hint(L.T("w.al.source")), Ui.Hint(L.T("w.al.noMental"))) };
     }
 
-    private (int Personal, int Fatigue, int Total, bool OverWeight) AllowanceSuggestion()
+    private Dictionary<string, double> AllowanceAnswers()
     {
-        double kg = double.TryParse(allowanceWeight.Text.Trim().Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : 0;
-        return StudyRules.SuggestAllowance(allowanceQuestions.ToDictionary(p => p.Key, p => p.Value.SelectedIndex), kg);
+        double kg = double.TryParse(allowanceWeight.Text.Trim().Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) && double.IsFinite(v) ? v : 0;
+        var answers = new Dictionary<string, double> { ["Personal"] = StudyRules.PersonalOptions[Math.Max(0, allowancePersonal.SelectedIndex)] };
+        foreach (var (key, combo) in allowanceQuestions) answers[key] = combo.SelectedIndex;
+        answers["Weight"] = kg;
+        return answers;
     }
+
+    private AllowanceSuggestion SuggestedAllowance() => StudyRules.SuggestAllowance(AllowanceAnswers());
 
     private void RenderAllowanceHelp()
     {
-        var s = AllowanceSuggestion();
-        allowanceResult.Text = L.T("w.al.result", ("total", s.Total), ("f", s.Fatigue)) + (s.OverWeight ? ". " + L.T("w.al.over") : "");
+        var s = SuggestedAllowance();
+        allowanceLines.Text = string.Join("\n", s.Lines.Select(line => "• " + L.T("w.al.lineValue", ("label", StudyExport.AllowanceLineLabel(line, L.Lang)), ("v", line.Value))));
+        allowanceResult.Text = L.T("w.al.result", ("total", s.Total), ("p", s.Personal), ("f", s.Fatigue));
+        var notes = new List<string>();
+        if (s.OverWeight) notes.Add(s.Personal == 7 && AllowanceAnswers()["Weight"] > StudyRules.SecondColumnMaxKg
+            ? L.T("w.al.over2", ("kg", StudyRules.SecondColumnMaxKg)) : L.T("w.al.over"));
+        if (s.WeightFirstColumn) notes.Add(L.T("w.al.weight2"));
+        allowanceNote.Text = string.Join(" ", notes);
+        allowanceNote.Visibility = notes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void ApplyAllowanceHelp()
     {
-        var s = AllowanceSuggestion();
+        var s = SuggestedAllowance();
         // H3-1: ILO oranları normal sürenin yüzdesidir (Niebel & Freivalds 2009, s. 367 ve 371; Kanawaty 1992: ST = NT × (1 + Σpay)).
         // Etüt ÷ (1 − p) ile hesaplıyorsa önce pay yöntemini × (1 + p) yapmak sorulur; hayırda hiçbir şey değişmez (tarayıcıyla aynı).
         bool switching = current != null && current.Settings.Method == "shift";
@@ -392,6 +430,8 @@ public partial class MainWindow
         }
         allowanceParts["Personal"].Text = s.Personal.ToString();
         allowanceParts["Fatigue"].Text = s.Fatigue.ToString();
+        // v2.6: cevaplar etütte saklanır (Excel'de kalem kalem); yalnız kalemler öneriyle aynı kaldıkça kullanılır.
+        if (current != null) current.AllowanceAnswers = StudyRules.CleanAllowanceAnswers(AllowanceAnswers());
         allowanceBox.IsExpanded = true;
         allowance.Text = allowanceParts.Values.Sum(b => double.TryParse(b.Text.Trim().Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : 0).ToString("0.######", L.Culture);
         ApplySettingsInline();

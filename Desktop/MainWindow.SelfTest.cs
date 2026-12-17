@@ -112,7 +112,15 @@ public partial class MainWindow
     }
     internal void TestStepType(int index, string type) => Guard(() => SetStepFieldAt(index, "Type", type));
     internal void TestPace(string text) { pace.Text = text; ApplySettingsInline(); }
-    internal void TestAllowanceHelp(int posture, string kg) { allowanceQuestions["Posture"].SelectedIndex = posture; allowanceWeight.Text = kg; ApplyAllowanceHelp(); }
+    internal void TestAllowanceHelp(int posture, string kg, int personal = 0)
+    {
+        foreach (var combo in allowanceQuestions.Values) combo.SelectedIndex = 0;
+        allowancePersonal.SelectedIndex = personal;
+        allowanceQuestions["Posture"].SelectedIndex = posture;
+        allowanceWeight.Text = kg; ApplyAllowanceHelp();
+    }
+    internal string TestAllowanceLines => allowanceLines.Text;
+    internal bool TestAllowanceHasMental => allowanceQuestions.ContainsKey("MentalStrain") || allowanceQuestions.ContainsKey("Tediousness");
     internal string TestAllowanceResult => allowanceResult.Text;
     internal void TestMachineAllowance(bool on) { machineAllowanceBox.IsChecked = on; ApplySettingsInline(); }
     internal int TestSegments => segments.Children.Count;
