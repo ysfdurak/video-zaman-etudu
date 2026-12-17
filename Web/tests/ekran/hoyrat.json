@@ -1,0 +1,250 @@
+{
+ "diller": {
+  "tr": "?lang=tr"
+ },
+ "bekle_ms": 900,
+ "duzen": [
+  {
+   "ad": "ilk açılış"
+  },
+  {
+   "ad": "etütler",
+   "adimlar": [
+    {
+     "js": "() => document.querySelector('#start-demo')?.click()"
+    },
+    {
+     "bekle": 1200
+    }
+   ]
+  },
+  {
+   "ad": "tanım",
+   "adimlar": [
+    {
+     "js": "() => document.querySelector('#start-demo')?.click()"
+    },
+    {
+     "bekle": 1200
+    },
+    {
+     "js": "() => document.querySelector('#tab-1')?.click()"
+    }
+   ]
+  },
+  {
+   "ad": "ölçüm",
+   "adimlar": [
+    {
+     "js": "() => document.querySelector('#start-demo')?.click()"
+    },
+    {
+     "bekle": 1200
+    },
+    {
+     "js": "() => document.querySelector('#tab-2')?.click()"
+    }
+   ]
+  },
+  {
+   "ad": "analiz",
+   "adimlar": [
+    {
+     "js": "() => document.querySelector('#start-demo')?.click()"
+    },
+    {
+     "bekle": 1200
+    },
+    {
+     "js": "() => document.querySelector('#tab-3')?.click()"
+    }
+   ]
+  },
+  {
+   "ad": "iyileştirme",
+   "adimlar": [
+    {
+     "js": "() => document.querySelector('#start-demo')?.click()"
+    },
+    {
+     "bekle": 1200
+    },
+    {
+     "js": "() => document.querySelector('#tab-4')?.click()"
+    }
+   ]
+  },
+  {
+   "ad": "list",
+   "adimlar": [
+    {
+     "js": "() => document.querySelector('#start-demo')?.click()"
+    },
+    {
+     "bekle": 1200
+    },
+    {
+     "js": "() => document.querySelector('#tab-3')?.click()"
+    },
+    {
+     "js": "() => document.querySelector('#st-list')?.click()"
+    }
+   ]
+  },
+  {
+   "ad": "steps",
+   "adimlar": [
+    {
+     "js": "() => document.querySelector('#start-demo')?.click()"
+    },
+    {
+     "bekle": 1200
+    },
+    {
+     "js": "() => document.querySelector('#tab-3')?.click()"
+    },
+    {
+     "js": "() => document.querySelector('#st-steps')?.click()"
+    }
+   ]
+  },
+  {
+   "ad": "cycles",
+   "adimlar": [
+    {
+     "js": "() => document.querySelector('#start-demo')?.click()"
+    },
+    {
+     "bekle": 1200
+    },
+    {
+     "js": "() => document.querySelector('#tab-3')?.click()"
+    },
+    {
+     "js": "() => document.querySelector('#st-cycles')?.click()"
+    }
+   ]
+  },
+  {
+   "ad": "dist",
+   "adimlar": [
+    {
+     "js": "() => document.querySelector('#start-demo')?.click()"
+    },
+    {
+     "bekle": 1200
+    },
+    {
+     "js": "() => document.querySelector('#tab-3')?.click()"
+    },
+    {
+     "js": "() => document.querySelector('#st-dist')?.click()"
+    }
+   ]
+  },
+  {
+   "ad": "balance",
+   "adimlar": [
+    {
+     "js": "() => document.querySelector('#start-demo')?.click()"
+    },
+    {
+     "bekle": 1200
+    },
+    {
+     "js": "() => document.querySelector('#tab-3')?.click()"
+    },
+    {
+     "js": "() => document.querySelector('#st-balance')?.click()"
+    }
+   ]
+  },
+  {
+   "ad": "work",
+   "adimlar": [
+    {
+     "js": "() => document.querySelector('#start-demo')?.click()"
+    },
+    {
+     "bekle": 1200
+    },
+    {
+     "js": "() => document.querySelector('#tab-4')?.click()"
+    },
+    {
+     "js": "() => document.querySelector('#st-work')?.click()"
+    }
+   ]
+  },
+  {
+   "ad": "ideas",
+   "adimlar": [
+    {
+     "js": "() => document.querySelector('#start-demo')?.click()"
+    },
+    {
+     "bekle": 1200
+    },
+    {
+     "js": "() => document.querySelector('#tab-4')?.click()"
+    },
+    {
+     "js": "() => document.querySelector('#st-ideas')?.click()"
+    }
+   ]
+  },
+  {
+   "ad": "story",
+   "adimlar": [
+    {
+     "js": "() => document.querySelector('#start-demo')?.click()"
+    },
+    {
+     "bekle": 1200
+    },
+    {
+     "js": "() => document.querySelector('#tab-4')?.click()"
+    },
+    {
+     "js": "() => document.querySelector('#st-story')?.click()"
+    }
+   ]
+  }
+ ],
+ "hoyrat": {
+  "dosya": [
+   {
+    "ad": "video seç",
+    "adimlar": [
+     {
+      "js": "() => { window.showOpenFilePicker = undefined }"
+     },
+     {
+      "tikla": "#start-own"
+     },
+     {
+      "bekle": 700
+     }
+    ],
+    "sec": "#pick-new-video",
+    "kabul": "video"
+   },
+   {
+    "ad": "etüdü içe al",
+    "adimlar": [
+     {
+      "js": "() => { window.showOpenFilePicker = undefined }"
+     },
+     {
+      "tikla": "#start-own"
+     },
+     {
+      "bekle": 700
+     }
+    ],
+    "sec": "#import",
+    "kabul": "json,zip"
+   }
+  ]
+ }
+}

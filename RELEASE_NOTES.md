@@ -1,3 +1,10 @@
+# v2.5.2 (Windows, değişmedi) · v1.13.3 (tarayıcı) · Video İş Etüdü — açılamayan video hemen söylenir
+
+- **Düzeltme:** Boş, bozuk ya da tarayıcının açamadığı bir video seçilince uyarı ancak etüt oluşturulduktan sonra çıkıyordu. Artık seçildiği anda yazar.
+- **Düzeltme:** Telefonda ölçüm ekranındaki zaman çizgisi 4 piksel yana taşmıyor.
+
+Windows sürümü değişmedi (v2.5.2). Testler: `Web/tests/e2e_chrome.py`, `Web/tests/ekran/hoyrat.py`.
+
 # v2.5.2 (Windows) · v1.13.2 (tarayıcı) · Video İş Etüdü — paylar 100 eder
 
 - **Düzeltme:** Hat dengelemede denge verimi ve kaybı, Analiz'de VA / SVA / NVA payları ayrı ayrı yuvarlandığı için toplamı 100,1 ya da 101 görünebiliyordu. Artık ekrandaki paylar her zaman 100 eder. Yalnız gösterim değişti: hesaplar, Excel ve `.vzetud` paketi aynı.

@@ -87,7 +87,7 @@ table.grid { border-collapse: collapse; width: 100%; font-variant-numeric: tabul
 .player { display: flex; flex-direction: column; gap: 6px; }
 .frame { background: #000; border-radius: 4px; overflow: hidden; min-height: 150px; display: flex; }
 .frame video { width: 100%; max-height: 52vh; display: block; }
-#timeline { width: 100%; accent-color: var(--accent); }
+#timeline { width: 100%; margin: 0; /* tarayıcının kendi 2 px payı telefonda yana taşırıyordu */ accent-color: var(--accent); }
 .controls { margin: 0; }
 .position { font: 600 15px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; min-width: 112px; }
 

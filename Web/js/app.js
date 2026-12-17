@@ -363,7 +363,24 @@ on("pick-new-video", async () => {
   // Ad boşsa dosya adından önerilir (kullanıcı değiştirebilir).
   if (!$("new-name").value.trim()) { $("new-name").value = picked.file.name.replace(/\.[^.]+$/, "").slice(0, 120); $("new-name").dispatchEvent(new Event("input")); }
   $("new-video").removeAttribute("aria-invalid"); $("new-video").classList.remove("invalid");
+  // Boş, bozuk ya da desteklenmeyen video seçildiği anda söylenir; etüt açılana kadar beklenmez (hoyrat testi, Aralık 2026).
+  setStatusText("create-error", "");
+  const playable = await canPlay(picked.file);
+  if (state.newVideo === picked && !playable) { $("new-video").setAttribute("aria-invalid", "true"); $("new-video").classList.add("invalid"); setStatusText("create-error", t("status.videoError")); }
 });
+
+/** Tarayıcı dosyayı video olarak açabiliyor mu? Yalnız kesin hata "hayır" sayılır; yavaş açılan büyük dosya sayılmaz. */
+function canPlay(file) {
+  return new Promise((resolve) => {
+    const v = document.createElement("video"), url = URL.createObjectURL(file);
+    const done = (ok) => { clearTimeout(late); v.removeAttribute("src"); URL.revokeObjectURL(url); resolve(ok); };
+    const late = setTimeout(done, 8000, true);
+    v.onloadedmetadata = () => done(true);
+    v.onerror = () => done(false);
+    v.preload = "metadata";
+    v.src = url;
+  });
+}
 
 /** Yeni etüt formunda eksik alanlar: alan işaretlenir (aria-invalid), formun altında hangi alanların eksik olduğu yazılır. */
 const CREATE_FIELDS = [["new-name", "field.name"], ["new-video", "field.video"]];
