@@ -53,6 +53,25 @@ export class StudyStore {
     await request((await this.#store(STUDIES, "readwrite")).put(toRecord(study)));
   }
 
+  /** Tek etüt (yoksa null). */
+  async get(id) {
+    const record = await request((await this.#store(STUDIES, "readonly")).get(id));
+    try { return record ? fromRecord(record) : null; } catch { return null; }
+  }
+
+  /**
+   * Başka sekme ya da pencere aynı etüdü bu sekme açtıktan sonra kaydettiyse (kayıttaki Updated, bu sekmenin bildiğinden farklı)
+   * üzerine yazmaz, false döner. Okuma ve yazma tek işlemde (transaction) olduğu için iki sekme aynı anda yazsa da biri görür.
+   * Ön test (18 Aralık 2026): iki sekmede açık etütte son kaydeden ötekinin kayıtlarını sessizce siliyordu.
+   */
+  async saveChecked(study, base) {
+    const os = await this.#store(STUDIES, "readwrite");
+    const current = await request(os.get(study.Id));
+    if (current && String(current.Updated ?? "") !== String(base ?? "")) return false;
+    await request(os.put(toRecord(study)));
+    return true;
+  }
+
   async delete(id) {
     await request((await this.#store(STUDIES, "readwrite")).delete(id));
     // Ek videoların tutamaçları "Id#n" anahtarıyladır; hepsi birlikte silinir.

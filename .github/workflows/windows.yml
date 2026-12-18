@@ -160,3 +160,27 @@ jobs:
           name: VideoZamanEtudu_Web
           path: ${{ runner.temp }}/site
           if-no-files-found: error
+
+  # Uçtan uca tarayıcı testi (Web/tests/e2e_chrome.py). Hata defterindeki kayıtların (37, 144, 181, 182, 187) koruması olarak
+  # anılıyordu ama hiçbir iş akışında koşmuyordu (ön test, 18 Aralık 2026). Google Chrome (H.264 MP4 için) ubuntu
+  # koşucusunda hazır gelir; Playwright yalnız sürücü olarak kurulur.
+  web-e2e:
+    name: Tarayıcı uçtan uca (Chrome)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Playwright (sürücü)
+        run: pip install --quiet playwright==1.*
+      - name: Uçtan uca test
+        env:
+          PYTHONUNBUFFERED: '1'
+          CHROME: /usr/bin/google-chrome
+          URL: http://127.0.0.1:8765/index.html
+        run: |
+          (cd Web && python3 -m http.server 8765 --bind 127.0.0.1) > e2e-sunucu.log 2>&1 &
+          sleep 3
+          python3 Web/tests/e2e_chrome.py
