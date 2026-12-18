@@ -108,6 +108,9 @@ export function workbook(sheets) {
         const style = r === 0 ? ' s="1"' : "";
         let shown = "";
         let cell = "";
+        // Sonlu olmayan sayı (Infinity, NaN) <v> içine yazılırsa Excel dosyayı bozuk sayar: boş hücre (tur 2, 19 Aralık 2026).
+        if (typeof v === "number" && !Number.isFinite(v)) v = null;
+        if (v !== null && typeof v === "object" && "int" in v && !Number.isFinite(v.int)) v = null;
         if (v === null || v === undefined) { cell = r === 0 ? `<c r="${ref}"${style}/>` : ""; }
         else if (typeof v === "object" && "int" in v) { shown = String(v.int); cell = `<c r="${ref}"${style}><v>${v.int}</v></c>`; }
         else if (typeof v === "number") { shown = v.toFixed(3); cell = `<c r="${ref}"${r === 0 ? style : ' s="2"'}><v>${v}</v></c>`; }

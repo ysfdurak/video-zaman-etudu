@@ -1,3 +1,11 @@
+# v1.14.3 (tarayıcı) · Video İş Etüdü — bozulmayan Excel raporu
+
+Tur 2 testinde (19 Aralık 2026) bulunan. Windows sürümü değişmedi (v2.6.1).
+
+- **Excel raporu olamayacak değerde bozuk açılmaz.** Paketteki ya da elle yazılan tempo 1e308 gibi bir değer sonsuz süre üretince Excel'e `Infinity` sayısı yazılıyor, dosya "onarılsın mı" diye açılıyordu. Sonlu olmayan sonuç artık boş hücre olur.
+
+Testler: `Web/tests/tur2.test.mjs`, `npm test`.
+
 # v1.14.2 (tarayıcı) · Video İş Etüdü — iki sekmede aynı etüt
 
 Gece ön testinde (18 Aralık 2026) bulunanlar. Windows sürümü değişmedi (v2.6.1); masaüstü metin dosyasına yalnız tarayıcının yeni iletileri eklendi.
