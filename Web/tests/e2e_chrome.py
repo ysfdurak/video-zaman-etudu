@@ -553,10 +553,6 @@ async def main():
         check("listede örnekleme gözlem sayısıyla görünür", "gözlem daha gerekli" in row and "Ölçüm yok" not in row, row)
         await page.click("#resume-last-btn"); await page.wait_for_timeout(1500)
         check("son etüt açılır", "IO-01" in await page.inner_text("#header"))
-        # v1.12: geri bildirim üst satırda (kurulumda ağ isteği göndermeyen yerel pencere); köşe düğmesi yok
-        await page.click("#feedback"); await page.wait_for_timeout(500)
-        check("geri bildirim üst satırdan açılır, köşe düğmesi yok", await page.evaluate("typeof window.geriBildirim?.ac === 'function'") and "E-postayla gönder" in await page.evaluate("(()=>{const g=(n)=>[n.innerText||'',...[...n.querySelectorAll?.('*')||[]].filter(x=>x.shadowRoot).map(x=>x.shadowRoot.textContent)].join(' '); return g(document.body)})()"))
-        await page.keyboard.press("Escape")
         # Ön test (18 Aralık 2026): aynı etüt iki sekmede açıkken son kaydeden ötekinin değişikliğini sessizce siliyordu.
         p2 = await ctx.new_page(); p2.on("pageerror", lambda e: errors.append(str(e)))
         await p2.goto(URL + ("&" if "?" in URL else "?") + "lang=tr"); await p2.wait_for_selector("#studies tbody tr"); await p2.wait_for_timeout(300)
@@ -569,6 +565,10 @@ async def main():
         await p2.click("#dialog-yes"); await p2.wait_for_timeout(800); await p2.click("#tab-1"); await p2.evaluate("document.getElementById('setup-more').open=true")
         check("iki sekme: son hâl açılınca ilk sekmenin değişikliği görünür", await p2.input_value("#info-fields-Operator") == "Sekme A", await p2.input_value("#info-fields-Operator"))
         await p2.close()
+        # v1.12: geri bildirim üst satırda (kurulumda ağ isteği göndermeyen yerel pencere); köşe düğmesi yok
+        await page.click("#feedback"); await page.wait_for_timeout(500)
+        check("geri bildirim üst satırdan açılır, köşe düğmesi yok", await page.evaluate("typeof window.geriBildirim?.ac === 'function'") and "E-postayla gönder" in await page.evaluate("(()=>{const g=(n)=>[n.innerText||'',...[...n.querySelectorAll?.('*')||[]].filter(x=>x.shadowRoot).map(x=>x.shadowRoot.textContent)].join(' '); return g(document.body)})()"))
+        await page.keyboard.press("Escape")
         check("konsol hatası yok", not errors, "; ".join(errors[:3]))
         await browser.close()
     failed = [r for r in results if not r[0]]
