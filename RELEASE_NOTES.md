@@ -1,3 +1,13 @@
+# v1.14.2 (tarayıcı) · Video İş Etüdü — iki sekmede aynı etüt
+
+Gece ön testinde (18 Aralık 2026) bulunanlar. Windows sürümü değişmedi (v2.6.1); masaüstü metin dosyasına yalnız tarayıcının yeni iletileri eklendi.
+
+- **İki sekmede aynı etüt artık birbirini silmez.** Uygulama açılınca son etüde döndüğü için aynı etüt iki sekmede kolayca açık kalıyordu; son kaydeden sekme ötekinin kayıtlarını ve değişikliklerini sessizce siliyordu. Artık kayıt, etüt bu sekme açıldıktan sonra başka yerde kaydedildiyse üzerine yazmaz ve sorar: "Son hâli aç" ya da bilerek "Bu sekmedekini kaydet".
+- **Uzun adım adı ölçüm ekranını taşırmaz.** Boşluksuz uzun adım adı "Sıradaki kayıt" kutusunu ekranın binlerce piksel dışına itiyordu; artık satıra sarılır.
+- **Uçtan uca tarayıcı testi her PR'da koşar.** `Web/tests/e2e_chrome.py` hata defterinde birkaç kaydın koruması olarak anılıyordu ama hiçbir iş akışında koşmuyordu; `windows.yml` › `web-e2e` işine eklendi.
+
+Testler: `Web/tests/e2e_chrome.py` (iki sekme denetimleri), `npm test`.
+
 # v2.6.1 (Windows) · v1.14.1 (tarayıcı) · Video İş Etüdü — ILO pay önerisi
 
 Yöntem uygunluğu denetiminden sonra verilen kararlarla (17 Aralık 2026) "Oranı bilmiyorum" kutusu yenilendi. İki sürüm aynı. `.vzetud` paketine isteğe bağlı bir alan eklendi: `AllowanceAnswers`. (v1.14.0 / v2.6.0 yayımlanmadı; o ara sürümdeki zihinsel yük ve usandırıcılık soruları kullanıcı kararıyla v1.14.1 / v2.6.1'de kaldırıldı.)

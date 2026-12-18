@@ -545,6 +545,7 @@ const LAST_KEY = "vze-last-study";
 async function openStudy(study) {
   try { localStorage.setItem(LAST_KEY, study.Id); } catch { /* gizli pencere */ }
   state.current = study;
+  state.base = study.Updated; // başka sekmenin kaydını ezmemek için: bu sekmenin bildiği son kayıt
   state.selectedStudyId = study.Id;
   updateHeader();
   stopMeasure();
@@ -1594,9 +1595,24 @@ async function save() {
   if (!state.current) return;
   state.current.Updated = new Date().toISOString();
   const snapshot = state.current;
-  state.saving = state.saving.catch(() => {}).then(() => store.save(snapshot));
-  await state.saving;
+  // Taban (state.base) yazma sırasında okunur: art arda kayıtlarda bir öncekinin yazdığı Updated tabandır.
+  state.saving = state.saving.catch(() => {}).then(async () => {
+    const ok = await store.saveChecked(snapshot, state.base);
+    if (ok && state.current === snapshot) state.base = snapshot.Updated;
+    return ok;
+  });
+  const ok = await state.saving;
+  if (ok === false && state.current === snapshot) await otherTabConflict(snapshot);
   await reloadStudies();
+}
+
+/** Etüt başka sekmede değişti: bu sekmenin hâli yazılmadı. Son hâli aç ya da bilerek bu sekmedekiyle üzerine yaz. */
+async function otherTabConflict(snapshot) {
+  if (dialogOpen) return;
+  const choice = await openDialog(t("msg.otherTab", { name: snapshot.Name }), { title: t("title.otherTab"), yes: t("btn.otherTabLatest"), alt: t("btn.otherTabMine") });
+  const fresh = await store.get(snapshot.Id);
+  if (choice === "alt") { state.base = fresh ? fresh.Updated : state.base; await save(); }
+  else if (choice === "yes" && fresh) await openStudy(fresh);
 }
 
 // ------------------------------------------------------------ kısayollar (K10)

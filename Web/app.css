@@ -154,8 +154,8 @@ dialog pre { max-height: 55vh; overflow: auto; background: #f6f8f9; padding: 10p
 .cycle-box .field-label { margin-right: 4px; }
 .cycle-box button { min-width: 32px; padding: 4px 8px; font-weight: 700; }
 .cycle-box input { width: 3.6em; text-align: center; }
-.now { display: flex; flex-direction: column; flex: 1 1 160px; }
-.now strong { font-size: 16px; }
+.now { display: flex; flex-direction: column; flex: 1 1 160px; min-width: 0; }
+.now strong { font-size: 16px; overflow-wrap: anywhere; }
 .measure-bar .check { padding: 0; }
 .row.big button { min-height: 42px; padding: 8px 16px; font-weight: 600; }
 .row.big button.measure { min-width: 120px; font-size: 16px; }

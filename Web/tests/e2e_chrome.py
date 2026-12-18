@@ -1,4 +1,4 @@
-"""Tarayıcı sürümü uçtan uca testi (isteğe bağlı, yerelde).
+"""Tarayıcı sürümü uçtan uca testi: her PR'da CI'da (`windows.yml` › `web-e2e`) ve yerelde.
 
 Gerekenler: Python 3, `pip install playwright`, Google Chrome (H.264 MP4 için; Playwright'ın Chromium'u H.264 oynatmaz).
 Çalıştırma (depo kökünde):
@@ -553,6 +553,18 @@ async def main():
         check("listede örnekleme gözlem sayısıyla görünür", "gözlem daha gerekli" in row and "Ölçüm yok" not in row, row)
         await page.click("#resume-last-btn"); await page.wait_for_timeout(1500)
         check("son etüt açılır", "IO-01" in await page.inner_text("#header"))
+        # Ön test (18 Aralık 2026): aynı etüt iki sekmede açıkken son kaydeden ötekinin değişikliğini sessizce siliyordu.
+        p2 = await ctx.new_page(); p2.on("pageerror", lambda e: errors.append(str(e)))
+        await p2.goto(URL + ("&" if "?" in URL else "?") + "lang=tr"); await p2.wait_for_selector("#studies tbody tr"); await p2.wait_for_timeout(300)
+        if await p2.locator("#tour[open]").count(): await p2.keyboard.press("Escape")
+        await p2.click("#resume-last-btn"); await p2.wait_for_timeout(1200)
+        for pg, alan, deger in ((page, "Operator", "Sekme A"), (p2, "Station", "Sekme B")):
+            await pg.click("#tab-1"); await pg.evaluate("document.getElementById('setup-more').open=true")
+            await pg.fill(f"#info-fields-{alan}", deger); await pg.press(f"#info-fields-{alan}", "Tab"); await pg.wait_for_timeout(500)
+        check("iki sekme: ikinci sekme ötekinin kaydını ezmez, söyler", "başka bir sekmede" in await p2.inner_text("#dialog-text"), await p2.inner_text("#dialog-text"))
+        await p2.click("#dialog-yes"); await p2.wait_for_timeout(800); await p2.click("#tab-1"); await p2.evaluate("document.getElementById('setup-more').open=true")
+        check("iki sekme: son hâl açılınca ilk sekmenin değişikliği görünür", await p2.input_value("#info-fields-Operator") == "Sekme A", await p2.input_value("#info-fields-Operator"))
+        await p2.close()
         # v1.12: geri bildirim üst satırda (kurulumda ağ isteği göndermeyen yerel pencere); köşe düğmesi yok
         await page.click("#feedback"); await page.wait_for_timeout(500)
         check("geri bildirim üst satırdan açılır, köşe düğmesi yok", await page.evaluate("typeof window.geriBildirim?.ac === 'function'") and "E-postayla gönder" in await page.evaluate("(()=>{const g=(n)=>[n.innerText||'',...[...n.querySelectorAll?.('*')||[]].filter(x=>x.shadowRoot).map(x=>x.shadowRoot.textContent)].join(' '); return g(document.body)})()"))
