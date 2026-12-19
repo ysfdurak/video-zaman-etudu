@@ -476,11 +476,14 @@ internal static class V2Checks
         Check("v2.5.3 H2-3: tempo 50–150 dışı uyarı (genel, adım, kayıt); değer engellenmez", () =>
             Same(pw.General, Num(pc.GetProperty("General"))) && pw.OverMax == pc.GetProperty("OverMax").GetBoolean() && pw.Records == pc.GetProperty("Records").GetInt32() &&
             pw.Steps.Select(x => (x.Step, x.Pace)).SequenceEqual(pc.GetProperty("Steps").EnumerateArray().Select(x => (x.GetProperty("Step").GetString()!, x.GetProperty("Pace").GetDouble()))));
-        Check("v2.5.3 H2-3: 1000 ve 20 kabul edilir, uyarılır; 1000 > 300", () =>
+        Check("Karar 19 Aralık 2026: tempo %10–%300 dışı reddedilir (1000, 300,01, 9,99), 300 ve 10 kabul; 20 uyarılır", () =>
         {
             var s = new Study { Settings = new Settings { Pace = 1000 } };
-            s.Settings.Validate();
             bool high = StudyRules.PaceWarnings(s) is { General: 1000, OverMax: true };
+            foreach (var bad in new[] { 1000, 300.01, 9.99, 5 }) { s.Settings.Pace = bad; try { s.Settings.Validate(); return false; } catch (ArgumentException) { } }
+            s.Settings.Pace = 300; s.Settings.Validate(); s.Settings.Pace = 10; s.Settings.Validate();
+            if (StudyRules.CleanRating(5) is not null || StudyRules.CleanRating(10) != 10 || StudyRules.CleanRating(301) is not null) return false;
+            if (StudyRules.CleanStepPace(new Dictionary<string, double> { ["A"] = 5, ["B"] = 10 }) is not { Count: 1 } sp || !sp.ContainsKey("B")) return false;
             s.Settings.Pace = 20; s.Settings.Validate();
             bool low = StudyRules.PaceWarnings(s) is { General: 20, OverMax: false };
             s.Settings.Pace = 150;

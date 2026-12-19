@@ -10,7 +10,7 @@ import {
   approvalIssues, approverName, revokeApproval, newStudySettings, allowanceMethod, cleanAllowanceMethod, concurrentSteps,
   lossTime, errorTime, classShares, roundShares, recordMark, setRecordMark, relinkVideoName, standardPending, plainAverage,
   clipOf, localMs, clipBase, clipName, clipOperator, videoCount, videoSpread, measureScope, cleanExtraVideos, MAX_VIDEOS,
-  recommendedCycles, suggestAllowance, machineAllowance, ALLOWANCE_FACTORS, cleanAllowanceAnswers, SECOND_COLUMN_MAX_KG, repeatedRule, cleanRepeatedRule, paceWarnings, PACE_MAX
+  recommendedCycles, suggestAllowance, machineAllowance, ALLOWANCE_FACTORS, cleanAllowanceAnswers, SECOND_COLUMN_MAX_KG, repeatedRule, cleanRepeatedRule, paceWarnings, PACE_MAX, paceValid, allowanceHigh
 } from "./core.js";
 import { outliers, histogram, lineBalance, autoBalance, taktCheck, standardWork, improvements, analyzeSampling, sampleGoal, samplesLeft, measureCount, SAMPLE_MIN, randomMoment, stepFrame } from "./advanced.js";
 import { stepChart, cycleChart, CLASS_COLORS, histogramChart, yamazumiChart, workChart, samplingChart } from "./charts.js";
@@ -1696,6 +1696,9 @@ function syncBasis() {
   const pw = paceLines(st);
   $("pace-warn").textContent = pw.join(" ");
   $("pace-warn").hidden = pw.length === 0;
+  // Karar 19 Aralık 2026: pay %40'ın üstündeyse uyarı (yazım hatası: 15 yerine 51); hesap değişmez
+  $("al-high-warn").textContent = allowanceHigh(s) ? t("w.al.high", { v: fmtNum(s.Allowance) }) : "";
+  $("al-high-warn").hidden = pending || !allowanceHigh(s);
   // v1.13.4: ILO önerisi normal sürenin yüzdesidir; etüt ÷ (1 − p) ile hesaplıyorsa kutuda söylenir (H3-1)
   $("al-shift-warn").hidden = allowanceMethod(s) !== "shift";
   $("improve-pending").hidden = !pending || st.Observations.length === 0;
@@ -2011,6 +2014,7 @@ function renderSummary(study, rows) {
   details.push(...scopeNotes(study));
   if (settings.RepeatedLow) details.push(t("w.suff.repeated"));
   details.push(...paceLines(study));
+  if (allowanceHigh(settings)) details.push(t("w.al.high", { v: fmtNum(settings.Allowance) }));
   // Hesaplanamayan adım varken "Tüm adımlar yeterli" denmez.
   card(t("summary.sufficiency"), bad.length ? t("summary.need", { k: bad.length }) : na.length ? t("summary.undecided") : t("summary.allOk"), details);
   // Yetersiz adım satırları tıklanabilir: gözlemler, hedef sayı ve videoda o ana gitme (stepDetail)
@@ -2346,7 +2350,7 @@ on("apply-step", async () => {
   let pace = null;
   if (paceText !== "") {
     pace = parseNumber(paceText, t("name.stepPace"));
-    if (!(pace > 0 && pace <= 300)) throw new Error(t("msg.stepPaceInvalid"));
+    if (!paceValid(pace)) throw new Error(t("msg.stepPaceInvalid"));
   }
   const s = state.current;
   if (((s.Frequency.get(step) ?? 1) !== every || (s.StepPace.get(step) ?? null) !== pace) && !(await allowChange("settings"))) { refreshAnalysis(); return; }

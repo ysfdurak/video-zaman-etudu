@@ -18,12 +18,15 @@ const sayfalar = async (bytes) => {
 };
 
 test("tempo 1e308: Excel raporunda sonlu olmayan sayı yazılmaz (dosya bozulmaz), iki dilde", async () => {
-  const s = paket((d) => { d.Settings.Pace = 1e308; });
-  for (const dil of ["tr", "en"]) {
-    const xml = await sayfalar(reportBytes(s, new Date("2026-12-19T09:00:00Z"), dil));
-    assert.ok(xml.length > 1000, "sayfa XML'i okundu");
-    assert.doesNotMatch(xml, /<v>(-?Infinity|NaN)<\/v>/, dil + ": sonlu olmayan sayı hücresi");
-  }
+  // Karar 19 Aralık 2026: paket bu tempoyu artık reddeder (kararlar.test.mjs), rapora ulaşamaz.
+  assert.throws(() => paket((d) => { d.Settings.Pace = 1e308; }));
+  // Excel yazıcısının kendi koruması: sonlu olmayan sayı hücreye yazılmaz.
+  const { workbook } = await import("../js/xlsx.js");
+  const { unzipEntries } = await import("./yardimci-zip.mjs");
+  const xml = (await unzipEntries(workbook([{ name: "S", rows: [["a", Infinity, -Infinity, NaN, { int: Infinity }, 1.5]] }])))
+    .filter((e) => e.name.startsWith("xl/worksheets/")).map((e) => e.text).join("");
+  assert.match(xml, /<v>1\.5<\/v>/, "sonlu sayı yazıldı");
+  assert.doesNotMatch(xml, /<v>(-?Infinity|NaN)<\/v>/, "sonlu olmayan sayı hücresi");
 });
 
 test("paketteki HTML ve formül metni Excel'de metin hücresi kalır (formül değil)", async () => {

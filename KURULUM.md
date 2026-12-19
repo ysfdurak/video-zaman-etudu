@@ -17,6 +17,9 @@ Get-FileHash .\VideoZamanEtudu_Windows_x64.zip -Algorithm SHA256
 "Tanınmayan yayımcı" uyarısı verebilir: **Ek bilgi → Yine de çalıştır**. Kurumda bu uyarı yerine aşağıdaki yöntemle
 özetine güvenerek izin verin.
 
+Program her Windows oturumunda tek pencerede açılır (v2.7.0): ikinci açılış yeni pencere açmaz, açık pencereyi öne getirir.
+Uzak masaüstü (RDS/Citrix) sunucusunda her kullanıcının oturumu ayrıdır; kullanıcılar birbirini engellemez.
+
 ## 3. Kurumsal dağıtım (Intune, SCCM, GPO)
 
 ```powershell

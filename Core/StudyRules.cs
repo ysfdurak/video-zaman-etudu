@@ -109,8 +109,8 @@ public static class StudyRules
         return text.Length == 0 ? null : text;
     }
 
-    /// <summary>Kayıt temposu (%): 0'dan büyük, en fazla 300; değilse null.</summary>
-    public static double? CleanRating(double? value) => value is double v && double.IsFinite(v) && v > 0 && v <= 300 ? v : null;
+    /// <summary>Kayıt temposu (%): en az 10, en fazla 300 (karar 19 Aralık 2026); değilse null.</summary>
+    public static double? CleanRating(double? value) => value is double v && PaceValid(v) ? v : null;
 
     public static string CleanStudyType(string? value) => value == "sampling" ? value : "";
 
@@ -176,7 +176,7 @@ public static class StudyRules
         foreach (var (key, pace) in value)
         {
             var name = (key ?? "").Trim();
-            if (name.Length > 0 && double.IsFinite(pace) && pace > 0 && pace <= 300) result[name] = pace;
+            if (name.Length > 0 && PaceValid(pace)) result[name] = pace;
         }
         return result;
     }
@@ -493,6 +493,12 @@ public static class StudyRules
 
     /// <summary>v2.5.3: tempo için kaynak ölçek (Niebel &amp; Freivalds 2009, 12. bs., s. 362: 50–150). Web: PACE_SCALE.</summary>
     public const double PaceLow = 50, PaceHigh = 150, PaceMax = 300;
+    /// <summary>Kullanıcı kararı (19 Aralık 2026): tempo %10–%300 dışında reddedilir (genel, adım, kayıt). Web: PACE_MIN, paceValid.</summary>
+    public const double PaceMin = 10;
+    public static bool PaceValid(double v) => double.IsFinite(v) && v >= PaceMin && v <= PaceMax;
+    /// <summary>Kullanıcı kararı (19 Aralık 2026): pay %40'ın üstündeyse "olağan dışı yüksek" uyarısı; hesap değişmez. Web: ALLOWANCE_HIGH, allowanceHigh.</summary>
+    public const double AllowanceHighLimit = 40;
+    public static bool AllowanceHigh(Settings s) => double.IsFinite(s.Allowance) && s.Allowance > AllowanceHighLimit + 1e-9;
     public static bool PaceOutOfScale(double v) => double.IsFinite(v) && (v < PaceLow - 1e-9 || v > PaceHigh + 1e-9);
     /// <summary>
     /// v2.5.3: kaynak ölçeğin dışındaki tempolar: genel tempo (yoksa null), 300'ü aşıyor mu, adıma özel tempolar ve puanlı

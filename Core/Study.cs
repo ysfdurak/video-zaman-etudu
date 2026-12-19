@@ -21,7 +21,7 @@ public sealed class Observation
     public string? Note { get => note; set => note = StudyRules.CleanNote(value); }
 
     private double? rating;
-    /// <summary>Kayıt başına tempo puanı (%, v2.1, isteğe bağlı): 0'dan büyük, en fazla 300; değilse yok.</summary>
+    /// <summary>Kayıt başına tempo puanı (%, v2.1, isteğe bağlı): en az 10, en fazla 300; değilse yok.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonConverter(typeof(LenientNumberConverter))]
     public double? Rating { get => rating; set => rating = StudyRules.CleanRating(value); }
@@ -255,9 +255,9 @@ public sealed class Settings
     public void Validate()
     {
         if (!double.IsFinite(Confidence) || Confidence <= 0 || Confidence >= 100 ||
-            !double.IsFinite(TargetError) || TargetError <= 0 || !double.IsFinite(Pace) || Pace <= 0 ||
+            !double.IsFinite(TargetError) || TargetError <= 0 || !StudyRules.PaceValid(Pace) ||
             !double.IsFinite(Allowance) || Allowance < 0 || Allowance >= 100 || GroupMs <= 0)
-            throw StudyRules.Keyed(new ArgumentException("Güven 0–100 arasında, tempo ve hedef hata pozitif, tolerans %0–%100 aralığında (%100 hariç) ve grup hassasiyeti pozitif olmalı."), "settings.invalid");
+            throw StudyRules.Keyed(new ArgumentException("Güven 0–100 arasında, tempo %10–%300 arasında, hedef hata pozitif, tolerans %0–%100 aralığında (%100 hariç) ve grup hassasiyeti pozitif olmalı."), "settings.invalid");
     }
 }
 

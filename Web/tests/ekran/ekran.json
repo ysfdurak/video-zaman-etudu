@@ -1,0 +1,351 @@
+{
+ "_not": "Ortak ekran testi (ysfdurak.com/sablonlar/ekran-testleri). PR'da windows.yml › web-e2e işi koşturur. Kurallar: tempo %10–%300 dışı ret, pay %40 üstü uyarı (karar 19 Aralık 2026).",
+ "diller": {
+  "tr": "?notour&lang=tr",
+  "en": "?notour&lang=en"
+ },
+ "dil_dugmesi": "#lang-switch",
+ "bekle_ms": 900,
+ "duzen": [
+  {
+   "ad": "ilk açılış"
+  },
+  {
+   "ad": "etütler",
+   "adimlar": [
+    {
+     "js": "() => document.querySelector('#start-demo')?.click()"
+    },
+    {
+     "bekle": 1200
+    }
+   ]
+  },
+  {
+   "ad": "tanım",
+   "adimlar": [
+    {
+     "js": "() => document.querySelector('#start-demo')?.click()"
+    },
+    {
+     "bekle": 1200
+    },
+    {
+     "js": "() => document.querySelector('#tab-1')?.click()"
+    }
+   ]
+  },
+  {
+   "ad": "ölçüm",
+   "adimlar": [
+    {
+     "js": "() => document.querySelector('#start-demo')?.click()"
+    },
+    {
+     "bekle": 1200
+    },
+    {
+     "js": "() => document.querySelector('#tab-2')?.click()"
+    }
+   ]
+  },
+  {
+   "ad": "analiz",
+   "adimlar": [
+    {
+     "js": "() => document.querySelector('#start-demo')?.click()"
+    },
+    {
+     "bekle": 1200
+    },
+    {
+     "js": "() => document.querySelector('#tab-3')?.click()"
+    }
+   ]
+  },
+  {
+   "ad": "iyileştirme",
+   "adimlar": [
+    {
+     "js": "() => document.querySelector('#start-demo')?.click()"
+    },
+    {
+     "bekle": 1200
+    },
+    {
+     "js": "() => document.querySelector('#tab-4')?.click()"
+    }
+   ]
+  },
+  {
+   "ad": "list",
+   "adimlar": [
+    {
+     "js": "() => document.querySelector('#start-demo')?.click()"
+    },
+    {
+     "bekle": 1200
+    },
+    {
+     "js": "() => document.querySelector('#tab-3')?.click()"
+    },
+    {
+     "js": "() => document.querySelector('#st-list')?.click()"
+    }
+   ]
+  },
+  {
+   "ad": "steps",
+   "adimlar": [
+    {
+     "js": "() => document.querySelector('#start-demo')?.click()"
+    },
+    {
+     "bekle": 1200
+    },
+    {
+     "js": "() => document.querySelector('#tab-3')?.click()"
+    },
+    {
+     "js": "() => document.querySelector('#st-steps')?.click()"
+    }
+   ]
+  },
+  {
+   "ad": "cycles",
+   "adimlar": [
+    {
+     "js": "() => document.querySelector('#start-demo')?.click()"
+    },
+    {
+     "bekle": 1200
+    },
+    {
+     "js": "() => document.querySelector('#tab-3')?.click()"
+    },
+    {
+     "js": "() => document.querySelector('#st-cycles')?.click()"
+    }
+   ]
+  },
+  {
+   "ad": "dist",
+   "adimlar": [
+    {
+     "js": "() => document.querySelector('#start-demo')?.click()"
+    },
+    {
+     "bekle": 1200
+    },
+    {
+     "js": "() => document.querySelector('#tab-3')?.click()"
+    },
+    {
+     "js": "() => document.querySelector('#st-dist')?.click()"
+    }
+   ]
+  },
+  {
+   "ad": "balance",
+   "adimlar": [
+    {
+     "js": "() => document.querySelector('#start-demo')?.click()"
+    },
+    {
+     "bekle": 1200
+    },
+    {
+     "js": "() => document.querySelector('#tab-3')?.click()"
+    },
+    {
+     "js": "() => document.querySelector('#st-balance')?.click()"
+    }
+   ]
+  },
+  {
+   "ad": "work",
+   "adimlar": [
+    {
+     "js": "() => document.querySelector('#start-demo')?.click()"
+    },
+    {
+     "bekle": 1200
+    },
+    {
+     "js": "() => document.querySelector('#tab-4')?.click()"
+    },
+    {
+     "js": "() => document.querySelector('#st-work')?.click()"
+    }
+   ]
+  },
+  {
+   "ad": "ideas",
+   "adimlar": [
+    {
+     "js": "() => document.querySelector('#start-demo')?.click()"
+    },
+    {
+     "bekle": 1200
+    },
+    {
+     "js": "() => document.querySelector('#tab-4')?.click()"
+    },
+    {
+     "js": "() => document.querySelector('#st-ideas')?.click()"
+    }
+   ]
+  },
+  {
+   "ad": "story",
+   "adimlar": [
+    {
+     "js": "() => document.querySelector('#start-demo')?.click()"
+    },
+    {
+     "bekle": 1200
+    },
+    {
+     "js": "() => document.querySelector('#tab-4')?.click()"
+    },
+    {
+     "js": "() => document.querySelector('#st-story')?.click()"
+    }
+   ]
+  }
+ ],
+ "dil": [
+  {
+   "ad": "Analiz özeti (demo)",
+   "adimlar": [
+    {
+     "tikla": "#start-demo"
+    },
+    {
+     "bekle": 1500
+    },
+    {
+     "tikla": "#tab-3"
+    },
+    {
+     "bekle": 500
+    }
+   ],
+   "bekle": 500,
+   "yoksay": [
+    "v\\d+(\\.\\d+)+"
+   ]
+  }
+ ],
+ "gecersiz": [
+  {
+   "ad": "Tempo %10–%300 dışı",
+   "adimlar": [
+    {
+     "tikla": "#start-demo"
+    },
+    {
+     "bekle": 1500
+    },
+    {
+     "tikla": "#tab-3"
+    },
+    {
+     "bekle": 500
+    },
+    {
+     "js": "() => { document.querySelector('#basis-box').open = true }"
+    }
+   ],
+   "alan": "#pace",
+   "degerler": [
+    "5",
+    "301",
+    "1e308",
+    "-1"
+   ]
+  },
+  {
+   "ad": "Adım temposu %10–%300 dışı",
+   "adimlar": [
+    {
+     "tikla": "#start-demo"
+    },
+    {
+     "bekle": 1500
+    },
+    {
+     "tikla": "#tab-3"
+    },
+    {
+     "bekle": 500
+    },
+    {
+     "tikla": "#st-steps"
+    },
+    {
+     "bekle": 300
+    },
+    {
+     "tikla": "#results tbody tr"
+    },
+    {
+     "bekle": 300
+    },
+    {
+     "js": "() => { document.querySelector('#step-pace').closest('details').open = true }"
+    }
+   ],
+   "alan": "#step-pace",
+   "degerler": [
+    "5",
+    "301"
+   ],
+   "gonder": "#apply-step"
+  }
+ ],
+ "bos": [
+  {
+   "ad": "Yeni etüt (boş)",
+   "adimlar": [
+    {
+     "tikla": "#start-own"
+    },
+    {
+     "bekle": 700
+    }
+   ],
+   "gonder": "#create",
+   "degismez": "() => document.querySelectorAll('#studies option, #studies li, #studies tr').length",
+   "uyari": "^(Eksik|Missing)\\b"
+  }
+ ],
+ "dosya": [
+  {
+   "ad": "Excel raporu (demo)",
+   "adimlar": [
+    {
+     "tikla": "#start-demo"
+    },
+    {
+     "bekle": 1500
+    },
+    {
+     "tikla": "#tab-3"
+    },
+    {
+     "bekle": 500
+    },
+    {
+     "js": "() => { document.querySelector('#output-menu').open = true }"
+    }
+   ],
+   "indir": "#excel"
+  }
+ ],
+ "yok": {
+  "taslak": "Etüt kaydı her değişiklikte tarayıcıya yazılır; iki sekme ve yenileme e2e_chrome.py'de (sekme senaryosu).",
+  "esit": "Aynı sayının ekranlar ve Excel arasında eşitliği çekirdek testlerinde (parity.test.mjs, esdeger-ornekler.json) ve e2e_chrome.py'de.",
+  "rastgele": "Tohumlu rastgele yürüyüş haftalık hoyrat testinde (hoyrat.yml, maymun bölümü)."
+ }
+}

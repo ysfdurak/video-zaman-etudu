@@ -447,6 +447,8 @@ public partial class MainWindow
         if (w.OverMax && w.General is double big) lines.Add(L.T("w.pace.max", ("v", L.Num(big)), ("x", L.Num(Math.Round(big) / 100))));
         if (w.Steps.Count > 0) lines.Add(L.T("w.pace.steps", ("list", string.Join(", ", w.Steps.Select(x => $"{x.Step} %{L.Num(x.Pace)}")))));
         if (w.Records > 0) lines.Add(L.T("w.pace.records", ("n", w.Records)));
+        // Karar 19 Aralık 2026: pay %40 üstü uyarısı (web: al-high-warn ve özet kartı); hesap değişmez
+        if (StudyRules.AllowanceHigh(study.Settings)) lines.Add(L.T("w.al.high", ("v", L.Num(study.Settings.Allowance))));
         return lines;
     }
 
@@ -524,7 +526,7 @@ public partial class MainWindow
         if (text.Length > 0)
         {
             double value = Number(text, "name.stepPace");
-            if (!(value > 0 && value <= 300)) throw Error("msg.stepPaceInvalid");
+            if (!StudyRules.PaceValid(value)) throw Error("msg.stepPaceInvalid");
             paceValue = value;
         }
         bool changed = current.Frequency.GetValueOrDefault(step, 1) != everyValue
