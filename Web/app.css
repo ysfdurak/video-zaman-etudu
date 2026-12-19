@@ -184,7 +184,7 @@ input[type="date"] { font: inherit; color: var(--ink); padding: 4px 7px; border:
 .legend span.ex::before { background: repeating-linear-gradient(135deg, #8a979f 0 3px, #fff 3px 5px); border: 1px solid #b9c8d1; }
 
 /* analiz grafikleri */
-.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 10px; margin-bottom: 10px; }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 10px; margin-bottom: 10px; }
 .charts:empty { display: none; }
 .chart { margin: 0; border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; background: #fff; }
 .chart figcaption { font-weight: 600; font-size: 13px; margin-bottom: 4px; }

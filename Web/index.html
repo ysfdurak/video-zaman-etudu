@@ -355,7 +355,7 @@
       <p id="basis-lead" data-i18n="w.basis.lead">Sonuç henüz standart süre değil. İki değeri gözden geçirip onaylayın.</p>
       <div class="basis-grid">
         <div><label class="field time-only"><span data-i18n="field.pace">Tempo %</span><input id="pace" type="text" size="5" inputmode="decimal"></label><p class="hint" data-i18n="w.basis.pace">Çalışan normal hızdaysa 100, %10 daha hızlıysa 110, %10 daha yavaşsa 90.</p><p id="pace-warn" class="hint warn" role="status" hidden></p></div>
-        <div><label class="field time-only"><span data-i18n="field.allowance">Tolerans %</span><input id="allowance" type="text" size="5" inputmode="decimal" data-i18n-attr="placeholder:w.basis.allowancePh"></label><p class="hint" data-i18n="w.basis.allowance">Dinlenme, kişisel ihtiyaç ve kaçınılmaz gecikme payı. İşletmenizin kullandığı oranı girin.</p></div>
+        <div><label class="field time-only"><span data-i18n="field.allowance">Tolerans %</span><input id="allowance" type="text" size="5" inputmode="decimal" data-i18n-attr="placeholder:w.basis.allowancePh"></label><p class="hint" data-i18n="w.basis.allowance">Dinlenme, kişisel ihtiyaç ve kaçınılmaz gecikme payı. İşletmenizin kullandığı oranı girin.</p><p id="al-high-warn" class="hint warn" role="status" hidden></p></div>
       </div>
       <details class="more no-print time-only" id="allowance-parts">
         <summary><span data-i18n="al.title">Toleransı kalemlere ayır</span> · <span id="al-sum"></span></summary>
@@ -437,7 +437,7 @@
         <div class="box step-settings">
           <div class="row">
             <span class="sel-step"><span class="field-label" data-i18n="sel.label">Seçili adım</span> <strong id="sel-step">—</strong></span>
-            <label class="field"><span data-i18n="field.every">Her N çevrimde</span><input id="every" type="text" size="4" value="1" inputmode="numeric"></label>
+            <label class="field"><span data-i18n="field.every">Her N çevrimde</span><input id="every" type="text" size="4" maxlength="6" value="1" inputmode="numeric"></label>
             <button id="apply-step" data-i18n="btn.applyStep">Seçili adıma uygula</button>
           </div>
           <details class="more"><summary data-i18n="w.advanced">Gelişmiş</summary><div class="row">

@@ -1,3 +1,15 @@
+# v1.15.0 (tarayıcı) · v2.7.0 (Windows) · Video İş Etüdü — kullanıcı kararları
+
+Tur 2'den sonra verilen kararlar (19 Aralık 2026). İki sürüm aynı kuralları uygular.
+
+- **Tempo %10–%300 dışında reddedilir.** Genel tempo, adım temposu ve kayıt temposu ekranda, içe alınan etüt paketinde ve Windows'ta aynı sınırla denetlenir; %300 üstü ya da %10 altı tempo hiçbir ölçümde olamaz. 50–150 dışındaki tempo eskisi gibi kabul edilir ve uyarılır.
+- **Pay %40'ın üstündeyse uyarı.** "Tolerans %51 olağan dışı yüksek" uyarısı Analiz'de tolerans alanının altında ve yeterlilik kartında çıkar (Windows'ta tempo uyarısı satırında). Hesap değişmez; uyarı 15 yerine 51 gibi yazım hatasını yakalar.
+- **Windows tek pencerede açılır.** Program ikinci kez açılınca yeni pencere açmaz, açık pencereyi öne getirir; iki pencere aynı etüdü açıp birbirinin kaydını ezemez.
+- **Telefonda grafikler taşmaz.** 360 px genişlikte Analiz grafikleri ekrandan 14 px taşıyordu; "Her N çevrimde" alanı 6 haneyle sınırlı.
+- **Ortak ekran testi her PR'da.** `Web/tests/ekran/ekran.json` (14 ekran TR/EN telefon ve bilgisayar düzeni, TR/EN sayı eşitliği, tempo sınırları, boş yeni etüt, Excel raporu) `windows.yml` › `web-e2e` işinde koşar.
+
+Testler: `Web/tests/kararlar.test.mjs`, `Checks/V2Checks.cs`, `Checks/ExtraChecks.cs`, `windows.yml` › "Tek pencere" adımı.
+
 # v1.14.3 (tarayıcı) · Video İş Etüdü — bozulmayan Excel raporu
 
 Tur 2 testinde (19 Aralık 2026) bulunan. Windows sürümü değişmedi (v2.6.1).

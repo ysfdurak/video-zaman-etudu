@@ -85,10 +85,14 @@ internal static class ExtraChecks
                      ("tolerans 100", new() { Allowance = 100 }), ("tolerans -1", new() { Allowance = -1 }),
                      ("güven 0", new() { Confidence = 0 }), ("güven 100", new() { Confidence = 100 }),
                      ("tempo 0", new() { Pace = 0 }), ("hedef hata 0", new() { TargetError = 0 }),
-                     ("grup 0 ms", new() { GroupMs = 0 }), ("tempo NaN", new() { Pace = double.NaN })
+                     ("grup 0 ms", new() { GroupMs = 0 }), ("tempo NaN", new() { Pace = double.NaN }),
+                     ("tempo 9,99", new() { Pace = 9.99 }), ("tempo 300,01", new() { Pace = 300.01 })
                  })
             Check("K07 ayar reddi: " + name, () => Rejects<ArgumentException>(settings.Validate));
         Check("K07 tolerans 99,9 kabul", () => { new Settings { Allowance = 99.9 }.Validate(); return true; });
+        Check("Karar 19 Aralık 2026: pay %40 üstü uyarılır (40 değil, 41 ve 99 evet), hesap değişmez", () =>
+            !StudyRules.AllowanceHigh(new Settings { Allowance = 40 }) && StudyRules.AllowanceHigh(new Settings { Allowance = 41 }) &&
+            StudyRules.AllowanceHigh(new Settings { Allowance = 99 }) && Near(new Settings { Allowance = 51, AllowanceMethod = "normal" }.WithAllowance(10), 15.1));
 
         // A08 — yeterlilik
         Check("A08 tek gözlem hesaplanamaz", () =>

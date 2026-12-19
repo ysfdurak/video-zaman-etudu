@@ -119,11 +119,14 @@ test("H3-1: demo × (1 + p) ile gelir; ILO önerisi %11 normal sürenin yüzdesi
 test("H2-3: tempo 50–150 dışına uyarı verir ama engellenmez; genel tempo 300'ü aşınca ayrıca uyarır (Niebel ve Freivalds)", () => {
   const st = demo();
   assert.equal(core.paceWarnings(st).Any, false, "demo %110");
-  for (const pace of [20, 1000]) {
+  for (const pace of [20, 300]) {
     st.Settings = { ...st.Settings, Pace: pace };
     assert.equal(settingsFieldError(st.Settings), null, `${pace} kabul edilir`);
     assert.equal(core.paceWarnings(st).General, pace);
   }
+  // Karar 19 Aralık 2026: %10–%300 dışı reddedilir (kararlar.test.mjs); 1000 artık kabul edilmez.
+  st.Settings = { ...st.Settings, Pace: 1000 };
+  assert.equal(settingsFieldError(st.Settings)?.field, "Pace", "1000 reddedilir");
   assert.equal(core.paceWarnings(st).OverMax, true, "1000 > 300");
   st.Settings = { ...st.Settings, Pace: 150 };
   assert.equal(core.paceWarnings(st).General, null, "sınır dahil");

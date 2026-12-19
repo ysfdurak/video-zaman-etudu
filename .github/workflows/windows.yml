@@ -50,6 +50,23 @@ jobs:
             "=== SON ==="
           }
           if ($p.ExitCode -ne 0) { throw "Öz-deneme başarısız ($($p.ExitCode))." }
+      - name: Tek pencere (ikinci açılış ilk pencereyi öne getirip kapanır; karar 19 Aralık 2026)
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Recurse Desktop/bin/Release -Filter VideoZamanEtudu.exe | Select-Object -First 1
+          $ilk = Start-Process -FilePath $exe.FullName -PassThru
+          $null = $ilk.Handle
+          Start-Sleep -Seconds 10
+          if ($ilk.HasExited) { throw "İlk pencere açılmadı (çıkış $($ilk.ExitCode))." }
+          $iki = Start-Process -FilePath $exe.FullName -PassThru
+          $null = $iki.Handle
+          if (-not $iki.WaitForExit(30000)) { Stop-Process -Id $iki.Id -Force; Stop-Process -Id $ilk.Id -Force; throw "İkinci açılış kapanmadı: iki pencere açılabiliyor." }
+          $kod = $iki.ExitCode
+          $ilkAcik = -not $ilk.HasExited
+          Stop-Process -Id $ilk.Id -Force -ErrorAction SilentlyContinue
+          if ($kod -ne 3) { throw "İkinci açılışın çıkış kodu $kod (beklenen 3)." }
+          if (-not $ilkAcik) { throw "İlk pencere ikinci açılışla kapandı." }
+          "Tek pencere: ikinci açılış 3 koduyla kapandı, ilk pencere açık kaldı."
       - name: Öz-deneme çıktısını yükle
         if: always()
         uses: actions/upload-artifact@v7
@@ -184,3 +201,12 @@ jobs:
           (cd Web && python3 -m http.server 8765 --bind 127.0.0.1) > e2e-sunucu.log 2>&1 &
           sleep 3
           python3 Web/tests/e2e_chrome.py
+      - name: Ortak ekran testi için Chromium
+        run: python3 -m playwright install --with-deps chromium
+      - name: Ortak ekran testi (düzen TR/EN 360 ve 1366 px, TR/EN sayı eşitliği, tempo sınırları, boş form, Excel; Web/tests/ekran/ekran.json)
+        env:
+          PYTHONUNBUFFERED: '1'
+        run: |
+          (cd Web && python3 -m http.server 8766 --bind 127.0.0.1) > ekran-sunucu.log 2>&1 &
+          sleep 3
+          python3 Web/tests/ekran/ekran_testleri.py --adres http://127.0.0.1:8766/ --ayar Web/tests/ekran/ekran.json

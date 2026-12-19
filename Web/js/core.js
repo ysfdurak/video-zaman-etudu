@@ -5,7 +5,7 @@ import {
   parseStrict, JsonError, JsonObject, RawNumber, readInt32, readInt64, readDouble, readBool, readString, readObject, readArray
 } from "./strict-json.js";
 
-export const VERSION = "1.14.3";
+export const VERSION = "1.15.0";
 export const EXTENSION = ".vzetud";
 export const CLASSES = ["", "VA", "SVA", "NVA"];
 const FORMAT = "video-zaman-etudu";
@@ -70,6 +70,12 @@ export const repeatedRule = (settings) => cleanRepeatedRule(settings?.RepeatedRu
  */
 export const PACE_SCALE = [50, 150];
 export const PACE_MAX = 300;
+/** Kullanıcı kararı (19 Aralık 2026): tempo %10–%300 dışında reddedilir (genel, adım, kayıt; ekran, paket, Windows). Core/StudyRules.cs › PaceMin/PaceMax. */
+export const PACE_MIN = 10;
+export const paceValid = (v) => Number.isFinite(v) && v >= PACE_MIN && v <= PACE_MAX;
+/** Kullanıcı kararı (19 Aralık 2026): pay %40'ın üstündeyse "olağan dışı yüksek" uyarısı; hesap değişmez. Core/StudyRules.cs › AllowanceHigh. */
+export const ALLOWANCE_HIGH = 40;
+export const allowanceHigh = (s) => Number.isFinite(s?.Allowance) && s.Allowance > ALLOWANCE_HIGH + 1e-9;
 export const paceOutOfScale = (v) => Number.isFinite(v) && (v < PACE_SCALE[0] - 1e-9 || v > PACE_SCALE[1] + 1e-9);
 /**
  * Etütte kaynak ölçeğin dışındaki tempolar: genel tempo, adıma özel tempolar ve kayıt başına puanlar. Hesap değişmez; yalnız uyarı içindir. Core/StudyRules.cs › PaceOutOfScale.
@@ -332,8 +338,8 @@ export function cleanSteps(steps) {
   return out;
 }
 
-/** v1.8: kayıt başına tempo puanı (%): 0'dan büyük, en fazla 300; değilse yok. */
-export const cleanRating = (v) => (v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v)) && Number(v) > 0 && Number(v) <= 300 ? Number(v) : null);
+/** v1.8: kayıt başına tempo puanı (%): en az 10, en fazla 300 (karar 19 Aralık 2026); değilse yok. */
+export const cleanRating = (v) => (v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v)) && Number(v) >= 10 && Number(v) <= 300 ? Number(v) : null);
 
 /** v1.8 iş örneklemesi: etüt türü, kategoriler, gözlemler ve hedef mutlak hata (yüzde puanı). */
 export const STUDY_TYPES = ["sampling"];
@@ -374,14 +380,14 @@ export function copySteps(source) {
 
 export const cleanSampleError = (v) => (v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v)) && Number(v) > 0 && Number(v) < 50 ? Number(v) : null);
 
-/** Adıma özel tempo (%): pozitif ve en fazla 300; geçersizler atılır. */
+/** Adıma özel tempo (%): en az 10, en fazla 300; geçersizler atılır. */
 export function cleanStepPace(value) {
   const out = new Map();
   const entries = value instanceof Map ? [...value.entries()] : value && typeof value === "object" && !Array.isArray(value) ? Object.entries(value) : [];
   for (const [k, v] of entries) {
     const name = typeof k === "string" ? k.trim() : "";
     const n = Number(v);
-    if (name && Number.isFinite(n) && n > 0 && n <= 300) out.set(name, n);
+    if (name && Number.isFinite(n) && n >= 10 && n <= 300) out.set(name, n);
   }
   return out;
 }
@@ -669,7 +675,7 @@ export function freeCode(code, studies) {
 export function settingsFieldError(s) {
   if (!(Number.isFinite(s.Confidence) && s.Confidence > 0 && s.Confidence < 100)) return { field: "Confidence", key: "set.err.confidence" };
   if (!(Number.isFinite(s.TargetError) && s.TargetError > 0)) return { field: "TargetError", key: "set.err.target" };
-  if (!(Number.isFinite(s.Pace) && s.Pace > 0)) return { field: "Pace", key: "set.err.pace" };
+  if (!paceValid(s.Pace)) return { field: "Pace", key: "set.err.pace" };
   if (!(Number.isFinite(s.Allowance) && s.Allowance >= 0 && s.Allowance < 100)) return { field: "Allowance", key: "set.err.allowance" };
   if (!(Number.isInteger(s.GroupMs) && s.GroupMs > 0)) return { field: "GroupMs", key: "int.invalid" };
   return null;
@@ -809,10 +815,10 @@ export const videoLabel = (study) => (study.Video.length > 0 ? fileName(study.Vi
 export function validateSettings(s) {
   const finite = Number.isFinite;
   if (!finite(s.Confidence) || s.Confidence <= 0 || s.Confidence >= 100 ||
-      !finite(s.TargetError) || s.TargetError <= 0 || !finite(s.Pace) || s.Pace <= 0 ||
+      !finite(s.TargetError) || s.TargetError <= 0 || !paceValid(s.Pace) ||
       !finite(s.Allowance) || s.Allowance < 0 || s.Allowance >= 100 ||
       !Number.isInteger(s.GroupMs) || s.GroupMs <= 0)
-    throw new ValidationError("Güven 0–100 arasında, tempo ve hedef hata pozitif, tolerans %0–%100 aralığında (%100 hariç) ve grup hassasiyeti pozitif olmalı.", "settings.invalid");
+    throw new ValidationError("Güven 0–100 arasında, tempo %10–%300 arasında, hedef hata pozitif, tolerans %0–%100 aralığında (%100 hariç) ve grup hassasiyeti pozitif olmalı.", "settings.invalid");
 }
 
 // ---------------------------------------------------------------- Student-t
