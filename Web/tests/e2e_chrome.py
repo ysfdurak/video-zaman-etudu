@@ -443,10 +443,13 @@ async def main():
         await page.click("#basis-box summary"); await page.uncheck("#machine-allowance"); await page.wait_for_timeout(200)
         uz = await page.inner_text("#summary")
         check("v1.13 makine adımına tolerans isteğe bağlı", "5,533 sn" in uz and "Makine adımına tolerans eklenmedi" in uz, uz)
-        # v1.13.4 (H2-3): tempo 50–150 dışı kabul edilir ama uyarılır; 300'ü aşan genel tempo ayrıca (Niebel ve Freivalds)
+        # v1.13.4 (H2-3): tempo 50–150 dışı kabul edilir ama uyarılır. Karar 19 Aralık 2026: %10–%300 dışı reddedilir.
         await page.fill("#pace", "1000"); await page.press("#pace", "Tab"); await page.wait_for_timeout(200)
+        err = await page.inner_text("#settings-error") if await page.is_visible("#settings-error") else ""
+        check("karar: tempo 1000 reddedilir, %10–%300 iletisi", "10" in err and "300" in err, err)
+        await page.fill("#pace", "200"); await page.press("#pace", "Tab"); await page.wait_for_timeout(200)
         warn = await page.inner_text("#pace-warn") if await page.is_visible("#pace-warn") else ""
-        check("H2-3 tempo 1000 kabul edilir, ölçek ve üst sınır uyarısı", await page.is_hidden("#settings-error") and "50–150" in warn and "300" in warn and "10 katı" in warn, warn)
+        check("H2-3 tempo 200 kabul edilir, ölçek uyarısı", await page.is_hidden("#settings-error") and "50–150" in warn, warn)
         await page.fill("#pace", "110"); await page.press("#pace", "Tab"); await page.wait_for_timeout(200)
         check("H2-3 tempo 110'da uyarı yok", await page.is_hidden("#pace-warn"))
         # v1.13.4 (H3-1): ÷ (1 − p) etütte ILO önerisi yöntemi sorar; hayırda hiçbir şey değişmez, evet'te × (1 + p)
