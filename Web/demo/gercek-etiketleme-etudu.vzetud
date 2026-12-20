@@ -1,0 +1,123 @@
+{
+  "Kind": "video-zaman-etudu",
+  "Version": 1,
+  "Name": "Gerçek video: paket etiketleme",
+  "Code": "DEMO-02",
+  "VideoName": "gercek-etiketleme.mp4",
+  "Settings": {
+    "Confidence": 95,
+    "TargetError": 5,
+    "Pace": 100,
+    "Allowance": 15,
+    "RepeatedLow": false,
+    "GroupMs": 100,
+    "Stable": false,
+    "AllowanceMethod": "normal"
+  },
+  "Observations": [
+    {
+      "StartMs": 1200,
+      "EndMs": 2650,
+      "Step": "Paketi düzelt",
+      "Classification": "SVA",
+      "Excluded": false,
+      "Cycle": 1
+    },
+    {
+      "StartMs": 2650,
+      "EndMs": 6250,
+      "Step": "Etiketi hazırla",
+      "Classification": "SVA",
+      "Excluded": false,
+      "Cycle": 1
+    },
+    {
+      "StartMs": 6250,
+      "EndMs": 8250,
+      "Step": "Etiketi yapıştır",
+      "Classification": "VA",
+      "Excluded": false,
+      "Cycle": 1
+    },
+    {
+      "StartMs": 8250,
+      "EndMs": 9800,
+      "Step": "Paketi yığına koy",
+      "Classification": "SVA",
+      "Excluded": false,
+      "Cycle": 1
+    },
+    {
+      "StartMs": 9800,
+      "EndMs": 10750,
+      "Step": "Paketi düzelt",
+      "Classification": "SVA",
+      "Excluded": false,
+      "Cycle": 2
+    },
+    {
+      "StartMs": 10750,
+      "EndMs": 15100,
+      "Step": "Etiketi hazırla",
+      "Classification": "SVA",
+      "Excluded": false,
+      "Cycle": 2
+    },
+    {
+      "StartMs": 15100,
+      "EndMs": 16650,
+      "Step": "Etiketi yapıştır",
+      "Classification": "VA",
+      "Excluded": false,
+      "Cycle": 2
+    },
+    {
+      "StartMs": 16650,
+      "EndMs": 17300,
+      "Step": "Paketi yığına koy",
+      "Classification": "SVA",
+      "Excluded": false,
+      "Cycle": 2
+    },
+    {
+      "StartMs": 17300,
+      "EndMs": 19100,
+      "Step": "Paketi düzelt",
+      "Classification": "SVA",
+      "Excluded": true,
+      "Cycle": 3,
+      "Note": "Video bitti; adım tamamlanmadan kesildi, süresi standarda girmez."
+    }
+  ],
+  "Frequency": {},
+  "Steps": [
+    {
+      "Name": "Paketi düzelt",
+      "Classification": "SVA",
+      "Note": "etiket ele alınınca biter"
+    },
+    {
+      "Name": "Etiketi hazırla",
+      "Classification": "SVA",
+      "Note": "eller etiketle pakete inince biter"
+    },
+    {
+      "Name": "Etiketi yapıştır",
+      "Classification": "VA",
+      "Note": "paket kaldırılmaya başlanınca biter"
+    },
+    {
+      "Name": "Paketi yığına koy",
+      "Classification": "SVA",
+      "Note": "paket yığına bırakılınca biter"
+    }
+  ],
+  "Info": {
+    "Operator": "Etiketleme operatörü",
+    "Station": "Paket etiketleme masası (tekstil)",
+    "Shift": "Gündüz",
+    "Date": "2026-12-20",
+    "Observer": "Gözlemci A",
+    "Note": "Gerçek video: Pexels (EqualStock IN), Pexels Lisansı. Adım sınırları videodan kare kare işaretlendi; tempo ve pay örnek değerdir."
+  }
+}

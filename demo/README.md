@@ -1,4 +1,32 @@
-# Sentetik depo etüdü
+# Gerçek videolu demo: paket etiketleme
+
+Sitedeki **Demo etüdü aç** ve **Hazır sonucu gör** bu etüdü açar (Windows'ta da **Demo etüdü aç**). Video gerçek bir çekimdir: tekstil fabrikasında bir operatör paketlenmiş ürünlere etiket yapıştırıyor (Pexels, EqualStock IN, Pexels Lisansı; 19 sn, sabit kamera). Adım sınırları videodan kare kare işaretlendi.
+
+| Dosya | İçerik |
+|---|---|
+| `gercek-etiketleme.mp4` | Video (1280×720, sessiz); iki dil aynı videoyu kullanır |
+| `gercek-etiketleme-etudu.vzetud` | Türkçe adımlarla etüt |
+| `real-labelling-study.vzetud` | Aynı ölçümler, İngilizce adımlarla |
+
+Adımlar ve bitiş anları: **Paketi düzelt** (SVA, etiket ele alınınca biter) · **Etiketi hazırla** (SVA, eller etiketle pakete inince biter) · **Etiketi yapıştır** (VA, paket kaldırılmaya başlanınca biter) · **Paketi yığına koy** (SVA, paket yığına bırakılınca biter).
+
+| Kontrol | Beklenen |
+|---|---:|
+| Kayıt | 9 (2 tam çevrim + 3. çevrimin ilk adımı) |
+| Video bitince kesilen kayıt | 1 (3. çevrim Paketi düzelt, 1,8 sn; standarda girmez) |
+| Çevrimlerin geçen süresi | 8,6 / 7,5 sn (ortalama 8,05 sn, değişkenlik %9,7) |
+| Adım ortalamaları | Paketi düzelt 1,20 · Etiketi hazırla 3,975 · Etiketi yapıştır 1,775 · Paketi yığına koy 1,10 sn |
+| Çevrim başına standart süre | 9,258 sn (= 8,05 × 1,00 × 1,15) · saatte 389 çevrim |
+| Ölçülen sürenin dağılımı | VA %22 · SVA %78 |
+| Yeterlilik | 4 adım yetersiz (2 çevrim; uygulama ne kadar gözlem gerektiğini gösterir) |
+
+Tempo %100 ve tolerans %15 örnek değerdir. İki çevrim bilerek bırakıldı: kısa bir gerçek videoda gerçek sonuç budur ve uygulamanın "ölçüm sayısı yetersiz" uyarısını gösterir. Sonuçlar `Web/tests/demo-gercek.test.mjs` ile denetlenir; site ve Windows'un gerçek demoyu açtığını uçtan uca test (`Web/tests/e2e_chrome.py`) ve Windows öz-denemesi denetler.
+
+# Test fikstürü: sentetik depo etüdü
+
+Aşağıdaki sentetik etüt artık sitede açılmaz; hesap denetimleri (C# `Checks`, Windows öz-denemesi, uçtan uca test) bilinen sonuçları olduğu için onu kullanır. Tarayıcıda `?demo=sentetik` ile açılır.
+
+## Sentetik depo etüdü
 
 35 saniyelik animasyon üç toplama çevrimini, kayıp beklemeyi, paralel taramayı ve seyrek kontrolü gösterir. Video ve etüt verisi bu demo için üretilmiştir.
 
