@@ -33,7 +33,7 @@ Masaüstü program, ilk derlemede NuGet bağımlılıkları yüklendikten sonra 
 
 **Video Work Study** (Video İş Etüdü) measures work steps from video, calculates standard time and exports the results to Excel. It comes in two versions that share the same calculation rules and the same `.vzetud` study package: a serverless browser version and a Windows desktop app (C# / WPF, .NET 10). Both are available in English and Turkish.
 
-- **Try it:** https://zaman-etudu.ysfdurak.com/?lang=en (click “Open demo study” for a three-cycle synthetic warehouse video with ready measurements). Windows: download the ZIP from [Releases](https://github.com/ysfdurak/video-zaman-etudu/releases/latest) and run `VideoZamanEtudu.exe`.
+- **Try it:** https://zaman-etudu.ysfdurak.com/?lang=en (click “Open demo study” for a real bag-labelling video from a textile factory with ready measurements). Windows: download the ZIP from [Releases](https://github.com/ysfdurak/video-zaman-etudu/releases/latest) and run `VideoZamanEtudu.exe`.
 - **Measuring:** times come from the video position (Start → Measure → Measure); a step list moves to the next step and cycle automatically, out-of-scope interruptions do not break the sequence, Ctrl+Z undoes the last record.
 - **Analysis:** VA / SVA / NVA classes, per-step sample sufficiency with Student-t, pace rating and allowances, normal and standard time, takt, outliers (IQR) and cycle variation.
 - **Lean tools:** line balancing (Yamazumi), standard work combination sheet, improvement ideas by the 7 wastes, step cards with video frames, work sampling, before/after comparison with side-by-side video.
@@ -71,7 +71,7 @@ python -m http.server 8080   # sonra http://localhost:8080
 
 - Videolar ve ölçümler hiçbir sunucuya gönderilmez; sayfa yalnızca kendi dosyalarını yükler (içerik güvenliği politikası dış bağlantıyı engeller).
 - **Dil:** Arayüz Türkçe ve İngilizce. Adresteki `?lang=tr` / `?lang=en` önceliklidir; yoksa son seçim, o da yoksa tarayıcı dili kullanılır. Metinler `Web/js/i18n.js` sözlüğündedir; yeni metin eklerken iki dile de ekle (test anahtarların eşit olduğunu denetler). Windows sürümü aynı sözlükten üretilen `Desktop/Metinler.json` dosyasını kullanır: sözlüğü değiştirince `node Tools/Metinler/uret.mjs` çalıştır (test dosyanın güncel olduğunu denetler). Windows'ta dil seçimi `%LOCALAPPDATA%\VideoZamanEtudu\dil.txt` dosyasında saklanır.
-- **Demo etüdü aç** bağlantısı örnek etüdü ve videoyu sitenin kendi `Web/demo/` kopyasından tek tıkla açar; İngilizce arayüzde İngilizce demo (`synthetic-warehouse-study`) açılır. Demo videoları `Tools/DemoVideo/demo_video.py` ile üretilir. Kökteki `demo/` değişirse bu kopyayı da güncelle; test ikisinin aynı olduğunu denetler.
+- **Demo etüdü aç** bağlantısı gerçek bir iş videosunu (Pexels, paket etiketleme) ve hazır ölçümlerini sitenin kendi `Web/demo/` kopyasından tek tıkla açar; İngilizce arayüzde aynı video İngilizce adımlarla (`real-labelling-study`) açılır. Sentetik depo etüdü yalnız test fikstürüdür (`?demo=sentetik`); onun videosu `Tools/DemoVideo/demo_video.py` ile üretilir. Kökteki `demo/` değişirse bu kopyayı da güncelle; test ikisinin aynı olduğunu denetler.
 - Etütler o tarayıcıya ve o bilgisayara özeldir. Tarayıcı verilerini temizlemek etütleri siler; **Tümünü yedekle (.zip)** ile düzenli yedek al, tek etüdü **dışa aktararak** başka bilgisayara taşı. Yedek, **Etüdü içe al…** ile geri yüklenir; aynı etüt ikinci kez eklenmez.
 - Video, açık oturumda bellekte tutulur. Chrome ve Edge dosya iznini hatırlayabilir; diğer tarayıcılarda etüdü yeniden açınca **Videoyu yeniden seç** gerekir.
 - Önerilen video biçimi H.264 MP4. Arayüz, kısayollar, ölçüm ve analiz masaüstüyle aynıdır.
@@ -165,7 +165,7 @@ Paket ölçüm zamanlarını, adımları, sınıfları, dışlamaları, çevriml
 
 ## Örnek video ve etüt
 
-[Sentetik depo demosu](demo/README.md) üç çevrimi, kayıp beklemeyi, paralel işi ve seyrek kontrolü birlikte gösterir. MP4 video ve `.vzetud` paketi `demo/` klasöründedir. Aynı sayfada beklenen analiz sonuçları ve Windows’ta izlenecek deneme adımları var.
+[Gerçek videolu demo](demo/README.md) bir tekstil fabrikasında paket etiketleme işini iki çevrimle ölçer (video: Pexels, Pexels Lisansı). Test fikstürü olan sentetik depo etüdü üç çevrimi, kayıp beklemeyi, paralel işi ve seyrek kontrolü birlikte gösterir. MP4 video ve `.vzetud` paketi `demo/` klasöründedir. Aynı sayfada beklenen analiz sonuçları ve Windows’ta izlenecek deneme adımları var.
 
 Örnek veriyi hesaplama, aktarım ve iki sürümün eşdeğerlik kontrolleriyle birlikte sınamak için:
 

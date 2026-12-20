@@ -411,9 +411,11 @@ public partial class MainWindow : Window
     }
 
     private static string DemoDirectory => TestDemoDirectory ?? Path.Combine(AppContext.BaseDirectory, "demo");
-    private static (string Package, string Video, string Code) DemoFiles => L.Lang == "tr"
-        ? ("sentetik-depo-etudu.vzetud", "sentetik-depo-etudu.mp4", "DEMO-01")
-        : ("synthetic-warehouse-study.vzetud", "synthetic-warehouse-study.mp4", "DEMO-01");
+    /// <summary>"Demo etüdü aç" gerçek iş videosunu (Pexels, paket etiketleme) açar. Öz-deneme (TestDemoDirectory) hesap
+    /// denetimleri bilinen sonuçlara dayandığı için sentetik test fikstürünü açar; gerçek demo ayrıca içe alınarak denetlenir.</summary>
+    private static (string Package, string Video, string Code) DemoFiles => TestDemoDirectory is not null
+        ? (L.Lang == "tr" ? ("sentetik-depo-etudu.vzetud", "sentetik-depo-etudu.mp4", "DEMO-01") : ("synthetic-warehouse-study.vzetud", "synthetic-warehouse-study.mp4", "DEMO-01"))
+        : (L.Lang == "tr" ? ("gercek-etiketleme-etudu.vzetud", "gercek-etiketleme.mp4", "DEMO-02") : ("real-labelling-study.vzetud", "gercek-etiketleme.mp4", "DEMO-02"));
 
     /// <summary>Demo etüdü: zaten varsa onu açar, yoksa uygulama klasöründeki demo paketini içe alır ve videosunu bağlar.</summary>
     private void OpenDemo()
@@ -437,7 +439,7 @@ public partial class MainWindow : Window
     {
         if (study.Video.Length > 0 && File.Exists(study.Video)) return false;
         string path = Path.Combine(DemoDirectory, study.ExpectedVideoName.Length > 0 ? study.ExpectedVideoName : Path.GetFileName(study.Video));
-        if (study.VideoLabel is not ("sentetik-depo-etudu.mp4" or "synthetic-warehouse-study.mp4") || !File.Exists(path)) return false;
+        if (study.VideoLabel is not ("gercek-etiketleme.mp4" or "sentetik-depo-etudu.mp4" or "synthetic-warehouse-study.mp4") || !File.Exists(path)) return false;
         study.Video = path;
         return true;
     }

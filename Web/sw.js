@@ -5,7 +5,7 @@
 // Sürüm değişince CACHE adı değişir; eski önbellek "activate" adımında silinir.
 // Testler (tests/sw.test.mjs): CACHE sürümü core.js VERSION ile aynı, FILES listesi Web/ altındaki
 // bütün js dosyalarını ve demoları içermeli.
-const CACHE = "vze-1.15.0";
+const CACHE = "vze-1.15.1";
 const FILES = [
   "./",
   "index.html",
@@ -23,6 +23,9 @@ const FILES = [
   "js/i18n.js",
   "js/strict-json.js",
   "js/xlsx.js",
+  "demo/gercek-etiketleme-etudu.vzetud",
+  "demo/real-labelling-study.vzetud",
+  "demo/gercek-etiketleme.mp4",
   "demo/sentetik-depo-etudu.vzetud",
   "demo/sentetik-depo-etudu.mp4",
   "demo/synthetic-warehouse-study.vzetud",

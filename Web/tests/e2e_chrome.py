@@ -10,6 +10,8 @@ import asyncio, json, sys, os, re, time, pathlib
 from playwright.async_api import async_playwright
 ROOT = str(pathlib.Path(__file__).resolve().parents[2])
 URL = os.environ.get("URL", "http://127.0.0.1:8765/index.html")
+# Hesap denetimleri sentetik test fikstürünün bilinen sonuçlarına dayanır; site varsayılanı gerçek videolu demodur (ayrı denetlenir).
+FIXTURE = "demo=sentetik"
 OUT = os.path.join(ROOT, "Web", "tests", "e2e-cikti"); os.makedirs(OUT, exist_ok=True)
 results = []
 def check(name, ok, detail=""):
@@ -24,7 +26,7 @@ async def main():
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
-        await page.goto(URL + ("&" if "?" in URL else "?") + "lang=tr")
+        await page.goto(URL + ("&" if "?" in URL else "?") + "lang=tr&" + FIXTURE)
         await page.wait_for_selector("#start-choice:not([hidden])")
         # C33/C34/C36: tek terim (Etüt), tek hitap (siz), sekme adı adım adıyla çakışmaz
         tabs = [await page.inner_text(f"#tab-{i}") for i in range(5)]
@@ -558,7 +560,7 @@ async def main():
         check("son etüt açılır", "IO-01" in await page.inner_text("#header"))
         # Ön test (18 Aralık 2026): aynı etüt iki sekmede açıkken son kaydeden ötekinin değişikliğini sessizce siliyordu.
         p2 = await ctx.new_page(); p2.on("pageerror", lambda e: errors.append(str(e)))
-        await p2.goto(URL + ("&" if "?" in URL else "?") + "lang=tr"); await p2.wait_for_selector("#studies tbody tr"); await p2.wait_for_timeout(300)
+        await p2.goto(URL + ("&" if "?" in URL else "?") + "lang=tr&" + FIXTURE); await p2.wait_for_selector("#studies tbody tr"); await p2.wait_for_timeout(300)
         if await p2.locator("#tour[open]").count(): await p2.keyboard.press("Escape")
         await p2.click("#resume-last-btn"); await p2.wait_for_timeout(1200)
         for pg, alan, deger in ((page, "Operator", "Sekme A"), (p2, "Station", "Sekme B")):
@@ -573,6 +575,20 @@ async def main():
         check("geri bildirim üst satırdan açılır, köşe düğmesi yok", await page.evaluate("typeof window.geriBildirim?.ac === 'function'") and "E-postayla gönder" in await page.evaluate("(()=>{const g=(n)=>[n.innerText||'',...[...n.querySelectorAll?.('*')||[]].filter(x=>x.shadowRoot).map(x=>x.shadowRoot.textContent)].join(' '); return g(document.body)})()"))
         await page.keyboard.press("Escape")
         check("konsol hatası yok", not errors, "; ".join(errors[:3]))
+        # Sitenin varsayılan demosu gerçek iş videosudur (hata defteri, 20 Aralık 2026): fikstür bayrağı olmadan açılır.
+        for lang, code, first in (("tr", "Paketi düzelt", "9,258 sn"), ("en", "Position the bag", "9.258 s")):
+            c3 = await browser.new_context(viewport={"width": 1440, "height": 900}, locale="tr-TR")
+            p3 = await c3.new_page(); e3 = []
+            p3.on("pageerror", lambda e: e3.append(str(e)))
+            await p3.goto(URL + ("&" if "?" in URL else "?") + "lang=" + lang); await p3.wait_for_selector("#start-choice:not([hidden])")
+            await p3.click("#start-demo"); await p3.wait_for_timeout(2500)
+            s3 = await p3.inner_text("#summary")
+            check(f"gerçek demo ({lang}) açılır ve sonuç hazır", first in s3 and "DEMO-02" in await p3.inner_text("h1"), s3[:80])
+            await p3.click("#tab-2"); await p3.wait_for_timeout(2000)
+            v3 = await p3.evaluate("(()=>{const v=document.getElementById('video');return [v.duration, v.videoWidth]})()")
+            check(f"gerçek demo ({lang}) videosu bağlı (19 sn, 1280 px)", abs(v3[0] - 19.12) < 0.1 and v3[1] == 1280, str(v3))
+            check(f"gerçek demo ({lang}) adımları videodaki işten", code in await p3.inner_text("#steps") and not e3, "; ".join(e3[:2]))
+            await c3.close()
         await browser.close()
     failed = [r for r in results if not r[0]]
     print(f"\n{len(results) - len(failed)}/{len(results)} geçti")

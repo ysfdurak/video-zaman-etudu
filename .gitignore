@@ -19,6 +19,12 @@ Yayin/
 *.mpeg
 *.xlsx
 *.vzetud
+!demo/gercek-etiketleme.mp4
+!demo/gercek-etiketleme-etudu.vzetud
+!demo/real-labelling-study.vzetud
+!Web/demo/gercek-etiketleme.mp4
+!Web/demo/gercek-etiketleme-etudu.vzetud
+!Web/demo/real-labelling-study.vzetud
 !demo/sentetik-depo-etudu.mp4
 !demo/sentetik-depo-etudu.vzetud
 !Web/demo/sentetik-depo-etudu.mp4

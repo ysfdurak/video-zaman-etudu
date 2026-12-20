@@ -1,3 +1,12 @@
+# v1.15.1 (tarayıcı) · v2.7.1 (Windows) · Video İş Etüdü — gerçek videolu demo
+
+20 Aralık 2026. Demo artık animasyon değil, gerçek bir iş videosu.
+
+- **Demo gerçek bir iş videosuyla açılır.** "Demo etüdü aç" ve "Hazır sonucu gör" bir tekstil fabrikasında paket etiketleme işini (Pexels videosu, 19 sn) adımları ve çevrimleri işaretlenmiş olarak açar: çevrim başına standart süre 9,258 sn, VA %22. İki çevrim olduğu için uygulama yeterliliğin eksik olduğunu da gösterir. İngilizce arayüzde aynı video İngilizce adımlarla açılır; Windows sürümü de aynı demoyu açar.
+- **Sentetik depo etüdü test fikstürü oldu.** Hesap denetimleri onun bilinen sonuçlarını kullanmaya devam eder; tarayıcıda `?demo=sentetik` ile açılır.
+
+Testler: `Web/tests/demo-gercek.test.mjs`, `Web/tests/e2e_chrome.py` (gerçek demo TR/EN), `Desktop/SelfTest.cs`.
+
 # v1.15.0 (tarayıcı) · v2.7.0 (Windows) · Video İş Etüdü — kullanıcı kararları
 
 Tur 2'den sonra verilen kararlar (19 Aralık 2026). İki sürüm aynı kuralları uygular.

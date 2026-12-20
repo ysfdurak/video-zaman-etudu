@@ -103,6 +103,9 @@ internal static class SelfTest
         Pump(400);
         var study = window.TestCurrent;
         Check("demo etüdü açılır", study is { Code: "DEMO-01" }, study?.Name ?? "yok");
+        var real = StudyTransfer.Import(Path.Combine(MainWindow.TestDemoDirectory!, lang == "tr" ? "gercek-etiketleme-etudu.vzetud" : "real-labelling-study.vzetud"));
+        Check("gerçek videolu demo paketi içe alınır, videosu demo klasöründe", real.Code == "DEMO-02" && real.Observations.Count == 9
+            && File.Exists(Path.Combine(MainWindow.TestDemoDirectory!, "gercek-etiketleme.mp4")), real.Name);
         Check("kaldığın yer videonun sonuysa biraz önceye konur", MainWindow.ResumeTarget(35000, 35000) == 34750 && MainWindow.ResumeTarget(12000, 35000) == 12000 && MainWindow.ResumeTarget(100, 50) == 0,
             $"{MainWindow.ResumeTarget(35000, 35000)}");
         if (study is null) { window.Close(); return; }

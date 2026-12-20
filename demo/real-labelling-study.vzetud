@@ -1,0 +1,123 @@
+{
+  "Kind": "video-zaman-etudu",
+  "Version": 1,
+  "Name": "Real video: bag labelling",
+  "Code": "DEMO-02",
+  "VideoName": "gercek-etiketleme.mp4",
+  "Settings": {
+    "Confidence": 95,
+    "TargetError": 5,
+    "Pace": 100,
+    "Allowance": 15,
+    "RepeatedLow": false,
+    "GroupMs": 100,
+    "Stable": false,
+    "AllowanceMethod": "normal"
+  },
+  "Observations": [
+    {
+      "StartMs": 1200,
+      "EndMs": 2650,
+      "Step": "Position the bag",
+      "Classification": "SVA",
+      "Excluded": false,
+      "Cycle": 1
+    },
+    {
+      "StartMs": 2650,
+      "EndMs": 6250,
+      "Step": "Prepare the label",
+      "Classification": "SVA",
+      "Excluded": false,
+      "Cycle": 1
+    },
+    {
+      "StartMs": 6250,
+      "EndMs": 8250,
+      "Step": "Apply the label",
+      "Classification": "VA",
+      "Excluded": false,
+      "Cycle": 1
+    },
+    {
+      "StartMs": 8250,
+      "EndMs": 9800,
+      "Step": "Stack the bag",
+      "Classification": "SVA",
+      "Excluded": false,
+      "Cycle": 1
+    },
+    {
+      "StartMs": 9800,
+      "EndMs": 10750,
+      "Step": "Position the bag",
+      "Classification": "SVA",
+      "Excluded": false,
+      "Cycle": 2
+    },
+    {
+      "StartMs": 10750,
+      "EndMs": 15100,
+      "Step": "Prepare the label",
+      "Classification": "SVA",
+      "Excluded": false,
+      "Cycle": 2
+    },
+    {
+      "StartMs": 15100,
+      "EndMs": 16650,
+      "Step": "Apply the label",
+      "Classification": "VA",
+      "Excluded": false,
+      "Cycle": 2
+    },
+    {
+      "StartMs": 16650,
+      "EndMs": 17300,
+      "Step": "Stack the bag",
+      "Classification": "SVA",
+      "Excluded": false,
+      "Cycle": 2
+    },
+    {
+      "StartMs": 17300,
+      "EndMs": 19100,
+      "Step": "Position the bag",
+      "Classification": "SVA",
+      "Excluded": true,
+      "Cycle": 3,
+      "Note": "The video ends before this step is finished, so it is left out of the standard."
+    }
+  ],
+  "Frequency": {},
+  "Steps": [
+    {
+      "Name": "Position the bag",
+      "Classification": "SVA",
+      "Note": "ends when the label is picked up"
+    },
+    {
+      "Name": "Prepare the label",
+      "Classification": "SVA",
+      "Note": "ends when the hands bring the label down to the bag"
+    },
+    {
+      "Name": "Apply the label",
+      "Classification": "VA",
+      "Note": "ends when the bag starts to be lifted"
+    },
+    {
+      "Name": "Stack the bag",
+      "Classification": "SVA",
+      "Note": "ends when the bag is put down on the stack"
+    }
+  ],
+  "Info": {
+    "Operator": "Labelling operator",
+    "Station": "Bag labelling table (textiles)",
+    "Shift": "Day",
+    "Date": "2026-12-20",
+    "Observer": "Observer A",
+    "Note": "Real video: Pexels (EqualStock IN), Pexels License. Step boundaries were marked frame by frame from the video; pace and allowance are example values."
+  }
+}

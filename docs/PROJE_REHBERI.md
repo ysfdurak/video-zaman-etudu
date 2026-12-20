@@ -25,7 +25,7 @@ Kullanıcı videodaki iş adımlarının başlangıç/bitişini işaretler; prog
 | `Tools/Metinler/uret.mjs`, `Tools/EkAlanlar/uret.mjs` | Metin dosyasını ve v2 ortak eşdeğerlik dosyasını üretir | Tek kaynak: tarayıcı |
 | `Checks/` | Otomatik kontroller (kabul kriterleri + 58 ek kontrol) | GitHub Actions her gönderimde çalıştırır |
 | `.github/workflows/windows.yml` | Windows'ta derle → kontrol et → taşınabilir ZIP üret | Son kullanıcı SDK kurmasın |
-| `demo/` | Sentetik video ve etüt (gerçek şirket verisi yok) | |
+| `demo/` | Gerçek videolu demo (Pexels, paket etiketleme) ve hesap denetimleri için sentetik test fikstürü (gerçek şirket verisi yok) | |
 | `Web/js/core.js` | Tarayıcı çekirdeği: `Core/Study.cs` + `StudyTransfer.cs` karşılığı (hesaplar, t-dağılımı, paket) | Aynı kuralların JavaScript hâli |
 | `Web/js/strict-json.js` | Masaüstünün JSON kurallarını izleyen okuyucu | `JSON.parse` `1000` ile `1000.0`'ı ayırt edemez |
 | `Web/js/app.js`, `index.html`, `app.css` | Tarayıcı arayüzü (`MainWindow` karşılığı) | |
@@ -220,7 +220,7 @@ Hesaplar `Web/js/advanced.js` ve `Core/Advanced.cs` içindedir. `Shared/ek-alanl
 - Arayüz değişikliği → iki arayüzde de yap. Yeni metni `i18n.js`'ye ekle ve `node Tools/Metinler/uret.mjs` çalıştır. Yeni paket alanı ya da kural → `Tools/EkAlanlar/uret.mjs`'ye ekle, `Shared/ek-alanlar.json`'u yeniden üret ve `Checks/V2Checks.cs`'te C# karşılığını denetle. Son olarak Windows'ta ve tarayıcıda [kontrol listesi](WINDOWS_KONTROL_LISTESI.md) ile elle doğrula.
 
 ## 6b. Yayın nasıl işliyor?
-- Kod: github.com/ysfdurak/video-zaman-etudu (herkese açık; demo verisi sentetik).
+- Kod: github.com/ysfdurak/video-zaman-etudu (herkese açık; demo gerçek bir Pexels videosu, test fikstürü sentetik).
 - Tarayıcı sürümü: Cloudflare Workers `video-zaman-etudu` projesi depoya bağlı; `main`'e gönderim → otomatik yayın → zaman-etudu.ysfdurak.com. Sunucu kodu yok, sadece statik dosyalar (`wrangler.jsonc`).
 - Windows sürümü: `vX.Y.Z` etiketi → Actions derler, kontrol eder, ZIP'i üretir ve GitHub Release oluşturur. Sitedeki indirme bağlantısı her zaman son sürüme gider.
 - Yeni sürüm adımları: `RELEASE_NOTES.md` başına yeni bölüm → `Desktop.csproj` ve `Web/js/core.js` sürüm numarası → gönder → Actions yeşil → etiket.

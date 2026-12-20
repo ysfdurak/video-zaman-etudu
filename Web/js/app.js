@@ -23,11 +23,18 @@ let homeOwn = false; // ilk girişte "Kendin ölç" seçildi mi (form ve tablo a
 /** Siteye konulduğunda Windows sürümünün indirme adresi (boşsa bağlantı gizlenir). */
 const DESKTOP_URL = document.documentElement.dataset.desktopUrl ?? "";
 const NUDGE_MAX_MS = 1000;
-/** Sitede yayınlanan sentetik demolar (Web/demo/, kökteki demo/ klasörünün kopyası); arayüz diline göre seçilir. */
-const DEMOS = {
+/** Sitede yayınlanan demolar (Web/demo/, kökteki demo/ klasörünün kopyası); arayüz diline göre seçilir.
+ *  Demo gerçek bir iş videosudur (Pexels, paket etiketleme). Sentetik depo etüdü yalnız test fikstürüdür:
+ *  testler ?demo=sentetik ile onu açar, çünkü hesap denetimleri onun bilinen sonuçlarına dayanır. */
+const REAL_DEMOS = {
+  tr: { package: "demo/gercek-etiketleme-etudu.vzetud", video: "demo/gercek-etiketleme.mp4", code: "DEMO-02", videoName: "gercek-etiketleme.mp4" },
+  en: { package: "demo/real-labelling-study.vzetud", video: "demo/gercek-etiketleme.mp4", code: "DEMO-02", videoName: "gercek-etiketleme.mp4" },
+};
+const FIXTURE_DEMOS = {
   tr: { package: "demo/sentetik-depo-etudu.vzetud", video: "demo/sentetik-depo-etudu.mp4", code: "DEMO-01", videoName: "sentetik-depo-etudu.mp4" },
   en: { package: "demo/synthetic-warehouse-study.vzetud", video: "demo/synthetic-warehouse-study.mp4", code: "DEMO-01", videoName: "synthetic-warehouse-study.mp4" },
 };
+const DEMOS = new URLSearchParams(location.search).get("demo") === "sentetik" ? FIXTURE_DEMOS : REAL_DEMOS;
 
 const $ = (id) => document.getElementById(id);
 const store = new StudyStore();
@@ -452,7 +459,7 @@ on("start-own", () => { homeOwn = true; $("home-work").hidden = false; $("start-
 
 /** Demo videosu bağlı değilse sitenin kendi kopyasından bağlar. */
 async function attachDemoVideo(study) {
-  const demo = Object.values(DEMOS).find((d) => d.videoName === videoLabel(study));
+  const demo = [...Object.values(REAL_DEMOS), ...Object.values(FIXTURE_DEMOS)].find((d) => d.videoName === videoLabel(study));
   if (!demo) return false;
   try {
     const response = await fetch(demo.video);
@@ -2312,8 +2319,8 @@ function renderObserver() {
   }));
   if (!c.Checked) { const li = document.createElement("li"); li.textContent = t("obs.allOk"); $("observer-defs").append(li); }
 }
-/** Demo: aynı sentetik videonun ikinci gözlemci ölçümü. B, Hazırlık adımını terminali eline aldığında bitiriyor (0,7 sn sonra);
- *  A, Hazırlık bitişini etiket yapıştırılınca tanımlıyor (iki tanım farklı). Diğer sınırlarda ±0,05 sn el titremesi. Etüt kodu DEMO-01-B; varsa yeniden oluşturulmaz. */
+/** Demo: aynı videonun ikinci gözlemci ölçümü. B, ilk adımı 0,7 sn sonra bitiriyor (etiketleme demosunda
+ *  "eller paketten çekilince"; A "etiket ele alınınca" diyor, iki tanım farklı). Diğer sınırlarda ±0,05 sn el titremesi. Etüt kodu DEMO-01-B; varsa yeniden oluşturulmaz. */
 on("observer-demo", async () => {
   const demo = DEMOS[getLang()];
   let a = state.studies.find((s) => s.Code === demo.code && s.ExpectedVideoName === demo.videoName);
