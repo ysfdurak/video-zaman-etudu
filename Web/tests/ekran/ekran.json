@@ -347,5 +347,79 @@
   "taslak": "Etüt kaydı her değişiklikte tarayıcıya yazılır; iki sekme ve yenileme e2e_chrome.py'de (sekme senaryosu).",
   "esit": "Aynı sayının ekranlar ve Excel arasında eşitliği çekirdek testlerinde (parity.test.mjs, esdeger-ornekler.json) ve e2e_chrome.py'de.",
   "rastgele": "Tohumlu rastgele yürüyüş haftalık hoyrat testinde (hoyrat.yml, maymun bölümü)."
- }
+ },
+ "iki_sekme": [
+  {
+   "ad": "Etüt bilgisi: A sekmesinin girdiği operatör, B sekmesinin aynı etütteki kaydından sonra duruyor",
+   "hazirla_b": [
+    {
+     "js": "() => document.querySelector('#start-demo')?.click()"
+    },
+    {
+     "bekle": 1500
+    }
+   ],
+   "a": [
+    {
+     "js": "() => location.reload()"
+    },
+    {
+     "bekle": 1500
+    },
+    {
+     "tikla": "#resume-last-btn"
+    },
+    {
+     "bekle": 1200
+    },
+    {
+     "js": "() => document.querySelector('#tab-1').click()"
+    },
+    {
+     "bekle": 300
+    },
+    {
+     "js": "() => { document.getElementById('setup-more').open = true }"
+    },
+    {
+     "js": "() => { const e = document.querySelector('#info-fields-Operator'); e.value = 'Sekme A'; e.dispatchEvent(new Event('input', {bubbles: true})); e.dispatchEvent(new Event('change', {bubbles: true})) }"
+    },
+    {
+     "bekle": 600
+    }
+   ],
+   "b": [
+    {
+     "js": "() => document.querySelector('#tab-1').click()"
+    },
+    {
+     "bekle": 300
+    },
+    {
+     "js": "() => { document.getElementById('setup-more').open = true }"
+    },
+    {
+     "js": "() => { const e = document.querySelector('#info-fields-Station'); e.value = 'Sekme B'; e.dispatchEvent(new Event('input', {bubbles: true})); e.dispatchEvent(new Event('change', {bubbles: true})) }"
+    },
+    {
+     "bekle": 600
+    }
+   ],
+   "geri_don": [
+    {
+     "tikla": "#resume-last-btn"
+    },
+    {
+     "bekle": 1200
+    },
+    {
+     "js": "() => document.querySelector('#tab-1').click()"
+    },
+    {
+     "js": "() => { document.getElementById('setup-more').open = true }"
+    }
+   ],
+   "kontrol": "() => { const v = document.querySelector('#info-fields-Operator').value; return v === 'Sekme A' || ('operatör alanı: ' + (v || 'boş')) }"
+  }
+ ]
 }
