@@ -1,3 +1,9 @@
+# v1.15.2 (tarayıcı) · Video İş Etüdü — geri bildirim şablonu
+
+20 Aralık 2026. Windows sürümü değişmedi (v2.7.1).
+
+- Ortak `geri-bildirim.js` sürüm 4 (üst çubuk yer tutucusu tanır; uygulama kendi "Geri bildirim ver" düğmesini kullandığı için görünen değişiklik yok); önbellek adı `vze-1.15.2`.
+
 # v1.15.1 (tarayıcı) · v2.7.1 (Windows) · Video İş Etüdü — gerçek videolu demo
 
 20 Aralık 2026. Demo artık animasyon değil, gerçek bir iş videosu.
