@@ -152,6 +152,18 @@ Hesaplar `Web/js/advanced.js` ve `Core/Advanced.cs` içindedir. `Shared/ek-alanl
 - **Sekmenin adı neden "Tanım", "Hazırlık" değil? (inceleme C33, C34, C36)** Sekmenin eski adı "Hazırlık"tı; depo süreçlerinde "Hazırlık" çok sık bir adım adı olduğundan (demoda da ilk adım) "1 Hazırlık" adım düğmesi ile "2 Hazırlık" sekmesi karışıyordu (inceleme C36). İngilizcedeki "Setup"ın karşılığı "Kurulum" Windows kurulumuyla karışacağı için "Tanım" seçildi. Türkçe arayüzde etüt için tek terim ("Etüt", "çalışma" değil) ve tek hitap ("siz") kullanılır; `Web/tests/v24.test.mjs` bunu denetler.
 - **Neden Tanım ayrı sekme?** Adım tanımları ölçümden önce ve bir kez yapılır. Ölçüm sırasında araçlar dikkati dağıtıyor ve yanlışlıkla değiştiriliyordu. Ölçerken beklenmeyen bir adım için hızlı "Adım ekle" kutusu Ölçüm'de kaldı.
 
+## 3h. Kullanım ölçümü (21 Aralık 2026)
+
+**Ne ölçülür:** Yalnız resmî demo adresinde (`zaman-etudu.ysfdurak.com`) ortak ölçüm servisi yüklenir (`Web/js/olcum.js`). Giden şey üç türlü: hangi sekmenin açık olduğu (`etutler`, `tanim`, `olcum`, `analiz`, `iyilestirme`), bir işlemin adı (ör. `islem:excel`) ve aktif süre. Video, etüt verisi, ad ve IP gitmez. Kurum kurulumunda ve yerel kopyada `OLCUM_ACIK` yanlıştır, `olc()` hiçbir şey yapmaz.
+
+**İçeride ne oluyor:** `app.js` başındaki `olc(tur, ad)` kuyruğa (`window.olcumKuyruk`) ekler; ölçüm betiği sonradan yüklenince kuyruğu boşaltır. Düğmelerin hepsi `on(id, işlem)` üzerinden bağlı olduğu için olay `on` içinde, işlem **hatasız bittikten sonra** sayılır (`OLCUM_OLAY` tablosu). Klavyeyle yapılan kayıt düğmeyi atlayabildiği için ölçüm kaydı (`measure`) ve örnekleme kaydı (`recordSample`) olayı fonksiyonun içinden gönderir. Sık tekrarlanan işlem oturumda bir kez sayılır: soru "kaç kişi denedi", "kaç tur ölçtü" değil.
+
+**Neden böyle:** Önceden `data-ekran="otomatik"` vardı. Otomatik ekran adresi (yol ve `#`) izler; bu uygulamada sekmeler adresi değiştirmez, bu yüzden panel her şeyi "ana" diye yazdı ve 25 dakikalık bir kullanımda "Henüz işlem yok" gördük. Alternatif, sekmeleri `#olcum` gibi adreslere bağlamaktı: ölçüm kendiliğinden düzelirdi ama geri tuşu sekme değiştirmeye başlar ve kaydedilmemiş ölçüm akışı bozulabilirdi; seçilmedi.
+
+**Panelde okuma:** Huni (ysfdurak.com › `sunucu/olcum/projeler.json`): açtı → demo ya da kendi etüdü → kendi videosu → ölçüm kaydetti → analize baktı → sonucu aldı → geri bildirim. "Kendi videosunu seçti" adımı demoyu kurcalayanla gerçekten kullananı ayırır.
+
+**Şöyle daha iyi olur:** Yeni bir düğme eklenince `OLCUM_OLAY`'a ve `projeler.json`'daki `olaylar`'a aynı anda eklenmeli; şu an bunu zorlayan bir test yok.
+
 ## 4. Formüller (sorulursa)
 - Süre (sn) = (bitiş ms − başlangıç ms) / 1000
 - Bağıl hata % = t(güven, n−1, iki taraflı) × s ÷ (√n × ortalama) × 100 → hedefe eşit/küçükse “Yeterli”; n < 2 ise “Hesaplanamıyor”.
