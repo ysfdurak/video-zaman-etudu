@@ -131,7 +131,27 @@ function errorText(error) {
   const params = Object.fromEntries(Object.entries(error.params ?? {}).map(([k, v]) => [k, v && typeof v === "object" && v.key ? t(v.key) : v]));
   return t(error.key, params);
 }
-const on = (id, action, event = "click") => $(id).addEventListener(event, () => guard(action));
+// Ölçüm (yalnız resmî demoda, js/olcum.js ile aynı koşul): ekran adı ve işlemin adı gider, etüt verisi ve video gitmez.
+// Sık tekrarlanan işlemler (ölçüm, örnek kaydı) oturumda bir kez sayılır: "kaç kişi denedi" sorusu için yeterli.
+const OLCUM_ACIK = location.hostname === "zaman-etudu.ysfdurak.com";
+const olcGiden = new Set();
+function olc(tur, ad) {
+  if (!OLCUM_ACIK) return;
+  if (tur === "olay") { if (olcGiden.has(ad)) return; olcGiden.add(ad); }
+  (window.olcumKuyruk ||= []).push([tur, ad]);
+}
+/** Düğme → ölçüm olayı. Olay, işlem hatasız bittiğinde sayılır. */
+const OLCUM_OLAY = {
+  "demo": "islem:demo", "start-demo": "islem:demo", "create": "islem:etut_olustur", "import": "islem:ice_aktar",
+  "pick-new-video": "islem:video_sec", "relink": "islem:video_sec", "excel": "islem:excel", "print": "islem:yazdir",
+  "print-story": "islem:yazdir", "export": "islem:disa_aktar", "backup": "islem:yedek", "compare": "islem:karsilastir",
+  "observer": "islem:gozlemci", "auto-balance": "islem:denge", "random-moment": "islem:ornekleme",
+  "resume-last-btn": "islem:kaldigi_yer",
+};
+const on = (id, action, event = "click") => $(id).addEventListener(event, () => guard(async () => {
+  await action();
+  if (OLCUM_OLAY[id]) olc("olay", OLCUM_OLAY[id]);
+}));
 
 // ------------------------------------------------------------ tablolar
 
@@ -180,7 +200,9 @@ const num = (text) => ({ text: String(text ?? ""), num: true });
 // v1.9: 1 Çalışmalar · 2 Hazırlık · 3 Ölçüm · 4 Analiz · 5 İyileştirme
 const TABS = 5, TAB = { studies: 0, setup: 1, measure: 2, analysis: 3, improve: 4 };
 let activeTab = 0;
+const OLCUM_EKRAN = ["etutler", "tanim", "olcum", "analiz", "iyilestirme"];
 function selectTab(index) {
+  olc("ekran", OLCUM_EKRAN[index]);
   activeTab = index;
   for (let i = 0; i < TABS; i++) {
     $(`tab-${i}`).setAttribute("aria-selected", String(i === index));
@@ -194,6 +216,7 @@ function selectTab(index) {
   if ((index === TAB.analysis || index === TAB.improve) && state.current) guard(refreshAnalysis);
 }
 for (let i = 0; i < TABS; i++) $(`tab-${i}`).addEventListener("click", () => selectTab(i));
+olc("ekran", OLCUM_EKRAN[TAB.studies]); // açılış ekranı; kaldığı yerden açılırsa selectTab üzerine yazar
 // Sekme listesinde ok tuşlarıyla gezinme (WAI-ARIA sekme deseni).
 for (const list of document.querySelectorAll('[role="tablist"]'))
   list.addEventListener("keydown", (e) => {
@@ -1287,6 +1310,7 @@ async function measure() {
   const excluded = $("excluded").checked;
   const saving = addObservation(state.anchor, now);
   state.anchor = now;
+  olc("olay", "islem:olcum"); // ilk gerçek kayıt: kişi uygulamayı gerçekten kullandı
   afterRecord(excluded);
   await saving;
 }
@@ -2559,6 +2583,7 @@ async function recordSample(index) {
   study.Samples.push(sample);
   state.sampleUndo = [...(state.sampleUndo ?? []), sample];
   say("s.saved", { cat: cat.Name, at: () => fmtClock(at) });
+  olc("olay", "islem:ornek_kaydi");
   renderSampling();
   nextSample();
   await save();

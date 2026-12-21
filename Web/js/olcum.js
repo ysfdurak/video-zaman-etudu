@@ -1,13 +1,13 @@
 // Anonim kullanım ölçümü ve geri bildirim düğmesi (ortak servis: olcum.ysfdurak.com; kaynak: ysfdurak.com → sunucu/olcum).
 // Yalnız resmî demo adresinde yüklenir: kendi sunucusuna/şirket içine kurulan kopyalar dışarıya hiç istek atmaz;
 // onlarda ağ isteği göndermeyen geri bildirim düğmesi (js/geri-bildirim.js) çıkar.
-// Gönderilenler: ekran adı, aktif süre, cihaz türü, dil. Video, etüt verisi, ad, IP gönderilmez; çerez yok; DNT/GPC'ye uyar.
+// Gönderilenler: ekran (sekme) adı, işlem adı (ör. "excel", oturumda bir kez), aktif süre, cihaz türü, dil. Video, etüt verisi, ad, IP gönderilmez; çerez yok; DNT/GPC'ye uyar.
 if (location.hostname === "zaman-etudu.ysfdurak.com") {
   const s = document.createElement("script");
   s.src = "https://olcum.ysfdurak.com/olcum.js";
   s.defer = true;
   s.dataset.proje = "is-etudu";
-  s.dataset.ekran = "otomatik";
+  // Ekran adı uygulamadan gelir (app.js → selectTab): sekmeler adresi değiştirmez, "otomatik" hep "ana" yazıyordu.
   s.dataset.renk = "#1f5f8b";
   s.dataset.dugme = "yok"; // düğme üst satırda (app.js → #feedback), köşede kayıt tablosunu örtmesin
   document.head.appendChild(s);
