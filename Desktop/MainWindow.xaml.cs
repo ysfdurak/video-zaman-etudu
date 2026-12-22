@@ -193,6 +193,9 @@ public partial class MainWindow : Window
     private static double Number(string text, string nameKey)
     {
         var t = text.Trim();
+        // İki türlü okunabilen yazım (İngilizcede "1,250", Türkçede "1.250") reddedilir: sessizce bin kat yanlış okunmasın.
+        if (System.Text.RegularExpressions.Regex.IsMatch(t, L.Lang == "tr" ? @"^[+-]?[1-9]\d{0,2}\.\d{3}$" : @"^[+-]?[1-9]\d{0,2},\d{3}$"))
+            throw Error("number.ambiguous", ("name", L.T(nameKey)), ("v", t), ("whole", t.Replace(".", "").Replace(",", "")));
         if (System.Text.RegularExpressions.Regex.IsMatch(t, @"^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:[eE][+-]?\d+)?$") &&
             double.TryParse(t.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) && double.IsFinite(v))
             return v;

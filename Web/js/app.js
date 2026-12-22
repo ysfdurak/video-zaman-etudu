@@ -1774,7 +1774,7 @@ function updateSettingsSummary() {
 const SETTING_FIELDS = ["confidence", "target", "pace", "allowance", "group-ms", "takt", "sample-error", ...ALLOWANCE_PARTS.map((k) => "al-" + k)];
 function fieldError(id, message) { const e = new Error(message); e.field = id; return e; }
 function settingNumber(id, name) {
-  try { return parseNumber($(id).value, name); } catch (error) { throw fieldError(id, errorText(error)); }
+  try { return parseNumber($(id).value, name, getLang()); } catch (error) { throw fieldError(id, errorText(error)); }
 }
 
 /** Ayarlar alan değiştikçe uygulanır; geçersiz değer ekranda gösterilir, önceki geçerli ayar kalır. */
@@ -2380,7 +2380,7 @@ on("apply-step", async () => {
   const paceText = $("step-pace").value.trim();
   let pace = null;
   if (paceText !== "") {
-    pace = parseNumber(paceText, t("name.stepPace"));
+    pace = parseNumber(paceText, t("name.stepPace"), getLang());
     if (!paceValid(pace)) throw new Error(t("msg.stepPaceInvalid"));
   }
   const s = state.current;
@@ -2493,7 +2493,7 @@ const syncShortcuts = () => { $("shortcuts").textContent = t(isSampling() ? "s.s
 function readRating(text) {
   const t_ = String(text).trim();
   if (t_ === "") return null;
-  const v = cleanRating(parseNumber(t_, t("name.rating")));
+  const v = cleanRating(parseNumber(t_, t("name.rating"), getLang()));
   if (v === null) throw new Error(t("msg.ratingInvalid"));
   return v;
 }

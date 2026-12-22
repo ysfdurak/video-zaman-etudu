@@ -364,6 +364,8 @@ internal static class V2Checks
                 .SequenceEqual(e.GetProperty("DerivedSteps").EnumerateArray().Select(s => (s.GetProperty("Name").GetString()!, s.GetProperty("Classification").GetString()!))));
         Check("Ortak: süreç sırası (adım listesiz)", () =>
             StudyRules.StepOrder(plain).SequenceEqual(e.GetProperty("PlainOrder").EnumerateArray().Select(s => s.GetString()!)));
+        Check("Ad eşleştirme: I/i iki dilde de eşleşir", () =>
+            StudyRules.NameKey("PICKING ") == StudyRules.NameKey("Picking") && StudyRules.NameKey("KIRMA") == StudyRules.NameKey("Kırma") && StudyRules.NameKey("Pick") != StudyRules.NameKey("Pack"));
         var cmp = StudyRules.Compare(plain, study);
         var ec = e.GetProperty("Compare");
         Check("Ortak: önce/sonra toplamları", () =>
