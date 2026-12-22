@@ -318,6 +318,15 @@ public partial class MainWindow
         player.MediaFailed += (_, _) => failed = true;
         player.Open(new Uri(path));
         WaitFor(() => opened || failed, 5000);
+        if (failed && RenderOptions.ProcessRenderMode != System.Windows.Interop.RenderMode.SoftwareOnly)
+        {
+            // Donanımla açılamayan video yazılımsal çizimle bir kez daha denenir (bkz. RetryInSoftware).
+            RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
+            opened = failed = false;
+            player.Close();
+            player.Open(new Uri(path));
+            WaitFor(() => opened || failed, 5000);
+        }
         if (!opened) { player.Close(); throw Error("status.videoError"); }
         player.Pause();
         int w = player.NaturalVideoWidth > 0 ? player.NaturalVideoWidth : 16, h = player.NaturalVideoHeight > 0 ? player.NaturalVideoHeight : 9;

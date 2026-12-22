@@ -93,6 +93,8 @@ public partial class MainWindow
         // Video
         video.MediaOpened += (_, _) =>
         {
+            // Görüntü çizilemeyen ekran kartında sesli video "açıldı" der ama siyah kalır: görüntü boyutu 0 gelir.
+            if (video.NaturalVideoWidth == 0 && IsVideoFile(current is null ? "" : ClipPath(current, clip)) && RetryInSoftware()) return;
             ready = video.NaturalDuration.HasTimeSpan;
             timeline.IsEnabled = ready;
             if (ready) timeline.Maximum = Math.Max(1, video.NaturalDuration.TimeSpan.TotalMilliseconds);
@@ -112,12 +114,16 @@ public partial class MainWindow
             if (ready && current is { IsSampling: true } && !ClipSamples.Any() && current.Categories.Count > 0) GoRandomMoment();
             RenderSegments();
         };
-        video.MediaFailed += (_, _) =>
+        video.MediaFailed += (_, e) =>
         {
+            if (RetryInSoftware()) return;
             ready = playing = false;
             timeline.IsEnabled = false;
             StopMeasure();
-            SetStatus(L.T("status.videoError"));
+            // Yazılımsal çizim de açamadıysa neden ekran kartı değil dosyadır: çizim eski hâline döner, sonraki dosyada yeniden denenir.
+            RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.Default;
+            softwareRetried = false;
+            SetStatus(L.T("status.videoError") + (e.ErrorException is { } ex ? $" (0x{ex.HResult:X8})" : ""));
         };
         video.MediaEnded += (_, _) => { Pause(); UpdatePosition(); };
         // Ölçerken çizgi sürüklenirse video durur: kullanıcı adımın bittiği kareyi arıyordur.
@@ -425,6 +431,24 @@ public partial class MainWindow
     }
 
     // ------------------------------------------------------------ video
+
+    private bool softwareRetried;
+
+    /// <summary>
+    /// Bazı ekran kartlarında Windows oynatıcısı videoyu donanımla çizemez: sessiz video hiç açılmaz, seslisi siyah kalır
+    /// (22 Aralık 2026 Windows denemesi). İlk hatada program yazılımsal çizime geçer ve videoyu bir kez yeniden açar.
+    /// </summary>
+    private bool RetryInSoftware()
+    {
+        if (softwareRetried || current is null || !File.Exists(ClipPath(current, clip))) return false;
+        softwareRetried = true;
+        RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
+        Dispatcher.InvokeAsync(LoadVideo);
+        return true;
+    }
+
+    private static bool IsVideoFile(string path) =>
+        System.IO.Path.GetExtension(path).ToLowerInvariant() is ".mp4" or ".m4v" or ".mov" or ".wmv" or ".avi" or ".mpg" or ".mpeg" or ".mkv";
 
     private void LoadVideo()
     {
