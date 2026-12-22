@@ -18,6 +18,9 @@ import { reportBytes, allowanceLineLabel } from "./report.js";
 import { makeBackup, readBackup, isZip } from "./backup.js";
 import { StudyStore } from "./store.js";
 import { t, result, getLang, setLang, locale, applyStatic } from "./i18n.js";
+import { sayiAlaniKoru } from "./ortak-arayuz.js";
+
+sayiAlaniKoru();   // sayfayı kaydırmak odaktaki sayı alanını değiştirmesin
 let homeOwn = false; // ilk girişte "Kendin ölç" seçildi mi (form ve tablo açılır)
 
 /** Siteye konulduğunda Windows sürümünün indirme adresi (boşsa bağlantı gizlenir). */
