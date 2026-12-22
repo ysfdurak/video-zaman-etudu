@@ -1,3 +1,16 @@
+# v1.15.2 (tarayıcı) · v2.7.1 (Windows) · Video İş Etüdü — Windows paketi tarayıcıyla eşitlendi
+
+22 Aralık 2026. Windows'un v2.5.2'den sonraki ilk paketi; v2.5.3, v2.6.1 ve v2.7.0 ayrıca yayımlanmamıştı, hepsi bunun içinde. **v2.5.2 kullanıyorsan güncelle:** makine süresi gereken operatör sayısını olduğundan fazla gösteriyordu.
+
+- **Gereken operatör ve istasyon yalnız operatörün işiyle hesaplanır.** Türü "Makine" olan adım taktla ayrıca karşılaştırılır.
+- **Baz süre için üç seçenek:** ortalama, en düşük tekrar eden süre, en sık görülen süre. Eski etütler kaydedildikleri kuralla açılır, standart süreleri değişmez.
+- **ILO tolerans önerisi:** kişisel ihtiyaç (%5 ya da %7) sorusu, üç başlık, kalem kalem sonuç. Oran doğru tabana, normal süreye göre yazılır.
+- **Tempo %10–%300 dışında reddedilir;** pay %40'ı geçince uyarı çıkar.
+- **Program tek pencerede açılır:** iki pencere aynı etüdü birbirinin üstüne yazamaz.
+- **Demo gerçek bir iş videosuyla açılır** (paket etiketleme).
+
+Ayrıntılar aşağıdaki sürüm bölümlerindedir.
+
 # v1.15.2 (tarayıcı) · Video İş Etüdü — geri bildirim şablonu
 
 20 Aralık 2026. Windows sürümü değişmedi (v2.7.1).
