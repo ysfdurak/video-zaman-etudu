@@ -380,7 +380,14 @@ internal static class SelfTest
         window.TestGoMeasure();
         for (int i = 0; i < 40 && !window.TestReady; i++) Pump(150);
         Check("v2.4 adımlar yazılınca ölçüme geçer", window.TestSelectedTab == 2 && window.TestSetupError == "" && !window.TestStopVisible);
-        if (!window.TestReady) { Log.Add("  video hazır değil; oynatma denemeleri atlandı"); return; }
+        // Video açılmazsa denemeler sessizce atlanmaz: Windows'ta video hiç açılmıyorken de yeşil kalırdı (22 Aralık 2026).
+        Check("v2.4 demo videosu açılır ve görüntüsü var", window.TestReady && window.TestVideoWidth > 0, window.TestStatus);
+        if (!window.TestReady) return;
+        Check("video açılamayınca yazılımsal çizimle bir kez yeniden dener", window.TestRetryInSoftware() && !window.TestRetryInSoftware());
+        Pump(300);
+        for (int i = 0; i < 40 && !window.TestReady; i++) Pump(150);
+        Check("yazılımsal çizimde video açılır", window.TestReady && window.TestVideoWidth > 0, window.TestStatus);
+        if (!window.TestReady) return;
         window.TestPlay();
         Pump(500);
         Check("v2.4 yalnız Oynat: ölçüm başlamadı uyarısı", window.TestStatus == L.T("w.status.watching"), window.TestStatus);
@@ -464,7 +471,8 @@ internal static class SelfTest
         s.Info["Operator"] = "Ali";
         window.TestGoMeasure();
         Ready();
-        if (!window.TestReady) { Log.Add("  video hazır değil; v2.5 ölçüm denemeleri atlandı"); return; }
+        Check("v2.5 demo videosu açılır", window.TestReady, window.TestStatus);
+        if (!window.TestReady) return;
         void Take(params long[] at)
         {
             window.TestSeek(at[0]);
