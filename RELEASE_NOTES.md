@@ -1,3 +1,10 @@
+# v1.15.3 (tarayıcı) · v2.7.2 (Windows) · Video İş Etüdü — İngilizce kullanım düzeltmeleri
+
+22 Aralık 2026.
+
+- **Adım adları İngilizcede de eşleşir:** "PICKING" ile "Picking" önce/sonra ve gözlemci karşılaştırmasında iki ayrı adım sayılıyordu; artık aynı adımdır.
+- **İki türlü okunabilen sayı kabul edilmez:** İngilizcede "1,250" (Türkçede "1.250") sessizce 1,25 okunuyordu; uygulama artık hangisi olduğunu sorar.
+
 # v1.15.2 (tarayıcı) · v2.7.1 (Windows) · Video İş Etüdü — Windows paketi tarayıcıyla eşitlendi
 
 22 Aralık 2026. Windows'un v2.5.2'den sonraki ilk paketi; v2.5.3, v2.6.1 ve v2.7.0 ayrıca yayımlanmamıştı, hepsi bunun içinde. **v2.5.2 kullanıyorsan güncelle:** makine süresi gereken operatör sayısını olduğundan fazla gösteriyordu.

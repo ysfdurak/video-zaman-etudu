@@ -462,6 +462,7 @@ const DICT = {
     // core.js hata anahtarları
     "settings.invalid": "Güven 0–100 arasında, tempo %10–%300 arasında, hedef hata pozitif, tolerans %0–%100 aralığında (%100 hariç) ve grup hassasiyeti pozitif olmalı.",
     "number.invalid": "{name} geçerli bir sayı olmalı.",
+    "number.ambiguous": "{name}: {v} iki türlü okunabilir. Tam sayıysa {whole} yazın; ondalık için virgül kullanın.",
     "int.invalid": "{name} pozitif bir tam sayı olmalı.",
     "pkg.notPackage": "Bu dosya bir Video İş Etüdü paketi değil.",
     "pkg.version": "Bu etüt paketi sürümü desteklenmiyor.",
@@ -1373,6 +1374,7 @@ const DICT = {
 
     "settings.invalid": "Confidence must be between 0 and 100, pace between 10% and 300%, target error positive, allowance from 0% up to (but not including) 100%, and group precision positive.",
     "number.invalid": "{name} must be a valid number.",
+    "number.ambiguous": "{name}: {v} can be read two ways. Type {whole} for a whole number, or use a point for decimals.",
     "int.invalid": "{name} must be a positive whole number.",
     "pkg.notPackage": "This file is not a Video Work Study package.",
     "pkg.version": "This study package version is not supported.",

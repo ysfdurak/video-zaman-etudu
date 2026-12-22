@@ -5,7 +5,7 @@ import {
   parseStrict, JsonError, JsonObject, RawNumber, readInt32, readInt64, readDouble, readBool, readString, readObject, readArray
 } from "./strict-json.js";
 
-export const VERSION = "1.15.2";
+export const VERSION = "1.15.3";
 export const EXTENSION = ".vzetud";
 export const CLASSES = ["", "VA", "SVA", "NVA"];
 const FORMAT = "video-zaman-etudu";
@@ -185,7 +185,7 @@ export function measureScope(study) {
   const times = study.StudyType === "sampling" ? study.Samples.map((x) => x.AtMs)
     : study.Observations.filter((o) => !o.Excluded && o.EndMs > o.StartMs).map((o) => o.StartMs);
   const clips = [...new Set(times.map(clipOf))].sort((a, b) => a - b);
-  const names = new Set(clips.map((c) => clipOperator(study, c).trim().toLocaleLowerCase("tr")).filter(Boolean));
+  const names = new Set(clips.map((c) => nameKey(clipOperator(study, c))).filter(Boolean));
   return { Videos: clips.length, Operators: names.size };
 }
 
@@ -713,7 +713,7 @@ export function totalStandard(rows) {
  * Fark = sonra − önce; yüzde önceye göre. Yalnız birinde olan adım da listelenir.
  */
 export function compareStudies(before, after) {
-  const key = (s) => s.trim().toLocaleLowerCase("tr");
+  const key = nameKey;
   const a = analyzeSteps(before), b = analyzeSteps(after);
   const rows = [];
   for (const name of [...stepOrder(before), ...stepOrder(after)]) {
@@ -745,7 +745,7 @@ export function compareStudies(before, after) {
  * Excluded ve süresi sıfır olan ölçümler dışarıda kalır. Tarayıcıya özgü; Windows sürümünde karşılığı yok.
  */
 export function observerAgreement(a, b, { tolMs = 500, tolPct = 5 } = {}) {
-  const key = (s) => s.trim().toLocaleLowerCase("tr");
+  const key = nameKey;
   const valid = (study) => study.Observations.filter((o) => !o.Excluded && o.EndMs > o.StartMs)
     .sort((x, y) => x.StartMs - y.StartMs || x.EndMs - y.EndMs);
   const index = (study) => {
@@ -1171,9 +1171,17 @@ function plain(node) {
 
 // ---------------------------------------------------------------- arayüz yardımcıları
 
-/** "1,5", "1.5", "1e2" kabul; binlik ayırıcı yok. */
-export function parseNumber(text, name) {
+/** Ad eşleştirme anahtarı: büyük/küçük harf ve baştaki boşluk önemsiz. "I" iki dilde de eşleşir ("PICKING" = "Picking", "KIRMA" = "Kırma"). Masaüstü: StudyRules.NameKey. */
+export const nameKey = (s) => s.trim().toLocaleLowerCase("tr").replace(/ı/g, "i");
+
+/**
+ * "1,5", "1.5", "1e2" kabul; binlik ayırıcı yok. lang verilirse iki türlü okunabilen yazım reddedilir:
+ * İngilizcede "1,250" (bin iki yüz elli mi, 1,25 mi), Türkçede "1.250". Sessizce bin kat yanlış okunmasın.
+ */
+export function parseNumber(text, name, lang) {
   const t = String(text).trim();
+  if (lang && (lang === "tr" ? /^[+-]?[1-9]\d{0,2}\.\d{3}$/ : /^[+-]?[1-9]\d{0,2},\d{3}$/).test(t))
+    throw new ValidationError(`${name}: "${t}" iki türlü okunabilir.`, "number.ambiguous", { name, v: t, whole: t.replace(/[.,]/, "") });
   if (/^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:[eE][+-]?\d+)?$/.test(t)) {
     const v = Number(t.replace(",", "."));
     if (Number.isFinite(v)) return v;

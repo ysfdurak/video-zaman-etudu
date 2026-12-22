@@ -313,10 +313,13 @@ public static class StudyRules
 
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
 
+    /// <summary>Ad eşleştirme anahtarı: "I" iki dilde de eşleşir ("PICKING" = "Picking", "KIRMA" = "Kırma"). Web: nameKey.</summary>
+    public static string NameKey(string s) => s.Trim().ToLower(Turkish).Replace('ı', 'i');
+
     /// <summary>Önce / sonra: adımlar ada göre eşleşir (büyük/küçük harf ve baştaki/sondaki boşluk önemsiz). Fark = sonra − önce.</summary>
     public static Comparison Compare(Study before, Study after)
     {
-        static string Key(string s) => s.Trim().ToLower(Turkish);
+        static string Key(string s) => NameKey(s);
         var a = Analysis.Steps(before);
         var b = Analysis.Steps(after);
         var rows = new List<CompareRow>();
@@ -546,8 +549,7 @@ public static class StudyRules
         var times = study.IsSampling ? study.Samples.Select(x => x.AtMs ?? 0)
             : study.Observations.Where(o => !o.Excluded && o.EndMs > o.StartMs).Select(o => o.StartMs);
         var clips = times.Select(ClipOf).Distinct().ToList();
-        var tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
-        return (clips.Count, clips.Select(c => ClipOperator(study, c).Trim().ToLower(tr)).Where(x => x.Length > 0).Distinct().Count());
+        return (clips.Count, clips.Select(c => NameKey(ClipOperator(study, c))).Where(x => x.Length > 0).Distinct().Count());
     }
 
     /// <summary>Videolara göre çevrim: tam çevrim sayısı ve ortalama çevrim süresi. Tek videoda boş liste.</summary>
