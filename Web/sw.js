@@ -15,6 +15,7 @@ const FILES = [
   "js/olcum.js",
   "js/geri-bildirim.js",
   "js/core.js",
+  "js/ortak-arayuz.js",
   "js/advanced.js",
   "js/charts.js",
   "js/report.js",
