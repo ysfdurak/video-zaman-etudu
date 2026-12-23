@@ -98,7 +98,7 @@ internal static class StudyExport
         foreach (var r in rows)
         {
             var def = defs.GetValueOrDefault(r.Step);
-            Row(sumSheet, index++, r.Step, def?.Classification ?? "", r.Count, r.Pace, r.Standard, r.Every, r.Contribution,
+            Row(sumSheet, index++, r.Step, def?.Classification ?? "", r.Count, r.Pace, r.Standard, r.Times > 1 ? r.EveryText(System.Globalization.CultureInfo.GetCultureInfo(lang == "en" ? "en-GB" : "tr-TR")) : (object)r.Every, r.Contribution,
                 total > 0 && r.Contribution is double c && !r.Concurrent ? c / total * 100 : null, Suff(r),
                 r.Sufficiency == "Yetersiz" ? StudyRules.RequiredObservations(r, s) : null,
                 // v2.3: eşzamanlı adımın payı boş; açıklama sütununda "Eşzamanlı (iç iş), eklenmedi"
@@ -140,7 +140,7 @@ internal static class StudyExport
         {
             Row(steps, index++, row.Step, row.Count, row.Excluded, row.Mean, row.Median, row.Min, row.Max,
                 row.Deviation, row.CriticalT, row.ErrorPercent, Suff(row), row.Base, row.Normal, row.Standard,
-                row.Every, row.Contribution, L.Result(row.Method, lang));
+                row.Times > 1 ? row.EveryText(System.Globalization.CultureInfo.GetCultureInfo(lang == "en" ? "en-GB" : "tr-TR")) : (object)row.Every, row.Contribution, L.Result(row.Method, lang));
             foreach (var group in row.Groups) Row(groups, groupIndex++, row.Step, group.Seconds, group.Count);
         }
 

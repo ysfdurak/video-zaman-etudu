@@ -81,7 +81,7 @@ internal static class PrintReport
                 .Select(k => L.T(k)).ToArray(),
             rows.Select(r => new[] { r.Step, r.Count.ToString(), r.Excluded.ToString(), L.Num3(r.Mean), L.Num3(r.Deviation), L.Num3(r.ErrorPercent),
                 L.Result(r.Sufficiency), L.Num3(r.Base), L.Num(r.Pace) + (study.StepPace.ContainsKey(r.Step) ? " *" : ""), L.Num3(r.Normal), L.Num3(r.Standard),
-                r.Every.ToString(), L.Num3(r.Contribution) }).ToList(), firstWide: true));
+                r.EveryText(L.Culture), L.Num3(r.Contribution) }).ToList(), firstWide: true));
 
         var spread = StudyRules.StudyCycleSpread(study);
         doc.Blocks.Add(Heading(L.T("h.cycles")));

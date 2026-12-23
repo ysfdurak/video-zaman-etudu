@@ -900,6 +900,13 @@ export function studentInv(df, p) {
 
 const collator = new Intl.Collator("tr");
 
+/** Adım, geçtiği çevrimde ortalama kaç kez yapılıyor? (3 kez "Etiketle" → 3). Dışarıda bırakılan kayıt sayılmaz.
+ * Tek çevrimlik etütte tekrar, adımın örneklenmesi de olabilir (aynı işi beş kez ölçmek); ayırt edilemediği için bir kez sayılır.
+ * 23 Aralık 2026: katkı standart ÷ N idi; bir çevrimde üç kez yapılan adım standart süreye bir kez giriyordu (7 sn yerine 3 sn). */
+const timesPerCycle = (valid, cycleCount) => (valid.length && cycleCount > 1 ? valid.length / new Set(valid.map((x) => x.Cycle)).size : 1);
+/** "Her N çevrim" hücresi: 1, 5 ya da çevrimde birden çoksa "1 (×3)". */
+export const everyText = (r, lang = "tr") => (r.Times > 1 ? `${r.Every} (×${r.Times.toLocaleString(lang === "en" ? "en-GB" : "tr-TR", { maximumFractionDigits: 2 })})` : String(r.Every));
+
 export function analyzeSteps(study) {
   const settings = study.Settings;
   validateSettings(settings);
@@ -911,6 +918,7 @@ export function analyzeSteps(study) {
     if (!byStep.has(row.Step)) byStep.set(row.Step, []);
     byStep.get(row.Step).push(row);
   }
+  const cycleCount = new Set(study.Observations.filter((x) => !x.Excluded && x.EndMs > x.StartMs).map((x) => x.Cycle)).size;
   const keys = [...byStep.keys()].sort(collator.compare);
   return keys.map((key) => {
     const group = byStep.get(key);
@@ -951,14 +959,15 @@ export function analyzeSteps(study) {
     }
     const normal = basis === null ? null : basis * pace / 100;
     const standard = normal === null ? null : machine.has(key) && !machineAllowance(settings) ? normal : withAllowance(normal, settings);
+    const times = timesPerCycle(valid, cycleCount);
     const every = Math.max(1, study.Frequency.has(key) ? study.Frequency.get(key) : 1);
     return {
       Step: key, Count: n, Excluded: group.length - n, Mean: mean, Median: median, Pace: pace, Rated: rated,
       Min: n === 0 ? null : values[0] / 1000, Max: n === 0 ? null : values[n - 1] / 1000,
       Deviation: sd, CriticalT: t, ErrorPercent: error,
       Sufficiency: error === null ? "Hesaplanamıyor" : error <= settings.TargetError ? "Yeterli" : "Yetersiz",
-      Base: basis, Normal: normal, Standard: standard, Every: every,
-      Contribution: standard === null ? null : standard / every,
+      Base: basis, Normal: normal, Standard: standard, Every: every, Times: times,
+      Contribution: standard === null ? null : standard * times / every,
       // "Tekrarlanan düşük süre" anahtarı v1.13'ten kalır (eşdeğerlik dosyası); ekranda "En sık görülen süre (mod)" diye çevrilir.
       Method: settings.RepeatedLow ? (repeated === null ? "Tekrar yok; ortalamayı seçebilirsiniz" : lowestRule ? "En düşük tekrar eden süre" : "Tekrarlanan düşük süre") : "Ortalama",
       Groups: groups, Concurrent: inner.has(key), Machine: machine.has(key)
