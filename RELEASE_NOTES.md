@@ -1,4 +1,4 @@
-# v2.7.3 (Windows) · Video İş Etüdü — video her bilgisayarda açılır
+# v1.15.3 (tarayıcı) · v2.7.3 (Windows) · Video İş Etüdü — video her bilgisayarda açılır
 
 23 Aralık 2026. Tarayıcı sürümü değişmedi (v1.15.3).
 
