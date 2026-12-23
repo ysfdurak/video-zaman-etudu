@@ -16,8 +16,7 @@ namespace VideoZamanEtudu;
 /// </summary>
 public partial class MainWindow
 {
-    // ScrubbingEnabled: duraklatılmışken konum değişince kare gösterilir (yoksa kaldığın yere dönüşte ve kaydırmada siyah ekran kalıyordu).
-    private readonly MediaElement video = new() { LoadedBehavior = MediaState.Manual, UnloadedBehavior = MediaState.Manual, Stretch = Stretch.Uniform, ScrubbingEnabled = true };
+    private readonly VideoOynatici video = new();
     private readonly Slider timeline = new() { IsMoveToPointEnabled = true, IsEnabled = false, Margin = new Thickness(0, 2, 0, 4) };
     private readonly Canvas segments = new() { Height = 10, Background = Ui.Brush("#E3EAEE"), ClipToBounds = true, Margin = new Thickness(5, 6, 5, 0) };
     private readonly Rectangle liveSegment = new() { Height = 10, Fill = Ui.Brush("#17364A"), Opacity = 0.35, Visibility = Visibility.Collapsed };
@@ -91,19 +90,17 @@ public partial class MainWindow
         nowRating.ToolTip = L.T("title.rating");
 
         // Video
-        video.MediaOpened += (_, _) =>
+        video.Opened += () =>
         {
-            // Görüntü çizilemeyen ekran kartında sesli video "açıldı" der ama siyah kalır: görüntü boyutu 0 gelir.
-            if (video.NaturalVideoWidth == 0 && IsVideoFile(current is null ? "" : ClipPath(current, clip)) && RetryInSoftware()) return;
-            ready = video.NaturalDuration.HasTimeSpan;
+            ready = video.DurationMs > 0;
             timeline.IsEnabled = ready;
-            if (ready) timeline.Maximum = Math.Max(1, video.NaturalDuration.TimeSpan.TotalMilliseconds);
+            if (ready) timeline.Maximum = Math.Max(1, video.DurationMs);
             SetStatus(ready ? (current?.IsSampling == true ? L.T("s.ready") : StepList.Count > 0 ? L.T("status.ready") : L.T("status.addSteps")) : L.T("status.noDuration"));
             if (ready && resumeAt is long at)
             {
                 resumeAt = null;
                 long target = StudyRules.ClipBase(clip) + ResumeTarget(StudyRules.LocalMs(at), (long)timeline.Maximum);
-                video.Position = TimeSpan.FromMilliseconds(StudyRules.LocalMs(target));
+                video.PositionMs = StudyRules.LocalMs(target);
                 playFrom = target;
                 UpdatePosition();
                 // İletide kaydın bittiği an yazılır; video ise oynatılabilsin diye birkaç kare önceye konur.
@@ -114,18 +111,14 @@ public partial class MainWindow
             if (ready && current is { IsSampling: true } && !ClipSamples.Any() && current.Categories.Count > 0) GoRandomMoment();
             RenderSegments();
         };
-        video.MediaFailed += (_, e) =>
+        video.Failed += detail =>
         {
-            if (RetryInSoftware()) return;
             ready = playing = false;
             timeline.IsEnabled = false;
             StopMeasure();
-            // Yazılımsal çizim de açamadıysa neden ekran kartı değil dosyadır: çizim eski hâline döner, sonraki dosyada yeniden denenir.
-            RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.Default;
-            softwareRetried = false;
-            SetStatus(L.T("status.videoError") + (e.ErrorException is { } ex ? $" (0x{ex.HResult:X8})" : ""));
+            SetStatus(L.T("status.videoError") + (detail.Length > 0 ? $" ({detail})" : ""));
         };
-        video.MediaEnded += (_, _) => { Pause(); UpdatePosition(); };
+        video.Ended += () => { Pause(); UpdatePosition(); };
         // Ölçerken çizgi sürüklenirse video durur: kullanıcı adımın bittiği kareyi arıyordur.
         timeline.ValueChanged += (_, e) =>
         {
@@ -303,7 +296,7 @@ public partial class MainWindow
         bool any = current is { IsSampling: false } && current.Observations.Count > 0;
         progressBox.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
         if (!any) return;
-        int n = StudyRules.StudyCycleSpread(current!).Count, min = 0;
+        int n = StudyRules.FullCycles(current!), min = 0;
         (min, int? table) = StudyRules.RecommendedCycles(current!);
         progressText.Text = L.T(n >= min ? "w.progress.enough" : "w.progress.more", ("n", n), ("min", min))
             + (table > Math.Max(min, n) ? " " + L.T("w.progress.table", ("n", table)) : "");
@@ -432,24 +425,6 @@ public partial class MainWindow
 
     // ------------------------------------------------------------ video
 
-    private bool softwareRetried;
-
-    /// <summary>
-    /// Bazı ekran kartlarında Windows oynatıcısı videoyu donanımla çizemez: sessiz video hiç açılmaz, seslisi siyah kalır
-    /// (22 Aralık 2026 Windows denemesi). İlk hatada program yazılımsal çizime geçer ve videoyu bir kez yeniden açar.
-    /// </summary>
-    private bool RetryInSoftware()
-    {
-        if (softwareRetried || current is null || !File.Exists(ClipPath(current, clip))) return false;
-        softwareRetried = true;
-        RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
-        Dispatcher.InvokeAsync(LoadVideo);
-        return true;
-    }
-
-    private static bool IsVideoFile(string path) =>
-        System.IO.Path.GetExtension(path).ToLowerInvariant() is ".mp4" or ".m4v" or ".mov" or ".wmv" or ".avi" or ".mpg" or ".mpeg" or ".mkv";
-
     private void LoadVideo()
     {
         RenderClips();
@@ -471,9 +446,7 @@ public partial class MainWindow
         }
         SetStatus(L.T("status.opening"));
         playFrom = null;
-        video.Source = null;
-        video.Source = new Uri(path);
-        video.Pause();
+        video.Open(path);
     }
 
     private void Relink()
@@ -512,7 +485,7 @@ public partial class MainWindow
         if (from is long f)
         {
             video.Stop();
-            video.Position = TimeSpan.FromMilliseconds(StudyRules.LocalMs(f));
+            video.PositionMs = StudyRules.LocalMs(f);
         }
         video.SpeedRatio = SelectedSpeed;
         video.Play();
@@ -537,13 +510,13 @@ public partial class MainWindow
         Pause();
         long target = Math.Clamp(PositionMs + deltaMs, StudyRules.ClipBase(clip), VideoEnd);
         playFrom = target;
-        video.Position = TimeSpan.FromMilliseconds(StudyRules.LocalMs(target));
+        video.PositionMs = StudyRules.LocalMs(target);
         UpdatePosition();
         if (anchor is long start && target <= start) SetStatus(L.T("status.nudgeBehind", ("s", L.Num3(StudyRules.LocalMs(start) / 1000d))));
     }
 
     /// <summary>Etüt zamanındaki konum: videodaki konum + videonun dilimi.</summary>
-    private long PositionMs => !playing && playFrom is long from ? from : StudyRules.ClipBase(clip) + (long)Math.Round(video.Position.TotalMilliseconds);
+    private long PositionMs => !playing && playFrom is long from ? from : StudyRules.ClipBase(clip) + (long)Math.Round(video.PositionMs);
 
     private void UpdatePosition()
     {
@@ -561,7 +534,7 @@ public partial class MainWindow
     {
         // Kayıt başka bir videodaysa önce o videoya geçilir.
         if (StudyRules.ClipOf(time) != clip) { SwitchClip(StudyRules.ClipOf(time), time); return; }
-        video.Position = TimeSpan.FromMilliseconds(StudyRules.LocalMs(time));
+        video.PositionMs = StudyRules.LocalMs(time);
         if (!playing) playFrom = time;
         position.Text = L.Clock(StudyRules.LocalMs(time));
         if (anchor is long start)

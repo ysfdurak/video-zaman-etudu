@@ -829,21 +829,19 @@ public partial class MainWindow
             pendingText.Visibility = waiting.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
         // Yan yana video: iki etüdün videosu; adım seçilince ikisi de o adımın ilk kaydının başına gider.
-        MediaElement Media() => new() { LoadedBehavior = MediaState.Manual, UnloadedBehavior = MediaState.Manual, Stretch = Stretch.Uniform, IsMuted = true, Height = 220 };
+        VideoOynatici Media() => new(muted: true) { Height = 220 };
         var mediaBefore = Media();
         var mediaAfter = Media();
         var capBefore = Ui.Hint("");
         var capAfter = Ui.Hint("");
         var stepCombo = new ComboBox { MinWidth = 200, MinHeight = 28 };
-        var picked = new Dictionary<MediaElement, string>();
-        Study? Side(MediaElement m) => m == mediaBefore ? (before.SelectedIndex >= 0 ? studyList[before.SelectedIndex] : null) : (after.SelectedIndex >= 0 ? studyList[after.SelectedIndex] : null);
-        void LoadSide(MediaElement m, TextBlock cap)
+        var picked = new Dictionary<VideoOynatici, string>();
+        Study? Side(VideoOynatici m) => m == mediaBefore ? (before.SelectedIndex >= 0 ? studyList[before.SelectedIndex] : null) : (after.SelectedIndex >= 0 ? studyList[after.SelectedIndex] : null);
+        void LoadSide(VideoOynatici m, TextBlock cap)
         {
             var s = Side(m);
             string? path = picked.TryGetValue(m, out var p) ? p : s != null && System.IO.File.Exists(s.Video) ? s.Video : null;
-            m.Close();
-            m.Source = path is null ? null : new Uri(path);
-            if (path != null) m.Pause();
+            if (path is null) m.Close(); else m.Open(path);
             cap.Text = s is null ? "" : $"{s.Code} · {s.Name}" + (path is null ? " · " + L.T("cmp.noVideo") : "");
         }
         void FillSteps()
@@ -865,10 +863,10 @@ public partial class MainWindow
                 // Yan yana izlemede yalnız ilk video kullanılır.
                 var first = s?.Observations.Where(o => StudyRules.ClipOf(o.StartMs) == 0 && o.Step == step && !o.Excluded && o.EndMs > o.StartMs).OrderBy(o => o.StartMs).FirstOrDefault();
                 cap.Text = s is null ? "" : $"{s.Code} · {s.Name} · {step} · " + (first is null ? L.T("cmp.missing") : L.Clock(first.StartMs));
-                if (first != null && m.Source != null) { m.Pause(); m.Position = TimeSpan.FromMilliseconds(first.StartMs); }
+                if (first != null && m.HasSource) { m.Pause(); m.PositionMs = first.StartMs; }
             }
         });
-        Button Pick(string key, MediaElement m, TextBlock cap)
+        Button Pick(string key, VideoOynatici m, TextBlock cap)
         {
             var button = Btn(key, () =>
             {
@@ -883,7 +881,7 @@ public partial class MainWindow
             Header = L.T("cmp.video.title"), Margin = new Thickness(0, 6, 0, 0),
             Content = Ui.Stack(Ui.Hint(L.T("cmp.video.hint")),
                 Ui.Row(Pick("cmp.pickBefore", mediaBefore, capBefore), Pick("cmp.pickAfter", mediaAfter, capAfter), Ui.Field(L.T("th.r.step"), stepCombo),
-                    Btn("cmp.play", () => { foreach (var m in new[] { mediaBefore, mediaAfter }) if (m.Source != null) m.Play(); }),
+                    Btn("cmp.play", () => { foreach (var m in new[] { mediaBefore, mediaAfter }) if (m.HasSource) m.Play(); }),
                     Btn("cmp.pause", () => { mediaBefore.Pause(); mediaAfter.Pause(); })),
                 new UniformGrid2(Ui.Stack(capBefore, new Border { Background = Brushes.Black, Child = mediaBefore, Margin = new Thickness(0, 0, 6, 0) }),
                     Ui.Stack(capAfter, new Border { Background = Brushes.Black, Child = mediaAfter })))

@@ -121,7 +121,7 @@ Akış tarayıcı sürümüyle aynıdır (yukarıdaki adımlar). Farklar:
 - **Demo etüdü aç** uygulama klasöründeki `demo` klasörünü kullanır (ZIP'te hazır gelir).
 - **Yazdır / PDF** Windows yazdırma penceresini açar; PDF için "Microsoft Print to PDF" yazıcısını seç.
 - Dil düğmesi (sağ üst) pencereyi seçilen dilde yeniden kurar; açık etüt ve bölüm korunur.
-- Video oynatma Windows codec desteğine bağlıdır (H.264 MP4 önerilir).
+- Video, Windows 10/11 ile gelen tarayıcı bileşeniyle (WebView2) oynatılır; H.264 MP4 önerilir. Bileşen yoksa ya da dosyayı tanımıyorsa (WMV, AVI) Windows Media kullanılır.
 
 ### Klavye kısayolları (Ölçüm sekmesi)
 

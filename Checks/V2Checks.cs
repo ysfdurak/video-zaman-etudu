@@ -127,6 +127,13 @@ internal static class V2Checks
             partialSpread.Rows.Single(r => r.Cycle == 4) is { Incomplete: true, Outlier: false, DiffPercent: null } &&
             partialSpread.Rows.All(r => !r.Outlier));
         partial.Observations.RemoveAt(partial.Observations.Count - 1);
+        Check("Üç adımdan biri ölçülünce tam çevrim 0, hepsi ölçülünce 1", () =>
+        {
+            var one = new Study { Steps = { new StepDef { Name = "Al" }, new StepDef { Name = "Taşı" } }, Observations = { new Observation { Step = "Al", Cycle = 1, StartMs = 0, EndMs = 2000 } } };
+            bool none = StudyRules.FullCycles(one) == 0;
+            one.Observations.Add(new Observation { Step = "Taşı", Cycle = 1, StartMs = 2000, EndMs = 3000 });
+            return none && StudyRules.FullCycles(one) == 1;
+        });
         Check("Tam son çevrim yarım sayılmaz", () => StudyRules.IncompleteCycles(partial, Analysis.Cycles(partial)).Count == 0);
     }
 

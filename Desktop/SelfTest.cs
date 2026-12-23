@@ -360,6 +360,53 @@ internal static class SelfTest
         Pump(200);
     }
 
+    /// <summary>
+    /// Oynatıcı (VideoOynatici): tarayıcı bileşeniyle açılır, konum doğru, oynatma ilerler, bozuk dosya sonsuza dek
+    /// "açılıyor" yazısında kalmaz, ardından sağlam dosya yeniden açılır, adım kareleri siyah değildir.
+    /// </summary>
+    private static void TestPlayer(MainWindow window, string lang, string video)
+    {
+        Check("oynatıcı: tarayıcı bileşeni kullanılıyor", window.TestVideoEngine == "web", window.TestVideoEngine);
+        window.TestSeek(5000);
+        Pump(600);
+        Check("oynatıcı: gidilen konum korunur", Math.Abs(window.TestVideoClock - 5000) < 1, window.TestVideoClock.ToString("0.0"));
+        window.TestPlay();
+        double from = window.TestVideoClock;
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        Pump(1500);
+        double moved = window.TestVideoClock - from, real = watch.Elapsed.TotalMilliseconds;
+        window.TestPause();
+        Check("oynatıcı: oynatınca gerçek hızla ilerler", moved > real * 0.6 && moved < real * 1.1, $"{moved:0} / {real:0} ms");
+        Pump(300);
+        double stopped = window.TestVideoClock;
+        Pump(400);
+        Check("oynatıcı: duraklatınca durur", Math.Abs(window.TestVideoClock - stopped) < 1, $"{stopped:0} · {window.TestVideoClock:0}");
+        string broken = Path.Combine(Path.GetTempPath(), $"bozuk-{lang}.mp4");
+        File.WriteAllBytes(broken, new byte[4096]);
+        window.TestRelink(broken);
+        string opening = L.T("status.opening");
+        for (int i = 0; i < 200 && window.TestStatus == opening; i++) Pump(150);
+        Check("oynatıcı: bozuk dosyada açılamadı iletisi çıkar", !window.TestReady && window.TestStatus.StartsWith(L.T("status.videoError")), window.TestStatus);
+        window.TestRelink(video);
+        for (int i = 0; i < 80 && !window.TestReady; i++) Pump(150);
+        Check("oynatıcı: bozuk dosyadan sonra sağlam video açılır", window.TestReady && window.TestVideoWidth > 0, window.TestStatus);
+
+        var probe = new Study { Name = "K", Code = "K-1", Video = video, Observations = { new Observation { StartMs = 0, EndMs = 2000, Step = "A", Cycle = 1 }, new Observation { StartMs = 7000, EndMs = 9000, Step = "B", Cycle = 1 } } };
+        var frames = window.CaptureFrames(probe);
+        var a = Bytes(frames["A"]);
+        var b = Bytes(frames["B"]);
+        Check("oynatıcı: adım kareleri siyah değil ve birbirinden farklı", a.Average(x => (double)x) > 5 && b.Average(x => (double)x) > 5 && a.Length == b.Length && a.Zip(b, (x, y) => Math.Abs(x - y)).Average() > 0.2,
+            $"{a.Average(x => (double)x):0} · {b.Average(x => (double)x):0}");
+
+        static byte[] Bytes(BitmapSource source)
+        {
+            var gray = new FormatConvertedBitmap(source, PixelFormats.Gray8, null, 0);
+            var data = new byte[gray.PixelWidth * gray.PixelHeight];
+            gray.CopyPixels(data, gray.PixelWidth, 0);
+            return data;
+        }
+    }
+
     /// <summary>v2.4: hiç bilmeyen kullanıcının yolu: video seç, başlat, adım yaz, Başla, bitti, sonucu gör, tempo ve tolerans.</summary>
     private static void FirstUse(MainWindow window, string lang, string outDirectory)
     {
@@ -383,10 +430,7 @@ internal static class SelfTest
         // Video açılmazsa denemeler sessizce atlanmaz: Windows'ta video hiç açılmıyorken de yeşil kalırdı (22 Aralık 2026).
         Check("v2.4 demo videosu açılır ve görüntüsü var", window.TestReady && window.TestVideoWidth > 0, window.TestStatus);
         if (!window.TestReady) return;
-        Check("video açılamayınca yazılımsal çizimle bir kez yeniden dener", window.TestRetryInSoftware() && !window.TestRetryInSoftware());
-        Pump(300);
-        for (int i = 0; i < 40 && !window.TestReady; i++) Pump(150);
-        Check("yazılımsal çizimde video açılır", window.TestReady && window.TestVideoWidth > 0, window.TestStatus);
+        TestPlayer(window, lang, video);
         if (!window.TestReady) return;
         window.TestPlay();
         Pump(500);

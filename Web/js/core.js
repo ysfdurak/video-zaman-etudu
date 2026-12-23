@@ -5,7 +5,7 @@ import {
   parseStrict, JsonError, JsonObject, RawNumber, readInt32, readInt64, readDouble, readBool, readString, readObject, readArray
 } from "./strict-json.js";
 
-export const VERSION = "1.15.3";
+export const VERSION = "1.15.4";
 export const EXTENSION = ".vzetud";
 export const CLASSES = ["", "VA", "SVA", "NVA"];
 const FORMAT = "video-zaman-etudu";
@@ -491,6 +491,19 @@ export function incompleteCycles(study, cycles = analyzeCycles(study)) {
   if (!earlier.length) return [];
   const required = [...earlier[0]].filter((step) => every(step) === 1 && earlier.every((s) => s.has(step)));
   return ends.filter((cycle) => required.some((step) => !stepsOf.get(cycle).has(step))).sort((a, b) => a - b);
+}
+
+/**
+ * Ölçüm ekranındaki "kaç tam çevrim ölçtünüz" sayısı. Tek çevrim varken onu karşılaştıracak önceki çevrim yoktur;
+ * tanımlı adımlardan biri ölçülmediyse çevrim henüz tam değildir (üç adımın ilki bitince "1 tam çevrim" yazıyordu,
+ * 23 Aralık 2026). Core/StudyRules.cs › FullCycles ile aynı kural.
+ */
+export function fullCycles(study) {
+  const n = studyCycleSpread(study).Count;
+  if (n !== 1) return n;
+  const measured = new Set(study.Observations.filter((o) => !o.Excluded && o.EndMs > o.StartMs).map((o) => o.Step));
+  const every = (step) => Math.max(1, study.Frequency?.has(step) ? study.Frequency.get(step) : 1);
+  return (study.Steps ?? []).some((s) => every(s.Name) === 1 && !measured.has(s.Name)) ? 0 : 1;
 }
 
 /** Etüdün çevrim değişkenliği: yarım kalan son çevrim ortalamanın dışında. */

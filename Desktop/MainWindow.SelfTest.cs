@@ -23,8 +23,10 @@ public partial class MainWindow
     internal string TestNow => nowStep.Text;
     internal string TestStatus => status.Text;
     internal bool TestReady => ready;
-    internal int TestVideoWidth => video.NaturalVideoWidth;
-    internal bool TestRetryInSoftware() => RetryInSoftware();
+    internal int TestVideoWidth => video.VideoWidth;
+    internal string TestVideoEngine => video.Engine;
+    internal double TestVideoClock => video.PositionMs;
+    internal void TestRelink(string path) { StudyRules.RelinkVideo(current!, path); LoadVideo(); }
     internal int TestObservationRows => (observations.ItemsSource as ICollection)?.Count ?? 0;
     internal int TestResultRows => (results.ItemsSource as ICollection)?.Count ?? 0;
     internal int TestSummaryCards => summary.Children.Count;

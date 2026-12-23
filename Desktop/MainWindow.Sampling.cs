@@ -204,7 +204,7 @@ public partial class MainWindow
         var here = new Study { Samples = ClipSamples.Select(x => new Sample { AtMs = StudyRules.LocalMs(x.AtMs ?? 0), Category = x.Category }).ToList() };
         if (Advanced.RandomMoment(here, (long)timeline.Maximum, random) is long at)
         {
-            video.Position = TimeSpan.FromMilliseconds(at);
+            video.PositionMs = at;
             playFrom = StudyRules.ClipBase(clip) + at;
             UpdatePosition();
         }
@@ -216,7 +216,7 @@ public partial class MainWindow
         Pause();
         int step = PositiveInt(sampleStep.Text, "s.every");
         long at = Math.Min(VideoEnd, PositionMs + step * 1000L);
-        video.Position = TimeSpan.FromMilliseconds(StudyRules.LocalMs(at));
+        video.PositionMs = StudyRules.LocalMs(at);
         playFrom = at;
         UpdatePosition();
     }

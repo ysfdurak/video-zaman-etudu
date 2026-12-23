@@ -295,8 +295,8 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// Adım kareleri ayrı bir MediaPlayer ile çizilir (oynatıcının konumu değişmez): konuma git, kare gelince
-    /// DrawingVisual + RenderTargetBitmap ile yakala.
+    /// Adım kareleri ayrı bir oynatıcıyla alınır (ekrandaki videonun konumu değişmez): önce tarayıcı bileşeni, olmazsa
+    /// MediaPlayer + RenderTargetBitmap (bkz. VideoOynatici).
     /// </summary>
     internal Dictionary<string, BitmapSource> CaptureFrames(Study study, int width = 320)
     {
@@ -312,26 +312,19 @@ public partial class MainWindow
 
     private static void CaptureClip(string path, IEnumerable<(string Name, long At)> frames, Dictionary<string, BitmapSource> result, int width)
     {
+        var list = frames.ToList();
+        if (WebMotoru.Kareler(path, list, result, width, WaitFor)) return;
         var player = new MediaPlayer { ScrubbingEnabled = true, IsMuted = true };
         bool opened = false, failed = false;
         player.MediaOpened += (_, _) => opened = true;
         player.MediaFailed += (_, _) => failed = true;
         player.Open(new Uri(path));
         WaitFor(() => opened || failed, 5000);
-        if (failed && RenderOptions.ProcessRenderMode != System.Windows.Interop.RenderMode.SoftwareOnly)
-        {
-            // Donanımla açılamayan video yazılımsal çizimle bir kez daha denenir (bkz. RetryInSoftware).
-            RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
-            opened = failed = false;
-            player.Close();
-            player.Open(new Uri(path));
-            WaitFor(() => opened || failed, 5000);
-        }
         if (!opened) { player.Close(); throw Error("status.videoError"); }
         player.Pause();
         int w = player.NaturalVideoWidth > 0 ? player.NaturalVideoWidth : 16, h = player.NaturalVideoHeight > 0 ? player.NaturalVideoHeight : 9;
         int height = Math.Max(1, (int)Math.Round(width * (double)h / w));
-        foreach (var (name, at) in frames)
+        foreach (var (name, at) in list)
         {
             player.Position = TimeSpan.FromMilliseconds(at);
             WaitFor(() => false, 350);
