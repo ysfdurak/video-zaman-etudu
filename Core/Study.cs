@@ -265,7 +265,12 @@ public record DurationGroup(double Seconds, int Count);
 public record StepResult(string Step, int Count, int Excluded, double? Mean, double? Median,
     double? Min, double? Max, double? Deviation, double? CriticalT, double? ErrorPercent,
     string Sufficiency, double? Base, double? Normal, double? Standard, int Every,
-    double? Contribution, string Method, IReadOnlyList<DurationGroup> Groups, double Pace = 100, int Rated = 0, bool Concurrent = false, bool Machine = false);
+    double? Contribution, string Method, IReadOnlyList<DurationGroup> Groups, double Pace = 100, int Rated = 0, bool Concurrent = false, bool Machine = false,
+    double Times = 1)
+{
+    /// <summary>"Her N çevrim" hücresi: 1, 5 ya da çevrimde birden çoksa "1 (×3)". Web: everyText.</summary>
+    public string EveryText(System.Globalization.CultureInfo culture) => Times > 1 ? $"{Every} (×{Times.ToString("0.##", culture)})" : Every.ToString();
+}
 /// <summary>Concurrent (v2.3): eşzamanlı (iç iş) adımların çevrimdeki süresi (sn); iş yükünün içindedir, geçen süreye eklenmez.</summary>
 public record CycleResult(int Cycle, double Elapsed, double Workload, double Concurrent = 0);
 
@@ -278,6 +283,7 @@ public static class Analysis
         var inner = StudyRules.ConcurrentSteps(study);
         // Makinenin hızı operatörün temposuna bağlı değildir: makine adımında (adıma özel tempo yoksa) tempo 100.
         var machine = study.Steps.Where(x => x.Type == "Machine").Select(x => x.Name).ToHashSet();
+        int cycleCount = study.Observations.Where(x => !x.Excluded && x.EndMs > x.StartMs).Select(x => x.Cycle).Distinct().Count();
         return study.Observations.GroupBy(x => x.Step).OrderBy(g => g.Key).Select(group =>
         {
             var values = group.Where(x => !x.Excluded && x.EndMs > x.StartMs)
@@ -312,14 +318,17 @@ public static class Analysis
             }
             double? normal = basis * pace / 100;
             double? standard = normal is double nv ? machine.Contains(group.Key) && settings.MachineAllowance == false ? nv : settings.WithAllowance(nv) : null;
+            // Adımın geçtiği çevrimde ortalama kaç kez yapıldığı (web: timesPerCycle); katkı bununla çarpılır. Tek çevrimlik etütte tekrar
+            // örnekleme de olabilir, bir kez sayılır.
+            double times = valid.Count == 0 || cycleCount < 2 ? 1 : (double)valid.Count / valid.Select(x => x.Cycle).Distinct().Count();
             int every = Math.Max(1, study.Frequency.GetValueOrDefault(group.Key, 1));
             return new StepResult(group.Key, n, group.Count() - n, mean, median,
                 n == 0 ? null : values[0] / 1000d, n == 0 ? null : values[^1] / 1000d,
                 sd, t, error, error is null ? "Hesaplanamıyor" : error <= settings.TargetError ? "Yeterli" : "Yetersiz",
-                basis, normal, standard, every, standard / every,
+                basis, normal, standard, every, standard * times / every,
                 // "Tekrarlanan düşük süre" anahtarı v2.5.2'den kalır (eşdeğerlik dosyası); ekranda "En sık görülen süre (mod)" diye çevrilir.
                 settings.RepeatedLow ? repeated is null ? "Tekrar yok; ortalamayı seçebilirsiniz" : lowestRule ? "En düşük tekrar eden süre" : "Tekrarlanan düşük süre" : "Ortalama", groups, pace, rated,
-                inner.Contains(group.Key), machine.Contains(group.Key));
+                inner.Contains(group.Key), machine.Contains(group.Key), times);
         }).ToList();
     }
 

@@ -566,7 +566,7 @@ public partial class MainWindow
         applyStep.IsEnabled = selected != null;
         var view = rows.Select(r => new ResultRow(r, r.Step, r.Count.ToString(), r.Excluded.ToString(), L.Num3(r.Mean), L.Num3(r.Median), L.Num3(r.Min), L.Num3(r.Max),
             L.Num3(r.Deviation), L.Num3(r.CriticalT), L.Num3(r.ErrorPercent), SufficiencyText(r, study.Settings), L.Num3(r.Base),
-            L.Num(r.Pace) + (study.StepPace.ContainsKey(r.Step) ? " *" : ""), L.Num3(r.Normal), L.Num3(r.Standard), r.Every.ToString(),
+            L.Num(r.Pace) + (study.StepPace.ContainsKey(r.Step) ? " *" : ""), L.Num3(r.Normal), L.Num3(r.Standard), r.EveryText(L.Culture),
             L.Num3(r.Contribution) + (r.Concurrent ? $" ({L.T("concurrent.short")})" : ""), L.Result(r.Method))).ToList();
         suppressSelection = true;
         results.ItemsSource = view;

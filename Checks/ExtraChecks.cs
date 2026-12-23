@@ -131,6 +131,15 @@ internal static class ExtraChecks
         Check("K08 iç içe aralık bir kez sayılır", () => Near(nested.Elapsed, 10) && Near(nested.Workload, 11));
         var rare = S(R(0, 6000));
         rare.Frequency["İş"] = 3;
+        // 23 Aralık 2026: çevrimde üç kez yapılan adım standart süreye bir kez giriyordu (7 sn yerine 3 sn)
+        var tekrarli = new Study();
+        for (int c = 1, at = 0; c <= 3; c++)
+        {
+            tekrarli.Observations.Add(new Observation { Step = "Koli al", Cycle = c, StartMs = at, EndMs = at += 1000 });
+            for (int k = 0; k < 3; k++) tekrarli.Observations.Add(new Observation { Step = "Etiketle", Cycle = c, StartMs = at, EndMs = at += 2000 });
+        }
+        Check("çevrimde 3 kez yapılan adım üç kez girer (1 + 3×2 = 7 sn)", () => Near(Analysis.Steps(tekrarli).Sum(r => r.Contribution!.Value), 7));
+        Check("tek çevrimde beş ölçüm örneklemedir, çarpılmaz", () => Near(Analysis.Steps(S(R(0, 2000), R(2000, 4000), R(4000, 6000))).Single().Contribution, 2));
         Check("A09 seyrek katkı 2 sn/çevrim", () => Near(Analysis.Steps(rare).Single().Contribution, 2));
     }
 
