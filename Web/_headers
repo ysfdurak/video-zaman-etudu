@@ -8,7 +8,7 @@
   X-Frame-Options: DENY
 
 /js/*
-  Cache-Control: public, max-age=300, must-revalidate
+  Cache-Control: no-cache
 
 /sw.js
   Cache-Control: no-cache
