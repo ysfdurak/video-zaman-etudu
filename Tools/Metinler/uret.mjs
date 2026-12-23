@@ -10,7 +10,7 @@ export const DESKTOP = {
   tr: {
     "edition": "Windows sürümü · Video bilgisayarınızdan çıkmaz",
     "home.note": "Etütler bu bilgisayarda, Windows kullanıcınıza ait yerel kayıtta saklanır. Düzenli olarak <b>Tümünü yedekle</b> ile .zip yedeği alın; yedek tarayıcı sürümünde de açılır.",
-    "status.videoError": "Video açılamadı. Dosyayı veya Windows video codec desteğini kontrol edin (H.264 MP4 önerilir).",
+    "status.videoError": "Video açılamadı. Dosya başka bir programda açılıyorsa H.264 MP4 biçimine çevirip yeniden deneyin.",
     "msg.deleteConfirm": "“{name}” ({code}) etüdü ve tüm ölçümleri bu bilgisayardan silinecek. Video dosyası silinmez. Bu işlem geri alınamaz; gerekirse önce dışa aktarın. Silinsin mi?",
     "x.s.edition": "masaüstü",
     "msg.demoMissing": "Demo dosyaları bulunamadı. Uygulama klasöründeki demo klasörünü kontrol edin: {path}",
@@ -37,7 +37,7 @@ export const DESKTOP = {
   en: {
     "edition": "Windows version · Your video never leaves your computer",
     "home.note": "Studies are stored on this computer, in a local file for your Windows user. Take a .zip backup regularly with <b>Back up all</b>; the backup also opens in the browser version.",
-    "status.videoError": "The video could not be opened. Check the file or Windows video codec support (H.264 MP4 recommended).",
+    "status.videoError": "The video could not be opened. If the file plays in another program, convert it to H.264 MP4 and try again.",
     "msg.deleteConfirm": "“{name}” ({code}) and all its measurements will be deleted from this computer. The video file is not deleted. This cannot be undone; export it first if needed. Delete?",
     "x.s.edition": "desktop",
     "msg.demoMissing": "Demo files not found. Check the demo folder in the application folder: {path}",
