@@ -290,6 +290,19 @@ public static class StudyRules
     }
 
     /// <summary>
+    /// Ölçüm ekranındaki "kaç tam çevrim ölçtünüz" sayısı. Tek çevrim varken onu karşılaştıracak önceki çevrim yoktur;
+    /// tanımlı adımlardan biri ölçülmediyse çevrim henüz tam değildir (üç adımın ilki bitince "1 tam çevrim" yazıyordu,
+    /// 23 Aralık 2026). Web: fullCycles.
+    /// </summary>
+    public static int FullCycles(Study study)
+    {
+        int n = StudyCycleSpread(study).Count;
+        if (n != 1) return n;
+        var measured = study.Observations.Where(o => !o.Excluded && o.EndMs > o.StartMs).Select(o => o.Step).ToHashSet();
+        return study.Steps.Any(s => Math.Max(1, study.Frequency.GetValueOrDefault(s.Name, 1)) == 1 && !measured.Contains(s.Name)) ? 0 : 1;
+    }
+
+    /// <summary>
     /// Çevrim başına standart süre (katkıların toplamı) ve standardı hesaplanamayan ölçülmüş adım var mı.
     /// v2.3: eşzamanlı (iç iş) adımlar toplama girmez (ayrı toplam: ConcurrentStandard). Web: totalStandard.
     /// </summary>

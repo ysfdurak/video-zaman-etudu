@@ -2,7 +2,7 @@
 import {
   newStudy, newObservation, seconds, videoLabel, analyzeSteps, analyzeCycles, studentInv, validateSettings,
   exportPackage, importPackage, suggestedFileName, parseNumber, parsePositiveInt, EXTENSION,
-  INFO_FIELDS, cleanInfo, cleanSteps, deriveSteps, inProcessOrder, studyCycleSpread, totalStandard, compareStudies, cleanTakt, stepOrder, VERSION, requiredObservations,
+  INFO_FIELDS, cleanInfo, cleanSteps, deriveSteps, inProcessOrder, studyCycleSpread, fullCycles, totalStandard, compareStudies, cleanTakt, stepOrder, VERSION, requiredObservations,
   ALLOWANCE_PARTS, cleanAllowanceParts, allowanceSum,
   cleanRating, cleanCategories, cleanSampleError, WORK_TYPES, WASTES,
   MODULES, hasModule, cleanModules, copySteps, observerAgreement, toRecord, fromRecord,
@@ -993,7 +993,7 @@ function renderProgress() {
   const st = state.current, any = !!st && !isSampling() && st.Observations.length > 0;
   $("measure-progress").hidden = !any;
   if (!any) return;
-  const n = studyCycleSpread(st).Count, { Floor: min, Table: table } = recommendedCycles(st);
+  const n = fullCycles(st), { Floor: min, Table: table } = recommendedCycles(st);
   $("measure-progress-text").textContent = t(n >= min ? "w.progress.enough" : "w.progress.more", { n, min }) +
     (table > Math.max(min, n) ? " " + t("w.progress.table", { n: table }) : "");
   $("go-result").classList.toggle("primary", n >= min);

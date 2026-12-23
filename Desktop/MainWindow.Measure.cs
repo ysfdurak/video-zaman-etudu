@@ -296,7 +296,7 @@ public partial class MainWindow
         bool any = current is { IsSampling: false } && current.Observations.Count > 0;
         progressBox.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
         if (!any) return;
-        int n = StudyRules.StudyCycleSpread(current!).Count, min = 0;
+        int n = StudyRules.FullCycles(current!), min = 0;
         (min, int? table) = StudyRules.RecommendedCycles(current!);
         progressText.Text = L.T(n >= min ? "w.progress.enough" : "w.progress.more", ("n", n), ("min", min))
             + (table > Math.Max(min, n) ? " " + L.T("w.progress.table", ("n", table)) : "");
