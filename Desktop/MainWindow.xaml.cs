@@ -111,7 +111,7 @@ public partial class MainWindow : Window
         };
         clock.Tick += (_, _) => UpdatePosition();
         clock.Start();
-        Closed += (_, _) => { clock.Stop(); video.Close(); };
+        Closed += (_, _) => { clock.Stop(); video.Dispose(); };
         PreviewKeyDown += OnShortcut;
         // Liste pencere açıldıktan sonra okunur; hata olursa pencere yine açılır ve kullanıcı uyarılır.
         Loaded += (_, _) => Guard(() =>
@@ -573,7 +573,6 @@ public partial class MainWindow : Window
         StopMeasure();
         selectedStart = null;
         video.Close();
-        video.Source = null;
         ready = false;
         timeline.IsEnabled = false;
         current = null;

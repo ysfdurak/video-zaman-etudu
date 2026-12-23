@@ -1,3 +1,13 @@
+# v2.7.3 (Windows) · Video İş Etüdü — video her bilgisayarda açılır
+
+23 Aralık 2026. Tarayıcı sürümü değişmedi (v1.15.3).
+
+- **Video açılmıyordu, düzeldi.** Windows Media Player'ın hiç kurulmadığı ya da ilk açılışının tamamlanmadığı bilgisayarda video açılmıyor, program "Video açılıyor…" yazısında kalıyordu. Video artık Windows 10/11 ile gelen tarayıcı bileşeniyle (WebView2) oynatılır; bileşen yoksa ya da dosyayı tanımıyorsa eski yol denenir.
+- **Açılamayan video söylenir.** 12 saniyede sonuç gelmezse öteki yol denenir, o da olmazsa nedeniyle birlikte "Video açılamadı" yazar.
+- v2.7.2'deki "yazılımsal çizim" denemesi kaldırıldı: neden ekran kartı değildi.
+
+Testler: `Desktop/SelfTest.cs` › `TestPlayer` (konum, hız, duraklatma, bozuk dosya, adım kareleri; TR/EN, Windows CI).
+
 # v1.15.3 (tarayıcı) · v2.7.2 (Windows) · Video İş Etüdü — İngilizce kullanım düzeltmeleri
 
 22 Aralık 2026.
