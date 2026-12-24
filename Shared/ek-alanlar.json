@@ -376,6 +376,761 @@
    }
   ]
  },
+ "Gozlemci": {
+  "Cases": [
+   {
+    "A": "{\"Kind\":\"video-zaman-etudu\",\"Version\":1,\"Name\":\"Sentetik depo etüdü\",\"Code\":\"DEMO-01\",\"VideoName\":\"sentetik-depo-etudu.mp4\",\"Settings\":{\"Confidence\":95,\"TargetError\":5,\"Pace\":110,\"Allowance\":15,\"RepeatedLow\":false,\"GroupMs\":100,\"Stable\":false,\"AllowanceMethod\":\"normal\"},\"Observations\":[{\"StartMs\":0,\"EndMs\":2000,\"Seconds\":2,\"Step\":\"Hazırlık\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":2000,\"EndMs\":7000,\"Seconds\":5,\"Step\":\"Toplama\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":5000,\"EndMs\":7000,\"Seconds\":2,\"Step\":\"Tarama\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":7000,\"EndMs\":10000,\"Seconds\":3,\"Step\":\"Paketleme\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":10000,\"EndMs\":12000,\"Seconds\":2,\"Step\":\"Bekleme\",\"Classification\":\"NVA\",\"Excluded\":true,\"Cycle\":1,\"Loss\":true},{\"StartMs\":12000,\"EndMs\":14000,\"Seconds\":2,\"Step\":\"Hazırlık\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":14000,\"EndMs\":20000,\"Seconds\":6,\"Step\":\"Toplama\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":18000,\"EndMs\":20000,\"Seconds\":2,\"Step\":\"Tarama\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":20000,\"EndMs\":23000,\"Seconds\":3,\"Step\":\"Paketleme\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":23000,\"EndMs\":25000,\"Seconds\":2,\"Step\":\"Hazırlık\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":25000,\"EndMs\":30000,\"Seconds\":5,\"Step\":\"Toplama\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":28000,\"EndMs\":30000,\"Seconds\":2,\"Step\":\"Tarama\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":30000,\"EndMs\":33000,\"Seconds\":3,\"Step\":\"Paketleme\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":33000,\"EndMs\":35000,\"Seconds\":2,\"Step\":\"Seyrek kontrol\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":3}],\"Frequency\":{\"Seyrek kontrol\":3},\"Steps\":[{\"Name\":\"Hazırlık\",\"Classification\":\"SVA\",\"Note\":\"sipariş etiketi kutuya yapıştırılınca biter\"},{\"Name\":\"Toplama\",\"Classification\":\"VA\",\"Note\":\"son ürün kutuya bırakılınca biter\"},{\"Name\":\"Tarama\",\"Classification\":\"SVA\",\"Note\":\"son ürün okutulunca biter (toplama sürerken)\",\"Concurrent\":true},{\"Name\":\"Paketleme\",\"Classification\":\"VA\",\"Note\":\"kutu bantlanıp konveyöre bırakılınca biter\"},{\"Name\":\"Bekleme\",\"Classification\":\"NVA\",\"Note\":\"sıradaki sipariş terminale düşünce biter\"},{\"Name\":\"Seyrek kontrol\",\"Classification\":\"SVA\",\"Note\":\"kontrol listesi işaretlenince biter\"}],\"Info\":{\"Operator\":\"Operatör A\",\"Station\":\"Toplama-paketleme masası 1\",\"Shift\":\"Gündüz (08:00–16:00)\",\"Date\":\"2026-11-02\",\"Observer\":\"Gözlemci A\",\"Note\":\"Sentetik demo videosu; operatör, istasyon ve tarih örnektir.\"}}",
+    "B": "{\"Kind\":\"video-zaman-etudu\",\"Version\":1,\"Name\":\"Sentetik depo etüdü\",\"Code\":\"DEMO-01\",\"VideoName\":\"sentetik-depo-etudu.mp4\",\"Settings\":{\"Confidence\":95,\"TargetError\":5,\"Pace\":110,\"Allowance\":15,\"RepeatedLow\":false,\"GroupMs\":100,\"Stable\":false,\"AllowanceMethod\":\"normal\"},\"Observations\":[{\"StartMs\":0,\"EndMs\":2000,\"Seconds\":2,\"Step\":\"Hazırlık\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":2000,\"EndMs\":7000,\"Seconds\":5,\"Step\":\"Toplama\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":5000,\"EndMs\":7000,\"Seconds\":2,\"Step\":\"Tarama\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":7000,\"EndMs\":10000,\"Seconds\":3,\"Step\":\"Paketleme\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":10000,\"EndMs\":12000,\"Seconds\":2,\"Step\":\"Bekleme\",\"Classification\":\"NVA\",\"Excluded\":true,\"Cycle\":1,\"Loss\":true},{\"StartMs\":12000,\"EndMs\":14000,\"Seconds\":2,\"Step\":\"Hazırlık\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":14000,\"EndMs\":20000,\"Seconds\":6,\"Step\":\"Toplama\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":18000,\"EndMs\":20000,\"Seconds\":2,\"Step\":\"Tarama\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":20000,\"EndMs\":23000,\"Seconds\":3,\"Step\":\"Paketleme\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":23000,\"EndMs\":25000,\"Seconds\":2,\"Step\":\"Hazırlık\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":25000,\"EndMs\":30000,\"Seconds\":5,\"Step\":\"Toplama\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":28000,\"EndMs\":30000,\"Seconds\":2,\"Step\":\"Tarama\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":30000,\"EndMs\":33000,\"Seconds\":3,\"Step\":\"Paketleme\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":33000,\"EndMs\":35000,\"Seconds\":2,\"Step\":\"Seyrek kontrol\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":3}],\"Frequency\":{\"Seyrek kontrol\":3},\"Steps\":[{\"Name\":\"Hazırlık\",\"Classification\":\"SVA\",\"Note\":\"sipariş etiketi kutuya yapıştırılınca biter\"},{\"Name\":\"Toplama\",\"Classification\":\"VA\",\"Note\":\"son ürün kutuya bırakılınca biter\"},{\"Name\":\"Tarama\",\"Classification\":\"SVA\",\"Note\":\"son ürün okutulunca biter (toplama sürerken)\",\"Concurrent\":true},{\"Name\":\"Paketleme\",\"Classification\":\"VA\",\"Note\":\"kutu bantlanıp konveyöre bırakılınca biter\"},{\"Name\":\"Bekleme\",\"Classification\":\"NVA\",\"Note\":\"sıradaki sipariş terminale düşünce biter\"},{\"Name\":\"Seyrek kontrol\",\"Classification\":\"SVA\",\"Note\":\"kontrol listesi işaretlenince biter\"}],\"Info\":{\"Operator\":\"Operatör A\",\"Station\":\"Toplama-paketleme masası 1\",\"Shift\":\"Gündüz (08:00–16:00)\",\"Date\":\"2026-11-02\",\"Observer\":\"Gözlemci A\",\"Note\":\"Sentetik demo videosu; operatör, istasyon ve tarih örnektir.\"}}",
+    "TolMs": 500,
+    "TolPct": 5,
+    "Expected": {
+     "Rows": [
+      {
+       "Step": "Hazırlık",
+       "CountA": 3,
+       "CountB": 3,
+       "Pairs": 3,
+       "Unmatched": 0,
+       "MeanA": 2,
+       "MeanB": 2,
+       "DiffPercent": 0,
+       "StartDiff": 0,
+       "EndDiff": 0,
+       "StartSigned": 0,
+       "EndSigned": 0,
+       "Status": "ok",
+       "Reasons": [],
+       "Definition": {
+        "Prev": null,
+        "StartA": null,
+        "StartB": null,
+        "EndA": "sipariş etiketi kutuya yapıştırılınca biter",
+        "EndB": "sipariş etiketi kutuya yapıştırılınca biter",
+        "Same": true
+       }
+      },
+      {
+       "Step": "Toplama",
+       "CountA": 3,
+       "CountB": 3,
+       "Pairs": 3,
+       "Unmatched": 0,
+       "MeanA": 5.333333333333333,
+       "MeanB": 5.333333333333333,
+       "DiffPercent": 0,
+       "StartDiff": 0,
+       "EndDiff": 0,
+       "StartSigned": 0,
+       "EndSigned": 0,
+       "Status": "ok",
+       "Reasons": [],
+       "Definition": {
+        "Prev": "Hazırlık",
+        "StartA": "sipariş etiketi kutuya yapıştırılınca biter",
+        "StartB": "sipariş etiketi kutuya yapıştırılınca biter",
+        "EndA": "son ürün kutuya bırakılınca biter",
+        "EndB": "son ürün kutuya bırakılınca biter",
+        "Same": true
+       }
+      },
+      {
+       "Step": "Tarama",
+       "CountA": 3,
+       "CountB": 3,
+       "Pairs": 3,
+       "Unmatched": 0,
+       "MeanA": 2,
+       "MeanB": 2,
+       "DiffPercent": 0,
+       "StartDiff": 0,
+       "EndDiff": 0,
+       "StartSigned": 0,
+       "EndSigned": 0,
+       "Status": "ok",
+       "Reasons": [],
+       "Definition": {
+        "Prev": "Toplama",
+        "StartA": "son ürün kutuya bırakılınca biter",
+        "StartB": "son ürün kutuya bırakılınca biter",
+        "EndA": "son ürün okutulunca biter (toplama sürerken)",
+        "EndB": "son ürün okutulunca biter (toplama sürerken)",
+        "Same": true
+       }
+      },
+      {
+       "Step": "Paketleme",
+       "CountA": 3,
+       "CountB": 3,
+       "Pairs": 3,
+       "Unmatched": 0,
+       "MeanA": 3,
+       "MeanB": 3,
+       "DiffPercent": 0,
+       "StartDiff": 0,
+       "EndDiff": 0,
+       "StartSigned": 0,
+       "EndSigned": 0,
+       "Status": "ok",
+       "Reasons": [],
+       "Definition": {
+        "Prev": "Tarama",
+        "StartA": "son ürün okutulunca biter (toplama sürerken)",
+        "StartB": "son ürün okutulunca biter (toplama sürerken)",
+        "EndA": "kutu bantlanıp konveyöre bırakılınca biter",
+        "EndB": "kutu bantlanıp konveyöre bırakılınca biter",
+        "Same": true
+       }
+      },
+      {
+       "Step": "Seyrek kontrol",
+       "CountA": 1,
+       "CountB": 1,
+       "Pairs": 1,
+       "Unmatched": 0,
+       "MeanA": 2,
+       "MeanB": 2,
+       "DiffPercent": 0,
+       "StartDiff": 0,
+       "EndDiff": 0,
+       "StartSigned": 0,
+       "EndSigned": 0,
+       "Status": "ok",
+       "Reasons": [],
+       "Definition": {
+        "Prev": "Bekleme",
+        "StartA": "sıradaki sipariş terminale düşünce biter",
+        "StartB": "sıradaki sipariş terminale düşünce biter",
+        "EndA": "kontrol listesi işaretlenince biter",
+        "EndB": "kontrol listesi işaretlenince biter",
+        "Same": true
+       }
+      }
+     ],
+     "SameVideo": true,
+     "Checked": 0,
+     "MeanBoundary": 0,
+     "TolMs": 500,
+     "TolPct": 5
+    }
+   },
+   {
+    "A": "{\"Kind\":\"video-zaman-etudu\",\"Version\":1,\"Name\":\"Sentetik depo etüdü\",\"Code\":\"DEMO-01\",\"VideoName\":\"sentetik-depo-etudu.mp4\",\"Settings\":{\"Confidence\":95,\"TargetError\":5,\"Pace\":110,\"Allowance\":15,\"RepeatedLow\":false,\"GroupMs\":100,\"Stable\":false,\"AllowanceMethod\":\"normal\"},\"Observations\":[{\"StartMs\":0,\"EndMs\":2000,\"Seconds\":2,\"Step\":\"Hazırlık\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":2000,\"EndMs\":7000,\"Seconds\":5,\"Step\":\"Toplama\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":5000,\"EndMs\":7000,\"Seconds\":2,\"Step\":\"Tarama\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":7000,\"EndMs\":10000,\"Seconds\":3,\"Step\":\"Paketleme\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":10000,\"EndMs\":12000,\"Seconds\":2,\"Step\":\"Bekleme\",\"Classification\":\"NVA\",\"Excluded\":true,\"Cycle\":1,\"Loss\":true},{\"StartMs\":12000,\"EndMs\":14000,\"Seconds\":2,\"Step\":\"Hazırlık\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":14000,\"EndMs\":20000,\"Seconds\":6,\"Step\":\"Toplama\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":18000,\"EndMs\":20000,\"Seconds\":2,\"Step\":\"Tarama\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":20000,\"EndMs\":23000,\"Seconds\":3,\"Step\":\"Paketleme\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":23000,\"EndMs\":25000,\"Seconds\":2,\"Step\":\"Hazırlık\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":25000,\"EndMs\":30000,\"Seconds\":5,\"Step\":\"Toplama\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":28000,\"EndMs\":30000,\"Seconds\":2,\"Step\":\"Tarama\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":30000,\"EndMs\":33000,\"Seconds\":3,\"Step\":\"Paketleme\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":33000,\"EndMs\":35000,\"Seconds\":2,\"Step\":\"Seyrek kontrol\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":3}],\"Frequency\":{\"Seyrek kontrol\":3},\"Steps\":[{\"Name\":\"Hazırlık\",\"Classification\":\"SVA\",\"Note\":\"sipariş etiketi kutuya yapıştırılınca biter\"},{\"Name\":\"Toplama\",\"Classification\":\"VA\",\"Note\":\"son ürün kutuya bırakılınca biter\"},{\"Name\":\"Tarama\",\"Classification\":\"SVA\",\"Note\":\"son ürün okutulunca biter (toplama sürerken)\",\"Concurrent\":true},{\"Name\":\"Paketleme\",\"Classification\":\"VA\",\"Note\":\"kutu bantlanıp konveyöre bırakılınca biter\"},{\"Name\":\"Bekleme\",\"Classification\":\"NVA\",\"Note\":\"sıradaki sipariş terminale düşünce biter\"},{\"Name\":\"Seyrek kontrol\",\"Classification\":\"SVA\",\"Note\":\"kontrol listesi işaretlenince biter\"}],\"Info\":{\"Operator\":\"Operatör A\",\"Station\":\"Toplama-paketleme masası 1\",\"Shift\":\"Gündüz (08:00–16:00)\",\"Date\":\"2026-11-02\",\"Observer\":\"Gözlemci A\",\"Note\":\"Sentetik demo videosu; operatör, istasyon ve tarih örnektir.\"}}",
+    "B": "{\"Kind\":\"video-zaman-etudu\",\"Version\":1,\"Name\":\"Sentetik depo etüdü\",\"Code\":\"DEMO-01\",\"VideoName\":\"sentetik-depo-etudu.mp4\",\"Settings\":{\"Confidence\":95,\"TargetError\":5,\"Pace\":110,\"Allowance\":15,\"RepeatedLow\":false,\"GroupMs\":100,\"Stable\":false,\"AllowanceMethod\":\"normal\"},\"Observations\":[{\"StartMs\":0,\"EndMs\":2700,\"Seconds\":2.7,\"Step\":\"Hazırlık\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":2000,\"EndMs\":7000,\"Seconds\":5,\"Step\":\"Toplama\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":5000,\"EndMs\":7000,\"Seconds\":2,\"Step\":\"Tarama\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":7000,\"EndMs\":10000,\"Seconds\":3,\"Step\":\"Paketleme\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":10000,\"EndMs\":12000,\"Seconds\":2,\"Step\":\"Bekleme\",\"Classification\":\"NVA\",\"Excluded\":true,\"Cycle\":1,\"Loss\":true},{\"StartMs\":12000,\"EndMs\":14700,\"Seconds\":2.7,\"Step\":\"Hazırlık\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":14000,\"EndMs\":20000,\"Seconds\":6,\"Step\":\"Toplama\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":18000,\"EndMs\":20000,\"Seconds\":2,\"Step\":\"Tarama\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":20000,\"EndMs\":23000,\"Seconds\":3,\"Step\":\"Paketleme\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":23000,\"EndMs\":25700,\"Seconds\":2.7,\"Step\":\"Hazırlık\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":25000,\"EndMs\":30000,\"Seconds\":5,\"Step\":\"Toplama\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":28000,\"EndMs\":30000,\"Seconds\":2,\"Step\":\"Tarama\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":30000,\"EndMs\":33000,\"Seconds\":3,\"Step\":\"Paketleme\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":33000,\"EndMs\":35000,\"Seconds\":2,\"Step\":\"Seyrek kontrol\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":3}],\"Frequency\":{\"Seyrek kontrol\":3},\"Steps\":[{\"Name\":\"Hazırlık\",\"Classification\":\"SVA\",\"Note\":\"sipariş etiketi kutuya yapıştırılınca biter\"},{\"Name\":\"Toplama\",\"Classification\":\"VA\",\"Note\":\"son ürün kutuya bırakılınca biter\"},{\"Name\":\"Tarama\",\"Classification\":\"SVA\",\"Note\":\"son ürün okutulunca biter (toplama sürerken)\",\"Concurrent\":true},{\"Name\":\"Paketleme\",\"Classification\":\"VA\",\"Note\":\"kutu bantlanıp konveyöre bırakılınca biter\"},{\"Name\":\"Bekleme\",\"Classification\":\"NVA\",\"Note\":\"sıradaki sipariş terminale düşünce biter\"},{\"Name\":\"Seyrek kontrol\",\"Classification\":\"SVA\",\"Note\":\"kontrol listesi işaretlenince biter\"}],\"Info\":{\"Operator\":\"Operatör A\",\"Station\":\"Toplama-paketleme masası 1\",\"Shift\":\"Gündüz (08:00–16:00)\",\"Date\":\"2026-11-02\",\"Observer\":\"Gözlemci A\",\"Note\":\"Sentetik demo videosu; operatör, istasyon ve tarih örnektir.\"}}",
+    "TolMs": 500,
+    "TolPct": 5,
+    "Expected": {
+     "Rows": [
+      {
+       "Step": "Hazırlık",
+       "CountA": 3,
+       "CountB": 3,
+       "Pairs": 3,
+       "Unmatched": 0,
+       "MeanA": 2,
+       "MeanB": 2.7000000000000006,
+       "DiffPercent": 35.00000000000003,
+       "StartDiff": 0,
+       "EndDiff": 0.6999999999999998,
+       "StartSigned": 0,
+       "EndSigned": 0.6999999999999998,
+       "Status": "check",
+       "Reasons": [
+        "end",
+        "duration"
+       ],
+       "Definition": {
+        "Prev": null,
+        "StartA": null,
+        "StartB": null,
+        "EndA": "sipariş etiketi kutuya yapıştırılınca biter",
+        "EndB": "sipariş etiketi kutuya yapıştırılınca biter",
+        "Same": true
+       }
+      },
+      {
+       "Step": "Toplama",
+       "CountA": 3,
+       "CountB": 3,
+       "Pairs": 3,
+       "Unmatched": 0,
+       "MeanA": 5.333333333333333,
+       "MeanB": 5.333333333333333,
+       "DiffPercent": 0,
+       "StartDiff": 0,
+       "EndDiff": 0,
+       "StartSigned": 0,
+       "EndSigned": 0,
+       "Status": "ok",
+       "Reasons": [],
+       "Definition": {
+        "Prev": "Hazırlık",
+        "StartA": "sipariş etiketi kutuya yapıştırılınca biter",
+        "StartB": "sipariş etiketi kutuya yapıştırılınca biter",
+        "EndA": "son ürün kutuya bırakılınca biter",
+        "EndB": "son ürün kutuya bırakılınca biter",
+        "Same": true
+       }
+      },
+      {
+       "Step": "Tarama",
+       "CountA": 3,
+       "CountB": 3,
+       "Pairs": 3,
+       "Unmatched": 0,
+       "MeanA": 2,
+       "MeanB": 2,
+       "DiffPercent": 0,
+       "StartDiff": 0,
+       "EndDiff": 0,
+       "StartSigned": 0,
+       "EndSigned": 0,
+       "Status": "ok",
+       "Reasons": [],
+       "Definition": {
+        "Prev": "Toplama",
+        "StartA": "son ürün kutuya bırakılınca biter",
+        "StartB": "son ürün kutuya bırakılınca biter",
+        "EndA": "son ürün okutulunca biter (toplama sürerken)",
+        "EndB": "son ürün okutulunca biter (toplama sürerken)",
+        "Same": true
+       }
+      },
+      {
+       "Step": "Paketleme",
+       "CountA": 3,
+       "CountB": 3,
+       "Pairs": 3,
+       "Unmatched": 0,
+       "MeanA": 3,
+       "MeanB": 3,
+       "DiffPercent": 0,
+       "StartDiff": 0,
+       "EndDiff": 0,
+       "StartSigned": 0,
+       "EndSigned": 0,
+       "Status": "ok",
+       "Reasons": [],
+       "Definition": {
+        "Prev": "Tarama",
+        "StartA": "son ürün okutulunca biter (toplama sürerken)",
+        "StartB": "son ürün okutulunca biter (toplama sürerken)",
+        "EndA": "kutu bantlanıp konveyöre bırakılınca biter",
+        "EndB": "kutu bantlanıp konveyöre bırakılınca biter",
+        "Same": true
+       }
+      },
+      {
+       "Step": "Seyrek kontrol",
+       "CountA": 1,
+       "CountB": 1,
+       "Pairs": 1,
+       "Unmatched": 0,
+       "MeanA": 2,
+       "MeanB": 2,
+       "DiffPercent": 0,
+       "StartDiff": 0,
+       "EndDiff": 0,
+       "StartSigned": 0,
+       "EndSigned": 0,
+       "Status": "ok",
+       "Reasons": [],
+       "Definition": {
+        "Prev": "Bekleme",
+        "StartA": "sıradaki sipariş terminale düşünce biter",
+        "StartB": "sıradaki sipariş terminale düşünce biter",
+        "EndA": "kontrol listesi işaretlenince biter",
+        "EndB": "kontrol listesi işaretlenince biter",
+        "Same": true
+       }
+      }
+     ],
+     "SameVideo": true,
+     "Checked": 1,
+     "MeanBoundary": 0.06999999999999998,
+     "TolMs": 500,
+     "TolPct": 5
+    }
+   },
+   {
+    "A": "{\"Kind\":\"video-zaman-etudu\",\"Version\":1,\"Name\":\"Sentetik depo etüdü\",\"Code\":\"DEMO-01\",\"VideoName\":\"sentetik-depo-etudu.mp4\",\"Settings\":{\"Confidence\":95,\"TargetError\":5,\"Pace\":110,\"Allowance\":15,\"RepeatedLow\":false,\"GroupMs\":100,\"Stable\":false,\"AllowanceMethod\":\"normal\"},\"Observations\":[{\"StartMs\":0,\"EndMs\":2000,\"Seconds\":2,\"Step\":\"Hazırlık\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":2000,\"EndMs\":7000,\"Seconds\":5,\"Step\":\"Toplama\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":5000,\"EndMs\":7000,\"Seconds\":2,\"Step\":\"Tarama\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":7000,\"EndMs\":10000,\"Seconds\":3,\"Step\":\"Paketleme\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":10000,\"EndMs\":12000,\"Seconds\":2,\"Step\":\"Bekleme\",\"Classification\":\"NVA\",\"Excluded\":true,\"Cycle\":1,\"Loss\":true},{\"StartMs\":12000,\"EndMs\":14000,\"Seconds\":2,\"Step\":\"Hazırlık\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":14000,\"EndMs\":20000,\"Seconds\":6,\"Step\":\"Toplama\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":18000,\"EndMs\":20000,\"Seconds\":2,\"Step\":\"Tarama\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":20000,\"EndMs\":23000,\"Seconds\":3,\"Step\":\"Paketleme\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":23000,\"EndMs\":25000,\"Seconds\":2,\"Step\":\"Hazırlık\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":25000,\"EndMs\":30000,\"Seconds\":5,\"Step\":\"Toplama\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":28000,\"EndMs\":30000,\"Seconds\":2,\"Step\":\"Tarama\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":30000,\"EndMs\":33000,\"Seconds\":3,\"Step\":\"Paketleme\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":33000,\"EndMs\":35000,\"Seconds\":2,\"Step\":\"Seyrek kontrol\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":3}],\"Frequency\":{\"Seyrek kontrol\":3},\"Steps\":[{\"Name\":\"Hazırlık\",\"Classification\":\"SVA\",\"Note\":\"sipariş etiketi kutuya yapıştırılınca biter\"},{\"Name\":\"Toplama\",\"Classification\":\"VA\",\"Note\":\"son ürün kutuya bırakılınca biter\"},{\"Name\":\"Tarama\",\"Classification\":\"SVA\",\"Note\":\"son ürün okutulunca biter (toplama sürerken)\",\"Concurrent\":true},{\"Name\":\"Paketleme\",\"Classification\":\"VA\",\"Note\":\"kutu bantlanıp konveyöre bırakılınca biter\"},{\"Name\":\"Bekleme\",\"Classification\":\"NVA\",\"Note\":\"sıradaki sipariş terminale düşünce biter\"},{\"Name\":\"Seyrek kontrol\",\"Classification\":\"SVA\",\"Note\":\"kontrol listesi işaretlenince biter\"}],\"Info\":{\"Operator\":\"Operatör A\",\"Station\":\"Toplama-paketleme masası 1\",\"Shift\":\"Gündüz (08:00–16:00)\",\"Date\":\"2026-11-02\",\"Observer\":\"Gözlemci A\",\"Note\":\"Sentetik demo videosu; operatör, istasyon ve tarih örnektir.\"}}",
+    "B": "{\"Kind\":\"video-zaman-etudu\",\"Version\":1,\"Name\":\"Sentetik depo etüdü\",\"Code\":\"DEMO-01\",\"VideoName\":\"sentetik-depo-etudu.mp4\",\"Settings\":{\"Confidence\":95,\"TargetError\":5,\"Pace\":110,\"Allowance\":15,\"RepeatedLow\":false,\"GroupMs\":100,\"Stable\":false,\"AllowanceMethod\":\"normal\"},\"Observations\":[{\"StartMs\":0,\"EndMs\":2700,\"Seconds\":2.7,\"Step\":\"Hazırlık\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":2000,\"EndMs\":7000,\"Seconds\":5,\"Step\":\"Toplama\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":5000,\"EndMs\":7000,\"Seconds\":2,\"Step\":\"Tarama\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":7000,\"EndMs\":10000,\"Seconds\":3,\"Step\":\"Paketleme\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":10000,\"EndMs\":12000,\"Seconds\":2,\"Step\":\"Bekleme\",\"Classification\":\"NVA\",\"Excluded\":true,\"Cycle\":1,\"Loss\":true},{\"StartMs\":12000,\"EndMs\":14700,\"Seconds\":2.7,\"Step\":\"Hazırlık\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":14000,\"EndMs\":20000,\"Seconds\":6,\"Step\":\"Toplama\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":18000,\"EndMs\":20000,\"Seconds\":2,\"Step\":\"Tarama\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":20000,\"EndMs\":23000,\"Seconds\":3,\"Step\":\"Paketleme\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":23000,\"EndMs\":25700,\"Seconds\":2.7,\"Step\":\"Hazırlık\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":25000,\"EndMs\":30000,\"Seconds\":5,\"Step\":\"Toplama\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":28000,\"EndMs\":30000,\"Seconds\":2,\"Step\":\"Tarama\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":30000,\"EndMs\":33000,\"Seconds\":3,\"Step\":\"Paketleme\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":33000,\"EndMs\":35000,\"Seconds\":2,\"Step\":\"Seyrek kontrol\",\"Classification\":\"SVA\",\"Excluded\":false,\"Cycle\":3}],\"Frequency\":{\"Seyrek kontrol\":3},\"Steps\":[{\"Name\":\"Hazırlık\",\"Classification\":\"SVA\",\"Note\":\"sipariş etiketi kutuya yapıştırılınca biter\"},{\"Name\":\"Toplama\",\"Classification\":\"VA\",\"Note\":\"son ürün kutuya bırakılınca biter\"},{\"Name\":\"Tarama\",\"Classification\":\"SVA\",\"Note\":\"son ürün okutulunca biter (toplama sürerken)\",\"Concurrent\":true},{\"Name\":\"Paketleme\",\"Classification\":\"VA\",\"Note\":\"kutu bantlanıp konveyöre bırakılınca biter\"},{\"Name\":\"Bekleme\",\"Classification\":\"NVA\",\"Note\":\"sıradaki sipariş terminale düşünce biter\"},{\"Name\":\"Seyrek kontrol\",\"Classification\":\"SVA\",\"Note\":\"kontrol listesi işaretlenince biter\"}],\"Info\":{\"Operator\":\"Operatör A\",\"Station\":\"Toplama-paketleme masası 1\",\"Shift\":\"Gündüz (08:00–16:00)\",\"Date\":\"2026-11-02\",\"Observer\":\"Gözlemci A\",\"Note\":\"Sentetik demo videosu; operatör, istasyon ve tarih örnektir.\"}}",
+    "TolMs": 800,
+    "TolPct": 50,
+    "Expected": {
+     "Rows": [
+      {
+       "Step": "Hazırlık",
+       "CountA": 3,
+       "CountB": 3,
+       "Pairs": 3,
+       "Unmatched": 0,
+       "MeanA": 2,
+       "MeanB": 2.7000000000000006,
+       "DiffPercent": 35.00000000000003,
+       "StartDiff": 0,
+       "EndDiff": 0.6999999999999998,
+       "StartSigned": 0,
+       "EndSigned": 0.6999999999999998,
+       "Status": "ok",
+       "Reasons": [],
+       "Definition": {
+        "Prev": null,
+        "StartA": null,
+        "StartB": null,
+        "EndA": "sipariş etiketi kutuya yapıştırılınca biter",
+        "EndB": "sipariş etiketi kutuya yapıştırılınca biter",
+        "Same": true
+       }
+      },
+      {
+       "Step": "Toplama",
+       "CountA": 3,
+       "CountB": 3,
+       "Pairs": 3,
+       "Unmatched": 0,
+       "MeanA": 5.333333333333333,
+       "MeanB": 5.333333333333333,
+       "DiffPercent": 0,
+       "StartDiff": 0,
+       "EndDiff": 0,
+       "StartSigned": 0,
+       "EndSigned": 0,
+       "Status": "ok",
+       "Reasons": [],
+       "Definition": {
+        "Prev": "Hazırlık",
+        "StartA": "sipariş etiketi kutuya yapıştırılınca biter",
+        "StartB": "sipariş etiketi kutuya yapıştırılınca biter",
+        "EndA": "son ürün kutuya bırakılınca biter",
+        "EndB": "son ürün kutuya bırakılınca biter",
+        "Same": true
+       }
+      },
+      {
+       "Step": "Tarama",
+       "CountA": 3,
+       "CountB": 3,
+       "Pairs": 3,
+       "Unmatched": 0,
+       "MeanA": 2,
+       "MeanB": 2,
+       "DiffPercent": 0,
+       "StartDiff": 0,
+       "EndDiff": 0,
+       "StartSigned": 0,
+       "EndSigned": 0,
+       "Status": "ok",
+       "Reasons": [],
+       "Definition": {
+        "Prev": "Toplama",
+        "StartA": "son ürün kutuya bırakılınca biter",
+        "StartB": "son ürün kutuya bırakılınca biter",
+        "EndA": "son ürün okutulunca biter (toplama sürerken)",
+        "EndB": "son ürün okutulunca biter (toplama sürerken)",
+        "Same": true
+       }
+      },
+      {
+       "Step": "Paketleme",
+       "CountA": 3,
+       "CountB": 3,
+       "Pairs": 3,
+       "Unmatched": 0,
+       "MeanA": 3,
+       "MeanB": 3,
+       "DiffPercent": 0,
+       "StartDiff": 0,
+       "EndDiff": 0,
+       "StartSigned": 0,
+       "EndSigned": 0,
+       "Status": "ok",
+       "Reasons": [],
+       "Definition": {
+        "Prev": "Tarama",
+        "StartA": "son ürün okutulunca biter (toplama sürerken)",
+        "StartB": "son ürün okutulunca biter (toplama sürerken)",
+        "EndA": "kutu bantlanıp konveyöre bırakılınca biter",
+        "EndB": "kutu bantlanıp konveyöre bırakılınca biter",
+        "Same": true
+       }
+      },
+      {
+       "Step": "Seyrek kontrol",
+       "CountA": 1,
+       "CountB": 1,
+       "Pairs": 1,
+       "Unmatched": 0,
+       "MeanA": 2,
+       "MeanB": 2,
+       "DiffPercent": 0,
+       "StartDiff": 0,
+       "EndDiff": 0,
+       "StartSigned": 0,
+       "EndSigned": 0,
+       "Status": "ok",
+       "Reasons": [],
+       "Definition": {
+        "Prev": "Bekleme",
+        "StartA": "sıradaki sipariş terminale düşünce biter",
+        "StartB": "sıradaki sipariş terminale düşünce biter",
+        "EndA": "kontrol listesi işaretlenince biter",
+        "EndB": "kontrol listesi işaretlenince biter",
+        "Same": true
+       }
+      }
+     ],
+     "SameVideo": true,
+     "Checked": 0,
+     "MeanBoundary": 0.06999999999999998,
+     "TolMs": 800,
+     "TolPct": 50
+    }
+   },
+   {
+    "A": "{\"Kind\":\"video-zaman-etudu\",\"Version\":1,\"Name\":\"Hat\",\"Code\":\"A\",\"VideoName\":\"hat.mp4\",\"Settings\":{\"Confidence\":95,\"TargetError\":5,\"Pace\":100,\"Allowance\":0,\"RepeatedLow\":false,\"GroupMs\":100,\"Stable\":false},\"Observations\":[{\"StartMs\":0,\"EndMs\":2000,\"Seconds\":2,\"Step\":\"Al\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":2000,\"EndMs\":5000,\"Seconds\":3,\"Step\":\"Koy\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":5000,\"EndMs\":6000,\"Seconds\":1,\"Step\":\"Tara\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":6000,\"EndMs\":8100,\"Seconds\":2.1,\"Step\":\"Al\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":8100,\"EndMs\":11000,\"Seconds\":2.9,\"Step\":\"Koy\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":11000,\"EndMs\":11900,\"Seconds\":0.9,\"Step\":\"Tara\",\"Classification\":\"\",\"Excluded\":true,\"Cycle\":2}],\"Frequency\":{},\"Steps\":[{\"Name\":\"Al\",\"Classification\":\"VA\",\"Note\":\"kutu ele alınınca\"},{\"Name\":\"Koy\",\"Classification\":\"VA\",\"Note\":\"el çekilince\"},{\"Name\":\"Tara\",\"Classification\":\"VA\"}]}",
+    "B": "{\"Kind\":\"video-zaman-etudu\",\"Version\":1,\"Name\":\"Hat\",\"Code\":\"B\",\"VideoName\":\"başka.mp4\",\"Settings\":{\"Confidence\":95,\"TargetError\":5,\"Pace\":100,\"Allowance\":0,\"RepeatedLow\":false,\"GroupMs\":100,\"Stable\":false},\"Observations\":[{\"StartMs\":100,\"EndMs\":2600,\"Seconds\":2.5,\"Step\":\"AL\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":2600,\"EndMs\":5050,\"Seconds\":2.45,\"Step\":\"Koy\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":5100,\"EndMs\":5600,\"Seconds\":0.5,\"Step\":\"koy\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":5600,\"EndMs\":7000,\"Seconds\":1.4,\"Step\":\"Etiketle\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":6050,\"EndMs\":8100,\"Seconds\":2.05,\"Step\":\"Al\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":8100,\"EndMs\":9000,\"Seconds\":0.9,\"Step\":\"Koy\",\"Classification\":\"\",\"Excluded\":true,\"Cycle\":2}],\"Frequency\":{},\"Steps\":[{\"Name\":\"AL\",\"Classification\":\"VA\",\"Note\":\"kutu kalkınca\"},{\"Name\":\"Koy\",\"Classification\":\"VA\",\"Note\":\"el çekilince\"},{\"Name\":\"Etiketle\",\"Classification\":\"VA\",\"Note\":\"etiket yapışınca\"}]}",
+    "TolMs": 500,
+    "TolPct": 5,
+    "Expected": {
+     "Rows": [
+      {
+       "Step": "Al",
+       "CountA": 2,
+       "CountB": 2,
+       "Pairs": 1,
+       "Unmatched": 2,
+       "MeanA": 2.05,
+       "MeanB": 2.275,
+       "DiffPercent": 10.975609756097567,
+       "StartDiff": 0.1,
+       "EndDiff": 0.6,
+       "StartSigned": 0.1,
+       "EndSigned": 0.6,
+       "Status": "check",
+       "Reasons": [
+        "end",
+        "duration",
+        "unmatched"
+       ],
+       "Definition": {
+        "Prev": null,
+        "StartA": null,
+        "StartB": null,
+        "EndA": "kutu ele alınınca",
+        "EndB": "kutu kalkınca",
+        "Same": false
+       }
+      },
+      {
+       "Step": "Koy",
+       "CountA": 2,
+       "CountB": 2,
+       "Pairs": 1,
+       "Unmatched": 2,
+       "MeanA": 2.95,
+       "MeanB": 1.475,
+       "DiffPercent": -50,
+       "StartDiff": 0.6,
+       "EndDiff": 0.05,
+       "StartSigned": 0.6,
+       "EndSigned": 0.05,
+       "Status": "check",
+       "Reasons": [
+        "start",
+        "duration",
+        "unmatched"
+       ],
+       "Definition": {
+        "Prev": "Al",
+        "StartA": "kutu ele alınınca",
+        "StartB": "kutu kalkınca",
+        "EndA": "el çekilince",
+        "EndB": "el çekilince",
+        "Same": false
+       }
+      },
+      {
+       "Step": "Tara",
+       "CountA": 1,
+       "CountB": 0,
+       "Pairs": 0,
+       "Unmatched": 1,
+       "MeanA": 1,
+       "MeanB": null,
+       "DiffPercent": null,
+       "StartDiff": null,
+       "EndDiff": null,
+       "StartSigned": null,
+       "EndSigned": null,
+       "Status": "check",
+       "Reasons": [
+        "unmatched",
+        "nopair"
+       ],
+       "Definition": {
+        "Prev": "Koy",
+        "StartA": "el çekilince",
+        "StartB": null,
+        "EndA": "",
+        "EndB": null,
+        "Same": false
+       }
+      },
+      {
+       "Step": "Etiketle",
+       "CountA": 0,
+       "CountB": 1,
+       "Pairs": 0,
+       "Unmatched": 1,
+       "MeanA": null,
+       "MeanB": 1.4,
+       "DiffPercent": null,
+       "StartDiff": null,
+       "EndDiff": null,
+       "StartSigned": null,
+       "EndSigned": null,
+       "Status": "check",
+       "Reasons": [
+        "unmatched",
+        "nopair"
+       ],
+       "Definition": {
+        "Prev": "Koy",
+        "StartA": null,
+        "StartB": "el çekilince",
+        "EndA": null,
+        "EndB": "etiket yapışınca",
+        "Same": false
+       }
+      }
+     ],
+     "SameVideo": false,
+     "Checked": 4,
+     "MeanBoundary": 0.33749999999999997,
+     "TolMs": 500,
+     "TolPct": 5
+    }
+   },
+   {
+    "A": "{\"Kind\":\"video-zaman-etudu\",\"Version\":1,\"Name\":\"Hat\",\"Code\":\"A\",\"VideoName\":\"hat.mp4\",\"Settings\":{\"Confidence\":95,\"TargetError\":5,\"Pace\":100,\"Allowance\":0,\"RepeatedLow\":false,\"GroupMs\":100,\"Stable\":false},\"Observations\":[{\"StartMs\":0,\"EndMs\":2000,\"Seconds\":2,\"Step\":\"Al\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":2000,\"EndMs\":5000,\"Seconds\":3,\"Step\":\"Koy\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":5000,\"EndMs\":6000,\"Seconds\":1,\"Step\":\"Tara\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":6000,\"EndMs\":8100,\"Seconds\":2.1,\"Step\":\"Al\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":8100,\"EndMs\":11000,\"Seconds\":2.9,\"Step\":\"Koy\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":11000,\"EndMs\":11900,\"Seconds\":0.9,\"Step\":\"Tara\",\"Classification\":\"\",\"Excluded\":true,\"Cycle\":2}],\"Frequency\":{},\"Steps\":[{\"Name\":\"Al\",\"Classification\":\"VA\",\"Note\":\"kutu ele alınınca\"},{\"Name\":\"Koy\",\"Classification\":\"VA\",\"Note\":\"el çekilince\"},{\"Name\":\"Tara\",\"Classification\":\"VA\"}]}",
+    "B": "{\"Kind\":\"video-zaman-etudu\",\"Version\":1,\"Name\":\"Hat\",\"Code\":\"BOŞ\",\"VideoName\":\"hat.mp4\",\"Settings\":{\"Confidence\":95,\"TargetError\":5,\"Pace\":100,\"Allowance\":0,\"RepeatedLow\":false,\"GroupMs\":100,\"Stable\":false},\"Observations\":[],\"Frequency\":{},\"Steps\":[{\"Name\":\"Al\",\"Classification\":\"VA\"}]}",
+    "TolMs": 500,
+    "TolPct": 5,
+    "Expected": {
+     "Rows": [
+      {
+       "Step": "Al",
+       "CountA": 2,
+       "CountB": 0,
+       "Pairs": 0,
+       "Unmatched": 2,
+       "MeanA": 2.05,
+       "MeanB": null,
+       "DiffPercent": null,
+       "StartDiff": null,
+       "EndDiff": null,
+       "StartSigned": null,
+       "EndSigned": null,
+       "Status": "check",
+       "Reasons": [
+        "unmatched",
+        "nopair"
+       ],
+       "Definition": {
+        "Prev": null,
+        "StartA": null,
+        "StartB": null,
+        "EndA": "kutu ele alınınca",
+        "EndB": "",
+        "Same": false
+       }
+      },
+      {
+       "Step": "Koy",
+       "CountA": 2,
+       "CountB": 0,
+       "Pairs": 0,
+       "Unmatched": 2,
+       "MeanA": 2.95,
+       "MeanB": null,
+       "DiffPercent": null,
+       "StartDiff": null,
+       "EndDiff": null,
+       "StartSigned": null,
+       "EndSigned": null,
+       "Status": "check",
+       "Reasons": [
+        "unmatched",
+        "nopair"
+       ],
+       "Definition": {
+        "Prev": "Al",
+        "StartA": "kutu ele alınınca",
+        "StartB": null,
+        "EndA": "el çekilince",
+        "EndB": null,
+        "Same": false
+       }
+      },
+      {
+       "Step": "Tara",
+       "CountA": 1,
+       "CountB": 0,
+       "Pairs": 0,
+       "Unmatched": 1,
+       "MeanA": 1,
+       "MeanB": null,
+       "DiffPercent": null,
+       "StartDiff": null,
+       "EndDiff": null,
+       "StartSigned": null,
+       "EndSigned": null,
+       "Status": "check",
+       "Reasons": [
+        "unmatched",
+        "nopair"
+       ],
+       "Definition": {
+        "Prev": "Koy",
+        "StartA": "el çekilince",
+        "StartB": null,
+        "EndA": "",
+        "EndB": null,
+        "Same": false
+       }
+      }
+     ],
+     "SameVideo": true,
+     "Checked": 3,
+     "MeanBoundary": null,
+     "TolMs": 500,
+     "TolPct": 5
+    }
+   },
+   {
+    "A": "{\"Kind\":\"video-zaman-etudu\",\"Version\":1,\"Name\":\"Hat\",\"Code\":\"C\",\"VideoName\":\"hat.mp4\",\"Settings\":{\"Confidence\":95,\"TargetError\":5,\"Pace\":100,\"Allowance\":0,\"RepeatedLow\":false,\"GroupMs\":100,\"Stable\":false},\"Observations\":[{\"StartMs\":4000,\"EndMs\":5000,\"Seconds\":1,\"Step\":\"Koy\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":0,\"EndMs\":1000,\"Seconds\":1,\"Step\":\"Al\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":1000,\"EndMs\":2000,\"Seconds\":1,\"Step\":\"Koy\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":2000,\"EndMs\":4000,\"Seconds\":2,\"Step\":\"Al\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":1}],\"Frequency\":{}}",
+    "B": "{\"Kind\":\"video-zaman-etudu\",\"Version\":1,\"Name\":\"Hat\",\"Code\":\"D\",\"VideoName\":\"hat.mp4\",\"Settings\":{\"Confidence\":95,\"TargetError\":5,\"Pace\":100,\"Allowance\":0,\"RepeatedLow\":false,\"GroupMs\":100,\"Stable\":false},\"Observations\":[{\"StartMs\":0,\"EndMs\":1500,\"Seconds\":1.5,\"Step\":\"Al\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":1500,\"EndMs\":2000,\"Seconds\":0.5,\"Step\":\"Koy\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":2000,\"EndMs\":4000,\"Seconds\":2,\"Step\":\"Al\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":4000,\"EndMs\":5000,\"Seconds\":1,\"Step\":\"Koy\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":1}],\"Frequency\":{}}",
+    "TolMs": 500,
+    "TolPct": 5,
+    "Expected": {
+     "Rows": [
+      {
+       "Step": "Al",
+       "CountA": 2,
+       "CountB": 2,
+       "Pairs": 2,
+       "Unmatched": 0,
+       "MeanA": 1.5,
+       "MeanB": 1.75,
+       "DiffPercent": 16.666666666666664,
+       "StartDiff": 0,
+       "EndDiff": 0.25,
+       "StartSigned": 0,
+       "EndSigned": 0.25,
+       "Status": "check",
+       "Reasons": [
+        "duration"
+       ],
+       "Definition": {
+        "Prev": null,
+        "StartA": null,
+        "StartB": null,
+        "EndA": "",
+        "EndB": "",
+        "Same": true
+       }
+      },
+      {
+       "Step": "Koy",
+       "CountA": 2,
+       "CountB": 2,
+       "Pairs": 2,
+       "Unmatched": 0,
+       "MeanA": 1,
+       "MeanB": 0.75,
+       "DiffPercent": -25,
+       "StartDiff": 0.25,
+       "EndDiff": 0,
+       "StartSigned": 0.25,
+       "EndSigned": 0,
+       "Status": "check",
+       "Reasons": [
+        "duration"
+       ],
+       "Definition": {
+        "Prev": "Al",
+        "StartA": "",
+        "StartB": "",
+        "EndA": "",
+        "EndB": "",
+        "Same": true
+       }
+      }
+     ],
+     "SameVideo": true,
+     "Checked": 2,
+     "MeanBoundary": 0.125,
+     "TolMs": 500,
+     "TolPct": 5
+    }
+   }
+  ],
+  "CycleMax": [
+   {
+    "Cycles": [],
+    "Max": 1
+   },
+   {
+    "Cycles": [
+     1
+    ],
+    "Max": 2
+   },
+   {
+    "Cycles": [
+     3,
+     1,
+     2
+    ],
+    "Max": 4
+   },
+   {
+    "Cycles": [
+     7
+    ],
+    "Max": 8
+   }
+  ],
+  "FreeCode": [
+   {
+    "Code": "PW-03",
+    "Existing": [
+     "PW-03",
+     "PW-03 (2)",
+     "PW-04"
+    ],
+    "Free": "PW-03 (3)"
+   },
+   {
+    "Code": "PW-04",
+    "Existing": [
+     "PW-03",
+     "PW-03 (2)",
+     "PW-04"
+    ],
+    "Free": "PW-04 (2)"
+   },
+   {
+    "Code": "YENİ",
+    "Existing": [
+     "PW-03",
+     "PW-03 (2)",
+     "PW-04"
+    ],
+    "Free": "YENİ (2)"
+   }
+  ]
+ },
  "Sampling": {
   "Package": "{\"Kind\":\"video-zaman-etudu\",\"Version\":1,\"Name\":\"Forklift kullanımı\",\"Code\":\"IO-01\",\"VideoName\":\"forklift.mp4\",\"Settings\":{\"Confidence\":90,\"TargetError\":5,\"Pace\":100,\"Allowance\":0,\"RepeatedLow\":false,\"GroupMs\":100,\"Stable\":false},\"Observations\":[],\"Frequency\":{},\"StudyType\":\"sampling\",\"Categories\":[{\"Name\":\"Yük taşıyor\",\"Classification\":\"VA\"},{\"Name\":\"Boş gidiyor\",\"Classification\":\"NVA\"},{\"Name\":\"Bekliyor\",\"Classification\":\"NVA\"}],\"Samples\":[{\"AtMs\":0,\"Category\":\"Yük taşıyor\"},{\"AtMs\":7919,\"Category\":\"Yük taşıyor\"},{\"AtMs\":15838,\"Category\":\"Şarjda\"},{\"AtMs\":23757,\"Category\":\"Yük taşıyor\"},{\"AtMs\":31676,\"Category\":\"Yük taşıyor\"},{\"AtMs\":39595,\"Category\":\"Boş gidiyor\",\"Note\":\"rampa dolu\"},{\"AtMs\":47514,\"Category\":\"Boş gidiyor\"},{\"AtMs\":55433,\"Category\":\"Yük taşıyor\"},{\"AtMs\":63352,\"Category\":\"Yük taşıyor\"},{\"AtMs\":71271,\"Category\":\"Şarjda\"},{\"AtMs\":79190,\"Category\":\"Yük taşıyor\"},{\"AtMs\":87109,\"Category\":\"Yük taşıyor\"},{\"AtMs\":95028,\"Category\":\"Boş gidiyor\"},{\"AtMs\":102947,\"Category\":\"Boş gidiyor\"},{\"AtMs\":110866,\"Category\":\"Yük taşıyor\"},{\"AtMs\":118785,\"Category\":\"Yük taşıyor\"},{\"AtMs\":126704,\"Category\":\"Şarjda\"},{\"AtMs\":134623,\"Category\":\"Yük taşıyor\"},{\"AtMs\":142542,\"Category\":\"Yük taşıyor\"},{\"AtMs\":150461,\"Category\":\"Boş gidiyor\"},{\"AtMs\":158380,\"Category\":\"Boş gidiyor\"},{\"AtMs\":166299,\"Category\":\"Yük taşıyor\"},{\"AtMs\":174218,\"Category\":\"Yük taşıyor\"},{\"AtMs\":182137,\"Category\":\"Şarjda\"},{\"AtMs\":190056,\"Category\":\"Yük taşıyor\"},{\"AtMs\":197975,\"Category\":\"Yük taşıyor\"},{\"AtMs\":205894,\"Category\":\"Boş gidiyor\"},{\"AtMs\":213813,\"Category\":\"Boş gidiyor\"},{\"AtMs\":221732,\"Category\":\"Yük taşıyor\"},{\"AtMs\":229651,\"Category\":\"Yük taşıyor\"},{\"AtMs\":237570,\"Category\":\"Şarjda\"},{\"AtMs\":245489,\"Category\":\"Yük taşıyor\"},{\"AtMs\":253408,\"Category\":\"Yük taşıyor\"},{\"AtMs\":261327,\"Category\":\"Boş gidiyor\"},{\"AtMs\":269246,\"Category\":\"Boş gidiyor\"},{\"AtMs\":277165,\"Category\":\"Yük taşıyor\"},{\"AtMs\":285084,\"Category\":\"Yük taşıyor\"},{\"AtMs\":293003,\"Category\":\"Şarjda\"},{\"AtMs\":300922,\"Category\":\"Yük taşıyor\"},{\"AtMs\":308841,\"Category\":\"Yük taşıyor\"},{\"AtMs\":316760,\"Category\":\"Boş gidiyor\"},{\"AtMs\":324679,\"Category\":\"Boş gidiyor\"},{\"AtMs\":332598,\"Category\":\"Yük taşıyor\"},{\"AtMs\":340517,\"Category\":\"Yük taşıyor\"},{\"AtMs\":348436,\"Category\":\"Şarjda\"},{\"AtMs\":356355,\"Category\":\"Yük taşıyor\"},{\"AtMs\":364274,\"Category\":\"Yük taşıyor\"},{\"AtMs\":372193,\"Category\":\"Boş gidiyor\"},{\"AtMs\":380112,\"Category\":\"Boş gidiyor\"},{\"AtMs\":388031,\"Category\":\"Yük taşıyor\"},{\"AtMs\":395950,\"Category\":\"Yük taşıyor\"},{\"AtMs\":403869,\"Category\":\"Şarjda\"},{\"AtMs\":411788,\"Category\":\"Yük taşıyor\"},{\"AtMs\":419707,\"Category\":\"Yük taşıyor\"},{\"AtMs\":427626,\"Category\":\"Boş gidiyor\"},{\"AtMs\":435545,\"Category\":\"Boş gidiyor\"},{\"AtMs\":443464,\"Category\":\"Yük taşıyor\"}],\"SampleError\":4}",
   "Expected": {

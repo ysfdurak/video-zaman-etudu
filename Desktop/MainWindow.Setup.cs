@@ -696,7 +696,7 @@ public partial class MainWindow
     {
         if (current == null || bulkSelection.Count == 0) return;
         string name = bulkStep.Text.Trim();
-        int? cycle = bulkCycle.Text.Trim().Length > 0 ? PositiveInt(bulkCycle.Text, "name.cycle") : null;
+        int? cycle = bulkCycle.Text.Trim().Length > 0 ? EditedCycle(bulkCycle.Text) : null;
         double? rating = bulkRating.Text.Trim().Length > 0 ? ReadRating(bulkRating.Text) : null;
         string cls = (bulkClass.SelectedItem as ComboBoxItem)?.Tag as string ?? "keep";
         string ex = Ui.TagOf(bulkExcluded);

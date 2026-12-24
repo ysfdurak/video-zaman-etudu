@@ -370,6 +370,8 @@ internal static class V2Checks
         if (root.TryGetProperty("V23", out var v23)) V23Shared(v23);
         Check("v2.7.5 ortak dosyada üst üste kayıt örnekleri var", () => root.TryGetProperty("Kayit", out _));
         if (root.TryGetProperty("Kayit", out var records)) RecordsShared(records);
+        Check("v2.8.0 ortak dosyada iki gözlemci örnekleri var", () => root.TryGetProperty("Gozlemci", out _));
+        if (root.TryGetProperty("Gozlemci", out var observers)) ObserversShared(observers);
         if (root.TryGetProperty("Yontem", out var yontem)) YontemShared(yontem, demoPath);
         if (root.TryGetProperty("PayOnerisi", out var pay)) PayOnerisiShared(pay);
         if (demoPath == null) return;
@@ -412,6 +414,40 @@ internal static class V2Checks
                 catch (FormatException e) when (e.Data["key"] as string == "msg.timeInvalid") { }
                 return ms == Expected(x, "Ms");
             });
+    }
+
+    /// <summary>v2.8.0 (24 Aralık 2026): iki gözlemci, çevrim sınırı ve boş kod tarayıcıyla aynı.</summary>
+    private static void ObserversShared(JsonElement shared)
+    {
+        Study Read(JsonElement x, string side) => StudyTransfer.ImportBytes(System.Text.Encoding.UTF8.GetBytes(x.GetProperty(side).GetString()!));
+        string? Str(JsonElement x, string field) => x.GetProperty(field).GetString();
+        int no = 0;
+        foreach (var x in shared.GetProperty("Cases").EnumerateArray())
+        {
+            no++;
+            var e = x.GetProperty("Expected");
+            var r = Observers.Agreement(Read(x, "A"), Read(x, "B"), x.GetProperty("TolMs").GetInt64(), x.GetProperty("TolPct").GetDouble());
+            Check($"v2.8.0 iki gözlemci örnek {no}: özet", () => r.SameVideo == e.GetProperty("SameVideo").GetBoolean() && r.Checked == e.GetProperty("Checked").GetInt32() &&
+                Same(r.MeanBoundary, Num(e.GetProperty("MeanBoundary"))) && r.Rows.Count == e.GetProperty("Rows").GetArrayLength());
+            foreach (var (row, j) in r.Rows.Zip(e.GetProperty("Rows").EnumerateArray()))
+                Check($"v2.8.0 iki gözlemci örnek {no}: {row.Step}", () =>
+                {
+                    var d = j.GetProperty("Definition");
+                    return row.Step == Str(j, "Step") && row.CountA == j.GetProperty("CountA").GetInt32() && row.CountB == j.GetProperty("CountB").GetInt32() &&
+                        row.Pairs == j.GetProperty("Pairs").GetInt32() && row.Unmatched == j.GetProperty("Unmatched").GetInt32() &&
+                        Same(row.MeanA, Num(j.GetProperty("MeanA"))) && Same(row.MeanB, Num(j.GetProperty("MeanB"))) && Same(row.DiffPercent, Num(j.GetProperty("DiffPercent"))) &&
+                        Same(row.StartDiff, Num(j.GetProperty("StartDiff"))) && Same(row.EndDiff, Num(j.GetProperty("EndDiff"))) &&
+                        Same(row.StartSigned, Num(j.GetProperty("StartSigned"))) && Same(row.EndSigned, Num(j.GetProperty("EndSigned"))) &&
+                        (row.Ok ? "ok" : "check") == Str(j, "Status") && row.Reasons.SequenceEqual(j.GetProperty("Reasons").EnumerateArray().Select(y => y.GetString()!)) &&
+                        row.Definition == new ObserverDefinition(Str(d, "Prev"), Str(d, "StartA"), Str(d, "StartB"), Str(d, "EndA"), Str(d, "EndB"), d.GetProperty("Same").GetBoolean());
+                });
+        }
+        foreach (var x in shared.GetProperty("CycleMax").EnumerateArray())
+            Check($"v2.8.0 düzeltmede en büyük çevrim: {x.GetProperty("Cycles")}", () =>
+                StudyRules.EditableCycleMax(x.GetProperty("Cycles").EnumerateArray().Select(c => new Observation { Cycle = c.GetInt32() })) == x.GetProperty("Max").GetInt32());
+        foreach (var x in shared.GetProperty("FreeCode").EnumerateArray())
+            Check($"v2.8.0 boş kod: {Str(x, "Code")}", () =>
+                StudyRules.FreeCode(Str(x, "Code")!, x.GetProperty("Existing").EnumerateArray().Select(c => new Study { Code = c.GetString()! })) == Str(x, "Free"));
     }
 
     private static void V23Shared(JsonElement v23)

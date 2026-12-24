@@ -277,10 +277,15 @@ internal static class SelfTest
         // v2.2: toplu kayıt düzenleme (Ctrl/Shift ile çoklu seçim)
         window.TestSelectTab(2);
         Pump(300);
-        window.TestBulk(2, "NVA", "7");
+        int editMax = StudyRules.EditableCycleMax(study.Observations), refused = Log.Count(l => l.Contains("UYARI"));
+        window.TestBulk(2, "NVA", (editMax + 1).ToString());
+        Check("v2.8.0 toplu düzeltmede uzak çevrim numarası alınmaz", Log.Count(l => l.Contains("UYARI")) == refused + 1 && study.Observations.All(o => o.Cycle < editMax), editMax.ToString());
+        window.TestRowCycle(0, "9999");
+        Check("v2.8.0 tek kaydı düzeltirken de alınmaz", Log.Count(l => l.Contains("UYARI")) == refused + 2 && study.Observations.All(o => o.Cycle < editMax));
+        window.TestBulk(2, "NVA", editMax.ToString());
         Pump(200);
         var firstTwo = study.Observations.OrderBy(o => o.StartMs).ThenBy(o => o.EndMs).Take(2).ToList();
-        Check("v2.2 toplu düzenleme: sınıf ve çevrim", firstTwo.All(o => o.Classification == "NVA" && o.Cycle == 7) && window.TestBulkVisible,
+        Check("v2.2 toplu düzenleme: sınıf ve çevrim", firstTwo.All(o => o.Classification == "NVA" && o.Cycle == editMax) && window.TestBulkVisible,
             string.Join(",", firstTwo.Select(o => o.Classification + o.Cycle)));
         Shot((FrameworkElement)window.Content, Path.Combine(outDirectory, $"{lang}-8-toplu.png"));
 
@@ -474,6 +479,7 @@ internal static class SelfTest
         Shot(Full(window.TestTab(3)), Path.Combine(outDirectory, $"{lang}-12-sonuc.png"));
 
         Overlap(window, lang, s, outDirectory);
+        Parity(window, lang, outDirectory);
         ExpertUse(window, lang, outDirectory);
 
         window.TestSelectTab(0);
@@ -495,6 +501,63 @@ internal static class SelfTest
         window.TestNew("balance", video);
         Pump(200);
         Check("v2.4 Hat dengeleme yalnız Yamazumi'yi açar, kod artar", window.TestCurrent is { Modules: ["Balance"] } w && w.Code != s.Code && window.TestImproveVisible, window.TestCurrent?.Code ?? "");
+    }
+
+    /// <summary>v2.8.0: tarayıcıda olup Windows'ta olmayanlar — iki gözlemci, gözlem ayrıntısı, içe almada seçim.</summary>
+    private static void Parity(MainWindow window, string lang, string outDirectory)
+    {
+        var (summary, rows, definitions, root) = window.TestObservers(demo: true);
+        Check("v2.8.0 iki gözlemci: demo ölçümünde ilk adım bitişte ayrışır", rows.Count >= 5 && rows[0].Status == "⚠ " + string.Join(", ", new[] { "end", "duration" }.Select(x => L.T("obs.reason." + x)))
+            && rows[0].End == L.Num3(0.7) && summary.Contains(L.Num3(0.5)), summary + " | " + string.Join("; ", rows.Select(r => $"{r.Step} {r.End} {r.Status}")));
+        Check("v2.8.0 iki gözlemci: tanımlar farklı olduğu yazılır", definitions.Contains(L.T("obs.diffDef")) && definitions.Contains(L.T("obs.demoNote")), definitions);
+        root.Width = 940;
+        root.Measure(new Size(940, double.PositiveInfinity));
+        root.Arrange(new Rect(0, 0, 940, root.DesiredSize.Height));
+        Shot(root, Path.Combine(outDirectory, $"{lang}-19-iki-gozlemci.png"));
+        int count = window.TestStudies.Count;
+        window.TestObservers(demo: true);
+        Check("v2.8.0 demo ikinci kez eklenmez", window.TestStudies.Count == count);
+        Check("v2.8.0 sınır genişleyince bitiş farkı sayılmaz", !window.TestObservers(demo: true, limit: L.Num(0.8)).Rows[0].Status.Contains(L.T("obs.reason.end")));
+
+        // Yetersiz adımın gözlemleri
+        window.TestOpenStudy(window.TestStudies.First(x => x.Code == "DEMO-01-B"));
+        for (int i = 0; i < 40 && !window.TestReady; i++) Pump(150);
+        window.TestSelectTab(3);
+        Pump(300);
+        var study = window.TestCurrent!;
+        int bad = Analysis.Steps(study).Count(r => r.Sufficiency == "Yetersiz");
+        Check("v2.8.0 yetersiz her adım kartta düğme", bad > 0 && window.TestNeedStepButtons == bad, $"{window.TestNeedStepButtons}/{bad}");
+        Shot(Full(window.TestTab(3)), Path.Combine(outDirectory, $"{lang}-20-yetersiz-adim.png"));
+        string step = Analysis.Steps(study).First(r => r.Sufficiency == "Yetersiz").Step;
+        var detail = window.TestStepDetail(step);
+        Check("v2.8.0 gözlem ayrıntısı adımın bütün kayıtlarını listeler", detail?.Rows == study.Observations.Count(o => o.Step == step), detail?.Rows.ToString() ?? "yok");
+        if (detail is { } shown)
+        {
+            shown.Root.Measure(new Size(600, double.PositiveInfinity));
+            shown.Root.Arrange(new Rect(0, 0, 600, shown.Root.DesiredSize.Height));
+            Shot(shown.Root, Path.Combine(outDirectory, $"{lang}-21-gozlem-ayrinti.png"));
+        }
+        window.TestOpenObservation(2);
+        Pump(300);
+        long expected = study.Observations.OrderBy(o => o.StartMs).ThenBy(o => o.EndMs).ElementAt(2).StartMs;
+        Check("v2.8.0 gözlem videoda açılır", window.TestSelectedTab == 2 && Math.Abs(window.TestPosition - expected) <= 1, $"{window.TestSelectedTab} · {window.TestPosition}/{expected}");
+
+        // Aynı kodlu paket: ikisini de tut / değiştir / vazgeç
+        string package = Path.Combine(outDirectory, $"{lang}-ayni-kod.vzetud");
+        study.Name += " *";
+        StudyTransfer.Export(study, package);
+        count = window.TestStudies.Count;
+        window.TestDecline.Add("importDuplicate");
+        window.TestImport(package);
+        Check("v2.8.0 aynı kod: vazgeçince eklenmez", window.TestStudies.Count == count);
+        window.TestDecline.Remove("importDuplicate");
+        window.TestAlternate.Add("importDuplicate");
+        var id = study.Id;
+        window.TestImport(package);
+        Check("v2.8.0 aynı kod: değiştirince sayı artmaz, kayıt yenilenir", window.TestStudies.Count == count && window.TestStudies.Single(x => x.Id == id).Name.EndsWith(" *") && window.TestCurrent?.Id == id, window.TestCurrent?.Name ?? "");
+        window.TestAlternate.Remove("importDuplicate");
+        window.TestImport(package);
+        Check("v2.8.0 aynı kod: ikisi de tutulur, yeni kod boş sıradan", window.TestStudies.Count == count + 1 && window.TestCurrent?.Code == "DEMO-01-B (2)" && window.TestStudies.Count(x => x.Code == "DEMO-01-B") == 1, window.TestCurrent?.Code ?? "");
     }
 
     /// <summary>v2.7.5 (VZE-02): üst üste kayıt sorulur, kaydın başlangıç ve bitişi düzeltilir (tarayıcı: e2e C7 ve C8).</summary>

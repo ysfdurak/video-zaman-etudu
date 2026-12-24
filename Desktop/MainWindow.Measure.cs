@@ -938,12 +938,19 @@ public partial class MainWindow
         return start == row.StartMs && end == row.EndMs ? null : (start, end);
     }
 
+    /// <summary>Kayıt düzeltmede çevrim: 1 ile (en büyük çevrim + 1) arası; uzak bir numara ayrı, tek kayıtlık çevrim açardı (tarayıcı: editCycle).</summary>
+    private int EditedCycle(string text)
+    {
+        int cycle = PositiveInt(text, "name.cycle"), max = StudyRules.EditableCycleMax(current!.Observations);
+        return cycle <= max ? cycle : throw Error("msg.cycleRange", ("max", max));
+    }
+
     private void EditRow()
     {
         if (selectedRow is not Observation row || current == null) return;
         string name = rowStep.Text.Trim();
         if (name.Length == 0) throw Error("msg.stepEmpty");
-        int cycle = PositiveInt(rowCycle.Text, "name.cycle");
+        int cycle = EditedCycle(rowCycle.Text);
         double? rating = ReadRating(rowRating.Text);
         // C12: yalnız not değiştiyse onay korunur; kapsam dışı işareti tek başına değiştiyse nedeni ayrı yazılır.
         var times = ReadRowTimes(row);
