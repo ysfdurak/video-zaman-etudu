@@ -308,6 +308,12 @@ internal static class V2Checks
             });
             Check("Yedek: boş depoya üçü eklenir", () => StudyBackup.Read(zip, Array.Empty<Study>()) is { Add.Count: 3, Same: 0, Failed.Count: 0 });
             Check("Yedek: kayıtlı olan ikinci kez eklenmez", () => StudyBackup.Read(zip, new[] { a }) is { Add.Count: 2, Same: 1 });
+            Check("Yedek: 1.001 etüt alınır ve geri açılır (VZE-03)", () =>
+            {
+                var cok = Enumerable.Range(0, 1001).Select(i => { var s = new Study { Name = "E" + i, Code = "K" + i, ExpectedVideoName = "v.mp4", Observations = new() { R(0, 1000 + i, "A") } }; return s; }).ToList();
+                var buyuk = Path.Combine(dir, "buyuk.zip");
+                return StudyBackup.Write(cok, buyuk) == new BackupResult(1001, 0) && StudyBackup.Read(buyuk, Array.Empty<Study>()) is { Add.Count: 1001, Failed.Count: 0 };
+            });
             Check("Yedek olmayan dosya .zip sayılmaz", () => !StudyBackup.IsZip(demoPath));
             var notZip = Path.Combine(dir, "x.zip");
             File.WriteAllText(notZip, "merhaba");

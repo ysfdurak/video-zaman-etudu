@@ -588,6 +588,15 @@ async def main():
             v3 = await p3.evaluate("(()=>{const v=document.getElementById('video');return [v.duration, v.videoWidth]})()")
             check(f"gerçek demo ({lang}) videosu bağlı (19 sn, 1280 px)", abs(v3[0] - 19.12) < 0.1 and v3[1] == 1280, str(v3))
             check(f"gerçek demo ({lang}) adımları videodaki işten", code in await p3.inner_text("#steps") and not e3, "; ".join(e3[:2]))
+            # VZE-04 (24 Aralık 2026): depo dolunca ham tarayıcı metni yerine ne olduğu, ne yapılacağı ve yedek düğmesi
+            await p3.evaluate("()=>{ window._put=IDBObjectStore.prototype.put; IDBObjectStore.prototype.put=function(){ throw new DOMException('dolu','QuotaExceededError') } }")
+            await p3.click("#tab-1"); await p3.evaluate("document.getElementById('setup-more').open=true")
+            await p3.fill("#info-fields-Operator", "Son hâl"); await p3.press("#info-fields-Operator", "Tab"); await p3.wait_for_timeout(600)
+            ileti = await p3.inner_text("#dialog-text") if await p3.locator("#dialog[open]").count() else ""
+            check(f"depo dolu ({lang}): açık ileti", ("yer dolu" if lang == "tr" else "is full") in ileti, ileti)
+            async with p3.expect_download() as d: await p3.click("#dialog-yes")
+            yedek = pathlib.Path(await (await d.value).path()).read_bytes()
+            check(f"depo dolu ({lang}): yedekte kaydedilemeyen son hâl var", "Son hâl".encode() in yedek or "Son h\\u00E2l".encode() in yedek)
             await c3.close()
         await browser.close()
     failed = [r for r in results if not r[0]]

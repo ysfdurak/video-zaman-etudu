@@ -473,6 +473,9 @@ const DICT = {
     "pkg.observation": "Etüt paketinde geçersiz ölçüm var.",
     "pkg.frequency": "Etüt paketinde geçersiz iş sıklığı var.",
     "store.unsupported": "Bu tarayıcı yerel kayıt (IndexedDB) desteklemiyor. Gizli pencere kullanıyorsanız normal pencerede açın.",
+    "store.full": "Kayıt saklanamadı: tarayıcının bu siteye ayırdığı yer dolu. Son değişiklik yalnız bu pencerede duruyor; sayfa kapanırsa gider. Şimdi yedek alın, sonra gerekmeyen etütleri silip yer açın.",
+    "store.writeFailed": "Kayıt saklanamadı. Son değişiklik yalnız bu pencerede duruyor; sayfa kapanırsa gider. Şimdi yedek alın, sonra sayfayı yenileyin. (Tarayıcının bildirdiği: {reason})",
+    "title.saveFailed": "Kayıt saklanamadı", "btn.backupNow": "Şimdi yedek al",
 
     // Excel
     "x.sheet.raw": "Ham ölçümler", "x.sheet.steps": "Adım analizi", "x.sheet.cycles": "Çevrimler",
@@ -783,6 +786,7 @@ const DICT = {
     "msg.restoreDone": "{add} etüt yedekten eklendi.",
     "backup.notZip": "Bu dosya bir yedek (.zip) değil.",
     "backup.tooMany": "Yedekte çok fazla dosya var.",
+    "backup.tooManyOut": "Bir yedeğe en çok {max} etüt sığar. Eski etütleri tek tek dışa aktarıp sildikten sonra yeniden deneyin.",
     "backup.corrupt": "Yedek dosyası bozuk.",
     "backup.empty": "Yedekte etüt paketi (.vzetud) yok.",
     "al.title": "Toleransı kalemlere ayır",
@@ -1385,6 +1389,9 @@ const DICT = {
     "pkg.observation": "The study package contains an invalid measurement.",
     "pkg.frequency": "The study package contains an invalid task frequency.",
     "store.unsupported": "This browser does not support local storage (IndexedDB). If you are in a private window, open it in a normal window.",
+    "store.full": "The record could not be saved: the space this browser gives to the site is full. Your last change is only in this window and will be lost if the page closes. Back up now, then delete studies you no longer need to free space.",
+    "store.writeFailed": "The record could not be saved. Your last change is only in this window and will be lost if the page closes. Back up now, then reload the page. (Reported by the browser: {reason})",
+    "title.saveFailed": "Record not saved", "btn.backupNow": "Back up now",
 
     "x.sheet.raw": "Raw measurements", "x.sheet.steps": "Step analysis", "x.sheet.cycles": "Cycles",
     "x.sheet.groups": "Duration groups", "x.sheet.settings": "Settings",
@@ -1694,6 +1701,7 @@ const DICT = {
     "msg.restoreDone": "Studies added from the backup: {add}.",
     "backup.notZip": "This file is not a backup (.zip).",
     "backup.tooMany": "The backup contains too many files.",
+    "backup.tooManyOut": "One backup can hold at most {max} studies. Export and delete old studies one by one, then try again.",
     "backup.corrupt": "The backup file is corrupt.",
     "backup.empty": "The backup contains no study packages (.vzetud).",
     "al.title": "Split the allowance into parts",

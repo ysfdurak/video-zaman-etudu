@@ -14,6 +14,24 @@ function request(req) {
   });
 }
 
+/** Yazma hatası: depo dolduysa "store.full", değilse "store.writeFailed" (tarayıcının metni ayrıntı olarak). */
+function writeError(error) {
+  const full = error?.name === "QuotaExceededError" || /quota/i.test(error?.message ?? "");
+  return Object.assign(new Error("Kayıt saklanamadı.", { cause: error }), { key: full ? "store.full" : "store.writeFailed", params: { reason: error?.message || error?.name || "?" } });
+}
+
+/** Yazar ve işlemin (transaction) kapanmasını bekler: tarayıcı depo dolduğunu çoğu zaman put bitince değil, kapanışta söyler. */
+async function write(os, record) {
+  const tx = os.transaction;
+  const done = new Promise((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onabort = tx.onerror = (e) => { e?.preventDefault?.(); reject(tx.error ?? e?.target?.error); };
+  });
+  done.catch(() => {});   // put hata verirse bu söz beklenmeden kalır
+  try { await request(os.put(record)); await done; }
+  catch (error) { throw writeError(error); }
+}
+
 export class StudyStore {
   #db = null;
   /** Son readAll çağrısında okunamayıp atlanan kayıt sayısı. */
@@ -50,7 +68,7 @@ export class StudyStore {
   }
 
   async save(study) {
-    await request((await this.#store(STUDIES, "readwrite")).put(toRecord(study)));
+    await write(await this.#store(STUDIES, "readwrite"), toRecord(study));
   }
 
   /** Tek etüt (yoksa null). */
@@ -68,7 +86,7 @@ export class StudyStore {
     const os = await this.#store(STUDIES, "readwrite");
     const current = await request(os.get(study.Id));
     if (current && String(current.Updated ?? "") !== String(base ?? "")) return false;
-    await request(os.put(toRecord(study)));
+    await write(os, toRecord(study));
     return true;
   }
 

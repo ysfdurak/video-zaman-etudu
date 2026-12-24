@@ -12,7 +12,8 @@ public record RestorePlan(IReadOnlyList<Study> Add, int Same, IReadOnlyList<stri
 /// </summary>
 public static class StudyBackup
 {
-    private const int MaxEntries = 1000;
+    // Alırken de okurken de aynı sınır; tarayıcı sürümüyle eş (Web/js/backup.js, Web/tests/v31.test.mjs denetler).
+    public const int MaxEntries = 10_000;
 
     public static BackupResult Write(IEnumerable<Study> studies, string path)
     {
@@ -30,6 +31,7 @@ public static class StudyBackup
                     byte[] bytes;
                     try { bytes = StudyTransfer.ExportBytes(study); }
                     catch (Exception e) when (e is InvalidDataException or ArgumentException) { skipped++; continue; }
+                    if (count >= MaxEntries) throw StudyRules.Keyed(new InvalidDataException($"Bir yedeğe en çok {MaxEntries} etüt sığar."), "backup.tooManyOut", ("max", MaxEntries));
                     string name = StudyTransfer.SuggestedFileName(study, StudyTransfer.Extension);
                     for (int n = 2; used.Contains(name); n++) name = StudyTransfer.SuggestedFileName(study, StudyTransfer.Extension, "-" + n);
                     used.Add(name);

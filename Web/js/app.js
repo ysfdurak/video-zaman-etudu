@@ -126,7 +126,16 @@ const setStatusText = (id, text) => { $(id).textContent = text; $(id).hidden = !
 
 /** MainWindow.Guard: hatayı kullanıcıya gösterir, uygulamayı durdurmaz. */
 async function guard(action) {
-  try { await action(); } catch (error) { await showDialog(errorText(error)); }
+  try { await action(); }
+  catch (error) {
+    if (error?.key === "store.full" || error?.key === "store.writeFailed") await saveFailed(error);
+    else await showDialog(errorText(error));
+  }
+}
+/** Kayıt depoya yazılamadı: değişiklik yalnız bu pencerede. Ne olduğu ve tek adım (yedek) söylenir. */
+async function saveFailed(error) {
+  const choice = await openDialog(errorText(error), { title: t("title.saveFailed"), yes: t("btn.backupNow"), no: t("dialog.close") });
+  if (choice === "yes") await guard(downloadBackup);
 }
 /** Çekirdek hataları anahtarla gelir (core.js); anahtarsız hata mesajı olduğu gibi gösterilir. */
 function errorText(error) {
@@ -524,13 +533,17 @@ on("export", () => {
 });
 
 /** Bütün etütler tek .zip: içinde her etüt ayrı .vzetud paketi. */
-on("backup", () => {
-  if (!state.studies.length) throw new Error(t("msg.backupNone"));
-  const { bytes, count, skipped } = makeBackup(state.studies);
+on("backup", downloadBackup);
+function downloadBackup() {
+  // Açık etüdün son hâli bellekten alınır: depoya yazılamadıysa listedeki eski kalmıştır.
+  const open = state.current;
+  const studies = open ? [open, ...state.studies.filter((s) => s.Id !== open.Id)] : state.studies;
+  if (!studies.length) throw new Error(t("msg.backupNone"));
+  const { bytes, count, skipped } = makeBackup(studies);
   const d = new Date(), pad2 = (n) => String(n).padStart(2, "0");
   download(new Blob([bytes], { type: "application/zip" }), `${t("backup.file")}-${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}.zip`);
   setStatusText("studies-status", t(skipped ? "msg.backupDoneSkipped" : "msg.backupDone", { count, skipped }));
-});
+}
 
 async function restoreBackup(bytes) {
   const { add, same, failed } = await readBackup(bytes, state.studies);

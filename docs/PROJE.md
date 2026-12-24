@@ -1,9 +1,102 @@
-# Proje rehberi — Video İş Etüdü
+# Video İş Etüdü · Proje rehberi
 
-Bu rehber kodu kendin yazmamış olsan bile projeyi anlatabilmen, soruları cevaplayabilmen ve değişiklik isteyebilmen için hazırlandı.
+Yaşayan belge: kod değişince aynı commit'te güncellenir. Ortak altyapı (GitHub, Cloudflare, güvenlik temeli) ysfdurak.com deposundaki el kitabındadır. Mülakat kartı: [MULAKAT.md](MULAKAT.md).
 
-## 1. Tek cümlede
-Kullanıcı videodaki iş adımlarının başlangıç/bitişini işaretler; program bu süreleri adım bazında istatistiğe, normal ve standart süreye çevirir, Excel'e yazar ve etüdü `.vzetud` dosyasıyla başka bilgisayara taşır. Sunucu yok; her şey kullanıcının bilgisayarında. İki sürüm var: Windows masaüstü (C#) ve tarayıcı (JavaScript); aynı kurallar, aynı paket biçimi.
+**Nasıl okunur.** 15 dakika: 1 ve 1b. Bir saat: 1c, 3, 4 ve 5. Hesabı savunacaksan 4. bölümü kaynaklarıyla oku.
+
+## 1. Bir bakışta
+
+| | |
+|---|---|
+| **Ne** | Videodaki iş adımlarının başını ve sonunu işaretlersin; program süreyi, yeterli ölçüm sayısını ve standart süreyi hesaplar, Excel'e yazar |
+| **Kimin için** | İş etüdü, yalın üretim ve süreç geliştirme yapan kişi |
+| **İki sürüm** | Tarayıcı (JavaScript, sunucusuz) ve Windows (C# / WPF); aynı hesap, aynı `.vzetud` dosyası |
+| **Canlı adres** | https://zaman-etudu.ysfdurak.com/ |
+| **Sürüm ve durum** | [DURUM.md](../DURUM.md) |
+| **Ek yöntemler** | İş örneklemesi, hat dengeleme (Yamazumi), standart iş tablosu, 7 israf ve fikirler, adım kartları, önce/sonra |
+
+## 1b. Sorun ve kararlar
+
+**Sorun.** Kronometreyle ölçen kişi adımı kaçırırsa geri dönemez. Kâğıttaki süreler sonra Excel'e elle geçer, "kaç ölçüm yeter?" sorusu da çoğu zaman sorulmaz. Videoda aynı an yeniden izlenir, ama elle süre çıkarmak saatler sürer.
+
+| Karar | Neden | Bedeli |
+|---|---|---|
+| Süre **videonun saatinden** okunur (K02) | Duraklatmak ve yavaş oynatmak ölçümü bozmasın | Videosuz ölçüm yok |
+| Video bilgisayardan **çıkmaz**, pakete girmez | Video çalışanı gösterir | Paketi alan videoyu ayrıca istemek zorunda |
+| Hesap **iki dilde** yazılır, ortak örneklerle eşitlenir | Tarayıcı sürümü hafif ve sunucusuz kalsın | Her kural iki yerde değişir |
+| Onaylı etüt **kilitlenmez**, sorarak onayı kaldırır (C12, kullanıcı kararı B, 14 Aralık 2026) | Küçük düzeltme akışı kesmesin, onaylı sayı da sessizce değişmesin | Onay kaldırma kaydı notta yer tutar |
+| Tempo **%10–%300** dışında kabul edilmez (karar 19 Aralık 2026) | 1000 yazılmış tempo sonucu on kat şişirir | Sıra dışı durumda elle açıklama gerekir |
+| Yalın araçlar **varsayılan kapalı** | Çoğu etüt yalnız standart süre ister | Yeni kullanıcı aracı kendisi açar |
+
+## 1c. Mimari ve veri akışı
+
+```mermaid
+flowchart LR
+  V[Video dosyası<br/>yerelde kalır] --> A[Ekran: Başla / Ölç]
+  A --> E[(Etüt: adımlar + kayıtlar<br/>IndexedDB ya da SQLite)]
+  E --> H[Hesap çekirdeği<br/>core.js / Study.cs]
+  H --> X[Ekran, Excel, PDF]
+  E <-->|.vzetud ya da .zip| D[Öteki sürüm / öteki bilgisayar]
+  O[Shared/*.json<br/>ortak örnekler] -. her gönderimde sınar .-> H
+```
+
+**Veri modeli.** Tek kayıt etüttür, tablolar onun içindedir:
+
+| Parça | Örnek | Neden böyle |
+|---|---|---|
+| `Steps` | `{Name: "Etiketi hazırla", Classification: "SVA", Note: "eller etiketle pakete inince biter"}` | Bitiş anı yazılınca iki kişi aynı yerde durur |
+| `Observations` | `{StartMs, EndMs, Step, Cycle, Excluded}` | Ham kayıt hiç yuvarlanmaz; hata sayılan bile listede kalır |
+| `Settings` | güven %95, hedef hata %5, tempo, tolerans, pay yöntemi | Sonuç hangi ayarla çıktıysa etütle birlikte taşınır |
+
+**Seçilen teknoloji ve elenenler**
+
+| Seçim | Neden | Elenen |
+|---|---|---|
+| Tarayıcıda saf JavaScript | Kurulum yok, dış adres yok | React (derleme adımı), C#'ı tarayıcıda çalıştırmak (5–10 MB indirme) |
+| Windows'ta WPF + SQLite | Çevrimdışı, tek ZIP, kullanıcı profilinde kayıt | Electron (büyük paket), sunucu veritabanı |
+| Windows'ta video için WebView2, yedekte Media Player | v2.7.2'de Media Player kurulmamış bilgisayarda video açılmadı | Yalnız `MediaElement` |
+| IndexedDB | Tarayıcıda büyük kayıt alanı | localStorage (5 MB dolayı) |
+
+**Ya şöyle olsaydı?** Beş kişi aynı etüdü birlikte düzenleyecekse sunucu, giriş ve yetki gerekir. Bugün paylaşım dosyayladır; kimin videosunun nerede durduğu sorusu hiç doğmaz.
+
+## 1d. Kod turu: alınan her yedek neden geri açılmalı?
+
+**Neden var.** Etütler tek tarayıcıda durur; tek güvence yedektir. 24 Aralık 2026'ya kadar yedek alırken sınır yoktu, açarken 1.000 dosyaydı. 1.001 etüdü olan kişi yedeğini alıyor, bozuk olduğunu ancak veriyi kaybedince öğreniyordu (VZE-03).
+
+```js
+// Web/js/backup.js — alırken de okurken de aynı sabit
+export const MAX_ENTRIES = 10000;
+…
+if (files.length >= MAX_ENTRIES)
+  throw new PackageError(`Bir yedeğe en çok ${MAX_ENTRIES} etüt sığar.`, "backup.tooManyOut", { max: MAX_ENTRIES });
+```
+
+`Core/StudyBackup.cs` aynı sayıyı taşır; `Web/tests/v31.test.mjs` iki sayının eşit olduğunu denetler.
+
+**İkinci ders: "yazıldı" ne zaman yazıldı demektir?** Tarayıcıda `put` başarılı döner, deponun dolduğu ise çoğu zaman işlem kapanırken söylenir. Depoda benzetmesi: ürünü rampaya bıraktın, ama yer kalmadığı için kapı kapanırken geri çevrildi.
+
+```js
+// Yanlış: put bitti diye kayıt yazıldı saymak
+await request(os.put(record));
+// Doğru: işlemin kapanmasını beklemek (Web/js/store.js › write)
+tx.oncomplete = () => resolve();
+tx.onabort = tx.onerror = (e) => { … reject(tx.error ?? e?.target?.error); };
+await request(os.put(record)); await done;
+```
+
+Yazılamazsa ekranda "Kayıt saklanamadı" ve **Şimdi yedek al** düğmesi çıkar. O yedek ekrandaki son hâli içerir; listedeki eski hâli değil.
+
+**Kendin dene:** `cd Web && node --test tests/v31.test.mjs` → 5 test, 0 hata.
+
+### Sorun giderme
+
+| Belirti | Olası neden | Ne yap |
+|---|---|---|
+| Etütler kayboldu | Başka tarayıcı, gizli pencere ya da temizlenmiş veri | `.zip` yedeğini içe al |
+| "Kayıt saklanamadı: yer dolu" | Tarayıcının siteye ayırdığı alan doldu | Şimdi yedek al, eski etütleri sil |
+| Video açılmıyor | Kodek; H.264 değil | MP4 (H.264) olarak dönüştür |
+| "Etüt başka sekmede değişti" | Aynı etüt iki sekmede açık | Son hâli aç; bilerek kaydedersen öteki sekmenin işi gider |
+| Yeni sürüm görünmüyor | Eski önbellek | Sayfayı bir kez yenile; `sw.js` sürümü `core.js` ile aynı olmalı |
 
 ## 2. Klasörler ve sorumluluklar
 
@@ -11,7 +104,7 @@ Kullanıcı videodaki iş adımlarının başlangıç/bitişini işaretler; prog
 |---|---|---|
 | `Core/Study.cs` | Veri modeli (`Study`, `Observation`, `Settings`) ve **tüm hesaplar** (`Analysis.Steps`, `Analysis.Cycles`) | Ekran ve Excel aynı hesabı kullansın (K09); Windows olmadan test edilebilsin (K01) |
 | `Core/StudyTransfer.cs` | `.vzetud` paketini yazma/okuma, doğrulama, dosya adı önerisi | Taşıma kuralları (K04) tek yerde |
-| `Desktop/MainWindow.xaml.cs` | Üç sekmeli WPF arayüzü, video oynatma, ölçüm düğmeleri, kısayollar | Arayüz kodu; hesap içermez |
+| `Desktop/MainWindow.xaml.cs` | WPF arayüzünün genel kısmı: dil, sekmeler, Etütler; video `VideoOynatici.cs`'te | Arayüz kodu; hesap içermez |
 | `Desktop/StudyStore.cs` | Yerel SQLite kaydı (`%LOCALAPPDATA%\VideoZamanEtudu\studies.sqlite`) | Her çalışan kendi profilinde |
 | `Desktop/StudyExport.cs` | Excel çıktısı (ClosedXML); ilk sayfa Özet, başlıklar arayüz dilinde | |
 | `Core/StudyRules.cs` | v2 kuralları: adım listesi, süreç sırası, temizleme, tolerans kalemleri, çevrim değişkenliği, karşılaştırma, gereken n, devam noktası, ölçüm sırası (`MeasureFlow`) | Tarayıcıdaki `core.js` v1.5–v1.7 işlevlerinin C# karşılığı; arayüzsüz test edilir |
@@ -23,7 +116,7 @@ Kullanıcı videodaki iş adımlarının başlangıç/bitişini işaretler; prog
 | `Desktop/MainWindow.Sampling.cs`, `MainWindow.Advanced.cs` | Örnekleme paneli ve ileri analiz bölümleri (Windows) | |
 | `Desktop/SelfTest.cs` | `--self-test`: CI'da pencereyi iki dilde kurup yolları dener, ekran görüntüsü alır | WPF'i elle açmadan denetlemek için |
 | `Tools/Metinler/uret.mjs`, `Tools/EkAlanlar/uret.mjs` | Metin dosyasını ve v2 ortak eşdeğerlik dosyasını üretir | Tek kaynak: tarayıcı |
-| `Checks/` | Otomatik kontroller (kabul kriterleri + 58 ek kontrol) | GitHub Actions her gönderimde çalıştırır |
+| `Checks/` | Otomatik kontroller (kabul kriterleri ve ek kontroller) | GitHub Actions her gönderimde çalıştırır |
 | `.github/workflows/windows.yml` | Windows'ta derle → kontrol et → taşınabilir ZIP üret | Son kullanıcı SDK kurmasın |
 | `demo/` | Gerçek videolu demo (Pexels, paket etiketleme) ve hesap denetimleri için sentetik test fikstürü (gerçek şirket verisi yok) | |
 | `Web/js/core.js` | Tarayıcı çekirdeği: `Core/Study.cs` + `StudyTransfer.cs` karşılığı (hesaplar, t-dağılımı, paket) | Aynı kuralların JavaScript hâli |
@@ -38,7 +131,7 @@ Kullanıcı videodaki iş adımlarının başlangıç/bitişini işaretler; prog
 
 ## 3. Veri akışı
 1. **Yeni etüt** → `Study` nesnesi oluşur → `StudyStore.Save` JSON olarak SQLite'a yazar.
-2. **Ölçüm** → `MediaElement.Position` (video zamanı, ms) okunur. Başla = çapa; Ölç = `[çapa, şimdi]` aralığı kaydedilir, çapa = şimdi. Gerçek saat kullanılmadığı için duraklatma ve yavaş oynatma süreyi bozmaz (K02).
+2. **Ölçüm** → Videonun kendi zamanı (ms) okunur (tarayıcıda `<video>`, Windows'ta `VideoOynatici`). Başla = çapa; Ölç = `[çapa, şimdi]` aralığı kaydedilir, çapa = şimdi. Gerçek saat kullanılmadığı için duraklatma ve yavaş oynatma süreyi bozmaz (K02).
 3. Her değişiklikte etüt yeniden kaydedilir (`Save`).
 4. **Analiz** sekmesine geçince `Analysis.Steps/Cycles` yeniden hesaplanır; Excel de aynı fonksiyonları çağırır.
 5. **Dışa aktarım** yalnız adı, kodu, video **adını**, ayarları, ölçümleri ve sıklıkları yazar; yerel kimlik ve klasör yolu yazmaz. İçe alımda her seferinde yeni kimlik verilir.
@@ -96,8 +189,8 @@ Hesaplar `Web/js/advanced.js` ve `Core/Advanced.cs` içindedir. `Shared/ek-alanl
 | Aykırı değer | IQR: Q1 − 1,5·IQR altı ya da Q3 + 1,5·IQR üstü. Yüzdelik doğrusal ara değerli (Excel/R tip 7). En az 4 geçerli kayıt. | Analiz → Dağılım: "Aykırıları hesaptan çıkar" |
 | Histogram | √n sınıf (3–10), eşit genişlik | Analiz, seçili adım |
 | Hat dengeleme | Yük = operatör adımlarının katkı toplamı (v1.13.4 / v2.5.3: türü "Makine" olan adım yüke girmez, `MachineLoad`/`MachineOverTakt` ile ayrı gösterilir). Denge verimi = Σ atanmış yük ÷ (istasyon sayısı × en büyük yük). En az istasyon = ⌈operatör işi ÷ takt⌉. Otomatik dağıtım: sırayla doldur, yük + adım > takt ise yeni istasyon (makine adımı istasyonu doldurmaz). | İyileştirme → Hat dengeleme: İstasyon sütunu / otomatik dağıt |
-| Standart iş | El işi, yürüme ve bekleme ardışık; makine işi başladığı andan paralel. Süre = katkı. Tür boşsa el işi. | Hazırlık: adım tablosu → Tür |
-| İyileştirme | İsraf türü (7 israf) ya da fikri olan adımlar + NVA adımlar | Hazırlık: adım tablosu → İsraf, fikir |
+| Standart iş | El işi, yürüme ve bekleme ardışık; makine işi başladığı andan paralel. Süre = katkı. Tür boşsa el işi. | Tanım: adım tablosu → Tür |
+| İyileştirme | İsraf türü (7 israf) ya da fikri olan adımlar + NVA adımlar | Tanım: adım tablosu → İsraf, fikir |
 | Adım kartı | Kare = `StepDef.FrameMs`, yoksa ilk geçerli kaydın ortası. Tarayıcı ayrı bir `<video>`'dan canvas'a, Windows `MediaPlayer` + `DrawingVisual` ile çizer. | Ölçüm → Gelişmiş: "Bu kareyi adım görseli yap" |
 | İş örneklemesi | p = sayı ÷ n; aralık p ± z·√(p(1−p)/n); gereken n = ⌈z²·p(1−p) ÷ e²⌉, e = hedef mutlak hata (varsayılan 5 puan). z normal dağılımdan (tarayıcı kendi ters normali, Windows MathNet). | Yeni etüt → Etüt türü: İş örneklemesi |
 
@@ -208,19 +301,19 @@ Hesaplar `Web/js/advanced.js` ve `Core/Advanced.cs` içindedir. `Shared/ek-alanl
 - **10 çevrim ölçtüm, yeterli mi?** 10 alt sınırdır. Program hem verinin değişkenliğinden gereken sayıyı hem işin süresine göre tablo önerisini yazar. Yeterli çıksa bile sonuç yalnız ölçülen operatör ve video için geçerlidir.
 - **Toyota 5/10 gözlem neden “yeterli” demiyor?** Bu pratik bir rehber; istatistiksel yeterlilik ayrı olarak t-dağılımıyla hesaplanır (K06).
 - **Westinghouse neden yok?** Doğrulanmış puan tablosu yok; V1 manuel tempo kullanır (K07).
-- **Ok tuşları ölçümü neden kesmiyor?** Adım sınırını bulmak için en fazla 1 sn'lik ince düzeltme amaçlı (K10). Zaman çizgisinde atlama ve satır seçimi kesmeye devam eder (K02).
+- **Ok tuşları ölçümü neden kesmiyor?** Adım sınırını bulmak için en fazla 1 sn'lik ince düzeltmedir (K10). v2.0 / v1.5'ten beri zaman çizgisinde gezinmek de ölçümü kesmez.
 - **Bozuk bir kayıt olursa?** Liste o kaydı atlar ve uyarır; diğer etütler açılır.
 - **Tarayıcı sürümü videoyu sunucuya yüklüyor mu?** Hayır. Sayfa yalnızca kendi dosyalarını yükler; güvenlik politikası (CSP) dış bağlantıyı engeller. Video tarayıcı belleğinde açılır.
 - **İngilizce demo neden ayrı dosya?** Adım adları veridir, arayüz çevirisiyle değişmez. Bu yüzden aynı zamanlar ve ayarlarla İngilizce adlı ikinci bir paket ve İngilizce yazılı video üretildi (`Tools/DemoVideo`); testler iki demonun aynı sonucu verdiğini denetler.
 - **Demo düğmesi videoyu sunucudan mı alıyor?** Sitenin kendi statik dosyasından (`Web/demo/`); dış bir sunucuya gidilmez, ziyaretçinin hiçbir verisi gönderilmez.
 - **İnternet olmadan çalışır mı?** Evet (tarayıcı v1.9.2). `Web/sw.js` (service worker) sitenin kendi dosyalarını önbelleğe alır: önce ağ, ağ yoksa önbellek. Video ve etütler zaten tarayıcıda olduğundan önbelleğe girmez. Yeni bir js dosyası eklenirse `sw.js` içindeki `FILES` listesine de yazılmalı ve sürüm (`CACHE`) `core.js` `VERSION` ile aynı tutulmalı; `tests/sw.test.mjs` ikisini de denetler.
 - **Tarayıcı sürümünde etütler nerede?** O tarayıcının yerel deposunda (IndexedDB). Başka bilgisayara veya tarayıcıya `.vzetud` ile taşınır. Tarayıcı verisi temizlenirse silinir.
-- **Kullanım limiti / hesap neden yok?** Limit ve kullanıcı hesabı sunucu ister; bu V1.2 sunucusuz. Site hesap sistemi VPS'te kurulunca eklenir.
+- **Kullanım limiti / hesap neden yok?** Limit ve kullanıcı hesabı sunucu ister; uygulama bilerek sunucusuz.
 - **Veriler nerede, nasıl yedeklenir?** Windows: `%LOCALAPPDATA%\VideoZamanEtudu\studies.sqlite`. İki sürümde de "Tümünü yedekle (.zip)" ve geri yüklemek için "Etüdü içe al…".
 - **WPF arayüzü Linux'ta nasıl denendi?** Denenmedi; Windows'ta GitHub Actions denedi. `VideoZamanEtudu.exe --self-test` pencereyi iki dilde gerçekten kurar, düğmelerin arkasındaki yolları çalıştırır, sonuçları denetler ve ekran görüntüsü alır. Görüntüler iş günlüğüne de base64 olarak yazılır.
 - **Tolerans neden toplanıyor, çarpılmıyor?** Kalemler aynı normal süreye eklenen paylardır; uygulamada yaygın olan toplamdır. Toplam tolerans, seçilen pay yöntemiyle uygulanır.
 - **Bu tolerans formülü tek doğru mu? (denetim GH-006, inceleme C24)** Hayır, iki gelenek var; v2.3'ten beri ikisi de ayar: **Pay yöntemi**. "Normal sürenin yüzdesi" (ILO ve Niebel/Freivalds'ın sık kullandığı): Standart = Normal × (1 + a), yeni etütlerin ve v1.13.4 / v2.5.3'ten beri demonun yöntemi. "Vardiyanın yüzdesi": Standart = Normal ÷ (1 − a); ayarı olmayan eski ve içe alınan etütler bu yöntemle kalır (göç: sonuç değişmez). %15'te fark %2,3 (12,1 sn → 13,92 ile 14,24). Kullanılan formül Özet kartında ve Excel'de yazar. Önemli: hangi yöntem seçilirse seçilsin, oran o tabana göre verilmiş olmalı; ILO tablosu normal süre tabanlıdır (yöntem uygunluğu H3-1).
-- **Eşzamanlı (iç iş) adım neden var? (inceleme C1–C3)** Demo videosunda tarama toplamanın içinde yapılıyor; adım ayrı ölçülünce standart süreye ikinci kez ekleniyordu (o zamanki ÷ (1 − p) demoda 16,824 sn; gerçek iş 14,235 sn, bugünkü × (1 + p) demoda 13,915 sn). Aynı çift sayım sınıf paylarında v1.13.4'e kadar sürdü (H5-3). Üst üste kayıt hâlâ varsayılan olarak hatadır (ölçerken uyarı çıkar); yalnız Hazırlık'ta "Eşzamanlı (iç iş)" işaretli adım başka kaydın içinde olabilir ve operatör süresine eklenmez.
+- **Eşzamanlı (iç iş) adım neden var? (inceleme C1–C3)** Demo videosunda tarama toplamanın içinde yapılıyor; adım ayrı ölçülünce standart süreye ikinci kez ekleniyordu (o zamanki ÷ (1 − p) demoda 16,824 sn; gerçek iş 14,235 sn, bugünkü × (1 + p) demoda 13,915 sn). Aynı çift sayım sınıf paylarında v1.13.4'e kadar sürdü (H5-3). Üst üste kayıt hâlâ varsayılan olarak hatadır (ölçerken uyarı çıkar); yalnız Tanım sekmesinde "Eşzamanlı (iç iş)" işaretli adım başka kaydın içinde olabilir ve operatör süresine eklenmez.
 - **Hesaplar doğru mu, nasıl biliyoruz?** İki ayrı test: `Web/tests/parity.test.mjs` C# ile JS'nin aynı sonucu verdiğini (61 analiz, 175 t değeri, 86 paket), `Web/tests/istatistik-referans.test.mjs` ikisinin de **bağımsız kaynaklarla** aynı olduğunu sınar (basılı t ve z tabloları, Excel PERCENTILE.INC, elle hesaplanmış hata %, iş örneklemesinde n = z²p(1−p)/e² klasik örneği).
   > 🧪 **Bir test daha:** Bir endüstri mühendisine `demo/sentetik-depo-etudu.vzetud` sonuçlarını ve bu iki varsayımı (tolerans yöntemi, IQR aykırı kuralı) gösterip onay almak. Bu, kodla yapılamayan tek adım.
 
@@ -238,9 +331,10 @@ Hesaplar `Web/js/advanced.js` ve `Core/Advanced.cs` içindedir. `Shared/ek-alanl
 - Yeni sürüm adımları: `RELEASE_NOTES.md` başına yeni bölüm → `Desktop.csproj` ve `Web/js/core.js` sürüm numarası → gönder → Actions yeşil → etiket.
 
 ## 7. Bilinen sınırlar
-- Ölçüm hassasiyeti Windows'un video oynatıcısına (MediaElement) bağlıdır; kare hızını program bilmez, Ctrl+ok 0,04 sn sabit adımdır.
+- Ölçüm hassasiyeti video oynatıcıya bağlıdır (tarayıcı ya da Windows'ta WebView2; o yoksa Media Player); kare hızını program bilmez, Ctrl+ok 0,04 sn sabit adımdır.
 - Codec: H.264 MP4 önerilir. Windows “N” sürümlerinde Media Feature Pack gerekir.
-- Birlikte düzenleme ve merkezi kayıt V1 kapsamında yok (K01).
+- Birlikte düzenleme ve merkezi kayıt yok (K01).
+- Yöntem kaynaklarla karşılaştırıldı ama iş etüdü uzmanınca incelenmedi. Aynı video iki kişiye bağımsız ölçtürülmedi (DURUM.md).
 - Paket imzasız; şirket dağıtımı için kod imzalama BT sürecine bağlıdır.
 
 ## SQLite güvenlik kapısı (19 Kasım 2026)
@@ -248,3 +342,63 @@ CVE-2025-6965 (NVD: SQLite 3.50.2 öncesi, bellek bozulması) için masaüstü p
 
 Windows iş akışı (`.github/workflows/windows.yml`) paketi sıkıştırmadan önce `e_sqlite3.dll` içindeki `sqlite3_version` metnini okur; 3.50.2'den eskiyse ya da okunamazsa paket üretilmez. Bağımlılık güncellenirken bu kapı yeni bir geri dönüşü yakalar.
 
+## 8. Testler ve ölçülmüş sayılar
+
+| Kontrol | Ne sınar | Nerede koşar |
+|---|---|---|
+| `cd Web && npm test` | 319 test: hesap, paket, yedek, iki dil, önbellek | Her gönderim |
+| `Checks/` (C#) | Aynı hesap ve paketler Windows tarafında | Her gönderim (Windows) |
+| `--self-test` | Pencere iki dilde kurulur, demo açılır, ekran görüntüsü alınır | Her gönderim (Windows) |
+| `Web/tests/e2e_chrome.py` | Tarayıcıda uçtan uca ölçüm, Excel, yedek, iki sekme, dolu depo | Her gönderim |
+| `Web/tests/ekran/` | Telefon ve masaüstü düzeni, TR/EN sayı eşitliği | Her gönderim |
+
+`npm test` 24 Aralık 2026'da yerelde 319/319 geçti. Eşdeğerlik: 61 hesap örneği, 175 t değeri, 86 paket senaryosu. Kitaptaki çözümlü etüt (Heizer ve Render S2) 15,36 ve 18,07 dakika ile aynı çıktı (`yayimlanmis-ornek.test.mjs`).
+
+**Burada bir test daha yapalım:** Aynı videoyu iki kişiye bağımsız ölçtürüp tarayıcıdaki iki gözlemci karşılaştırmasıyla farka bakmak. Aletin değil, ölçenin hatasını gösterir.
+
+## 9. Zor sorular ve kendini test et
+
+Cevaplar örnektir; söylemeden önce kendi deneyimine göre düzelt.
+
+- **"Kodu yapay zekâ yazdıysa sen ne yaptın?"** Hangi hatanın sahada can yaktığını ve hangi yöntemin doğru olduğunu ben sordum. Onaylı etüdün kilitlenmemesi gibi kararları ben verdim.
+- **"Kronometre varken neden video?"** Kaçırılan an yeniden izlenir, ikinci kişi aynı görüntüyü ölçebilir. Bedeli çekim izni ve bilgilendirmedir.
+- **"Demo neden 'yetersiz' diyor?"** Demoda iki tam çevrim var; "Paketi düzelt" adımı için yaklaşık 136 ölçüm istiyor. Program az ölçümle kesin konuşmuyor.
+
+<details><summary>Videoyu yarı hızda oynatırsam süre iki katına çıkar mı?</summary>
+Hayır. Süre duvar saatinden değil, videonun kendi zamanından okunur.
+</details>
+<details><summary>Forklift beklemesini "hata" mı "kayıp" mı işaretlerim?</summary>
+Kayıp. Standart süreye girmez ama israf payında görünür. Hata, yanlış basılan kayıttır ve hiçbir hesaba girmez.
+</details>
+<details><summary>Hesap kuralını yalnız core.js'te değiştirirsem ne olur?</summary>
+Ortak örnekler kırmızı olur; C# tarafı da değişmeden birleşmez.
+</details>
+
+**Bozarak öğren (yerel kopyada).** `Web/js/backup.js`'te `MAX_ENTRIES`'i 1000 yap, `npm test` koş: 1.001 etütlük yedek testi kırmızı olur. Geri al.
+
+**5 dakikalık anlatım:** Hazır sonucu gör → Ölçüm sekmesinde videoyu ve adım düğmelerini göster → Analiz: 9,258 saniye ve "4 adım yetersiz" → Excel'i indir → "video hiçbir yere gitmiyor".
+
+## 10. Kavram sözlüğü
+
+| Terim | Anlamı |
+|---|---|
+| Çevrim | İşin baştan sona bir kez yapılması |
+| Normal süre | Ölçülen süre × tempo; ortalama hızda çalışan birinin süresi |
+| Standart süre | Normal süre + dinlenme ve gecikme payı; planlamada kullanılan süre |
+| Takt | Müşteri talebine yetişmek için bir ürüne düşen süre |
+| VA / SVA / NVA | Değer katan / gerekli ama değer katmayan / israf |
+| IndexedDB | Tarayıcının içindeki dolap; o bilgisayarda kalır |
+| İşlem (transaction) | Hepsi yazılır ya da hiçbiri; kapanınca kesinleşir |
+| Eşdeğerlik testi | Aynı ürünü iki tartıda tartıp aynı sonucu istemek |
+
+## 11. Değişiklik günlüğü
+
+Ayrıntı: [RELEASE_NOTES.md](../RELEASE_NOTES.md).
+
+| Tarih | Ne oldu |
+|---|---|
+| 2026-12-24 | v1.15.5 / v2.7.4: yedek sınırı iki yönde aynı, dolu depo açık iletiyle söylenir. Belge `PROJE.md` oldu ve yenilendi |
+| 2026-12-23 | v2.7.3: Windows'ta video WebView2 ile oynar |
+| 2026-12-21 | Kullanım ölçümü sekmeleri doğru sayar |
+| 2026-12-19 | Tempo sınırları, tek pencere |
+| 2026-12-14 | Onaylı etüt kararı (C12) |

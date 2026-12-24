@@ -81,7 +81,7 @@ Hepsi salt okunur. Etüt **kod** ile bulunur (ör. `PKT-07`). Aynı kodla birden
 | 2 | `Mcp/` projesi, SDK, stdio, `tools/list` | 2 saat |
 | 3 | 7 araç ve biçimlendirme (TR/EN) | 4–5 saat |
 | 4 | `McpChecks` ve `--self-test`, CI | 3 saat |
-| 5 | Paketleme, README, `PROJE_REHBERI` bölümü | 1–2 saat |
+| 5 | Paketleme, README, `PROJE.md` bölümü | 1–2 saat |
 | 6 | Claude Desktop'ta 5 örnek soruyla kabul denemesi | 1 saat |
 
 Toplam yaklaşık 1,5–2 iş günü. Her adım ayrı commit ve tek PR olarak yapılır.
