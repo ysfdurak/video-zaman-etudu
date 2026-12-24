@@ -39,7 +39,7 @@ Expand-Archive VideoZamanEtudu_Windows_x64.zip -DestinationPath "C:\Program File
 | Soru | Cevap |
 |---|---|
 | Veri nerede? | `%LOCALAPPDATA%\VideoZamanEtudu` (etüt dosyaları ve ayarlar); videolar kullanıcının seçtiği yerde kalır |
-| Dışarıya ne gider? | Hiçbir şey. Uygulama kullanım ölçümü, sayaç ya da güncelleme denetimi göndermez. |
+| Dışarıya ne gider? | Hiçbir veri. Kullanım ölçümü ya da sayaç yok. Yeni sürüm denetimi isteğe bağlıdır: kullanıcı ekrandaki soruya "Evet" demeden (ya da elle istemeden) ağ bağlantısı kurulmaz; izinle haftada bir `api.github.com`'dan yalnız son sürümün numarası **okunur** (etüt, video gönderilmez). Tümüyle kapatmak için `VideoZamanEtudu.exe` yanına `guncelleme.json` → `{"kapali": true}` koyun; soru, düğme ve denetim kalkar. |
 | Güncelleme? | Kendiliğinden güncellenmez. Yeni sürüm aynı yolla dağıtılır; kullanıcı verisi korunur. |
 | Yönetici hakkı? | Program Files'a kopyalamak için gerekir; kullanıcı klasörüne kopyalanırsa gerekmez. |
 
@@ -60,5 +60,7 @@ izne bağlıdır (`LICENSE.md`).
 Video Zaman Etüdü is a Windows desktop app; no server, database or internet connection needed, data stays on the PC
 (`%LOCALAPPDATA%\VideoZamanEtudu`). Download from [Releases](https://github.com/ysfdurak/video-zaman-etudu/releases), verify the SHA256,
 then deploy with the silent command above (Intune Win32 app, SCCM or GPO). The app is not code-signed: allow it by
-file hash (AppLocker/WDAC). It sends nothing out (no analytics, no update check). Licence: PolyForm Shield 1.0.0 (free for
+file hash (AppLocker/WDAC). It sends no data out (no analytics). The weekly new-version check is opt-in: without the user's
+"Yes" there is no network connection; with it, only the latest version number is read from api.github.com (studies, videos are never sent).
+To remove it, put `guncelleme.json` with `{"kapali": true}` next to `VideoZamanEtudu.exe`. Licence: PolyForm Shield 1.0.0 (free for
 personal, school and internal use).

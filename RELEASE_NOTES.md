@@ -1,3 +1,13 @@
+# v1.15.5 (tarayıcı) · v2.9.0 (Windows) · Video İş Etüdü — yeni sürüm haberi
+
+24 Aralık 2026. Tarayıcı sürümü değişmedi.
+
+- **Yeni sürüm çıkınca haberiniz olur.** Program açılınca başlığın altındaki şerit "Haftada bir yeni sürüm var mı diye bakılsın mı?" diye sorar. "Evet" derseniz haftada bir bakar; yeni sürüm varsa aynı şeritte yazar: indirme sayfasını aç, daha sonra ya da bu sürümü atla. Pencere açılmaz, ölçüm bölünmez.
+- **İzin vermeden internete bağlanmaz.** İzinle GitHub'dan yalnız son sürümün numarası okunur; etüt, video ve kullanım bilgisi gönderilmez. Program kendini değiştirmez.
+- **Üstteki "Güncellemeler" düğmesi** istediğiniz an bakar, haftalık denetimi açar ya da kapatır. Kurum `guncelleme.json` ile tümünü kaldırabilir (KURULUM.md bölüm 4).
+
+Testler: kurallar `Checks/Program.cs`, şerit iki dilde `Desktop/SelfTest.cs › UpdateBar`.
+
 # v1.15.5 (tarayıcı) · v2.8.0 (Windows) · Video İş Etüdü — Windows sürümü tarayıcıyla eşit
 
 24 Aralık 2026. Tarayıcı sürümü değişmedi.

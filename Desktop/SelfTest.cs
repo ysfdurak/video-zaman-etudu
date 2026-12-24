@@ -83,6 +83,45 @@ internal static class SelfTest
     private static FrameworkElement Full(FrameworkElement tab) =>
         tab is System.Windows.Controls.ScrollViewer { Content: FrameworkElement content } ? content : tab;
 
+    /// <summary>Yeni sürüm şeridi: izinsiz ağa çıkmaz, haftada bir bakar, atlananı sormaz, kurum kapatabilir.</summary>
+    private static void UpdateBar(MainWindow window, string lang, string outDirectory)
+    {
+        int asked = 0;
+        string? tag = "v99.1.0";
+        MainWindow.ReadLatestTag = () => { asked++; return tag == "hata" ? throw new System.Net.Http.HttpRequestException() : Task.FromResult(tag); };
+        MainWindow.TestUpdates = new();
+        window.TestUpdateStart(); Pump(50);
+        Check("güncelleme: önce sorar, izinsiz ağa çıkmaz", asked == 0 && window.TestUpdateBar == L.T("up.ask"), window.TestUpdateBar);
+        Shot((FrameworkElement)window.Content, Path.Combine(outDirectory, $"{lang}-0-guncelleme-soru.png"));
+        window.TestUpdateButton("up.no"); Pump(50);
+        window.TestUpdateStart(); Pump(50);
+        Check("güncelleme: Hayır denince bir daha sormaz ve bakmaz", asked == 0 && window.TestUpdateBar == "" && MainWindow.TestUpdates.Allowed == false);
+        MainWindow.TestUpdates = new();
+        window.TestUpdateStart(); Pump(50);
+        window.TestUpdateButton("up.yes"); Pump(100);
+        Check("güncelleme: Evet denince bakar, yeni sürümü yazar", asked == 1 && window.TestUpdateBar.Contains("99.1.0"), window.TestUpdateBar);
+        Shot((FrameworkElement)window.Content, Path.Combine(outDirectory, $"{lang}-0-guncelleme-yeni.png"));
+        window.TestUpdateButton("up.skip"); Pump(50);
+        window.TestUpdateStart(); Pump(50);
+        Check("güncelleme: aynı hafta yeniden bakmaz", asked == 1 && window.TestUpdateBar == "");
+        MainWindow.TestUpdates = MainWindow.TestUpdates with { Last = DateTime.Now.AddDays(-UpdateRules.IntervalDays).ToString("O") };
+        window.TestUpdateStart(); Pump(50);
+        Check("güncelleme: süre dolunca bakar, atlanan sürümü söylemez", asked == 2 && window.TestUpdateBar == "");
+        window.TestUpdateManual(); Pump(50);
+        Check("güncelleme: elle bakınca atlanan sürüm de yazar", window.TestUpdateBar.Contains("99.1.0"));
+        tag = "v0.0.1"; window.TestUpdateManual(); Pump(50);
+        Check("güncelleme: güncelse söyler", window.TestUpdateBar.StartsWith(L.T("up.current").Split('(')[0]), window.TestUpdateBar);
+        window.TestUpdateButton("up.weeklyOff"); Pump(50);
+        Check("güncelleme: haftalık denetim kapatılır", MainWindow.TestUpdates.Allowed == false);
+        tag = "hata"; window.TestUpdateManual(); Pump(50);
+        Check("güncelleme: internet yoksa anlaşılır ileti", window.TestUpdateBar == L.T("up.failed"), window.TestUpdateBar);
+        window.TestUpdateButton("up.close"); Pump(50);
+        var org = Path.Combine(MainWindow.TestStoreDirectory!, "guncelleme.json");
+        File.WriteAllText(org, "{ \"kapali\": true }");
+        Check("güncelleme: kurum ayarı kapatır", MainWindow.TestUpdatesOff);
+        File.Delete(org);
+    }
+
     private static void Language(string lang, string outDirectory)
     {
         Log.Add($"== {lang} ==");
@@ -97,6 +136,8 @@ internal static class SelfTest
         var fb = Log.Skip(before).FirstOrDefault(x => x.Contains("feedback")) ?? "";
         Check("Geri bildirim ver: veri göndermeden e-posta bağlantısı, dile göre adres",
             fb.Contains("mailto:" + (lang == "en" ? "contact" : "iletisim") + "@ysfdurak.com"), fb.Trim());
+
+        UpdateBar(window, lang, outDirectory);
 
         window.TestOpenDemo();
         for (int i = 0; i < 40 && !window.TestReady; i++) Pump(150);
