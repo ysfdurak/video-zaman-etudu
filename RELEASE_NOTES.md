@@ -3,7 +3,7 @@
 24 Aralık 2026. Tarayıcı sürümü değişmedi.
 
 - **Ölçülmüş bir kaydın içinden başlayınca Windows da soruyor.** Tarayıcı "aynı süre iki kez sayılır" diye uyarıyordu, Windows sessizce ikinci kaydı ekliyordu. Üç seçenek var: yine de buradan başla, son kaydın sonuna git, vazgeç. Ölçüm sonraki kaydın içine uzarsa ve "Aralığı ekle" kullanılırken de sorulur. Eşzamanlı (iç iş) adımlar bu denetime girmez.
-- **Kaydın başlangıcı ve bitişi Windows'ta düzeltiliyor.** Yanlış basılan kayıt silinip baştan ölçülmüyor: seçili kayıtta Başlangıç ve Bitiş yazılır ya da "Videodaki konumu al" ile doldurulur. Onaylı etütte değişiklik önce sorulur.
+- **Kaydın başlangıcı ve bitişi Windows'ta düzeltiliyor.** Yanlış basılan kayıt silinip baştan ölçülmüyor: seçili kayıtta Başlangıç ve Bitiş yazılır ya da "Videodaki konumu al" ile doldurulur. Onaylı etütte değişiklik önce sorulur. Alçak pencerede düzenleyicinin alanları kendi içinde kayar, kayıt tablosu görünür kalır.
 - README'deki sürüm farkları listesi iki sürümün metinleri karşılaştırılarak yenilendi.
 
 Testler: ortak örnekler `Shared/ek-alanlar.json › Kayit` (`Checks/V2Checks.cs`, `Web/tests/v2-ortak.test.mjs`), arayüz öz-denemesi `Desktop/SelfTest.cs › Overlap`.

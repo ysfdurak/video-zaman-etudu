@@ -187,12 +187,19 @@ public partial class MainWindow
         var selectAll = Btn("bulk.all", () => { observations.Focus(); observations.SelectAll(); });
         var filterRow = Ui.Row(Ui.Field(L.T("filter.step"), filterStep), Ui.Field(L.T("filter.cycle"), filterCycle), obsCount, selectAll);
 
+        // Alçak pencerede alanlar kendi içinde kayar: tablo ve düğmeler her zaman görünür.
+        var rowFields = new ScrollViewer
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Content = Ui.Stack(
+                Ui.Row(Ui.Field(L.T("field.step"), rowStep), Ui.Field(L.T("field.class"), rowClass), Ui.Field(L.T("field.cycle"), rowCycle), Ui.Field(L.T("check.excluded"), rowMark), Ui.Field(L.T("field.rating"), Ui.WithPlaceholder(rowRating, L.T("placeholder.rating"))),
+                    Ui.Field(L.T("field.rowNote"), Ui.WithPlaceholder(rowNote, L.T("placeholder.rowNote")))),
+                Ui.Row(Ui.Field(L.T("th.start"), rowStart), PositionButton("btn.startAtPosition", rowStart), Ui.Field(L.T("th.end"), rowEnd), PositionButton("btn.endAtPosition", rowEnd)),
+                Ui.Hint(L.T("row.timesHint")))
+        };
         rowEditor.Child = Ui.Stack(
             Ui.Text(L.T("h.rowEditor"), 14, true),
-            Ui.Row(Ui.Field(L.T("field.step"), rowStep), Ui.Field(L.T("field.class"), rowClass), Ui.Field(L.T("field.cycle"), rowCycle), Ui.Field(L.T("check.excluded"), rowMark), Ui.Field(L.T("field.rating"), Ui.WithPlaceholder(rowRating, L.T("placeholder.rating"))),
-                Ui.Field(L.T("field.rowNote"), Ui.WithPlaceholder(rowNote, L.T("placeholder.rowNote")))),
-            Ui.Row(Ui.Field(L.T("th.start"), rowStart), PositionButton("btn.startAtPosition", rowStart), Ui.Field(L.T("th.end"), rowEnd), PositionButton("btn.endAtPosition", rowEnd)),
-            Ui.Hint(L.T("row.timesHint")),
+            rowFields,
             Ui.Row(Btn("btn.editRow", EditRow, primary: true), Btn("btn.deleteRow", DeleteRow, danger: true),
                 Btn("btn.rowClose", () => { SelectRow(null); RefreshObservations(); })));
         rowEditor.Background = Ui.Paper;
@@ -238,6 +245,8 @@ public partial class MainWindow
         records.Children.Add(filterRow);
         records.Children.Add(editors);
         records.Children.Add(observations);
+        // 200: tablonun en az yüksekliği (başlık ve iki üç satır) ile düzenleyicinin başlığı, düğmeleri ve boşlukları
+        records.SizeChanged += (_, _) => rowFields.MaxHeight = Math.Max(90, records.ActualHeight - filterRow.ActualHeight - 200);
         measureTabs.Items.Add(new TabItem
         {
             Header = L.T("w.sub.rec"),

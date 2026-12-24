@@ -525,6 +525,7 @@ internal static class SelfTest
         window.TestSelectRecord(1);
         Pump(300);
         Check("v2.7.5 seçilen kaydın başlangıcı alanda yazar", window.TestRowEditorVisible && window.TestRowStart == L.LocalClock(3000), window.TestRowStart);
+        Check("v2.7.5 düzenleyici açıkken kayıt tablosu görünür", window.TestRecordsHeight >= 75, window.TestRecordsHeight.ToString("0"));
         Shot((FrameworkElement)window.Content, Path.Combine(outDirectory, $"{lang}-12b-kayit-duzelt.png"));
         int warned = Log.Count(l => l.Contains("UYARI"));
         window.TestRowTimes(1, "6", "5");

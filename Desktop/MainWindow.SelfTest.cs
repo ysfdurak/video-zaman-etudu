@@ -38,6 +38,7 @@ public partial class MainWindow
     internal void TestFilterStep(string step) => filterStep.SelectedItem = step;
     internal void TestSelectFirstRow() { if (observations.Items.Count > 0) observations.SelectedIndex = 0; }
     internal bool TestRowEditorVisible => rowEditor.Visibility == Visibility.Visible;
+    internal double TestRecordsHeight => observations.ActualHeight;
 
     internal void TestSettings(double personal, double fatigue, double takt_)
     {
