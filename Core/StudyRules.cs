@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using MathNet.Numerics.Distributions;
 
 namespace VideoZamanEtudu;
@@ -323,6 +324,36 @@ public static class StudyRules
     /// <summary>v2.3: adım listesinde eşzamanlı (iç iş) işaretli adlar. Web: concurrentSteps.</summary>
     public static HashSet<string> ConcurrentSteps(Study study) =>
         (study.Steps ?? new()).Where(x => x.Concurrent == true).Select(x => x.Name).ToHashSet();
+
+    // Üst üste kayıt (VZE-02, 24 Aralık 2026): iki sürümde aynı kural; ortak örnekler Shared/ek-alanlar.json › Kayit.
+
+    /// <summary>Konumu kapsayan kayıt (başlangıç dahil, bitiş hariç); yoksa null. skip: bu adımların kayıtları sayılmaz. Web: recordAt.</summary>
+    public static Observation? RecordAt(IEnumerable<Observation> observations, long ms, IReadOnlySet<string>? skip = null) =>
+        observations.FirstOrDefault(o => skip?.Contains(o.Step) != true && o.StartMs <= ms && ms < o.EndMs);
+
+    /// <summary>(a, b) aralığıyla çakışan, en erken başlayan kayıt; uç uca değen kayıt çakışmaz. Yoksa null. Web: overlappingRecord.</summary>
+    public static Observation? OverlappingRecord(IEnumerable<Observation> observations, long a, long b, IReadOnlySet<string>? skip = null) =>
+        observations.OrderBy(o => o.StartMs).FirstOrDefault(o => skip?.Contains(o.Step) != true && o.StartMs < b && o.EndMs > a);
+
+    /// <summary>Kayıt düzenleyicideki konum: "24,5", "0:24,500", "1:02:03.250" → ms. Web: parseTime.</summary>
+    public static long ParseTime(string? text, string name)
+    {
+        FormatException Bad() => Keyed(new FormatException($"{name} geçerli bir konum olmalı."), "msg.timeInvalid", ("name", name));
+        var parts = (text ?? "").Trim().Split(':').Select(p => p.Trim()).ToArray();
+        if (parts.Length > 3 || !Regex.IsMatch(parts[^1], @"^[0-9]+(?:[.,][0-9]*)?$|^[.,][0-9]+$")) throw Bad();
+        double seconds = double.Parse(parts[^1].Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture), whole = 0;
+        for (int i = 0; i < parts.Length - 1; i++)
+        {
+            if (!Regex.IsMatch(parts[i], "^[0-9]{1,9}$")) throw Bad();
+            double unit = double.Parse(parts[i], CultureInfo.InvariantCulture);
+            if (i > 0 && unit >= 60) throw Bad();
+            whole = whole * 60 + unit;
+        }
+        if (parts.Length > 1 && seconds >= 60) throw Bad();
+        double ms = Math.Floor((whole * 60 + seconds) * 1000 + 0.5);
+        if (!(ms < ClipMs)) throw Bad();
+        return (long)ms;
+    }
 
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
 

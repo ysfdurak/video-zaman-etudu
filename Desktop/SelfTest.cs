@@ -473,6 +473,7 @@ internal static class SelfTest
             && cards[0].Details.Contains(L.T("w.summary.few")) && cards.Any(c => c.Label == L.T("summary.rate")) && !window.TestBasisOpen, $"{s.Basis}/{cards[0].Label}");
         Shot(Full(window.TestTab(3)), Path.Combine(outDirectory, $"{lang}-12-sonuc.png"));
 
+        Overlap(window, lang, s, outDirectory);
         ExpertUse(window, lang, outDirectory);
 
         window.TestSelectTab(0);
@@ -494,6 +495,51 @@ internal static class SelfTest
         window.TestNew("balance", video);
         Pump(200);
         Check("v2.4 Hat dengeleme yalnız Yamazumi'yi açar, kod artar", window.TestCurrent is { Modules: ["Balance"] } w && w.Code != s.Code && window.TestImproveVisible, window.TestCurrent?.Code ?? "");
+    }
+
+    /// <summary>v2.7.5 (VZE-02): üst üste kayıt sorulur, kaydın başlangıç ve bitişi düzeltilir (tarayıcı: e2e C7 ve C8).</summary>
+    private static void Overlap(MainWindow window, string lang, Study s, string outDirectory)
+    {
+        int Asked() => Log.Count(l => l.Contains("SORU"));
+        window.TestSelectTab(2);
+        window.TestKey(System.Windows.Input.Key.Escape);
+        window.TestPause();
+        Pump(200);
+        int count = s.Observations.Count, asked = Asked();
+        long last = s.Observations.Max(o => o.EndMs);
+        window.TestDecline.Add("overlapStart");
+        window.TestSeek(1000);
+        window.TestMeasure();
+        Check("v2.7.5 ölçülmüş kaydın içinden başlayınca sorulur; vazgeçince ölçüm başlamaz", Asked() == asked + 1 && !window.TestStopVisible && s.Observations.Count == count, window.TestStatus);
+        window.TestDecline.Remove("overlapStart");
+        window.TestAlternate.Add("overlapStart");
+        window.TestMeasure();
+        Check("v2.7.5 son kaydın sonuna gider, ölçüm başlamaz", window.TestPosition == last && !window.TestStopVisible, window.TestPosition.ToString());
+        window.TestAlternate.Remove("overlapStart");
+
+        // Kaydın başlangıcı düzeltilir: 2–5 sn olan kayıt 3 sn'den başlar, arada boşluk kalır
+        window.TestRowTimes(1, lang == "tr" ? "3,000" : "3.000", "0:05");
+        var second = s.Observations.OrderBy(o => o.StartMs).ElementAt(1);
+        Check("v2.7.5 kaydın başlangıcı düzeltilir", second.StartMs == 3000 && second.EndMs == 5000 && s.Observations.Count == count, $"{second.StartMs}–{second.EndMs}");
+        Shot((FrameworkElement)window.Content, Path.Combine(outDirectory, $"{lang}-12b-kayit-duzelt.png"));
+        int warned = Log.Count(l => l.Contains("UYARI"));
+        window.TestRowTimes(1, "6", "5");
+        window.TestRowTimes(1, "abc", "5");
+        window.TestRowTimes(1, "3", "99:00");
+        Check("v2.7.5 geçersiz konum alınmaz: bitiş önce, metin, videodan sonra", second.StartMs == 3000 && second.EndMs == 5000 && Log.Count(l => l.Contains("UYARI")) == warned + 3, $"{second.StartMs}–{second.EndMs}");
+
+        // Boşlukta başlayan ölçüm sonraki kaydın içine uzarsa sorulur
+        asked = Asked();
+        window.TestSeek(2000);
+        window.TestMeasure();
+        window.TestDecline.Add("overlapEnd");
+        window.TestSeek(4000);
+        window.TestMeasure();
+        Check("v2.7.5 kayıt ölçülmüş kaydın içine uzayınca sorulur; vazgeçince eklenmez, ölçüm sürer", Asked() == asked + 1 && s.Observations.Count == count && window.TestStopVisible, $"{Asked() - asked} · {s.Observations.Count}");
+        window.TestDecline.Remove("overlapEnd");
+        window.TestMeasure();
+        Check("v2.7.5 yine de ekle: kayıt eklenir", s.Observations.Count == count + 1 && s.Observations.Any(o => o.StartMs == 2000 && o.EndMs == 4000), s.Observations.Count.ToString());
+        window.TestKey(System.Windows.Input.Key.Escape);
     }
 
     /// <summary>v2.5: makine adımı, çevrim tablosu, kapsam, kayıp/hata, tolerans önerisi ve ikinci video (tarayıcı: e2e "v1.13" adımları).</summary>

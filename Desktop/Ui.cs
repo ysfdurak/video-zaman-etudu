@@ -214,5 +214,35 @@ internal static class Ui
         return window.ShowDialog() == true ? box.Text : null;
     }
 
+    /// <summary>Seçenekleri kendi adıyla yazan soru; basılan düğmenin sırası, kapatılırsa son seçenek. preferred: Enter'ın bastığı düğme.</summary>
+    public static int Choose(Window owner, string title, string prompt, int preferred, params string[] options)
+    {
+        int picked = options.Length - 1;
+        var text = Text(prompt);
+        text.TextWrapping = TextWrapping.Wrap;
+        text.MaxWidth = 520;
+        var window = new Window
+        {
+            Title = title, Owner = owner, SizeToContent = SizeToContent.WidthAndHeight, ResizeMode = ResizeMode.NoResize,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Brush("#F0F4F8")
+        };
+        var buttons = new WrapPanel { Margin = new Thickness(0, 12, 0, 0), MaxWidth = 520 };
+        for (int i = 0; i < options.Length; i++)
+        {
+            int index = i;
+            var button = new Button
+            {
+                Content = options[i], IsDefault = i == preferred, IsCancel = i == options.Length - 1,
+                MinWidth = 80, MinHeight = 32, Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 8, 8)
+            };
+            button.Click += (_, _) => { picked = index; window.DialogResult = true; };
+            buttons.Children.Add(button);
+        }
+        window.Content = new StackPanel { Margin = new Thickness(16), Children = { text, buttons } };
+        window.Loaded += (_, _) => buttons.Children[preferred].Focus();
+        window.ShowDialog();
+        return picked;
+    }
+
     public static bool IsTyping() => Keyboard.FocusedElement is TextBox or ComboBox or ComboBoxItem;
 }

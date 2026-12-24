@@ -397,6 +397,7 @@ Ayrıntı: [RELEASE_NOTES.md](../RELEASE_NOTES.md).
 
 | Tarih | Ne oldu |
 |---|---|
+| 2026-12-24 | Windows v2.7.5: üst üste kayıt sorusu ve kaydın başlangıç/bitişini düzeltme (tarayıcıda vardı). Kural `Core/StudyRules.cs`'te, iki sürüm aynı örneklerle sınanır |
 | 2026-12-24 | v1.15.5 / v2.7.4: yedek sınırı iki yönde aynı, dolu depo açık iletiyle söylenir. Belge `PROJE.md` oldu ve yenilendi |
 | 2026-12-23 | v2.7.3: Windows'ta video WebView2 ile oynar |
 | 2026-12-21 | Kullanım ölçümü sekmeleri doğru sayar |

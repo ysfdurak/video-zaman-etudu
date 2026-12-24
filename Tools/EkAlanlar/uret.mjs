@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import {
   importPackage, exportPackage, analyzeSteps, analyzeCycles, inProcessOrder, cycleSpread, totalStandard,
   compareStudies, requiredObservations, deriveSteps, stepOrder, matchingParts, newStudy, copySteps, newSettings, classShares, paceWarnings,
-  suggestAllowance, cleanAllowanceAnswers, allowanceBreakdown
+  suggestAllowance, cleanAllowanceAnswers, allowanceBreakdown, recordAt, overlappingRecord, parseTime
 } from "../../Web/js/core.js";
 import { outliers, histogram, lineBalance, autoBalance, taktCheck, standardWork, improvements, analyzeSampling, stepFrame, normalInv } from "../../Web/js/advanced.js";
 
@@ -74,6 +74,7 @@ export function build() {
     },
     Sampling: sampling(),
     V23: v23(),
+    Kayit: kayit(),
     Yontem: yontem(),
     PayOnerisi: payOnerisi()
   };
@@ -189,6 +190,26 @@ function payOnerisi() {
     Applied: { Package: text, Breakdown: allowanceBreakdown(importPackage(enc.encode(text))), Total: totalStandard(analyzeSteps(importPackage(enc.encode(text)))).Total },
     Dirty: { Input: dirty, Clean: cleanAllowanceAnswers(dirty) },
     Legacy: { Package: text.replace('"Monotony":1}', '"Monotony":1,"MentalStrain":2,"Tediousness":2}') }
+  };
+}
+
+/**
+ * v2.7.5 (Windows) = v1.8 ve v2.3 (tarayıcı): üst üste kayıt ve kayıt düzenleyicide konum (VZE-02, 24 Aralık 2026).
+ * Index: bulunan kaydın Observations'taki sırası, yoksa null. Ms: okunan konum, geçersizse null.
+ */
+function kayit() {
+  const R = (StartMs, EndMs, Step, Cycle = 1) => ({ StartMs, EndMs, Step, Classification: "", Excluded: false, Cycle });
+  const obs = [R(7000, 9000, "Paketleme"), R(2000, 7000, "Toplama"), R(5000, 7000, "Tarama"), R(12000, 15000, "Toplama", 2)];
+  const no = (o) => (o ? obs.indexOf(o) : null), inner = ["Tarama"];
+  const at = [[1999, []], [2000, []], [6000, []], [6000, ["Toplama"]], [6000, ["Toplama", "Tarama"]], [7000, inner], [9000, []], [12500, inner], [15000, []]];
+  const ust = [[0, 2000, []], [0, 2001, []], [9000, 12000, []], [8000, 13000, []], [6000, 6500, inner], [6500, 7000, ["Toplama"]], [6500, 7000, ["Toplama", "Tarama"]], [14999, 20000, []], [15000, 20000, []]];
+  const metin = ["24,5", "24.5", "0:24,500", "0:24.500", "1:02:03,25", "00:00:12.000", " 7 ", "90", "0", ",5", "1:60", "1:75:00", "", "abc", "-3", "1:-2", "1::2", "1:2:3:4", "12,", "1 2"];
+  const oku = (x) => { try { return parseTime(x, "Başlangıç"); } catch { return null; } };
+  return {
+    Observations: obs,
+    At: at.map(([Ms, Skip]) => ({ Ms, Skip, Index: no(recordAt(obs, Ms, new Set(Skip))) })),
+    Overlap: ust.map(([A, B, Skip]) => ({ A, B, Skip, Index: no(overlappingRecord(obs, A, B, new Set(Skip))) })),
+    Time: metin.map((Text) => ({ Text, Ms: oku(Text) }))
   };
 }
 

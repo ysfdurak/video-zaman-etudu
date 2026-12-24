@@ -609,6 +609,243 @@
    }
   }
  },
+ "Kayit": {
+  "Observations": [
+   {
+    "StartMs": 7000,
+    "EndMs": 9000,
+    "Step": "Paketleme",
+    "Classification": "",
+    "Excluded": false,
+    "Cycle": 1
+   },
+   {
+    "StartMs": 2000,
+    "EndMs": 7000,
+    "Step": "Toplama",
+    "Classification": "",
+    "Excluded": false,
+    "Cycle": 1
+   },
+   {
+    "StartMs": 5000,
+    "EndMs": 7000,
+    "Step": "Tarama",
+    "Classification": "",
+    "Excluded": false,
+    "Cycle": 1
+   },
+   {
+    "StartMs": 12000,
+    "EndMs": 15000,
+    "Step": "Toplama",
+    "Classification": "",
+    "Excluded": false,
+    "Cycle": 2
+   }
+  ],
+  "At": [
+   {
+    "Ms": 1999,
+    "Skip": [],
+    "Index": null
+   },
+   {
+    "Ms": 2000,
+    "Skip": [],
+    "Index": 1
+   },
+   {
+    "Ms": 6000,
+    "Skip": [],
+    "Index": 1
+   },
+   {
+    "Ms": 6000,
+    "Skip": [
+     "Toplama"
+    ],
+    "Index": 2
+   },
+   {
+    "Ms": 6000,
+    "Skip": [
+     "Toplama",
+     "Tarama"
+    ],
+    "Index": null
+   },
+   {
+    "Ms": 7000,
+    "Skip": [
+     "Tarama"
+    ],
+    "Index": 0
+   },
+   {
+    "Ms": 9000,
+    "Skip": [],
+    "Index": null
+   },
+   {
+    "Ms": 12500,
+    "Skip": [
+     "Tarama"
+    ],
+    "Index": 3
+   },
+   {
+    "Ms": 15000,
+    "Skip": [],
+    "Index": null
+   }
+  ],
+  "Overlap": [
+   {
+    "A": 0,
+    "B": 2000,
+    "Skip": [],
+    "Index": null
+   },
+   {
+    "A": 0,
+    "B": 2001,
+    "Skip": [],
+    "Index": 1
+   },
+   {
+    "A": 9000,
+    "B": 12000,
+    "Skip": [],
+    "Index": null
+   },
+   {
+    "A": 8000,
+    "B": 13000,
+    "Skip": [],
+    "Index": 0
+   },
+   {
+    "A": 6000,
+    "B": 6500,
+    "Skip": [
+     "Tarama"
+    ],
+    "Index": 1
+   },
+   {
+    "A": 6500,
+    "B": 7000,
+    "Skip": [
+     "Toplama"
+    ],
+    "Index": 2
+   },
+   {
+    "A": 6500,
+    "B": 7000,
+    "Skip": [
+     "Toplama",
+     "Tarama"
+    ],
+    "Index": null
+   },
+   {
+    "A": 14999,
+    "B": 20000,
+    "Skip": [],
+    "Index": 3
+   },
+   {
+    "A": 15000,
+    "B": 20000,
+    "Skip": [],
+    "Index": null
+   }
+  ],
+  "Time": [
+   {
+    "Text": "24,5",
+    "Ms": 24500
+   },
+   {
+    "Text": "24.5",
+    "Ms": 24500
+   },
+   {
+    "Text": "0:24,500",
+    "Ms": 24500
+   },
+   {
+    "Text": "0:24.500",
+    "Ms": 24500
+   },
+   {
+    "Text": "1:02:03,25",
+    "Ms": 3723250
+   },
+   {
+    "Text": "00:00:12.000",
+    "Ms": 12000
+   },
+   {
+    "Text": " 7 ",
+    "Ms": 7000
+   },
+   {
+    "Text": "90",
+    "Ms": 90000
+   },
+   {
+    "Text": "0",
+    "Ms": 0
+   },
+   {
+    "Text": ",5",
+    "Ms": 500
+   },
+   {
+    "Text": "1:60",
+    "Ms": null
+   },
+   {
+    "Text": "1:75:00",
+    "Ms": null
+   },
+   {
+    "Text": "",
+    "Ms": null
+   },
+   {
+    "Text": "abc",
+    "Ms": null
+   },
+   {
+    "Text": "-3",
+    "Ms": null
+   },
+   {
+    "Text": "1:-2",
+    "Ms": null
+   },
+   {
+    "Text": "1::2",
+    "Ms": null
+   },
+   {
+    "Text": "1:2:3:4",
+    "Ms": null
+   },
+   {
+    "Text": "12,",
+    "Ms": 12000
+   },
+   {
+    "Text": "1 2",
+    "Ms": null
+   }
+  ]
+ },
  "Yontem": {
   "Repeated": {
    "Package": "{\"Kind\":\"video-zaman-etudu\",\"Version\":1,\"Name\":\"Tekrar\",\"Code\":\"H5-2\",\"VideoName\":\"a.mp4\",\"Settings\":{\"Confidence\":95,\"TargetError\":5,\"Pace\":100,\"Allowance\":0,\"RepeatedLow\":true,\"GroupMs\":100,\"Stable\":false,\"RepeatedRule\":\"lowest\"},\"Observations\":[{\"StartMs\":0,\"EndMs\":10000,\"Seconds\":10,\"Step\":\"A\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":10000,\"EndMs\":20000,\"Seconds\":10,\"Step\":\"A\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":20000,\"EndMs\":32000,\"Seconds\":12,\"Step\":\"A\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":32000,\"EndMs\":44000,\"Seconds\":12,\"Step\":\"A\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":4},{\"StartMs\":44000,\"EndMs\":56000,\"Seconds\":12,\"Step\":\"A\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":5},{\"StartMs\":56000,\"EndMs\":69000,\"Seconds\":13,\"Step\":\"A\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":6}],\"Frequency\":{}}",
