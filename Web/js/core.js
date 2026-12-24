@@ -755,7 +755,7 @@ export function compareStudies(before, after) {
  * ortalama süresi, süre farkı (%), başlangıç ve bitiş anı farkı (ortalama mutlak, sn) ve eşleşmeyen ölçüm sayısı.
  * Sınır: başlangıç ya da bitişte ortalama mutlak fark tolMs'yi ya da süre farkı tolPct'yi aşarsa adım "check" olur.
  * Tanım: sürekli zamanlamada adım, önceki adımın bitiş anında başlar ve kendi bitiş anında (adım notu) biter.
- * Excluded ve süresi sıfır olan ölçümler dışarıda kalır. Tarayıcıya özgü; Windows sürümünde karşılığı yok.
+ * Excluded ve süresi sıfır olan ölçümler dışarıda kalır. Windows karşılığı Core/Observers.cs; ortak örnekler Shared/ek-alanlar.json.
  */
 export function observerAgreement(a, b, { tolMs = 500, tolPct = 5 } = {}) {
   const key = nameKey;

@@ -26,11 +26,13 @@ Otomatik kontroller hesaplama ve paket tarafını doğrular. Aşağıdakiler yal
 - [ ] Aynı adlı iki satıra toplu sınıf uygula; analiz sayıları değişmiyor. Birini "Ölçüm hatası" yap → ham listede ve Excel'de duruyor, analizde “Dışarıda” sütununa geçiyor.
 - [ ] (v2.7.5) Ölçülmüş bir kaydın ortasına gidip **Başla** → üç seçenekli soru; “Son kaydın sonuna git” video konumunu taşır, ölçüm başlamaz. Bir kaydı seç, Başlangıç'a “Videodaki konumu al” de, **Kaydı güncelle** → tablo ve analiz yeni süreyi gösterir.
 
+- [ ] (v2.8.0) Etütler → **İki gözlemci karşılaştır…** → "Demo için ikinci gözlemci ölçümü ekle": ilk adımda bitiş farkı 0,7 sn ve "tanım farklı" yazar. Analiz özetinde yetersiz adıma tıkla → gözlemler açılır, **Videoda aç** o ana gider. Bir kaydın çevrimini 99 yap → kabul edilmez.
+
 ## 4. Yerel kayıt ve taşıma (A04, A05)
 - [ ] Ayarları değiştir (ör. tempo 105), uygulamayı kapat-aç: ölçümler ve ayarlar geri geliyor.
 - [ ] Videoyu başka klasöre taşı, etüdü aç: analiz çalışıyor, video yeniden bağlanabiliyor.
 - [ ] **Seçili etüdü dışa aktar…** önerilen ad etüt kodu. Dosyayı Not Defteri'nde aç: Türkçe harfler okunur, bilgisayar klasör yolu yok.
-- [ ] Aynı paketi iki kez içe al → iki ayrı satır; eskiler duruyor. İçeriği bozulmuş bir dosya (ör. ilk satırı silinmiş) → hata mesajı, yeni satır yok.
+- [ ] Aynı paketi iki kez içe al → ikinci seferde üç seçenekli soru; "İkisini de tut" koda "(2)" ekler, "değiştir" satır sayısını artırmaz. İçeriği bozulmuş bir dosya (ör. ilk satırı silinmiş) → hata mesajı, yeni satır yok.
 
 ## 5. Silme ve dayanıklılık
 - [ ] Açık olan etüdü sil → onay sorusu; sonrasında Etütler ekranına dönülüyor, diğer sekmeler pasif, video dosyası yerinde.

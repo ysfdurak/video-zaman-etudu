@@ -6,7 +6,8 @@ import { fileURLToPath } from "node:url";
 import {
   importPackage, exportPackage, analyzeSteps, analyzeCycles, inProcessOrder, cycleSpread, totalStandard,
   compareStudies, requiredObservations, deriveSteps, stepOrder, matchingParts, newStudy, copySteps, newSettings, classShares, paceWarnings,
-  suggestAllowance, cleanAllowanceAnswers, allowanceBreakdown, recordAt, overlappingRecord, parseTime
+  suggestAllowance, cleanAllowanceAnswers, allowanceBreakdown, recordAt, overlappingRecord, parseTime,
+  observerAgreement, editableCycleMax, freeCode
 } from "../../Web/js/core.js";
 import { outliers, histogram, lineBalance, autoBalance, taktCheck, standardWork, improvements, analyzeSampling, stepFrame, normalInv } from "../../Web/js/advanced.js";
 
@@ -72,6 +73,7 @@ export function build() {
       Modules: study.Modules, Status: study.Status, ApprovedBy: study.ApprovedBy, ApprovedAt: study.ApprovedAt,
       CopiedSteps: copySteps(study)
     },
+    Gozlemci: gozlemci(),
     Sampling: sampling(),
     V23: v23(),
     Kayit: kayit(),
@@ -210,6 +212,40 @@ function kayit() {
     At: at.map(([Ms, Skip]) => ({ Ms, Skip, Index: no(recordAt(obs, Ms, new Set(Skip))) })),
     Overlap: ust.map(([A, B, Skip]) => ({ A, B, Skip, Index: no(overlappingRecord(obs, A, B, new Set(Skip))) })),
     Time: metin.map((Text) => ({ Text, Ms: oku(Text) }))
+  };
+}
+
+/**
+ * v2.8.0 (Windows) = v1.10 (tarayıcı): iki gözlemci karşılaştırması, düzeltmede çevrim sınırı, boş etüt kodu.
+ * Cases: iki paket, sınırlar ve observerAgreement sonucu. C# karşılığı: Core/Observers.cs, StudyRules.EditableCycleMax ve FreeCode.
+ */
+function gozlemci() {
+  const R = (StartMs, EndMs, Step, Cycle = 1, ek = {}) => ({ StartMs, EndMs, Step, Classification: "", Excluded: false, Cycle, ...ek });
+  const etut = (Code, Steps, Observations, Video = "hat.mp4") => {
+    const st = newStudy({ Name: "Hat", Code, Video }); st.Steps = Steps; st.Observations = Observations; return st;
+  };
+  const S = (Name, Note) => ({ Name, Classification: "VA", ...(Note ? { Note } : {}) });
+  const demo = importPackage(demoBytes()), gec = importPackage(demoBytes()), ilk = deriveSteps(gec)[0].Name;
+  gec.Observations = gec.Observations.map((o) => (o.Step === ilk ? { ...o, EndMs: o.EndMs + 700 } : o));
+  const a = etut("A", [S("Al", "kutu ele alınınca"), S("Koy", "el çekilince"), S("Tara")],
+    [R(0, 2000, "Al"), R(2000, 5000, "Koy"), R(5000, 6000, "Tara"), R(6000, 8100, "Al", 2), R(8100, 11000, "Koy", 2), R(11000, 11900, "Tara", 2, { Excluded: true })]);
+  const ciftler = [
+    [demo, demo, 500, 5], [demo, gec, 500, 5], [demo, gec, 800, 50],
+    // ad yazımı farklı, tanım farklı, B'de fazladan ölçüm ve A'da olmayan adım, eksik ikinci çevrim
+    [a, etut("B", [S("AL", "kutu kalkınca"), S("Koy", "el çekilince"), S("Etiketle", "etiket yapışınca")],
+      [R(100, 2600, "AL"), R(2600, 5050, "Koy"), R(5100, 5600, "koy"), R(5600, 7000, "Etiketle"), R(6050, 8100, "Al", 3), R(8100, 9000, "Koy", 2, { Excluded: true })], "başka.mp4"), 500, 5],
+    [a, etut("BOŞ", [S("Al")], []), 500, 5],
+    // adım listesi yok: sıra ve tanım ölçümlerden çıkar; aynı çevrimde aynı adım iki kez
+    [etut("C", [], [R(4000, 5000, "Koy"), R(0, 1000, "Al"), R(1000, 2000, "Koy"), R(2000, 4000, "Al")]), etut("D", [], [R(0, 1500, "Al"), R(1500, 2000, "Koy"), R(2000, 4000, "Al"), R(4000, 5000, "Koy")]), 500, 5]
+  ].map(([x, y, tolMs, tolPct]) => {
+    const A = exportPackage(x), B = exportPackage(y);
+    return { A, B, TolMs: tolMs, TolPct: tolPct, Expected: observerAgreement(importPackage(enc.encode(A)), importPackage(enc.encode(B)), { tolMs, tolPct }) };
+  });
+  const kodlar = ["PW-03", "PW-03 (2)", "PW-04"].map((Code) => ({ Code }));
+  return {
+    Cases: ciftler,
+    CycleMax: [[], [1], [3, 1, 2], [7]].map((c) => ({ Cycles: c, Max: editableCycleMax(c.map((Cycle) => ({ Cycle }))) })),
+    FreeCode: ["PW-03", "PW-04", "YENİ"].map((Code) => ({ Code, Existing: kodlar.map((k) => k.Code), Free: freeCode(Code, kodlar) }))
   };
 }
 

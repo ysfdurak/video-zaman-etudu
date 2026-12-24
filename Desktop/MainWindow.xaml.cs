@@ -279,6 +279,7 @@ public partial class MainWindow : Window
         exportButton = Btn("btn.export", ExportStudy);
         deleteButton = Btn("btn.delete", DeleteStudy, danger: true);
         compareButton = Btn("btn.compare", ShowCompare);
+        var observerButton = Btn("btn.observer", ShowObservers);
         var importButton = Btn("btn.import", ImportStudy);
         importButton.Margin = new Thickness(14, 0, 6, 4);
         compareButton.Margin = new Thickness(14, 0, 6, 4);
@@ -303,7 +304,7 @@ public partial class MainWindow : Window
                 Btn("btn.pickFile", () => { if (PickVideo() is string p) SetNewVideo(p); }), Ui.Field(L.T("field.name"), newName)),
             more,
             Ui.Row(Btn("btn.create", CreateStudy, primary: true), openButton, importButton, exportButton,
-                Btn("btn.backup", BackupAll), compareButton, deleteButton),
+                Btn("btn.backup", BackupAll), compareButton, observerButton, deleteButton),
             studiesStatus,
             Ui.Hint(L.Strip(L.T("studies.hint"))));
         studiesStatus.Visibility = Visibility.Collapsed;
@@ -463,9 +464,29 @@ public partial class MainWindow : Window
     {
         var dialog = new OpenFileDialog { Filter = $"{L.T("d.filter.package")}|*.vzetud;*.zip|{L.T("d.filter.all")}|*.*" };
         if (dialog.ShowDialog(this) != true) return;
-        if (StudyBackup.IsZip(dialog.FileName)) { RestoreBackup(dialog.FileName); return; }
-        var study = StudyTransfer.Import(dialog.FileName);
-        if (!Ask(L.T("msg.importConfirm", ("name", study.Name), ("code", study.Code)), L.T("title.import"))) return;
+        ImportPackage(dialog.FileName);
+    }
+
+    private void ImportPackage(string path)
+    {
+        if (StudyBackup.IsZip(path)) { RestoreBackup(path); return; }
+        var study = StudyTransfer.Import(path);
+        // Aynı kodlu etüt varsa: ikisini de tut (kod sonuna sıra no eklenir) / değiştir / vazgeç (tarayıcıyla aynı).
+        if (studyList.FirstOrDefault(s => s.Code == study.Code) is Study same)
+        {
+            string free = StudyRules.FreeCode(study.Code, studyList);
+            int picked = Choose(L.T("msg.importDuplicate", ("code", same.Code), ("name", same.Name)), L.T("title.import"), "importDuplicate", 0,
+                L.T("import.keepBoth", ("code", free)), L.T("import.replace"), L.T("dialog.cancel"));
+            if (picked == 2) return;
+            if (picked == 0) study.Code = free;
+            else
+            {
+                study.Id = same.Id; // aynı kayıt: listedeki yeri ve aynı adlı bağlı video korunur
+                if (Path.GetFileName(same.Video) == study.VideoLabel && File.Exists(same.Video)) study.Video = same.Video;
+                if (current?.Id == same.Id) CloseStudy();
+            }
+        }
+        else if (!Ask(L.T("msg.importConfirm", ("name", study.Name), ("code", study.Code)), L.T("title.import"))) return;
         store.Save(study);
         OpenStudy(study);
     }

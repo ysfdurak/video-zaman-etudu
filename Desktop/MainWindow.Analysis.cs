@@ -699,7 +699,11 @@ public partial class MainWindow
         {
             var stack = Ui.Stack(new TextBlock { Text = label, Foreground = Ui.Soft, FontSize = 12.5 },
                 new TextBlock { Text = value, FontSize = 19, FontWeight = FontWeights.SemiBold, Foreground = Ui.Ink, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 2) });
-            foreach (var d in details) stack.Children.Add(new TextBlock { Text = d, FontSize = 12, Foreground = Ui.Ink, TextWrapping = TextWrapping.Wrap });
+            // Yeterlilik kartının ilk satırları yetersiz adımlardır (SummaryCards ile aynı sıra): basınca gözlemleri açılır.
+            var need = label == L.T("summary.sufficiency") ? rows.Where(r => r.Sufficiency == "Yetersiz").ToList() : new List<StepResult>();
+            for (int i = 0; i < details.Count; i++)
+                stack.Children.Add(i < need.Count ? NeedStepButton(details[i], need[i])
+                    : new TextBlock { Text = details[i], FontSize = 12, Foreground = Ui.Ink, TextWrapping = TextWrapping.Wrap });
             var card = Ui.Box(stack);
             card.Width = 250;
             card.Margin = new Thickness(0, 0, 8, 8);

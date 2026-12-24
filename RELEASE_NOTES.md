@@ -1,3 +1,14 @@
+# v1.15.5 (tarayıcı) · v2.8.0 (Windows) · Video İş Etüdü — Windows sürümü tarayıcıyla eşit
+
+24 Aralık 2026. Tarayıcı sürümü değişmedi.
+
+- **İki gözlemci karşılaştırması Windows'ta da var.** Aynı videoyu iki kişi ölçer; program adım adım başlangıç, bitiş ve süre farkını yazar, farkın tanımdan mı ölçümden mi geldiğini gösterir. Etütler sekmesinde "İki gözlemci karşılaştır…"; denemek için hazır ikinci ölçüm eklenebilir.
+- **"Neden bu kadar gözlem gerekir?"** Analiz özetinde yetersiz adıma basınca o adımın bütün gözlemleri açılır; seçilen gözleme videoda gidilir.
+- **Aynı kodlu etüt içe alınırken soruluyor.** Windows sessizce ikinci bir etüt ekliyordu. Şimdi: ikisini de tut (koda sıra no eklenir), kayıtlı etüdü değiştir ya da vazgeç.
+- **Kayıt düzeltirken uzak çevrim numarası alınmıyor.** Yanlışlıkla yazılan 99, tek kayıtlık ayrı bir çevrim açıyordu; tek tek ve toplu düzeltmede en büyük çevrimin bir fazlası sınırdır.
+
+Testler: ortak örnekler `Shared/ek-alanlar.json › Gozlemci` (tarayıcı üretir, `Checks/V2Checks.cs` aynı sonucu bulur), arayüz öz-denemesi `Desktop/SelfTest.cs › Parity`.
+
 # v1.15.5 (tarayıcı) · v2.7.5 (Windows) · Video İş Etüdü — üst üste kayıt uyarısı Windows'ta da var
 
 24 Aralık 2026. Tarayıcı sürümü değişmedi.

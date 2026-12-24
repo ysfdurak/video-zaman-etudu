@@ -355,6 +355,18 @@ public static class StudyRules
         return (long)ms;
     }
 
+    /// <summary>Kayıt düzeltmede izin verilen en büyük çevrim: şu ana kadarki en büyük çevrim + 1. Web: editableCycleMax.</summary>
+    public static int EditableCycleMax(IEnumerable<Observation> observations) => observations.Select(o => o.Cycle).Append(0).Max() + 1;
+
+    /// <summary>Kullanılmayan etüt kodu: "PW-03" → "PW-03 (2)" (içe almada "ikisini de tut"). Web: freeCode.</summary>
+    public static string FreeCode(string code, IEnumerable<Study> studies)
+    {
+        var used = studies.Select(s => s.Code).ToHashSet();
+        int i = 2;
+        while (used.Contains($"{code} ({i})")) i++;
+        return $"{code} ({i})";
+    }
+
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
 
     /// <summary>Ad eşleştirme anahtarı: "I" iki dilde de eşleşir ("PICKING" = "Picking", "KIRMA" = "Kırma"). Web: nameKey.</summary>
