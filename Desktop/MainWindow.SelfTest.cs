@@ -12,6 +12,13 @@ public partial class MainWindow
     /// <summary>Doluysa iletiler kutu açmadan buraya yazılır ve sorular "evet" sayılır.</summary>
     internal static Action<string>? TestLog;
     internal void TestShowFeedback() => ShowFeedback();
+    internal Task TestUpdateStart() => UpdateOnStart();
+    internal Task TestUpdateManual() => CheckForUpdates(true);
+    internal string TestUpdateBar => updateBar.Visibility == Visibility.Visible ? updateText.Text : "";
+    internal void TestUpdateButton(string key) => updateButtons.Children.OfType<Button>().Single(b => (string)b.Content == L.T(key))
+        .RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+    internal static UpdateState TestUpdates { get => Updates; set => Updates = value; }
+    internal static bool TestUpdatesOff => UpdatesOff();
 
     internal void TestGuard(Action action) => Guard(action);
     internal void TestOpenDemo() => Guard(OpenDemo);

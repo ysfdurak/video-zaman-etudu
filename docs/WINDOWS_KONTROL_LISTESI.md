@@ -28,6 +28,8 @@ Otomatik kontroller hesaplama ve paket tarafını doğrular. Aşağıdakiler yal
 
 - [ ] (v2.8.0) Etütler → **İki gözlemci karşılaştır…** → "Demo için ikinci gözlemci ölçümü ekle": ilk adımda bitiş farkı 0,7 sn ve "tanım farklı" yazar. Analiz özetinde yetersiz adıma tıkla → gözlemler açılır, **Videoda aç** o ana gider. Bir kaydın çevrimini 99 yap → kabul edilmez.
 
+- [ ] (v2.9.0) İlk açılıştan 8 sn sonra başlığın altında "Haftada bir yeni sürüm var mı diye bakılsın mı?" şeridi; ölçüm bölünmüyor. **Evet, bak** → güncelse şerit kapanır. Üstteki **Güncellemeler** → "En güncel sürümü kullanıyorsunuz (2.9.0)". İnterneti kesip yeniden bas → "denetlenemedi" iletisi, program çalışmaya devam eder.
+
 ## 4. Yerel kayıt ve taşıma (A04, A05)
 - [ ] Ayarları değiştir (ör. tempo 105), uygulamayı kapat-aç: ölçümler ve ayarlar geri geliyor.
 - [ ] Videoyu başka klasöre taşı, etüdü aç: analiz çalışıyor, video yeniden bağlanabiliyor.

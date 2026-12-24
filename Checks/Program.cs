@@ -33,6 +33,18 @@ Near(overlap.Elapsed, 15);
 Near(overlap.Workload, 20);
 Console.WriteLine("Hesaplama kabul kontrolleri geçti.");
 
+// Yeni sürüm şeridinin kuralları (24 Aralık 2026)
+static void That(bool ok, string what) { if (!ok) throw new InvalidOperationException("Güncelleme kuralı: " + what); }
+That(UpdateRules.Parse("v2.10.0") > UpdateRules.Parse("2.9.0"), "sürüm sayıyla karşılaştırılır");
+foreach (var bad in new[] { null, "", "v2", "2.8", "<b>9.9.9</b>", "v2.8.0-beta", "٢.٨.٠" })
+    That(UpdateRules.Parse(bad) is null, "tanınmayan etiket atılır: " + bad);
+var noon = new DateTime(2026, 12, 24, 12, 0, 0);
+That(UpdateRules.IsDue(null, noon) && UpdateRules.IsDue("bozuk", noon) && UpdateRules.IsDue(noon.AddDays(1).ToString("O"), noon), "kayıt yok, bozuk ya da ileri tarihli");
+That(!UpdateRules.IsDue(noon.AddDays(-UpdateRules.IntervalDays).AddMinutes(1).ToString("O"), noon) && UpdateRules.IsDue(noon.AddDays(-UpdateRules.IntervalDays).ToString("O"), noon), "aralık dolmadan bakılmaz");
+That(UpdateRules.Tag("{\"tag_name\":\"v2.9.0\"}") == "v2.9.0" && UpdateRules.Tag("<html>") is null && UpdateRules.Tag("[]") is null && UpdateRules.Tag("{\"tag_name\":5}") is null, "yanıt okunur");
+That(UpdateRules.IsOff("\uFEFF{\"kapali\": true}") && !UpdateRules.IsOff("{}") && !UpdateRules.IsOff("bozuk"), "kurum ayarı");
+Console.WriteLine("Güncelleme kuralları geçti.");
+
 var transferPath = Path.GetTempFileName();
 try
 {

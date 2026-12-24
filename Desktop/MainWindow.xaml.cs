@@ -86,6 +86,12 @@ public partial class MainWindow : Window
             feedback.Click += (_, _) => Guard(ShowFeedback);
             links.Children.Add(feedback);
         }
+        if (!UpdatesOff())
+        {
+            var updates = new Button { Content = L.T("up.check"), ToolTip = L.T("up.checkTip"), Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Top };
+            updates.Click += async (_, _) => await CheckForUpdates(true);
+            links.Children.Add(updates);
+        }
         links.Children.Add(lang);
         DockPanel.SetDock(links, Dock.Right);
         top.Children.Add(links);
@@ -93,6 +99,9 @@ public partial class MainWindow : Window
         DockPanel.SetDock(top, Dock.Top);
         var shell = new DockPanel { Margin = new Thickness(20, 14, 20, 14) };
         shell.Children.Add(top);
+        var bar = BuildUpdateBar();
+        DockPanel.SetDock(bar, Dock.Top);
+        shell.Children.Add(bar);
         shell.Children.Add(tabs);
         Content = shell;
         UpdateHeader();
@@ -126,6 +135,7 @@ public partial class MainWindow : Window
             reopenId = null;
             // İlk açılışta kısa tur (bir kez; sonra üstteki Kısa tur düğmesiyle).
             if (!TourSeen && TestLog == null) ShowTour();
+            StartUpdateCheck();
         });
     }
 
