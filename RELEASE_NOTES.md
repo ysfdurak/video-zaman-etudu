@@ -1,3 +1,13 @@
+# v1.15.5 (tarayıcı) · v2.7.5 (Windows) · Video İş Etüdü — üst üste kayıt uyarısı Windows'ta da var
+
+24 Aralık 2026. Tarayıcı sürümü değişmedi.
+
+- **Ölçülmüş bir kaydın içinden başlayınca Windows da soruyor.** Tarayıcı "aynı süre iki kez sayılır" diye uyarıyordu, Windows sessizce ikinci kaydı ekliyordu. Üç seçenek var: yine de buradan başla, son kaydın sonuna git, vazgeç. Ölçüm sonraki kaydın içine uzarsa ve "Aralığı ekle" kullanılırken de sorulur. Eşzamanlı (iç iş) adımlar bu denetime girmez.
+- **Kaydın başlangıcı ve bitişi Windows'ta düzeltiliyor.** Yanlış basılan kayıt silinip baştan ölçülmüyor: seçili kayıtta Başlangıç ve Bitiş yazılır ya da "Videodaki konumu al" ile doldurulur. Onaylı etütte değişiklik önce sorulur. Alçak pencerede düzenleyicinin alanları kendi içinde kayar, kayıt tablosu görünür kalır.
+- README'deki sürüm farkları listesi iki sürümün metinleri karşılaştırılarak yenilendi.
+
+Testler: ortak örnekler `Shared/ek-alanlar.json › Kayit` (`Checks/V2Checks.cs`, `Web/tests/v2-ortak.test.mjs`), arayüz öz-denemesi `Desktop/SelfTest.cs › Overlap`.
+
 # v1.15.5 (tarayıcı) · v2.7.4 (Windows) · Video İş Etüdü — alınan her yedek geri açılır
 
 24 Aralık 2026.

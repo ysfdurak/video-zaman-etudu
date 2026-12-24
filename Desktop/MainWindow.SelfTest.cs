@@ -38,6 +38,7 @@ public partial class MainWindow
     internal void TestFilterStep(string step) => filterStep.SelectedItem = step;
     internal void TestSelectFirstRow() { if (observations.Items.Count > 0) observations.SelectedIndex = 0; }
     internal bool TestRowEditorVisible => rowEditor.Visibility == Visibility.Visible;
+    internal double TestRecordsHeight => observations.ActualHeight;
 
     internal void TestSettings(double personal, double fatigue, double takt_)
     {
@@ -114,6 +115,15 @@ public partial class MainWindow
         Ui.SetTag(rowMark, mark);
         Guard(EditRow);
     }
+    // VZE-02: seçili kaydın başlangıç ve bitişi elle yazılıp Güncelle'ye basılır
+    internal void TestRowTimes(int index, string start, string end)
+    {
+        SelectRow(current!.Observations.OrderBy(o => o.StartMs).ThenBy(o => o.EndMs).ElementAt(index));
+        rowStart.Text = start;
+        rowEnd.Text = end;
+        Guard(EditRow);
+    }
+    internal string TestRowStart => rowStart.Text;
     internal void TestStepType(int index, string type) => Guard(() => SetStepFieldAt(index, "Type", type));
     internal void TestPace(string text) { pace.Text = text; ApplySettingsInline(); }
     internal void TestAllowanceHelp(int posture, string kg, int personal = 0)

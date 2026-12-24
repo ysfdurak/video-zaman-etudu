@@ -24,6 +24,7 @@ Otomatik kontroller hesaplama ve paket tarafını doğrular. Aşağıdakiler yal
 ## 3. Kayıt düzenleme (A03)
 - [ ] Ardışık üç adım kaydet, ortadakini sil; diğer iki satırın zamanları aynı. **Aralık başlangıcı al** / **Aralığı ekle** ile yeniden ekle → doğru sıraya geliyor.
 - [ ] Aynı adlı iki satıra toplu sınıf uygula; analiz sayıları değişmiyor. Birini "Ölçüm hatası" yap → ham listede ve Excel'de duruyor, analizde “Dışarıda” sütununa geçiyor.
+- [ ] (v2.7.5) Ölçülmüş bir kaydın ortasına gidip **Başla** → üç seçenekli soru; “Son kaydın sonuna git” video konumunu taşır, ölçüm başlamaz. Bir kaydı seç, Başlangıç'a “Videodaki konumu al” de, **Kaydı güncelle** → tablo ve analiz yeni süreyi gösterir.
 
 ## 4. Yerel kayıt ve taşıma (A04, A05)
 - [ ] Ayarları değiştir (ör. tempo 105), uygulamayı kapat-aç: ölçümler ve ayarlar geri geliyor.

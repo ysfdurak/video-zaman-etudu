@@ -368,6 +368,8 @@ internal static class V2Checks
             study.Info["Operator"] == "A. Kaya" && study.Steps[0].Note == "kutu masaya konunca biter" && study.Takt == 18.5);
         V21Shared(root, study);
         if (root.TryGetProperty("V23", out var v23)) V23Shared(v23);
+        Check("v2.7.5 ortak dosyada üst üste kayıt örnekleri var", () => root.TryGetProperty("Kayit", out _));
+        if (root.TryGetProperty("Kayit", out var records)) RecordsShared(records);
         if (root.TryGetProperty("Yontem", out var yontem)) YontemShared(yontem, demoPath);
         if (root.TryGetProperty("PayOnerisi", out var pay)) PayOnerisiShared(pay);
         if (demoPath == null) return;
@@ -391,6 +393,27 @@ internal static class V2Checks
     }
 
     /// <summary>v2.3 (tarayıcı v2.3): eşzamanlı (iç iş) adım ve pay yöntemi — Tools/EkAlanlar/uret.mjs › v23().</summary>
+    /// <summary>VZE-02 (24 Aralık 2026): üst üste kayıt ve konum okuma tarayıcıyla aynı.</summary>
+    private static void RecordsShared(JsonElement shared)
+    {
+        var obs = shared.GetProperty("Observations").Deserialize<List<Observation>>()!;
+        HashSet<string> Skip(JsonElement x) => x.GetProperty("Skip").EnumerateArray().Select(y => y.GetString()!).ToHashSet();
+        int? Expected(JsonElement x, string field) => x.GetProperty(field).ValueKind == JsonValueKind.Null ? null : x.GetProperty(field).GetInt32();
+        int? Index(Observation? o) => o is null ? null : obs.IndexOf(o);
+        foreach (var x in shared.GetProperty("At").EnumerateArray())
+            Check($"v2.7.5 konumdaki kayıt: {x.GetProperty("Ms")} ms, sayılmayan {x.GetProperty("Skip")}", () => Index(StudyRules.RecordAt(obs, x.GetProperty("Ms").GetInt64(), Skip(x))) == Expected(x, "Index"));
+        foreach (var x in shared.GetProperty("Overlap").EnumerateArray())
+            Check($"v2.7.5 üst üste kayıt: {x.GetProperty("A")}–{x.GetProperty("B")} ms, sayılmayan {x.GetProperty("Skip")}", () => Index(StudyRules.OverlappingRecord(obs, x.GetProperty("A").GetInt64(), x.GetProperty("B").GetInt64(), Skip(x))) == Expected(x, "Index"));
+        foreach (var x in shared.GetProperty("Time").EnumerateArray())
+            Check($"v2.7.5 konum okuma: \"{x.GetProperty("Text").GetString()}\"", () =>
+            {
+                long? ms = null;
+                try { ms = StudyRules.ParseTime(x.GetProperty("Text").GetString(), "Başlangıç"); }
+                catch (FormatException e) when (e.Data["key"] as string == "msg.timeInvalid") { }
+                return ms == Expected(x, "Ms");
+            });
+    }
+
     private static void V23Shared(JsonElement v23)
     {
         string package = v23.GetProperty("Package").GetString()!;

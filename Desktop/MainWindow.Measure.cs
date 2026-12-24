@@ -60,11 +60,14 @@ public partial class MainWindow
     private readonly TextBox rowCycle = Ui.Input(55);
     private readonly ComboBox rowMark = MarkCombo("mark.in");
     private readonly TextBox rowNote = Ui.Input(260);
+    private readonly TextBox rowStart = Ui.Input(110), rowEnd = Ui.Input(110);
 
     private readonly MeasureFlow flow = new();
     private readonly List<(Observation Row, int StepIndex, int Cycle)> undo = new();
     private Observation? selectedRow;
     private long? anchor, selectedStart, resumeAt;
+    /// <summary>Üst üste kayıt bu ölçüm oturumu için onaylandı mı? Ölçüm bitince sıfırlanır (tarayıcı: overlapOk).</summary>
+    private bool overlapOk;
     // Açılışta duran (hiç oynatılmamış) MediaElement'e verilen konum ilk Play'de sıfırlanır;
     // kaldığı yer burada tutulur ve oynatma başlayınca yeniden uygulanır.
     private long? playFrom;
@@ -184,10 +187,19 @@ public partial class MainWindow
         var selectAll = Btn("bulk.all", () => { observations.Focus(); observations.SelectAll(); });
         var filterRow = Ui.Row(Ui.Field(L.T("filter.step"), filterStep), Ui.Field(L.T("filter.cycle"), filterCycle), obsCount, selectAll);
 
+        // Alçak pencerede alanlar kendi içinde kayar: tablo ve düğmeler her zaman görünür.
+        var rowFields = new ScrollViewer
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Content = Ui.Stack(
+                Ui.Row(Ui.Field(L.T("field.step"), rowStep), Ui.Field(L.T("field.class"), rowClass), Ui.Field(L.T("field.cycle"), rowCycle), Ui.Field(L.T("check.excluded"), rowMark), Ui.Field(L.T("field.rating"), Ui.WithPlaceholder(rowRating, L.T("placeholder.rating"))),
+                    Ui.Field(L.T("field.rowNote"), Ui.WithPlaceholder(rowNote, L.T("placeholder.rowNote")))),
+                Ui.Row(Ui.Field(L.T("th.start"), rowStart), PositionButton("btn.startAtPosition", rowStart), Ui.Field(L.T("th.end"), rowEnd), PositionButton("btn.endAtPosition", rowEnd)),
+                Ui.Hint(L.T("row.timesHint")))
+        };
         rowEditor.Child = Ui.Stack(
             Ui.Text(L.T("h.rowEditor"), 14, true),
-            Ui.Row(Ui.Field(L.T("field.step"), rowStep), Ui.Field(L.T("field.class"), rowClass), Ui.Field(L.T("field.cycle"), rowCycle), Ui.Field(L.T("check.excluded"), rowMark), Ui.Field(L.T("field.rating"), Ui.WithPlaceholder(rowRating, L.T("placeholder.rating"))),
-                Ui.Field(L.T("field.rowNote"), Ui.WithPlaceholder(rowNote, L.T("placeholder.rowNote")))),
+            rowFields,
             Ui.Row(Btn("btn.editRow", EditRow, primary: true), Btn("btn.deleteRow", DeleteRow, danger: true),
                 Btn("btn.rowClose", () => { SelectRow(null); RefreshObservations(); })));
         rowEditor.Background = Ui.Paper;
@@ -233,6 +245,8 @@ public partial class MainWindow
         records.Children.Add(filterRow);
         records.Children.Add(editors);
         records.Children.Add(observations);
+        // 200: tablonun en az yüksekliği (başlık ve iki üç satır) ile düzenleyicinin başlığı, düğmeleri ve boşlukları
+        records.SizeChanged += (_, _) => rowFields.MaxHeight = Math.Max(90, records.ActualHeight - filterRow.ActualHeight - 200);
         measureTabs.Items.Add(new TabItem
         {
             Header = L.T("w.sub.rec"),
@@ -746,6 +760,7 @@ public partial class MainWindow
     private void StopMeasure()
     {
         anchor = null;
+        overlapOk = false;
         SyncMeasure();
         UpdateLive(0);
     }
@@ -753,10 +768,28 @@ public partial class MainWindow
     private void Measure()
     {
         RequireVideo();
-        if (CurrentStep is null) throw Error("msg.noSteps");
+        if (CurrentStep is not StepDef step) throw Error("msg.noSteps");
         long now = PositionMs;
+        // Eşzamanlı (iç iş) adım başka kayıtların içinde olabilir; o adımların kayıtları da engel sayılmaz (tarayıcı v2.3).
+        var inner = StudyRules.ConcurrentSteps(current!);
         if (anchor is not long start)
         {
+            // Ölçülmüş bir aralığın içinden başlamak üst üste kayıt üretir: sor ya da son kaydın sonuna git (VZE-02).
+            if (!inner.Contains(step.Name) && StudyRules.RecordAt(ClipObservations, now, inner) is Observation inside)
+            {
+                long last = ClipObservations.Max(o => o.EndMs);
+                int choice = Choose(L.T("msg.overlapStart", RecordText(inside)), L.T("title.overlap"), "overlapStart", 1,
+                    L.T("overlap.here"), L.T("overlap.toEnd", ("at", L.Clock(last))), L.T("dialog.cancel"));
+                if (choice == 1)
+                {
+                    Pause();
+                    Seek(Math.Min(last, VideoEnd));
+                    SetStatus(L.T("status.movedToEnd", ("at", L.Clock(last))));
+                    return;
+                }
+                if (choice != 0) return;
+                overlapOk = true;
+            }
             anchor = now;
             SyncMeasure();
             // Başla videoyu da oynatır (Gelişmiş'ten kapatılır); video sonundaysa oynatmak başa sarardı.
@@ -767,12 +800,26 @@ public partial class MainWindow
         }
         if (now == start) throw Error("msg.atStart", ("s", L.Num3(StudyRules.LocalMs(start) / 1000d)));
         if (now < start) throw Error("msg.behindStart", ("s", L.Num3(StudyRules.LocalMs(start) / 1000d)));
+        if (!overlapOk && !OverlapAllowed(start, now, step.Name)) return;
         // C12: onaylı etütte ilk kayıttan önce bir kez sorulur (vazgeçilirse ölçüm sürer, kayıt eklenmez).
         if (!AllowChange("measure")) return;
         bool excluded = excludedNext.IsChecked == true;
         AddObservation(start, now);
         anchor = now;
         AfterRecord(excluded);
+    }
+
+    private static (string, object?)[] RecordText(Observation o) =>
+        new (string, object?)[] { ("step", o.Step), ("cycle", o.Cycle), ("from", L.Clock(o.StartMs)), ("to", L.Clock(o.EndMs)) };
+
+    /// <summary>Yeni aralık ölçülmüş bir kayıtla üst üste biniyorsa sorar; onay bu ölçüm oturumu için geçerlidir. Çakışma yoksa true.</summary>
+    private bool OverlapAllowed(long start, long end, string step)
+    {
+        var inner = StudyRules.ConcurrentSteps(current!);
+        if (inner.Contains(step) || StudyRules.OverlappingRecord(current!.Observations, start, end, inner) is not Observation hit) return true;
+        if (Choose(L.T("msg.overlapEnd", RecordText(hit)), L.T("title.overlap"), "overlapEnd", 1, L.T("overlap.add"), L.T("dialog.cancel")) != 0) return false;
+        if (anchor is not null) overlapOk = true;
+        return true;
     }
 
     /// <summary>Kayıttan sonra sıra: kapsam dışı kayıt sırayı ilerletmez; normal kayıtta otomatik ilerleme açıksa sıradaki adım.</summary>
@@ -795,9 +842,10 @@ public partial class MainWindow
     {
         RequireVideo();
         if (selectedStart is not long start) throw Error("msg.markFirst");
-        if (CurrentStep is null) throw Error("msg.noSteps");
+        if (CurrentStep is not StepDef step) throw Error("msg.noSteps");
         long end = PositionMs;
         if (end <= start) throw Error("msg.endAfterStart");
+        if (!OverlapAllowed(start, end, step.Name)) return;
         if (!AllowChange("recordAdd")) return;
         AddObservation(start, end);
         selectedStart = null;
@@ -859,6 +907,35 @@ public partial class MainWindow
         Ui.SetTag(rowMark, row.Mark);
         rowNote.Text = row.Note ?? "";
         rowRating.Text = row.Rating is double r ? L.Num(r, 6) : "";
+        rowStart.Text = L.LocalClock(StudyRules.LocalMs(row.StartMs));
+        rowEnd.Text = L.LocalClock(StudyRules.LocalMs(row.EndMs));
+    }
+
+    /// <summary>"Videodaki konumu al": kayıt başka bir videodaysa konum alınmaz.</summary>
+    private Button PositionButton(string nameKey, TextBox target)
+    {
+        var button = Btn("btn.atPosition", () =>
+        {
+            RequireVideo();
+            if (selectedRow is Observation row && StudyRules.ClipOf(row.StartMs) == clip) target.Text = L.LocalClock(StudyRules.LocalMs(PositionMs));
+        });
+        button.SetValue(AutomationProperties.NameProperty, L.T(nameKey));
+        button.ToolTip = L.T(nameKey);
+        button.VerticalAlignment = VerticalAlignment.Bottom;
+        return button;
+    }
+
+    /// <summary>Başlangıç/bitiş alanı değiştiyse yeni değerler (doğrulanmış); değişmediyse null (tarayıcı: readRowTimes).</summary>
+    private (long Start, long End)? ReadRowTimes(Observation row)
+    {
+        if (rowStart.Text == L.LocalClock(StudyRules.LocalMs(row.StartMs)) && rowEnd.Text == L.LocalClock(StudyRules.LocalMs(row.EndMs))) return null;
+        int own = StudyRules.ClipOf(row.StartMs);
+        long origin = StudyRules.ClipBase(own);
+        long start = origin + StudyRules.ParseTime(rowStart.Text, L.T("th.start")), end = origin + StudyRules.ParseTime(rowEnd.Text, L.T("th.end"));
+        if (end <= start) throw Error("msg.endAfterStart");
+        if (ready && own == clip && end > VideoEnd) throw Error("msg.timeAfterVideo", ("at", L.Clock(VideoEnd)));
+        // "3" ile "00:00:03.000" aynı konumdur: yazım değişikliği onaylı etütte düzeltme sayılmasın.
+        return start == row.StartMs && end == row.EndMs ? null : (start, end);
     }
 
     private void EditRow()
@@ -869,9 +946,11 @@ public partial class MainWindow
         int cycle = PositiveInt(rowCycle.Text, "name.cycle");
         double? rating = ReadRating(rowRating.Text);
         // C12: yalnız not değiştiyse onay korunur; kapsam dışı işareti tek başına değiştiyse nedeni ayrı yazılır.
-        bool edited = row.Cycle != cycle || row.Step != name || row.Classification != Ui.ClassOf(rowClass) || row.Rating != rating;
+        var times = ReadRowTimes(row);
+        bool edited = times is not null || row.Cycle != cycle || row.Step != name || row.Classification != Ui.ClassOf(rowClass) || row.Rating != rating;
         bool excludedChanged = row.Mark != Ui.TagOf(rowMark);
         if ((edited || excludedChanged) && !AllowChange(edited ? "recordEdit" : "excluded")) { SelectRow(row); return; }
+        if (times is (long start, long end)) { row.StartMs = start; row.EndMs = end; }
         row.Cycle = cycle;
         row.Step = name;
         row.Classification = Ui.ClassOf(rowClass);
@@ -881,6 +960,7 @@ public partial class MainWindow
         if (!StepList.Any(x => x.Name == name)) { StepList.Add(new StepDef { Name = name, Classification = row.Classification }); RenderSteps(); }
         Save();
         RefreshObservations();
+        SelectRow(row); // alanlar kaydedilen değeri aynı yazımla göstersin
         SetStatus(L.T("status.rowUpdated", ("step", row.Step)));
     }
 

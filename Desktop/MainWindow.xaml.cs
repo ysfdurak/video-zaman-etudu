@@ -177,6 +177,18 @@ public partial class MainWindow : Window
         return MessageBox.Show(this, text, title, MessageBoxButton.YesNo, warning ? MessageBoxImage.Warning : MessageBoxImage.Question) == MessageBoxResult.Yes;
     }
 
+    /// <summary>Öz-deneme: kind bu kümedeyse ikinci seçenek (ör. "Son kaydın sonuna git") basılır.</summary>
+    internal readonly HashSet<string> TestAlternate = new();
+
+    /// <summary>Seçeneklerin adını yazan soru: basılan seçeneğin sırası. Son seçenek vazgeçmektir.</summary>
+    private int Choose(string text, string title, string kind, int preferred, params string[] options)
+    {
+        if (TestLog == null) return Ui.Choose(this, title, text, preferred, options);
+        int picked = TestDecline.Contains(kind) ? options.Length - 1 : TestAlternate.Contains(kind) ? 1 : 0;
+        TestLog($"SORU ({options[picked]}): {text}");
+        return picked;
+    }
+
     private static Exception Error(string key, params (string, object?)[] values)
     {
         var error = new InvalidOperationException(L.T(key, values));
