@@ -925,7 +925,8 @@ public partial class MainWindow
         long start = origin + StudyRules.ParseTime(rowStart.Text, L.T("th.start")), end = origin + StudyRules.ParseTime(rowEnd.Text, L.T("th.end"));
         if (end <= start) throw Error("msg.endAfterStart");
         if (ready && own == clip && end > VideoEnd) throw Error("msg.timeAfterVideo", ("at", L.Clock(VideoEnd)));
-        return (start, end);
+        // "3" ile "00:00:03.000" aynı konumdur: yazım değişikliği onaylı etütte düzeltme sayılmasın.
+        return start == row.StartMs && end == row.EndMs ? null : (start, end);
     }
 
     private void EditRow()
@@ -950,6 +951,7 @@ public partial class MainWindow
         if (!StepList.Any(x => x.Name == name)) { StepList.Add(new StepDef { Name = name, Classification = row.Classification }); RenderSteps(); }
         Save();
         RefreshObservations();
+        SelectRow(row); // alanlar kaydedilen değeri aynı yazımla göstersin
         SetStatus(L.T("status.rowUpdated", ("step", row.Step)));
     }
 
