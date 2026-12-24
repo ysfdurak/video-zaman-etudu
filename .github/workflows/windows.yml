@@ -3,6 +3,7 @@ name: Derleme ve kontroller (Windows + tarayıcı)
 on:
   push:
     branches: [main]   # dal gönderimi PR koşusuyla aynı testi ikinci kez koşuyordu (22 Aralık 2026)
+    tags: ['v*']       # sürüm etiketi paketi üretip Release'e yükler; 22 Aralık'ta unutulmuş, v2.7.5 paketsiz yayımlanmıştı
   pull_request:
   workflow_dispatch:
     inputs:
