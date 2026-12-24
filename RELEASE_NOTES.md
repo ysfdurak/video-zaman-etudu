@@ -1,3 +1,14 @@
+# v1.15.5 (tarayıcı) · v2.7.4 (Windows) · Video İş Etüdü — alınan her yedek geri açılır
+
+24 Aralık 2026.
+
+- **Binden çok etüdün yedeği geri açılıyor (iki sürüm).** Yedek alırken sınır yoktu, açarken 1.000'di: 1.001 etütlük yedek alınıyor ama "çok fazla dosya var" diye reddediliyordu. Sınır iki yönde de 10.000; aşılırsa yedek alınırken söylenir.
+- **Depo dolunca ne olduğu ve ne yapılacağı yazıyor (tarayıcı).** Eskiden tarayıcının teknik cümlesi çıkıyordu. Şimdi "Kayıt saklanamadı" penceresinde **Şimdi yedek al** düğmesi var; yedek, ekrandaki son hâli içerir.
+- **Bazı yazma hataları hiç görünmüyordu, düzeldi (tarayıcı).** Tarayıcı deponun dolduğunu çoğu zaman yazma bittikten sonra bildirir; program bunu beklemiyor, kaydı yazılmış sayıyordu.
+- README'deki elle yazılmış sürüm karşılaştırması kalktı; numaralar DURUM.md'de.
+
+Testler: `Web/tests/v31.test.mjs`, `Web/tests/e2e_chrome.py`, `Checks/V2Checks.cs`.
+
 # v1.15.4 (tarayıcı) · v2.7.3 (Windows) · Video İş Etüdü — video her bilgisayarda açılır
 
 23 Aralık 2026.

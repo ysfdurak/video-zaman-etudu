@@ -5,7 +5,8 @@ import { exportPackage, importPackage, suggestedFileName, EXTENSION, PackageErro
 import { zip } from "./xlsx.js";
 
 const enc = new TextEncoder();
-const MAX_ENTRIES = 1000;
+// Alırken de okurken de aynı sınır (Core/StudyBackup.cs ile eş): sınır yalnız okumada olunca 1.001 etütlük yedek alınıyor, geri açılmıyordu.
+export const MAX_ENTRIES = 10000;
 
 /** Etütler → [{name, data}] (dosya adları çakışmasın diye -2, -3 eklenir). Paketlenemeyen etüt atlanır ve sayılır. */
 export function backupFiles(studies) {
@@ -16,6 +17,7 @@ export function backupFiles(studies) {
     try { text = exportPackage(study); } catch { skipped++; continue; }
     let name = suggestedFileName(study, EXTENSION), n = 2;
     while (used.has(name.toLowerCase())) name = suggestedFileName(study, EXTENSION, `-${n++}`);
+    if (files.length >= MAX_ENTRIES) throw new PackageError(`Bir yedeğe en çok ${MAX_ENTRIES} etüt sığar.`, "backup.tooManyOut", { max: MAX_ENTRIES });
     used.add(name.toLowerCase());
     files.push({ name, data: enc.encode(text) });
   }
