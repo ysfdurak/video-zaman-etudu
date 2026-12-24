@@ -556,8 +556,9 @@ internal static class SelfTest
         window.TestImport(package);
         Check("v2.8.0 aynı kod: değiştirince sayı artmaz, kayıt yenilenir", window.TestStudies.Count == count && window.TestStudies.Single(x => x.Id == id).Name.EndsWith(" *") && window.TestCurrent?.Id == id, window.TestCurrent?.Name ?? "");
         window.TestAlternate.Remove("importDuplicate");
+        string free = StudyRules.FreeCode("DEMO-01-B", window.TestStudies); // iki dilin turu aynı depoyu kullanır: ikincide (2) doludur
         window.TestImport(package);
-        Check("v2.8.0 aynı kod: ikisi de tutulur, yeni kod boş sıradan", window.TestStudies.Count == count + 1 && window.TestCurrent?.Code == "DEMO-01-B (2)" && window.TestStudies.Count(x => x.Code == "DEMO-01-B") == 1, window.TestCurrent?.Code ?? "");
+        Check("v2.8.0 aynı kod: ikisi de tutulur, yeni kod boş sıradan", window.TestStudies.Count == count + 1 && window.TestCurrent?.Code == free && window.TestStudies.Count(x => x.Code == free) == 1, window.TestCurrent?.Code ?? "");
     }
 
     /// <summary>v2.7.5 (VZE-02): üst üste kayıt sorulur, kaydın başlangıç ve bitişi düzeltilir (tarayıcı: e2e C7 ve C8).</summary>
