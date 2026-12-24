@@ -521,6 +521,10 @@ internal static class SelfTest
         window.TestRowTimes(1, lang == "tr" ? "3,000" : "3.000", "0:05");
         var second = s.Observations.OrderBy(o => o.StartMs).ElementAt(1);
         Check("v2.7.5 kaydın başlangıcı düzeltilir", second.StartMs == 3000 && second.EndMs == 5000 && s.Observations.Count == count, $"{second.StartMs}–{second.EndMs}");
+        window.TestShowRecords();
+        window.TestSelectRecord(1);
+        Pump(300);
+        Check("v2.7.5 seçilen kaydın başlangıcı alanda yazar", window.TestRowEditorVisible && window.TestRowStart == L.LocalClock(3000), window.TestRowStart);
         Shot((FrameworkElement)window.Content, Path.Combine(outDirectory, $"{lang}-12b-kayit-duzelt.png"));
         int warned = Log.Count(l => l.Contains("UYARI"));
         window.TestRowTimes(1, "6", "5");
