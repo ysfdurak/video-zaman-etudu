@@ -94,6 +94,8 @@ public partial class MainWindow
         static string Text(string? note) => note is null ? L.T("obs.noStep") : note.Length > 0 ? $"“{note}”" : L.T("obs.undefined");
         foreach (var r in c.Rows.Where(r => !r.Ok))
         {
+            // Eşleşen ölçüm yoksa fark da yoktur: boş sayılı cümle yerine nedeni yazılır.
+            if (r.Pairs == 0) { p.Definitions.Children.Add(Ui.Box(Ui.Text(L.T("obs.noPair", ("step", r.Step)), 13, true))); continue; }
             var d = r.Definition;
             string start = d.Prev is null ? L.T("obs.cycleStart") : L.T("obs.prevEnd", ("prev", d.Prev));
             p.Definitions.Children.Add(Ui.Box(Ui.Stack(

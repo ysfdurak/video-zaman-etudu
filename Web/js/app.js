@@ -2347,7 +2347,7 @@ function renderObserver() {
   $("observer-defs").replaceChildren(...c.Rows.filter((r) => r.Status === "check").map((r) => {
     const li = document.createElement("li"), d = r.Definition;
     const start = d.Prev === null ? t("obs.cycleStart") : t("obs.prevEnd", { prev: d.Prev });
-    const lines = [
+    const lines = r.Pairs === 0 ? [t("obs.noPair", { step: r.Step })] : [
       t("obs.line", { step: r.Step, s: sgn(r.StartSigned), e: sgn(r.EndSigned) }),
       t("obs.startDef", { start }) + " " + (d.Prev === null ? "" : t("obs.ab", { a: def(d.StartA), b: def(d.StartB) })),
       t("obs.endDef") + " " + t("obs.ab", { a: def(d.EndA), b: def(d.EndB) }),
