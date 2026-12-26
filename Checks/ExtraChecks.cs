@@ -139,6 +139,32 @@ internal static class ExtraChecks
             for (int k = 0; k < 3; k++) tekrarli.Observations.Add(new Observation { Step = "Etiketle", Cycle = c, StartMs = at, EndMs = at += 2000 });
         }
         Check("çevrimde 3 kez yapılan adım üç kez girer (1 + 3×2 = 7 sn)", () => Near(Analysis.Steps(tekrarli).Sum(r => r.Contribution!.Value), 7));
+        // 27 Aralık 2026 (saha-olcum-01): dışarıda bırakılan kayıt süre ortalamasından çıkar, çevrimde kaç kez sayısını düşürmez.
+        // Aynı sayılar tarayıcıda: Web/tests/v30.test.mjs.
+        var disarida = new Study();
+        for (int c = 1, at = 0; c <= 3; c++)
+        {
+            for (int k = 0; k < 3; k++) disarida.Observations.Add(new Observation { Step = "Etiketle", Cycle = c, StartMs = at, EndMs = at += 2000, Excluded = k == 1 });
+            disarida.Observations.Add(new Observation { Step = "Kapat", Cycle = c, StartMs = at, EndMs = at += 4000 });
+        }
+        Check("dışarıda bırakılan kayıt çevrimde kaç kez sayısını düşürmez (3×2 + 4 = 10 sn)", () =>
+        {
+            var etiketle = Analysis.Steps(disarida).Single(r => r.Step == "Etiketle");
+            return etiketle.Count == 6 && Near(etiketle.Mean, 2) && Near(etiketle.Times, 3) && Near(etiketle.Contribution, 6) &&
+                Near(Analysis.Steps(disarida).Sum(r => r.Contribution!.Value), 10);
+        });
+        var aykiri = new Study();
+        for (int c = 1, at = 0; c <= 10; c++)
+        {
+            aykiri.Observations.Add(new Observation { Step = "Vida", Cycle = c, StartMs = at, EndMs = at += c == 4 ? 30000 : 3000, Excluded = c == 4 });
+            aykiri.Observations.Add(new Observation { Step = "Vida", Cycle = c, StartMs = at, EndMs = at += 3000 });
+            aykiri.Observations.Add(new Observation { Step = "Kapak", Cycle = c, StartMs = at, EndMs = at += 5000 });
+        }
+        Check("aykırı tek kayıt dışarıda: ortalama 3 sn, çevrimde 2 kez (2×3 + 5 = 11 sn)", () =>
+        {
+            var vida = Analysis.Steps(aykiri).Single(r => r.Step == "Vida");
+            return vida.Count == 19 && Near(vida.Mean, 3) && Near(vida.Times, 2) && Near(Analysis.Steps(aykiri).Sum(r => r.Contribution!.Value), 11);
+        });
         Check("tek çevrimde beş ölçüm örneklemedir, çarpılmaz", () => Near(Analysis.Steps(S(R(0, 2000), R(2000, 4000), R(4000, 6000))).Single().Contribution, 2));
         Check("A09 seyrek katkı 2 sn/çevrim", () => Near(Analysis.Steps(rare).Single().Contribution, 2));
     }

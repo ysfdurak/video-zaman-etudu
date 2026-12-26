@@ -900,10 +900,13 @@ export function studentInv(df, p) {
 
 const collator = new Intl.Collator("tr");
 
-/** Adım, geçtiği çevrimde ortalama kaç kez yapılıyor? (3 kez "Etiketle" → 3). Dışarıda bırakılan kayıt sayılmaz.
+/** Adım, geçtiği çevrimde ortalama kaç kez yapılıyor? (3 kez "Etiketle" → 3).
  * Tek çevrimlik etütte tekrar, adımın örneklenmesi de olabilir (aynı işi beş kez ölçmek); ayırt edilemediği için bir kez sayılır.
- * 23 Aralık 2026: katkı standart ÷ N idi; bir çevrimde üç kez yapılan adım standart süreye bir kez giriyordu (7 sn yerine 3 sn). */
-const timesPerCycle = (valid, cycleCount) => (valid.length && cycleCount > 1 ? valid.length / new Set(valid.map((x) => x.Cycle)).size : 1);
+ * 23 Aralık 2026: katkı standart ÷ N idi; bir çevrimde üç kez yapılan adım standart süreye bir kez giriyordu (7 sn yerine 3 sn).
+ * 27 Aralık 2026: sayı yalnız geçerli kayıtlardan çıkıyordu; "ölçüm hatası" ya da "kayıp" diye dışarıda bırakılan kayıt adımın çevrimde
+ * kaç kez yapıldığını da düşürüyordu (10 sn yerine 8 sn). Dışarıda bırakılan kayıt SÜRE ortalamasından çıkar, iş yine yapılmıştır:
+ * sayı, dışarıda bırakılanlar dahil süresi olan bütün kayıtlardan (observed) gelir. Hiç yapılmamış işin kaydı silinir, işaretlenmez. */
+const timesPerCycle = (observed, validCount, cycleCount) => (validCount && cycleCount > 1 ? observed.length / new Set(observed.map((x) => x.Cycle)).size : 1);
 /** "Her N çevrim" hücresi: 1, 5 ya da çevrimde birden çoksa "1 (×3)". */
 export const everyText = (r, lang = "tr") => (r.Times > 1 ? `${r.Every} (×${r.Times.toLocaleString(lang === "en" ? "en-GB" : "tr-TR", { maximumFractionDigits: 2 })})` : String(r.Every));
 
@@ -959,7 +962,7 @@ export function analyzeSteps(study) {
     }
     const normal = basis === null ? null : basis * pace / 100;
     const standard = normal === null ? null : machine.has(key) && !machineAllowance(settings) ? normal : withAllowance(normal, settings);
-    const times = timesPerCycle(valid, cycleCount);
+    const times = timesPerCycle(group.filter((x) => x.EndMs > x.StartMs), valid.length, cycleCount);
     const every = Math.max(1, study.Frequency.has(key) ? study.Frequency.get(key) : 1);
     return {
       Step: key, Count: n, Excluded: group.length - n, Mean: mean, Median: median, Pace: pace, Rated: rated,

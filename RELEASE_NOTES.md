@@ -1,3 +1,10 @@
+# Sıradaki sürüm (yayımlanmadı)
+
+- **Dışarıda bırakılan kayıt, adımın çevrimde kaç kez yapıldığını düşürmüyor (iki sürüm).** Çevrimde birden çok kez yapılan adımda (kolide üç etiket gibi) bir kayıt "ölçüm hatası" ya da "kayıp" diye işaretlenince, yalnız süresi değil sayısı da hesaptan çıkıyordu: üç etiketten biri işaretlenince adım iki kez sayılıyor, standart süre eksik çıkıyordu (10 sn yerine 8 sn). Artık işaret kaydın süresini ortalamadan çıkarır, "(×3)" değişmez. Aykırı kayıtları toplu çıkaran düğme de aynı kuralı izler. İş gerçekte hiç yapılmadıysa kaydı işaretlemeyin, silin; yardım metni bunu yazar.
+- Kayıtlı etütlerde, çevrimde birden çok kez yapılan ve dışarıda bırakılmış kaydı olan adımların standart süresi bu sürümle değişir (çoğunlukla artar). Dışarıda bırakılmış kaydı olmayan adımlar aynı kalır.
+
+Testler: `Web/tests/v30.test.mjs`, `Checks/ExtraChecks.cs`, ortak örnekler `Shared/esdeger-ornekler.json`.
+
 # v1.15.5 (tarayıcı) · v2.9.0 (Windows) · Video İş Etüdü — yeni sürüm haberi
 
 24 Aralık 2026. Tarayıcı sürümü değişmedi.
