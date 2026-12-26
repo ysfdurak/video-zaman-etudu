@@ -320,7 +320,10 @@ public static class Analysis
             double? standard = normal is double nv ? machine.Contains(group.Key) && settings.MachineAllowance == false ? nv : settings.WithAllowance(nv) : null;
             // Adımın geçtiği çevrimde ortalama kaç kez yapıldığı (web: timesPerCycle); katkı bununla çarpılır. Tek çevrimlik etütte tekrar
             // örnekleme de olabilir, bir kez sayılır.
-            double times = valid.Count == 0 || cycleCount < 2 ? 1 : (double)valid.Count / valid.Select(x => x.Cycle).Distinct().Count();
+            // 27 Aralık 2026: sayı, dışarıda bırakılanlar (ölçüm hatası, kayıp) dahil süresi olan bütün kayıtlardan gelir. Dışarıda bırakılan
+            // kayıt süre ortalamasından çıkar, adımın çevrimde kaç kez yapıldığını düşürmez (10 sn yerine 8 sn çıkıyordu).
+            var observed = group.Where(x => x.EndMs > x.StartMs).ToList();
+            double times = valid.Count == 0 || cycleCount < 2 ? 1 : (double)observed.Count / observed.Select(x => x.Cycle).Distinct().Count();
             int every = Math.Max(1, study.Frequency.GetValueOrDefault(group.Key, 1));
             return new StepResult(group.Key, n, group.Count() - n, mean, median,
                 n == 0 ? null : values[0] / 1000d, n == 0 ? null : values[^1] / 1000d,
