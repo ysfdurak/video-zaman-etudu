@@ -186,7 +186,7 @@ Hesaplar `Web/js/advanced.js` ve `Core/Advanced.cs` içindedir. `Shared/ek-alanl
 | Özellik | Kural | Nerede girilir |
 |---|---|---|
 | Kayıt temposu (`Observation.Rating`) | Puan varsa adım temposu = Σ(süre × puan) ÷ Σ süre (ortalama yöntemi) ya da puanların ortalaması (tekrar yöntemi). Puansız kayıt adım/genel tempoyu alır. | Ölçüm: "Tempo puanı %" (sonraki kayıtlara); kayıt düzenleyici |
-| Aykırı değer | IQR: Q1 − 1,5·IQR altı ya da Q3 + 1,5·IQR üstü. Yüzdelik doğrusal ara değerli (Excel/R tip 7). En az 4 geçerli kayıt. | Analiz → Dağılım: "Aykırıları hesaptan çıkar" |
+| Aykırı değer | IQR: Q1 − 1,5·IQR altı ya da Q3 + 1,5·IQR üstü. Yüzdelik doğrusal ara değerli (Excel/R tip 7). En az 4 geçerli kayıt. | Analiz → Dağılım: "Aykırıları hesaptan çıkar" (uzun: süresi güvenilmez, kısa: çoğunlukla yanlış basıldı; geri alınır) |
 | Histogram | √n sınıf (3–10), eşit genişlik | Analiz, seçili adım |
 | Hat dengeleme | Yük = operatör adımlarının katkı toplamı (v1.13.4 / v2.5.3: türü "Makine" olan adım yüke girmez, `MachineLoad`/`MachineOverTakt` ile ayrı gösterilir). Denge verimi = Σ atanmış yük ÷ (istasyon sayısı × en büyük yük). En az istasyon = ⌈operatör işi ÷ takt⌉. Otomatik dağıtım: sırayla doldur, yük + adım > takt ise yeni istasyon (makine adımı istasyonu doldurmaz). | İyileştirme → Hat dengeleme: İstasyon sütunu / otomatik dağıt |
 | Standart iş | El işi, yürüme ve bekleme ardışık; makine işi başladığı andan paralel. Süre = katkı. Tür boşsa el işi. | Tanım: adım tablosu → Tür |
@@ -288,7 +288,7 @@ Hesaplar `Web/js/advanced.js` ve `Core/Advanced.cs` içindedir. `Shared/ek-alanl
   | Kayıp (`Loss`) | Araya giren bekleme (forklift) | standarda girmez, NVA payında görünür | sayılmaz |
   | Ölçüm hatası | Yanlış basıldı, iş yapılmadı | hiçbir hesaba girmez | sayılmaz |
 
-  Neden üç: "ölçüm hatası" yayımlanmış sürümde "yanlış basıldı" demekti. Anlamı "iş yapıldı"ya çevrilseydi kayıtlı etütlerin standart süresi haber verilmeden değişirdi; ayrı işaret eklendi, eski kayıtların sonucu birebir aynı kaldı. Kolide 3 etiketin birinin süresi kaçtıysa "Süresi güvenilmez" ile adım ×3 kalır (10 sn), "Ölçüm hatası" ile eksik sayılır (8 sn). "Aykırı kayıtları çıkar" düğmesi bundan sonra "Süresi güvenilmez" verir; önceden çıkarılmış kayıtlara dokunmaz.
+  Neden üç: "ölçüm hatası" yayımlanmış sürümde "yanlış basıldı" demekti. Anlamı "iş yapıldı"ya çevrilseydi kayıtlı etütlerin standart süresi haber verilmeden değişirdi; ayrı işaret eklendi, eski kayıtların sonucu birebir aynı kaldı. Kolide 3 etiketin birinin süresi kaçtıysa "Süresi güvenilmez" ile adım ×3 kalır (10 sn), "Ölçüm hatası" ile eksik sayılır (8 sn). "Aykırıları hesaptan çıkar" düğmesi işareti kayda göre verir ve ne yapacağını onayda yazar ("2 uzun kayıt: süresi güvenilmez; 1 kısa kayıt: yanlış basıldı"); "Çıkarmayı geri al" hepsini döndürür. Uzun kayıtta iş yapılmıştır. Kısa kayıt yanlış basma sayılır; ancak o kayıt çıkınca çevrim düzenli tekrarın altında kalıyorsa, ya da tekrar düzensizken kayıt 1 saniyeden ve ortancanın beşte birinden uzunsa iş yapılmış sayılır (`outlierMarks`, C#: `Advanced.OutlierMarks`). Önceden çıkarılmış kayıtlara dokunmaz.
 
   **Çevrimdeki tekrar** (`timesPerCycle`, C#: `TimesPerCycle`): geçerli ve güvenilmez kayıtlar ÷ bu kayıtların geçtiği çevrimler. Bir çevrimde adımın bütün kayıtları güvenilmezse ve çevrim yarım kalmış olabilirse (son çevrim, ya da her çevrimde geçen bir adımı eksik) sayı öteki çevrimlerden gelir; onlar da farklıysa not hangi çevrimin yeniden ölçüleceğini söyler (adım tablosu, Özet'te toplam sürenin kartı, Excel).
 

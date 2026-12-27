@@ -341,7 +341,7 @@ public partial class MainWindow
         items.Add(("unreliable", L.T("mark.unreliable")));
         items.Add(("loss", L.T("mark.loss")));
         items.Add(("error", L.T("mark.error")));
-        var combo = Ui.TagCombo(items, 190);
+        var combo = Ui.TagCombo(items, 300);
         ((ComboBoxItem)combo.Items[0]).Content = L.T(first);
         return combo;
     }

@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { analyzeSteps, analyzeCycles, everyText, newStudy, setRecordMark, recordMark, unsureSteps, exportPackage, importPackage } from "../js/core.js";
+import { outlierMarks } from "../js/advanced.js";
 import { reportSheets } from "../js/report.js";
 import { t } from "../js/i18n.js";
 
@@ -146,4 +147,27 @@ test("paket: güvenilmez işareti gidip gelir; eski paketteki Excluded ölçüm 
   assert.deepEqual(oku(m.replace('"Unreliable":true', '"Bilinmeyen":true')), ["error", "loss", "", "error", "", ""], "eski sürüm alanı tanımaz: hata sayar");
   assert.deepEqual(oku(m.replace('"Unreliable":true', '"Unreliable":"evet"'))[0], "error");
   assert.ok(!("Unreliable" in setRecordMark(s.Observations[0], "error")) && !("Unreliable" in setRecordMark(s.Observations[0], "")));
+});
+
+// Rövanş (27 Aralık 2026): "Aykırıları hesaptan çıkar" uzun kaydı güvenilmez, yanlış basılmış görünen kısa kaydı ölçüm hatası yapar.
+// Beklenen işaret ve toplam işin kurgusundan elle; aynı etütler C#'ta: Checks/ExtraChecks.cs "toplu çıkarma".
+const isle = (s) => { const m = outlierMarks(s); for (const x of m) setRecordMark(x.Row, x.Mark); return m.map((x) => `${x.Long ? "uzun" : "kısa"} ${x.Row.Cycle}: ${x.Mark}`); };
+const etiket = (c, k) => 2000 + ((c * 3 + k) % 5) * 20; // 2,00-2,08 sn
+const DUGME = [
+  ["yanlış basılan kısa kayıt hiç sayılmaz, uzun kayıt güvenilmez", 10, (c) => [["Etiket", c === 3 ? 9000 : etiket(c, 0)], ["Etiket", etiket(c, 1)], ...(c === 5 ? [["Etiket", 300]] : []), ["Kapat", 4000]], ["uzun 3: unreliable", "kısa 5: error"], 2],
+  ["düzenli tekrarda çevrimi tamamlayan kısa kayıtta iş yapılmıştır", 10, (c) => [["Etiket", c === 4 ? 500 : etiket(c, 0)], ["Etiket", etiket(c, 1)], ["Kapat", 4000]], ["kısa 4: unreliable"], 2],
+  ["çevrimde bir fazla varsa en kısası yanlış basılmıştır", 10, (c) => [["Etiket", c === 4 ? 1200 : etiket(c, 0)], ["Etiket", etiket(c, 1)], ...(c === 4 ? [["Etiket", 250]] : []), ["Kapat", 4000]], ["kısa 4: unreliable", "kısa 4: error"], 2],
+  ["yarım kalmış olabilecek son çevrimde 1 sn'den kısa kayıt: eski davranış", 10, (c) => (c === 10 ? [["Etiket", etiket(c, 0)], ["Etiket", 300]] : [["Etiket", etiket(c, 0)], ["Etiket", etiket(c, 1)], ["Etiket", etiket(c, 2)], ["Kapat", 4000]]), ["kısa 10: error"], 28 / 10],
+];
+for (const [ad, cevrim, adimlar, isaretler, tekrar] of DUGME) test(`toplu çıkarma · ${ad}`, () => {
+  const s = etut(cevrim, adimlar); assert.deepEqual(isle(s), isaretler); assert.ok(Math.abs(bul(s, "Etiket").Times - tekrar) < 1e-9, String(bul(s, "Etiket").Times));
+});
+test("toplu çıkarma · düzensiz tekrarda 1 sn'den uzun kısa kayıt iş, 1 sn'den kısa kayıt yanlış basma", () => {
+  const s = etut(9, (c) => [...Array.from({ length: 1 + c % 3 }, (_, k) => ["Taşı", 6000 + ((c * 3 + k) % 5) * 60]), ...(c === 2 ? [["Taşı", 1800]] : c === 7 ? [["Taşı", 400]] : []), ["Kapat", 4000]]);
+  assert.deepEqual(isle(s), ["kısa 2: unreliable", "kısa 7: error"]);
+});
+test("toplu çıkarma: tek cümlede ne yapacağını söyler, geri alma düğmesi var", () => {
+  const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8"), html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /id="undo-outliers"[^>]*hidden/); assert.match(app, /on\("undo-outliers"/);
+  assert.match(t("msg.excludeOutliersConfirm", { what: `${t("outliers.long", { n: 2 }, "tr")}; ${t("outliers.shortError", { n: 1 }, "tr")}` }, "tr"), /^2 uzun kayıt: süresi güvenilmez; 1 kısa kayıt: yanlış basıldı\./);
 });

@@ -937,7 +937,7 @@ function timesPerCycle(group, valid, cycleCount, open) {
   return { Times: Math.min(Math.max(without, withAll), Math.max(Math.min(without, withAll), old)), Unsure: ids(unknown) };
 }
 /** Yarım kalmış olabilecek çevrimler: etüdün son çevrimi ve öteki bütün çevrimlerde geçen bir adımın hiç geçmediği çevrim. Yanlış basılan kayıt sayılmaz. */
-function openCycles(rows) {
+export function openCycles(rows) {
   const steps = new Map(), all = new Set();
   for (const x of rows) {
     if (x.EndMs <= x.StartMs || recordMark(x) === "error") continue;

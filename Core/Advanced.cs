@@ -2,6 +2,8 @@ using MathNet.Numerics.Distributions;
 
 namespace VideoZamanEtudu;
 
+/// <summary>Toplu çıkarmada kaydın alacağı işaret: Mark "unreliable" (süresi güvenilmez) ya da "error" (yanlış basıldı); Long: ortancanın üstünde.</summary>
+public record OutlierMark(Observation Row, string Mark, bool Long);
 public record OutlierGroup(string Step, double Q1, double Q3, double Low, double High, IReadOnlyList<Observation> Rows);
 public record HistogramBin(double From, double To, int Count);
 /// <summary>Machine (v2.5.3): türü "Makine" olan adım; istasyonun operatör yüküne girmez.</summary>
@@ -65,6 +67,39 @@ public static class Advanced
             double low = q1 - factor * iqr, high = q3 + factor * iqr;
             var outside = rows.Where(o => Dur(o) < low - 1e-9 || Dur(o) > high + 1e-9).OrderBy(o => o.StartMs).ToList();
             if (outside.Count > 0) result.Add(new OutlierGroup(step, q1 / 1000, q3 / 1000, low / 1000, high / 1000, outside));
+        }
+        return result;
+    }
+
+    /// <summary>Bir saniyeden kısa kayıt art arda iki basma olabilir. Web: MISPRESS_MS.</summary>
+    public const double MispressMs = 1000;
+    /// <summary>
+    /// "Aykırıları hesaptan çıkar" her kayda hangi işareti verir? Uzun kayıt: iş yapıldı, süresi güvenilmez. Kısa kayıt: yanlış basıldı, hiç sayılmaz;
+    /// kanıt varsa iş yapılmış sayılır. Kuralın açıklaması ve aynısı web'de: outlierMarks.
+    /// </summary>
+    public static IReadOnlyList<OutlierMark> OutlierMarks(Study study)
+    {
+        var open = Analysis.OpenCycles(study.Observations);
+        var result = new List<OutlierMark>();
+        foreach (var g in Outliers(study))
+        {
+            var small = g.Rows.Where(o => Dur(o) / 1000d < g.Low).ToList();
+            var done = new HashSet<Observation>(ReferenceEqualityComparer.Instance);
+            if (small.Count > 0)
+            {
+                var counts = study.Observations.Where(o => o.Step == g.Step && o.EndMs > o.StartMs && (o.Mark is "" or "unreliable")).GroupBy(o => o.Cycle).ToDictionary(x => x.Key, x => x.Count());
+                var sizes = counts.Where(x => !open.Contains(x.Key)).GroupBy(x => x.Value).Select(x => (Size: x.Key, Seen: x.Count())).OrderByDescending(x => x.Seen).ThenBy(x => x.Size).ToList();
+                int full = sizes.Sum(x => x.Seen), usual = sizes.Count > 0 ? sizes[0].Size : 0;
+                bool steady = full >= 3 && sizes[0].Seen >= 0.75 * full;
+                double least = Math.Max(MispressMs, 200 * Quantile(study.Observations.Where(o => o.Step == g.Step && Valid(o)).Select(o => Dur(o) / 1000d).Order().ToList(), 0.5));
+                foreach (var cycle in small.GroupBy(o => o.Cycle))
+                {
+                    var own = cycle.OrderBy(o => Dur(o)).ThenBy(o => o.StartMs);
+                    int extra = counts[cycle.Key] - usual;
+                    done.UnionWith(steady && !open.Contains(cycle.Key) ? own.Skip(Math.Max(0, extra)) : own.Where(o => Dur(o) >= least && !(steady && extra > 0)));
+                }
+            }
+            foreach (var o in g.Rows) { bool large = !small.Contains(o); result.Add(new OutlierMark(o, large || done.Contains(o) ? "unreliable" : "error", large)); }
         }
         return result;
     }

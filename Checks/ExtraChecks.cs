@@ -223,6 +223,22 @@ internal static class ExtraChecks
             return StudyTransfer.ImportBytes(StudyTransfer.ExportBytes(m)).Observations.Select(o => o.Mark).SequenceEqual(new[] { "unreliable", "error", "loss", "" }) &&
                 new Observation { Unreliable = true }.Unreliable is null;
         });
+        // Toplu çıkarma (rövanş, 27 Aralık 2026): beklenen işaret ve tekrar işin kurgusundan; aynı etütler Web/tests/v30.test.mjs'te.
+        void Dugme(string ad, int cevrim, Func<int, (string Adim, int Ms)[]> adimlar, string isaretler, double? tekrar)
+        {
+            var e = new Study();
+            for (int c = 1, at = 0; c <= cevrim; c++) foreach (var (adim, ms) in adimlar(c)) e.Observations.Add(new Observation { Step = adim, Cycle = c, StartMs = at, EndMs = at += ms });
+            var marks = Advanced.OutlierMarks(e);
+            foreach (var x in marks) x.Row.Mark = x.Mark;
+            Check("toplu çıkarma · " + ad, () => string.Join(", ", marks.Select(x => $"{(x.Long ? "uzun" : "kısa")} {x.Row.Cycle}: {x.Mark}")) == isaretler &&
+                (tekrar is null || Near(Analysis.Steps(e).First().Times, tekrar.Value)));
+        }
+        int Et(int c, int k) => 2000 + (c * 3 + k) % 5 * 20;
+        Dugme("uzun güvenilmez, yanlış basılan kısa sayılmaz", 10, c => c == 5 ? new[] { ("Etiket", Et(c, 0)), ("Etiket", Et(c, 1)), ("Etiket", 300), ("Kapat", 4000) } : new[] { ("Etiket", c == 3 ? 9000 : Et(c, 0)), ("Etiket", Et(c, 1)), ("Kapat", 4000) }, "uzun 3: unreliable, kısa 5: error", 2);
+        Dugme("çevrimi tamamlayan kısa kayıtta iş yapılmıştır", 10, c => new[] { ("Etiket", c == 4 ? 500 : Et(c, 0)), ("Etiket", Et(c, 1)), ("Kapat", 4000) }, "kısa 4: unreliable", 2);
+        Dugme("bir fazla varsa en kısası yanlış basma", 10, c => c == 4 ? new[] { ("Etiket", 1200), ("Etiket", Et(c, 1)), ("Etiket", 250), ("Kapat", 4000) } : new[] { ("Etiket", Et(c, 0)), ("Etiket", Et(c, 1)), ("Kapat", 4000) }, "kısa 4: unreliable, kısa 4: error", 2);
+        Dugme("yarım kalmış olabilecek son çevrim: eski davranış", 10, c => c == 10 ? new[] { ("Etiket", Et(c, 0)), ("Etiket", 300) } : new[] { ("Etiket", Et(c, 0)), ("Etiket", Et(c, 1)), ("Etiket", Et(c, 2)), ("Kapat", 4000) }, "kısa 10: error", 2.8);
+        Dugme("düzensiz tekrar: 1,8 sn iş, 0,4 sn yanlış basma", 9, c => Enumerable.Range(0, 1 + c % 3).Select(k => ("Taşı", 6000 + (c * 3 + k) % 5 * 60)).Concat(c == 2 ? new[] { ("Taşı", 1800) } : c == 7 ? new[] { ("Taşı", 400) } : Array.Empty<(string, int)>()).Append(("Kapat", 4000)).ToArray(), "kısa 2: unreliable, kısa 7: error", null);
         Check("tek çevrimde beş ölçüm örneklemedir, çarpılmaz", () => Near(Analysis.Steps(S(R(0, 2000), R(2000, 4000), R(4000, 6000))).Single().Contribution, 2));
         Check("A09 seyrek katkı 2 sn/çevrim", () => Near(Analysis.Steps(rare).Single().Contribution, 2));
     }

@@ -368,6 +368,8 @@ button, select { min-height: 36px; }
 /* Uzun, boşluksuz etüt adı başlığı ve sayfayı genişletmesin. */
 .top-row h1 { min-width: 0; overflow-wrap: anywhere; }
 dialog select, .field select { max-width: 100%; }
+/* Uzun seçenekli kutu dar ekranda kartı taşırmasın (İngilizce, 390 px) */
+.field:has(> #row-mark), .field:has(> #bulk-mark) { min-width: 0; max-width: 100%; }
 /* Hatalı alan: kırmızı çerçeve (aria-invalid ile birlikte). */
 input.invalid, select.invalid { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
 /* Küçük hedefler: üst bağlantılar ve seçim kutuları en az 24 px. */

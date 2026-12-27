@@ -366,7 +366,7 @@ public static class Analysis
     }
 
     /// <summary>Yarım kalmış olabilecek çevrimler: etüdün son çevrimi ve öteki bütün çevrimlerde geçen bir adımın hiç geçmediği çevrim; yanlış basılan kayıt sayılmaz. Web: openCycles.</summary>
-    private static HashSet<int> OpenCycles(IEnumerable<Observation> rows)
+    internal static HashSet<int> OpenCycles(IEnumerable<Observation> rows)
     {
         var timed = rows.Where(x => x.EndMs > x.StartMs && x.Mark != "error").ToList();
         var all = timed.Select(x => x.Cycle).ToHashSet();

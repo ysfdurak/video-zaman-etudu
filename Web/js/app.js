@@ -12,7 +12,7 @@ import {
   clipOf, localMs, clipBase, clipName, clipOperator, videoCount, videoSpread, measureScope, cleanExtraVideos, MAX_VIDEOS,
   recommendedCycles, suggestAllowance, machineAllowance, ALLOWANCE_FACTORS, cleanAllowanceAnswers, SECOND_COLUMN_MAX_KG, repeatedRule, cleanRepeatedRule, paceWarnings, PACE_MAX, paceValid, allowanceHigh
 } from "./core.js";
-import { outliers, histogram, lineBalance, autoBalance, taktCheck, standardWork, improvements, analyzeSampling, sampleGoal, samplesLeft, measureCount, SAMPLE_MIN, randomMoment, stepFrame } from "./advanced.js";
+import { outliers, outlierMarks, histogram, lineBalance, autoBalance, taktCheck, standardWork, improvements, analyzeSampling, sampleGoal, samplesLeft, measureCount, SAMPLE_MIN, randomMoment, stepFrame } from "./advanced.js";
 import { stepChart, cycleChart, CLASS_COLORS, histogramChart, yamazumiChart, workChart, samplingChart } from "./charts.js";
 import { reportBytes, allowanceLineLabel } from "./report.js";
 import { makeBackup, readBackup, isZip } from "./backup.js";
@@ -2740,6 +2740,7 @@ function renderAdvanced(study, rows, selected) {
   renderTable("outliers", flat, ({ g, o }) => [txt(g.Step), num(o.Cycle), num(fmtTime(o.StartMs)), num(fmt3(seconds(o))), num(`${fmt3(Math.max(0, g.Low))} – ${fmt3(g.High)}`)],
     { empty: t("outliers.none"), onSelect: ({ o }) => { showRecords(); selectRow(o); if (state.ready) seek(o.StartMs); refreshObservations(); } });
   $("exclude-outliers").disabled = flat.length === 0;
+  $("undo-outliers").hidden = state.outlierUndo?.study !== study;
 
   // Hat dengeleme
   const b = lineBalance(study);
@@ -2851,15 +2852,36 @@ on("clear-balance", async () => {
 });
 
 on("exclude-outliers", async () => {
-  const rows = outliers(state.current).flatMap((g) => g.Rows);
+  const rows = outlierMarks(state.current);
   if (!rows.length) return;
-  if (!(await ask(t("msg.excludeOutliersConfirm", { n: rows.length }), t("title.excludeOutliers")))) return;
+  const what = outlierText(rows);
+  if (!(await ask(t("msg.excludeOutliersConfirm", { what }), t("title.excludeOutliers")))) return;
   if (!(await allowChange("excluded"))) return;
-  for (const o of rows) { setRecordMark(o, "unreliable"); if (!o.Note) o.Note = t("note.outlier"); }
+  state.outlierUndo = { study: state.current, rows: rows.map(({ Row, Mark }) => ({ Row, Mark, Noted: Row.Note ? "" : t("note.outlier") })) };
+  for (const { Row, Mark, Noted } of state.outlierUndo.rows) { setRecordMark(Row, Mark); if (Noted) Row.Note = Noted; }
   refreshObservations();
   await save();
   refreshAnalysis();
-  $("analysis-status").textContent = t("status.outliersExcluded", { n: rows.length });
+  $("analysis-status").textContent = t("status.outliersExcluded", { what });
+});
+/** Düğmenin ne yapacağı tek cümlede: "2 uzun kayıt: süresi güvenilmez; 1 kısa kayıt: yanlış basıldı". Windows: OutlierText. */
+function outlierText(rows) {
+  const n = (f) => rows.filter(f).length;
+  return [["outliers.long", n((x) => x.Long)], ["outliers.shortDone", n((x) => !x.Long && x.Mark === "unreliable")], ["outliers.shortError", n((x) => x.Mark === "error")]]
+    .filter(([, k]) => k).map(([key, k]) => t(key, { n: k })).join("; ");
+}
+/** Son "Aykırıları çıkar" işlemini geri alır; arada elle değiştirilen ya da silinen kayda dokunmaz. */
+on("undo-outliers", async () => {
+  const last = state.outlierUndo;
+  if (!last || last.study !== state.current) return;
+  const rows = last.rows.filter(({ Row, Mark }) => state.current.Observations.includes(Row) && recordMark(Row) === Mark);
+  if (rows.length && !(await allowChange("excluded"))) return;
+  for (const { Row, Noted } of rows) { setRecordMark(Row, ""); if (Noted && Row.Note === Noted) delete Row.Note; }
+  state.outlierUndo = null;
+  refreshObservations();
+  await save();
+  refreshAnalysis();
+  $("analysis-status").textContent = t("status.outliersUndone", { n: rows.length });
 });
 
 /** Adım kartları: kare, ad, sınıf, tür, bitiş anı, standart süre, israf/fikir. withFrames: video karelerini çiz. */
