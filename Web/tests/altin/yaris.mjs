@@ -7,6 +7,7 @@
 //                  [--eski-kayit klasör] [--yayindaki ../yayinda/…/klasör] [--sessiz-kirmizi 1] [--ozet dosya] [--yakalanan dosya] [--saniye 60]
 // --yayindaki: ana daldaki soru klasörü (altin.json, bilinen.json, uyarlayıcı, eski-kayit). Düzeneğin kendisinde yapılan değişiklik özette büyük yazılır.
 //
+// uyari: true, false ya da görünüm başına { ad: true }.
 // Uyarlayıcı .mjs ya da .py olabilir (.py: yanındaki yaris_isci.py koşturur, işlev adları aynı, eskiKayit yerine eski_kayit).
 // Uyarlayıcı: yukle(kök) → sürüm; kostur(sürüm, soru) → { gorunum: { ad: iç içe sonuç }, uyari } ya da { hata: "red" | "çöktü: …" };
 // eskiKayit(sürüm, kayıt) → aynı biçim. Soru: { id, kume, konu, girdi, beklenen } (beklenen: iç içe sonuç ya da { hata: "red" }).
@@ -58,7 +59,8 @@ export function denetle(beklenen, cevap, tolerans, onceki) {
     for (const [alan, v] of Object.entries(duz(sonuc))) if (alan in bek && !(alan in burada) && esit(bek[alan], v ?? null, alan, tolerans)) yanlis.push({ alan: `${ad} › ${alan}`, beklenen: bek[alan], gelen: "alan yok" });
   }
   for (const alan of Object.keys(bek)) if (!gorulen.has(alan)) yanlis.push({ alan, beklenen: bek[alan], gelen: "alan yok" });
-  return { dogru: !yanlis.length, sessiz: yanlis.length > 0 && !cevap.uyari, yanlis };
+  const soyledi = (y) => (cevap.uyari !== null && typeof cevap.uyari === "object" ? Boolean(cevap.uyari[y.alan.split(" › ")[0]]) : Boolean(cevap.uyari));
+  return { dogru: !yanlis.length, sessiz: yanlis.some((y) => !soyledi(y)), yanlis };
 }
 
 /** İki sürümün cevabından tek sınıf. Eskide doğru olan bir alan yenide yanlışsa, başka alanlar iki sürümde yanlış olsa da "yalnizEski"dir. */
