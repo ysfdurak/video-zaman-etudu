@@ -1,3 +1,12 @@
+# Sıradaki sürüm (yayımlanmadı)
+
+- **Yeni işaret: "Süresi güvenilmez" (iki sürüm).** İş yapıldı ama süre yanlış ölçüldüyse kaydın süresi ortalamadan çıkar, adımın çevrimdeki tekrarı sayılmaya devam eder. Kolide üç etiketin birini "ölçüm hatası" işaretlemek tekrarı da düşürüyor, standart süre eksik çıkıyordu (10 sn yerine 8 sn). "Aykırıları hesaptan çıkar" düğmesi uzun kayda bu işareti, yanlış basılmış görünen kısa kayda "Ölçüm hatası" verir, ne yapacağını önceden yazar ve geri alınabilir.
+- "Ölçüm hatası" eski anlamını korur ve etiketi bunu açıkça yazar: "yanlış basıldı, hiç sayılmaz". "Kayıp" değişmedi. **Kayıtlı etütlerin sonucu değişmez.**
+- Adımın bir çevrimdeki bütün kayıtları güvenilmezse ve o çevrim yarım kalmış olabilirse sayı öteki çevrimlerden gelir; onlar da farklıysa "çevrimdeki tekrar sayısı kesin değil" notu çevrim numarasıyla yazılır: Özet'te toplam sürenin kartında, adım tablosunun altında ve Excel'de.
+- Paket: kayıtta isteğe bağlı `Unreliable` alanı. Eski sürüm yeni paketi açar, bu kaydı "ölçüm hatası" gösterir.
+
+Testler: `Web/tests/v30.test.mjs`, `Checks/ExtraChecks.cs`; ortak örnekler (`Shared/esdeger-ornekler.json`) değişmeden geçer.
+
 # v1.15.5 (tarayıcı) · v2.9.0 (Windows) · Video İş Etüdü — yeni sürüm haberi
 
 24 Aralık 2026. Tarayıcı sürümü değişmedi.

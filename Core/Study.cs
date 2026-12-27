@@ -32,12 +32,18 @@ public sealed class Observation
     [JsonConverter(typeof(LenientBoolConverter))]
     public bool? Loss { get => Excluded && loss == true ? true : null; set => loss = value; }
 
-    /// <summary>Hesaptaki yeri: "" standarda girer, "loss" kayıp, "error" ölçüm hatası (eski "kapsam dışı"). Web: recordMark.</summary>
+    private bool? unreliable;
+    /// <summary>İş yapıldı ama süresi güvenilmez: ortalamaya girmez, adımın çevrimdeki tekrarı sayılır. Yalnız Excluded kayıtta anlamlıdır; yoksa yazılmaz. Web: Observation.Unreliable.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonConverter(typeof(LenientBoolConverter))]
+    public bool? Unreliable { get => Excluded && loss != true && unreliable == true ? true : null; set => unreliable = value; }
+
+    /// <summary>Hesaptaki yeri: "" standarda girer, "loss" kayıp, "unreliable" süresi güvenilmez, "error" ölçüm hatası, yanlış basıldı (eski kayıtlar ve eski "kapsam dışı"). Web: recordMark.</summary>
     [JsonIgnore]
     public string Mark
     {
-        get => !Excluded ? "" : Loss == true ? "loss" : "error";
-        set { Excluded = value is "loss" or "error"; loss = value == "loss" ? true : null; }
+        get => !Excluded ? "" : Loss == true ? "loss" : Unreliable == true ? "unreliable" : "error";
+        set { Excluded = value is "loss" or "error" or "unreliable"; loss = value == "loss" ? true : null; unreliable = value == "unreliable" ? true : null; }
     }
 }
 
@@ -266,8 +272,10 @@ public record StepResult(string Step, int Count, int Excluded, double? Mean, dou
     double? Min, double? Max, double? Deviation, double? CriticalT, double? ErrorPercent,
     string Sufficiency, double? Base, double? Normal, double? Standard, int Every,
     double? Contribution, string Method, IReadOnlyList<DurationGroup> Groups, double Pace = 100, int Rated = 0, bool Concurrent = false, bool Machine = false,
-    double Times = 1)
+    double Times = 1, IReadOnlyList<int>? UnsureCycles = null)
 {
+    /// <summary>Çevrimdeki tekrarı kesin olmayan adım ve çevrimleri: "Koli al (çevrim 3, 10)"; kesinse boş. Web: unsureSteps.</summary>
+    public string UnsureText(string cycleWord) => UnsureCycles is { Count: > 0 } u ? $"{Step} ({cycleWord} {string.Join(", ", u)})" : "";
     /// <summary>"Her N çevrim" hücresi: 1, 5 ya da çevrimde birden çoksa "1 (×3)". Web: everyText.</summary>
     public string EveryText(System.Globalization.CultureInfo culture) => Times > 1 ? $"{Every} (×{Times.ToString("0.##", culture)})" : Every.ToString();
 }
@@ -284,6 +292,7 @@ public static class Analysis
         // Makinenin hızı operatörün temposuna bağlı değildir: makine adımında (adıma özel tempo yoksa) tempo 100.
         var machine = study.Steps.Where(x => x.Type == "Machine").Select(x => x.Name).ToHashSet();
         int cycleCount = study.Observations.Where(x => !x.Excluded && x.EndMs > x.StartMs).Select(x => x.Cycle).Distinct().Count();
+        var open = new Lazy<HashSet<int>>(() => OpenCycles(study.Observations)); // yalnız güvenilmez kaydı olan adım isterse hesaplanır
         return study.Observations.GroupBy(x => x.Step).OrderBy(g => g.Key).Select(group =>
         {
             var values = group.Where(x => !x.Excluded && x.EndMs > x.StartMs)
@@ -320,7 +329,8 @@ public static class Analysis
             double? standard = normal is double nv ? machine.Contains(group.Key) && settings.MachineAllowance == false ? nv : settings.WithAllowance(nv) : null;
             // Adımın geçtiği çevrimde ortalama kaç kez yapıldığı (web: timesPerCycle); katkı bununla çarpılır. Tek çevrimlik etütte tekrar
             // örnekleme de olabilir, bir kez sayılır.
-            double times = valid.Count == 0 || cycleCount < 2 ? 1 : (double)valid.Count / valid.Select(x => x.Cycle).Distinct().Count();
+            // Süresi güvenilmez kayıt ortalamaya girmez, sayıya girer; ölçüm hatası (yanlış basıldı) ve kayıp ikisine de girmez (web: timesPerCycle).
+            var (times, unsure) = TimesPerCycle(group, valid, cycleCount, open);
             int every = Math.Max(1, study.Frequency.GetValueOrDefault(group.Key, 1));
             return new StepResult(group.Key, n, group.Count() - n, mean, median,
                 n == 0 ? null : values[0] / 1000d, n == 0 ? null : values[^1] / 1000d,
@@ -328,8 +338,47 @@ public static class Analysis
                 basis, normal, standard, every, standard * times / every,
                 // "Tekrarlanan düşük süre" anahtarı v2.5.2'den kalır (eşdeğerlik dosyası); ekranda "En sık görülen süre (mod)" diye çevrilir.
                 settings.RepeatedLow ? repeated is null ? "Tekrar yok; ortalamayı seçebilirsiniz" : lowestRule ? "En düşük tekrar eden süre" : "Tekrarlanan düşük süre" : "Ortalama", groups, pace, rated,
-                inner.Contains(group.Key), machine.Contains(group.Key), times);
+                inner.Contains(group.Key), machine.Contains(group.Key), times, unsure);
         }).ToList();
+    }
+
+    /// <summary>Adım, geçtiği çevrimde ortalama kaç kez yapılıyor; Unsure: kesin olmadığı çevrimler. Kuralın açıklaması ve aynısı web'de: timesPerCycle.</summary>
+    private static (double Times, IReadOnlyList<int> Unsure) TimesPerCycle(IEnumerable<Observation> group, List<Observation> valid, int cycleCount, Lazy<HashSet<int>> open)
+    {
+        var none = Array.Empty<int>();
+        if (valid.Count == 0) return (1, none);
+        if (!group.Any(x => x.Mark == "unreliable" && x.EndMs > x.StartMs))
+            return (cycleCount < 2 ? 1 : (double)valid.Count / valid.Select(x => x.Cycle).Distinct().Count(), none);
+        var seen = group.Where(x => x.EndMs > x.StartMs && x.Mark != "error").GroupBy(x => x.Cycle).Select(g => (
+                Id: g.Key, Valid: g.Count(x => !x.Excluded), All: g.Count(x => x.Mark != "loss"), Loss: g.Any(x => x.Mark == "loss")))
+            .Where(c => c.All > 0).ToList();
+        var used = seen.Where(c => c.Valid > 0).ToList();
+        int[] Ids(IEnumerable<(int Id, int Valid, int All, bool Loss)> list) => list.Select(c => c.Id).OrderBy(x => x).ToArray();
+        if (cycleCount < 2) return seen.Count < 2 ? (1, none) : seen.All(c => c.All == seen[0].All) ? (seen[0].All, none) : (1, Ids(seen.Where(c => c.Valid == 0)));
+        var unknown = seen.Where(c => c.Valid == 0 && (c.Loss || open.Value.Contains(c.Id))).ToList();
+        var known = seen.Except(unknown).ToList();
+        long knownSum = known.Sum(c => (long)c.All), allSum = seen.Sum(c => (long)c.All);
+        double without = (double)knownSum / known.Count;
+        if (knownSum * seen.Count == allSum * known.Count) return (without, none);
+        if (known.Count > 1 && known.All(c => c.All == known[0].All) && unknown.All(c => c.All <= known[0].All)) return (without, none);
+        double withAll = (double)allSum / seen.Count, old = (double)used.Sum(c => (long)c.Valid) / used.Count;
+        return (Math.Min(Math.Max(without, withAll), Math.Max(Math.Min(without, withAll), old)), Ids(unknown));
+    }
+
+    /// <summary>Yarım kalmış olabilecek çevrimler: etüdün son çevrimi ve öteki bütün çevrimlerde geçen bir adımın hiç geçmediği çevrim; yanlış basılan kayıt sayılmaz. Web: openCycles.</summary>
+    internal static HashSet<int> OpenCycles(IEnumerable<Observation> rows)
+    {
+        var timed = rows.Where(x => x.EndMs > x.StartMs && x.Mark != "error").ToList();
+        var all = timed.Select(x => x.Cycle).ToHashSet();
+        var open = new HashSet<int>();
+        if (all.Count == 0) return open;
+        open.Add(all.Max());
+        foreach (var step in timed.GroupBy(x => x.Step))
+        {
+            var cycles = step.Select(x => x.Cycle).ToHashSet();
+            if (cycles.Count == all.Count - 1) open.UnionWith(all.Where(c => !cycles.Contains(c)));
+        }
+        return open;
     }
 
     public static IReadOnlyList<CycleResult> Cycles(Study study)

@@ -22,6 +22,7 @@ public partial class MainWindow
     /// <summary>v2.3 pay yöntemi: 0 = normal sürenin yüzdesi (× (1 + p)), 1 = vardiyanın yüzdesi (÷ (1 − p)).</summary>
     private readonly ComboBox allowanceMethod = new() { Width = 250, MinHeight = 28 };
     private readonly TextBlock cyclesNote = Ui.Hint("");
+    private readonly TextBlock timesNote = Ui.Hint("");
     private readonly CheckBox stable = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 8) };
     private readonly Dictionary<string, TextBox> allowanceParts = new();
     private readonly Expander allowanceBox = new() { Margin = new Thickness(0, 2, 0, 6) };
@@ -149,7 +150,7 @@ public partial class MainWindow
         ((StackPanel)help.Content).Children.Insert(0, analysisGuide);
         groupsBox = Ui.Stack(Ui.Text(L.T("h.groups"), 14, true), groups);
         Sub("sub.sum", Ui.Stack(Ui.Title(L.T("h.results")), summary, charts, help));
-        Sub("sub.steps", Ui.Stack(Ui.Title(L.T("h.stepTable")), stepSettings, results, groupsBox));
+        Sub("sub.steps", Ui.Stack(Ui.Title(L.T("h.stepTable")), stepSettings, results, timesNote, groupsBox));
         Sub("sub.cycles", Ui.Stack(Ui.Title(L.T("h.cycles")), Ui.Hint(L.T("cycles.hint")), cycles, cyclesNote));
         Sub("sub.dist", BuildDistSection());
         analysisTabs.SelectionChanged += (_, e) => { if (ReferenceEquals(e.Source, analysisTabs) && current != null) Guard(RefreshAnalysis); };
@@ -580,6 +581,8 @@ public partial class MainWindow
             c.Concurrent > 0 ? L.Num3(c.Concurrent) : "—", c.Incomplete ? L.T("cycles.incomplete") : (c.Outlier ? "⚠ " : "") + L.Pct(c.DiffPercent, 0, true))).ToList();
         cyclesNote.Text = CycleNote(study, spread.Rows);
         cyclesNote.Visibility = cyclesNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        timesNote.Text = TimesNote(rows);
+        timesNote.Visibility = timesNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         RenderSummary(study, rows);
         RenderCharts();
         RenderAdvanced(study, rows, selected);
@@ -603,6 +606,13 @@ public partial class MainWindow
         return string.Join(" ", notes);
     }
 
+    /// <summary>Çevrimdeki tekrarı kesin olmayan adımlar ve çevrimleri için tek satır not; Özet'te toplamın kartında da yazar (tarayıcı: times-note); yoksa boş.</summary>
+    internal static string TimesNote(IEnumerable<StepResult> rows)
+    {
+        var steps = rows.Select(r => r.UnsureText(L.T("times.cycle"))).Where(x => x.Length > 0).ToList();
+        return steps.Count == 0 ? "" : L.T("times.unsure", ("steps", string.Join(", ", steps)));
+    }
+
     /// <summary>Sonucun neyi kapsadığı: kaç video, kaç operatör; tek operatörde ekip standardı için ne yapılacağı.</summary>
     private static List<string> ScopeNotes(Study study)
     {
@@ -624,6 +634,7 @@ public partial class MainWindow
             (parts.Count > 0 ? " (" + string.Join(" + ", StudyRules.AllowancePartNames.Where(parts.ContainsKey).Select(k => PrintReport.PartName(k) + " " + L.Num(parts[k]))) + ")" : "");
         var totalDetails = new List<string>();
         if (missing) totalDetails.Add(L.T("summary.incomplete"));
+        if (TimesNote(rows) is { Length: > 0 } unsure) totalDetails.Add(unsure);
         // v2.4: tempo ve tolerans onaylanmadan sayı "standart süre" diye gösterilmez; kapasite ve takt da hesaplanmaz.
         bool pending = StudyRules.StandardPending(study), plain = StudyRules.PlainAverage(study);
         if (pending) totalDetails.Add(L.T("w.summary.pending"));
@@ -673,9 +684,9 @@ public partial class MainWindow
         }
         int outs = Advanced.Outliers(study).Sum(g => g.Rows.Count);
         if (outs > 0) cards.Add((L.T("summary.outliersLabel"), L.T("summary.outliers", ("n", outs)), new[] { L.T("summary.outliersDetail") }));
-        // Kayıp NVA payındadır, hata hiç sayılmaz; ikisi de kartın altında ayrıca yazılır (C19, tarayıcıyla aynı).
+        // Kayıp NVA payındadır, hatanın ve güvenilmez kaydın süresi hiç sayılmaz; hepsi kartın altında ayrıca yazılır (C19, tarayıcıyla aynı).
         var (byClass, all, innerMs) = StudyRules.ClassShares(study);
-        var marks = new[] { ("summary.loss", StudyRules.LossTime(study)), ("summary.error", StudyRules.ErrorTime(study)) }.Where(x => x.Item2.Ms > 0)
+        var marks = new[] { ("summary.loss", StudyRules.LossTime(study)), ("summary.unreliable", StudyRules.UnreliableTime(study)), ("summary.error", StudyRules.ErrorTime(study)) }.Where(x => x.Item2.Ms > 0)
             .Select(x => L.T(x.Item1, ("s", L.Seconds(x.Item2.Ms / 1000d)), ("steps", string.Join(", ", x.Item2.Steps)))).ToList();
         // v2.5.3 (H5-3): eşzamanlı adımın ev sahibinin içine düşen süresi bir kez sayılır; ne kadar olduğu ayrıca yazılır.
         if (innerMs > 0) marks.Add(L.T("summary.concurrentShare", ("s", L.Seconds(innerMs / 1000d))));

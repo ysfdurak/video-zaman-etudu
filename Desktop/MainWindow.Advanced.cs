@@ -17,7 +17,8 @@ public partial class MainWindow
     private readonly TextBox sampleError = Ui.Input(70);
     private readonly StackPanel histBox = new();
     private readonly DataGrid outlierGrid = Ui.Table();
-    private Button excludeOutliers = null!;
+    private Button excludeOutliers = null!, undoOutliers = null!;
+    private (Study Study, List<(Observation Row, string Mark, string Noted)> Rows)? outlierUndo;
     private readonly TextBlock balanceSummary = Ui.Text("", 13.5, true);
     private readonly TextBox balanceTakt = Ui.Input(90);
     private readonly StackPanel yamazumiBox = new();
@@ -52,6 +53,7 @@ public partial class MainWindow
             RefreshObservations();
         });
         excludeOutliers = Btn("btn.excludeOutliers", ExcludeOutliers);
+        undoOutliers = Btn("btn.undoOutliers", UndoOutliers);
         Ui.Columns(ideasGrid, (L.T("th.r.step"), "Step", false), (L.T("th.class"), "Class", false), (L.T("field.waste"), "Waste", false),
             (L.T("field.idea"), "Idea", false), (L.T("th.r.contribution"), "Contribution", true), (L.T("th.share"), "Share", true));
         ideasGrid.MaxHeight = 240;
@@ -59,7 +61,7 @@ public partial class MainWindow
         outlierGrid.ColumnWidth = new DataGridLength(1, DataGridLengthUnitType.Star);
         storyPanel.Margin = new Thickness(0, 6, 0, 10);
         ideasGrid.MaxHeight = 520;
-        return Ui.Stack(Ui.Title(L.T("h.dist")), Ui.Hint(L.T("dist.hint")), histBox, outlierGrid, Ui.Row(excludeOutliers));
+        return Ui.Stack(Ui.Title(L.T("h.dist")), Ui.Hint(L.T("dist.hint")), histBox, outlierGrid, Ui.Row(excludeOutliers, undoOutliers));
     }
 
     private UIElement BuildBalanceSection()
@@ -130,6 +132,7 @@ public partial class MainWindow
         outlierGrid.ItemsSource = outRows;
         outlierGrid.Visibility = outRows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         excludeOutliers.IsEnabled = outRows.Count > 0;
+        undoOutliers.Visibility = ReferenceEquals(outlierUndo?.Study, study) ? Visibility.Visible : Visibility.Collapsed;
         if (outRows.Count == 0) histBox.Children.Add(Ui.Hint(L.T("outliers.none")));
 
         // Hat dengeleme
@@ -242,15 +245,38 @@ public partial class MainWindow
     private void ExcludeOutliers()
     {
         if (current == null) return;
-        var rows = Advanced.Outliers(current).SelectMany(g => g.Rows).ToList();
+        var rows = Advanced.OutlierMarks(current);
         if (rows.Count == 0) return;
-        if (!Ask(L.T("msg.excludeOutliersConfirm", ("n", rows.Count)), L.T("title.excludeOutliers"))) return;
+        string what = OutlierText(rows);
+        if (!Ask(L.T("msg.excludeOutliersConfirm", ("what", what)), L.T("title.excludeOutliers"))) return;
         if (!AllowChange("excluded")) return;
-        foreach (var o in rows) { o.Mark = "error"; o.Note ??= L.T("note.outlier"); }
+        var changed = rows.Select(x => (x.Row, x.Mark, Noted: x.Row.Note is null ? L.T("note.outlier") : "")).ToList();
+        outlierUndo = (current, changed);
+        foreach (var (row, mark, noted) in changed) { row.Mark = mark; if (noted.Length > 0) row.Note = noted; }
         Save();
         RefreshObservations();
         RefreshAnalysis();
-        analysisStatus.Text = L.T("status.outliersExcluded", ("n", rows.Count));
+        analysisStatus.Text = L.T("status.outliersExcluded", ("what", what));
+    }
+
+    /// <summary>Düğmenin ne yapacağı tek cümlede (tarayıcı: outlierText).</summary>
+    internal static string OutlierText(IReadOnlyList<OutlierMark> rows) => string.Join("; ", new[]
+    {
+        ("outliers.long", rows.Count(x => x.Long)), ("outliers.shortDone", rows.Count(x => !x.Long && x.Mark == "unreliable")), ("outliers.shortError", rows.Count(x => x.Mark == "error"))
+    }.Where(x => x.Item2 > 0).Select(x => L.T(x.Item1, ("n", x.Item2))));
+
+    /// <summary>Son toplu çıkarmayı geri alır; arada elle değiştirilen ya da silinen kayda dokunmaz.</summary>
+    private void UndoOutliers()
+    {
+        if (current == null || outlierUndo is not { } last || !ReferenceEquals(last.Study, current)) return;
+        var rows = last.Rows.Where(x => current.Observations.Contains(x.Row) && x.Row.Mark == x.Mark).ToList();
+        if (rows.Count > 0 && !AllowChange("excluded")) return;
+        foreach (var (row, _, noted) in rows) { row.Mark = ""; if (noted.Length > 0 && row.Note == noted) row.Note = null; }
+        outlierUndo = null;
+        Save();
+        RefreshObservations();
+        RefreshAnalysis();
+        analysisStatus.Text = L.T("status.outliersUndone", ("n", rows.Count));
     }
 
     // ------------------------------------------------------------ adım kartları

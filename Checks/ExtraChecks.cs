@@ -139,6 +139,106 @@ internal static class ExtraChecks
             for (int k = 0; k < 3; k++) tekrarli.Observations.Add(new Observation { Step = "Etiketle", Cycle = c, StartMs = at, EndMs = at += 2000 });
         }
         Check("çevrimde 3 kez yapılan adım üç kez girer (1 + 3×2 = 7 sn)", () => Near(Analysis.Steps(tekrarli).Sum(r => r.Contribution!.Value), 7));
+        // 27 Aralık 2026 (saha-olcum-01): süresi güvenilmez kayıt ortalamadan çıkar, çevrimde kaç kez sayısını düşürmez.
+        // Aynı sayılar tarayıcıda: Web/tests/v30.test.mjs.
+        var disarida = new Study();
+        for (int c = 1, at = 0; c <= 3; c++)
+        {
+            for (int k = 0; k < 3; k++) disarida.Observations.Add(new Observation { Step = "Etiketle", Cycle = c, StartMs = at, EndMs = at += 2000, Excluded = k == 1, Unreliable = true });
+            disarida.Observations.Add(new Observation { Step = "Kapat", Cycle = c, StartMs = at, EndMs = at += 4000 });
+        }
+        Check("süresi güvenilmez kayıt çevrimde kaç kez sayısını düşürmez (3×2 + 4 = 10 sn)", () =>
+        {
+            var etiketle = Analysis.Steps(disarida).Single(r => r.Step == "Etiketle");
+            return etiketle.Count == 6 && Near(etiketle.Mean, 2) && Near(etiketle.Times, 3) && Near(etiketle.Contribution, 6) &&
+                Near(Analysis.Steps(disarida).Sum(r => r.Contribution!.Value), 10);
+        });
+        var aykiri = new Study();
+        for (int c = 1, at = 0; c <= 10; c++)
+        {
+            aykiri.Observations.Add(new Observation { Step = "Vida", Cycle = c, StartMs = at, EndMs = at += c == 4 ? 30000 : 3000, Excluded = c == 4, Unreliable = true });
+            aykiri.Observations.Add(new Observation { Step = "Vida", Cycle = c, StartMs = at, EndMs = at += 3000 });
+            aykiri.Observations.Add(new Observation { Step = "Kapak", Cycle = c, StartMs = at, EndMs = at += 5000 });
+        }
+        Check("aykırı tek kayıt dışarıda: ortalama 3 sn, çevrimde 2 kez (2×3 + 5 = 11 sn)", () =>
+        {
+            var vida = Analysis.Steps(aykiri).Single(r => r.Step == "Vida");
+            return vida.Count == 19 && Near(vida.Mean, 3) && Near(vida.Times, 2) && Near(Analysis.Steps(aykiri).Sum(r => r.Contribution!.Value), 11);
+        });
+        // İkinci tur: kayıp (araya giren bekleme) ne sayıya ne ortalamaya girer. Beklenenler elle hesaplandı; Web/tests/v30.test.mjs'teki ELLE ile aynı.
+        void Elle(string ad, double beklenen, int cevrim, Func<int, (string Adim, int Ms, string Isaret)[]> adimlar, Action<Study>? ayar = null, string belirsiz = "")
+        {
+            var e = new Study();
+            for (int c = 1, at = 0; c <= cevrim; c++)
+                foreach (var (adim, ms, isaret) in adimlar(c))
+                    e.Observations.Add(new Observation { Step = adim, Cycle = c, StartMs = at, EndMs = at += ms, Mark = isaret });
+            ayar?.Invoke(e);
+            Check("elle hesap · " + ad, () => Near(Analysis.Steps(e).Sum(r => r.Contribution!.Value), beklenen) &&
+                string.Join(",", Analysis.Steps(e).Where(r => r.UnsureCycles is { Count: > 0 }).Select(r => r.Step)) == belirsiz);
+        }
+        Elle("bekleme: 1×5 + 1×3 = 8", 8, 4, c => c == 4 ? new[] { ("Diz", 5000, ""), ("Diz", 20000, "loss"), ("Koy", 3000, "") } : new[] { ("Diz", 5000, ""), ("Koy", 3000, "") });
+        Elle("aynı çevrimde iki bekleme: 1×4 + 1×1 = 5", 5, 5, c => c == 2 ? new[] { ("Al", 4000, ""), ("Al", 9000, "loss"), ("Al", 7000, "loss"), ("Bırak", 1000, "") } : new[] { ("Al", 4000, ""), ("Bırak", 1000, "") });
+        Elle("süresi güvenilmez: 2×5 + 1×3 = 13", 13, 8, c => new[] { ("Vidala", c == 6 ? 500 : 5000, c == 6 ? "unreliable" : ""), ("Vidala", 5000, ""), ("Kapat", 3000, "") });
+        Elle("hata ve bekleme birlikte: 3×2 + 1×4 = 10", 10, 5, c =>
+        {
+            var l = new List<(string, int, string)> { ("Etiket", 2000, ""), ("Etiket", c == 2 ? 9000 : 2000, c == 2 ? "unreliable" : ""), ("Etiket", 2000, "") };
+            if (c == 3) l.Add(("Etiket", 30000, "loss"));
+            l.Add(("Kapat", 4000, "")); return l.ToArray();
+        });
+        Elle("bir çevrimde yalnız bekleme: 2×1 + 1×4 = 6", 6, 3, c => c == 3 ? new[] { ("Tara", 8000, "loss"), ("Koy", 4000, "") } : new[] { ("Tara", 1000, ""), ("Tara", 1000, ""), ("Koy", 4000, "") });
+        Elle("her 2 çevrimde bir: 1×3 + 1×4÷2 = 5", 5, 4, c => c % 2 == 1 ? new[] { ("Al", 3000, "") } : c == 2 ? new[] { ("Al", 3000, ""), ("Kontrol", 4000, ""), ("Kontrol", 10000, "loss") } : new[] { ("Al", 3000, ""), ("Kontrol", 4000, "") }, e => e.Frequency["Kontrol"] = 2);
+        Elle("tempo %120, pay %10: (2×2 + 1×5) × 1,2 × 1,1 = 11,88", 11.88, 5, c =>
+        {
+            var l = new List<(string, int, string)> { ("Etiket", c == 1 ? 6000 : 2000, c == 1 ? "unreliable" : ""), ("Etiket", 2000, "") };
+            if (c == 4) l.Add(("Etiket", 15000, "loss"));
+            l.Add(("Kapat", 5000, "")); return l.ToArray();
+        }, e => { e.Settings.Pace = 120; e.Settings.Allowance = 10; e.Settings.AllowanceMethod = "normal"; });
+        // Tekrar yalnız adımın en az bir geçerli kaydı olan çevrimlerden sayılır; sonuncusu bilinen sınır, eski sürümle aynı (docs/PROJE.md, C19).
+        Elle("yarım çevrimde tek kayıt hata: 2×1 + 1×4 = 6", 6, 5, c => c == 5 ? new[] { ("Tara", 1000, "unreliable") } : new[] { ("Tara", 1000, ""), ("Tara", 1000, ""), ("Koy", 4000, "") });
+        Elle("değişken tekrar 2, 2, 5, sonuncuda bir hata: 3×1 + 1×4 = 7", 7, 3, c => Enumerable.Range(0, c == 3 ? 5 : 2).Select(k => ("Tara", 1000, c == 3 && k == 0 ? "unreliable" : "")).Append(("Koy", 4000, "")).ToArray());
+        Elle("bilinen sınır, uzamış adım kayıp işaretli: 1,9×3 + 1×5 = 10,7", 10.7, 10, c => new[] { ("Vida", c == 4 ? 30000 : 3000, c == 4 ? "loss" : ""), ("Vida", 3000, ""), ("Kapak", 5000, "") });
+        // Bütün kayıtları hatalı çevrim: iş bittiyse sayılır; bilinmiyorsa eski değer ve not (UnsureCycles).
+        (string, int, string)[] Tekrar(int n, int ms, Func<int, bool> hata) => Enumerable.Range(0, n).Select(k => ("T", ms, hata(k) ? "unreliable" : "")).Append(("K", 4000, "")).ToArray();
+        Elle("iki çevrimden biri tümüyle hatalı, tekrar aynı: 3×2 + 1×4 = 10", 10, 2, c => { var m = c == 2 ? "unreliable" : ""; return new[] { ("Etiket", 2000, m), ("Etiket", 2000, m), ("Etiket", 2000, m), ("Kapat", 4000, m) }; });
+        Elle("ilk çevrim tümüyle hatalı, tekrar 1 ve 3: 2×1 + 1×4 = 6", 6, 3, c => Tekrar(c == 1 ? 1 : c == 2 ? 3 : 0, 1000, k => c == 1 || k == 2));
+        Elle("ortada tümüyle hatalı çevrim, tekrar 2, 1, 3, 2: 2×1 + 1×4 = 6", 6, 4, c => Tekrar(new[] { 2, 1, 3, 2 }[c - 1], 1000, k => c == 2));
+        Elle("yarım çevrim ortada, tekrar hep 2: 2×1 + 1×4 = 6", 6, 4, c => c == 2 ? new[] { ("T", 1000, "unreliable") } : Tekrar(2, 1000, k => false));
+        Elle("belirsiz, tekrar 3, 2, 1 (son çevrim hatalı): eski değer 2×1 + 1×4 = 6", 6, 3, c => Tekrar(4 - c, 1000, k => c == 3 || (c == 1 && k == 0)), null, "T");
+        Elle("belirsiz, tekrar 3, 4, 1 (son çevrim hatalı): 8÷3×3 + 1×4 = 12", 12, 3, c => Tekrar(new[] { 3, 4, 1 }[c - 1], 3000, k => k == 0), null, "T");
+        Elle("belirsiz, 2. çevrimde hata ve kayıp birlikte, tekrar 3, 1, 2, 1: 1,75×4 + 1×4 = 11", 11, 4, c => c == 2 ? new[] { ("T", 4000, "unreliable"), ("T", 9000, "loss"), ("K", 4000, "") } : Tekrar(c == 1 ? 3 : c == 3 ? 2 : 1, 4000, k => c == 1 && k == 0), null, "T");
+        Elle("belirsiz, tek geçerli çevrimde 5 kayıt, ikincide 1 hata: 1×2 = 2", 2, 2, c => c == 1 ? Enumerable.Repeat(("İş", 2000, ""), 5).ToArray() : new[] { ("İş", 2000, "unreliable") }, null, "İş");
+        // Yarış (27 Aralık 2026): "ölçüm hatası" yayımlanmış anlamını korur, yanlış basılan kayıt hiç sayılmaz (Web/tests/v30.test.mjs ile aynı).
+        Elle("yanlış basılan kayıt sayılmaz: 2×2 + 1×4 = 8", 8, 3, c => c == 2 ? new[] { ("Etiket", 2000, ""), ("Etiket", 2000, ""), ("Etiket", 300, "error"), ("Kapat", 4000, "") } : new[] { ("Etiket", 2000, ""), ("Etiket", 2000, ""), ("Kapat", 4000, "") });
+        var kesinDegil = new Study();
+        for (int c = 1, at = 0; c <= 3; c++)
+        {
+            for (int k = 0; k < 4 - c; k++) kesinDegil.Observations.Add(new Observation { Step = "Etiket", Cycle = c, StartMs = at, EndMs = at += 1000, Mark = c == 3 ? "unreliable" : "" });
+            kesinDegil.Observations.Add(new Observation { Step = "Kapat", Cycle = c, StartMs = at, EndMs = at += 4000 });
+        }
+        Check("tekrar notu hangi çevrim olduğunu söyler", () => string.Concat(Analysis.Steps(kesinDegil).Select(r => r.UnsureText("çevrim"))) == "Etiket (çevrim 3)");
+        Check("güvenilmez işareti pakette gidip gelir; işaretsiz Excluded ölçüm hatası kalır", () =>
+        {
+            var m = new Study { Name = "E", Code = "K", Observations = new() { R(0, 1000), R(1000, 2000), R(2000, 3000), R(3000, 4000) } };
+            m.Observations[0].Mark = "unreliable"; m.Observations[1].Excluded = true; m.Observations[2].Mark = "loss";
+            return StudyTransfer.ImportBytes(StudyTransfer.ExportBytes(m)).Observations.Select(o => o.Mark).SequenceEqual(new[] { "unreliable", "error", "loss", "" }) &&
+                new Observation { Unreliable = true }.Unreliable is null;
+        });
+        // Toplu çıkarma (rövanş, 27 Aralık 2026): beklenen işaret ve tekrar işin kurgusundan; aynı etütler Web/tests/v30.test.mjs'te.
+        void Dugme(string ad, int cevrim, Func<int, (string Adim, int Ms)[]> adimlar, string isaretler, double? tekrar)
+        {
+            var e = new Study();
+            for (int c = 1, at = 0; c <= cevrim; c++) foreach (var (adim, ms) in adimlar(c)) e.Observations.Add(new Observation { Step = adim, Cycle = c, StartMs = at, EndMs = at += ms });
+            var marks = Advanced.OutlierMarks(e);
+            foreach (var x in marks) x.Row.Mark = x.Mark;
+            Check("toplu çıkarma · " + ad, () => string.Join(", ", marks.Select(x => $"{(x.Long ? "uzun" : "kısa")} {x.Row.Cycle}: {x.Mark}")) == isaretler &&
+                (tekrar is null || Near(Analysis.Steps(e).First().Times, tekrar.Value)));
+        }
+        int Et(int c, int k) => 2000 + (c * 3 + k) % 5 * 20;
+        Dugme("uzun güvenilmez, yanlış basılan kısa sayılmaz", 10, c => c == 5 ? new[] { ("Etiket", Et(c, 0)), ("Etiket", Et(c, 1)), ("Etiket", 300), ("Kapat", 4000) } : new[] { ("Etiket", c == 3 ? 9000 : Et(c, 0)), ("Etiket", Et(c, 1)), ("Kapat", 4000) }, "uzun 3: unreliable, kısa 5: error", 2);
+        Dugme("çevrimi tamamlayan kısa kayıtta iş yapılmıştır", 10, c => new[] { ("Etiket", c == 4 ? 500 : Et(c, 0)), ("Etiket", Et(c, 1)), ("Kapat", 4000) }, "kısa 4: unreliable", 2);
+        Dugme("bir fazla varsa en kısası yanlış basma", 10, c => c == 4 ? new[] { ("Etiket", 1200), ("Etiket", Et(c, 1)), ("Etiket", 250), ("Kapat", 4000) } : new[] { ("Etiket", Et(c, 0)), ("Etiket", Et(c, 1)), ("Kapat", 4000) }, "kısa 4: unreliable, kısa 4: error", 2);
+        Dugme("yarım kalmış olabilecek son çevrim: eski davranış", 10, c => c == 10 ? new[] { ("Etiket", Et(c, 0)), ("Etiket", 300) } : new[] { ("Etiket", Et(c, 0)), ("Etiket", Et(c, 1)), ("Etiket", Et(c, 2)), ("Kapat", 4000) }, "kısa 10: error", 2.8);
+        Dugme("düzensiz tekrar: 1,8 sn iş, 0,4 sn yanlış basma", 9, c => Enumerable.Range(0, 1 + c % 3).Select(k => ("Taşı", 6000 + (c * 3 + k) % 5 * 60)).Concat(c == 2 ? new[] { ("Taşı", 1800) } : c == 7 ? new[] { ("Taşı", 400) } : Array.Empty<(string, int)>()).Append(("Kapat", 4000)).ToArray(), "kısa 2: unreliable, kısa 7: error", null);
         Check("tek çevrimde beş ölçüm örneklemedir, çarpılmaz", () => Near(Analysis.Steps(S(R(0, 2000), R(2000, 4000), R(4000, 6000))).Single().Contribution, 2));
         Check("A09 seyrek katkı 2 sn/çevrim", () => Near(Analysis.Steps(rare).Single().Contribution, 2));
     }

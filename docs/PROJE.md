@@ -186,7 +186,7 @@ Hesaplar `Web/js/advanced.js` ve `Core/Advanced.cs` içindedir. `Shared/ek-alanl
 | Özellik | Kural | Nerede girilir |
 |---|---|---|
 | Kayıt temposu (`Observation.Rating`) | Puan varsa adım temposu = Σ(süre × puan) ÷ Σ süre (ortalama yöntemi) ya da puanların ortalaması (tekrar yöntemi). Puansız kayıt adım/genel tempoyu alır. | Ölçüm: "Tempo puanı %" (sonraki kayıtlara); kayıt düzenleyici |
-| Aykırı değer | IQR: Q1 − 1,5·IQR altı ya da Q3 + 1,5·IQR üstü. Yüzdelik doğrusal ara değerli (Excel/R tip 7). En az 4 geçerli kayıt. | Analiz → Dağılım: "Aykırıları hesaptan çıkar" |
+| Aykırı değer | IQR: Q1 − 1,5·IQR altı ya da Q3 + 1,5·IQR üstü. Yüzdelik doğrusal ara değerli (Excel/R tip 7). En az 4 geçerli kayıt. | Analiz → Dağılım: "Aykırıları hesaptan çıkar" (uzun: süresi güvenilmez, kısa: çoğunlukla yanlış basıldı; geri alınır) |
 | Histogram | √n sınıf (3–10), eşit genişlik | Analiz, seçili adım |
 | Hat dengeleme | Yük = operatör adımlarının katkı toplamı (v1.13.4 / v2.5.3: türü "Makine" olan adım yüke girmez, `MachineLoad`/`MachineOverTakt` ile ayrı gösterilir). Denge verimi = Σ atanmış yük ÷ (istasyon sayısı × en büyük yük). En az istasyon = ⌈operatör işi ÷ takt⌉. Otomatik dağıtım: sırayla doldur, yük + adım > takt ise yeni istasyon (makine adımı istasyonu doldurmaz). | İyileştirme → Hat dengeleme: İstasyon sütunu / otomatik dağıt |
 | Standart iş | El işi, yürüme ve bekleme ardışık; makine işi başladığı andan paralel. Süre = katkı. Tür boşsa el işi. | Tanım: adım tablosu → Tür |
@@ -280,7 +280,21 @@ Hesaplar `Web/js/advanced.js` ve `Core/Advanced.cs` içindedir. `Shared/ek-alanl
 - **Sınıf payları** (v1.13.4 / v2.5.3, H5-3): paylar zaman çizelgesinden hesaplanır. Eşzamanlı adımın kaydının başka kayıtların içine düşen kısmı ev sahibinin sınıfında zaten sayılmıştır, ikinci kez eklenmez (`ConcurrentMs` olarak kartın altında yazılır); dışarıda kalan kısmı kendi sınıfına girer. Demo: VA %71 · SVA %23 · NVA %6 (önce Tarama Toplama'nın üstüne ikinci kez eklendiği için 61 · 34 · 5 görünüyordu). Kaynak: Hines & Rich (1997), VA/NNVA/NVA bir zaman diliminin hangi kısmının değer kattığını gösterir.
 - **Takt uyumu ve gereken operatör** (v1.13.4 / v2.5.3, H1-1): yalnız operatörün işi sayılır (`taktCheck`, `lineBalance`; C#: `Advanced.TaktCheck`, `LineBalance`). Makine adımı (tür "Makine") taktla ayrı karşılaştırılır: "Makine Pres: 46 sn, taktı aşıyor; operatör eklemek bunu çözmez". Kaynak: Rother & Harris (2001), "yalnız operatörün elle iş ve yürüme süresi iş içeriğidir", makine çevrimi süreç kapasitesi tablosunda ayrı denetlenir. Örnek: Yükle 10 + Pres 40 (makine) + Boşalt 10, %15, takt 30 → operatör 23 sn, **1** operatör (eski hesap 69 sn ile 3 istasyon istiyordu). Çevrim başına standart süre değişmez (69 sn).
 
-- **Kayıp ve ölçüm hatası** (v2.5 / v1.13, C19): Kayıtta `Excluded` ve isteğe bağlı `Loss`. *Kayıp* standarda girmez, sınıf payında NVA sayılır (`classShares`, `StudyRules.ClassShares`); *hata* hiçbir hesaba girmez, yalnız süresi yazılır. `Loss` yoksa eski "kapsam dışı" hata sayılır. Neden ayrıldı: forklift beklemesi gerçek israftır ve iyileştirmenin ilk hedefidir; yanlış basılan kayıt ise yalnız gürültüdür.
+- **Kaydın hesaptaki yeri: kayıp, süresi güvenilmez, ölçüm hatası** (v2.5 / v1.13, C19; üçüncü işaret 27 Aralık 2026): Kayıtta `Excluded` ve isteğe bağlı `Loss` ya da `Unreliable`; ikisi de yoksa (bütün eski kayıtlar) ölçüm hatasıdır.
+
+  | İşaret | Ne zaman | Süresi | Çevrimdeki tekrarı |
+  |---|---|---|---|
+  | Süresi güvenilmez (`Unreliable`) | İş yapıldı, süre yanlış ölçüldü (geç basma, kadraj dışı) | ortalamaya girmez | sayılır |
+  | Kayıp (`Loss`) | Araya giren bekleme (forklift) | standarda girmez, NVA payında görünür | sayılmaz |
+  | Ölçüm hatası | Yanlış basıldı, iş yapılmadı | hiçbir hesaba girmez | sayılmaz |
+
+  Neden üç: "ölçüm hatası" yayımlanmış sürümde "yanlış basıldı" demekti. Anlamı "iş yapıldı"ya çevrilseydi kayıtlı etütlerin standart süresi haber verilmeden değişirdi; ayrı işaret eklendi, eski kayıtların sonucu birebir aynı kaldı. Kolide 3 etiketin birinin süresi kaçtıysa "Süresi güvenilmez" ile adım ×3 kalır (10 sn), "Ölçüm hatası" ile eksik sayılır (8 sn). "Aykırıları hesaptan çıkar" düğmesi işareti kayda göre verir ve ne yapacağını onayda yazar ("2 uzun kayıt: süresi güvenilmez; 1 kısa kayıt: yanlış basıldı"); "Çıkarmayı geri al" hepsini döndürür. Uzun kayıtta iş yapılmıştır. Kısa kayıt yanlış basma sayılır; ancak o kayıt çıkınca çevrim düzenli tekrarın altında kalıyorsa, ya da tekrar düzensizken kayıt 1 saniyeden ve ortancanın beşte birinden uzunsa iş yapılmış sayılır (`outlierMarks`, C#: `Advanced.OutlierMarks`). Önceden çıkarılmış kayıtlara dokunmaz.
+
+  **Çevrimdeki tekrar** (`timesPerCycle`, C#: `TimesPerCycle`): geçerli ve güvenilmez kayıtlar ÷ bu kayıtların geçtiği çevrimler. Bir çevrimde adımın bütün kayıtları güvenilmezse ve çevrim yarım kalmış olabilirse (son çevrim, ya da her çevrimde geçen bir adımı eksik) sayı öteki çevrimlerden gelir; onlar da farklıysa not hangi çevrimin yeniden ölçüleceğini söyler (adım tablosu, Özet'te toplam sürenin kartı, Excel).
+
+  **Eski program yeni paketi açarsa:** paket açılır, hata vermez. `Unreliable` alanını tanımaz ve kaydı "ölçüm hatası" gösterir: süre ortalaması aynıdır, tekrar eksik sayılır (eski programın o kayıt için verdiği sonuç). Orada kaydedilip yeniden dışa aktarılırsa işaret kaybolur; bu etütlerde iki taraf da yeni sürümü kullanmalı.
+
+  **Bilinen sınır:** beklemeyle uzamış adımın kendisi "Kayıp" işaretlenirse o tekrar sayılmaz (bekleme ayrı kayıt değilse ayırt edilemez). Son çevrim yarım kalmış ve içinde geçerli kayıt da varsa o çevrimin sayısı tam çevrim gibi girer. Tekrarı yalnız işaretsiz çevrimlerden almak denendi, bırakıldı: tekrarı 2, 2, 5 olan işte 3 yerine 2 verir.
 - **Makine adımı** (v2.5): tür "Makine" ise tempo 100 alınır; adım temposu girilirse o geçerli. `Settings.MachineAllowance = false` ise pay da eklenmez. Neden: operatör %110 hızla çalışınca presin süresi değişmez; tempo uygulanırsa standart şişer ya da düşer.
 - **Birden çok video** (v2.5): her video kendi zaman dilimini alır, konum = video sırası × 10⁹ ms + videodaki konum (`CLIP_MS`). Böylece sıralama, üst üste kayıt, çevrim ve adım karesi kuralları aynen çalışır, paket biçimi değişmez. Reddedilen seçenek: kayda ayrı "video no" alanı; konuma bakan her kuralın değişmesi gerekirdi ve biri unutulunca iki videonun kayıtları karışırdı.
 - **Önerilen çevrim** (v2.5): General Electric tablosu, dakika → çevrim: 0,10→200 · 0,25→100 · 0,50→60 · 0,75→40 · 1→30 · 2→20 · 5→15 · 10→10 · 20→8 · 40→5 · üstü→3. Tablo yalnız süreye bakar; asıl kararı verinin değişkenliğine bakan istatistiksel yeterlilik verir. İkisi yan yana yazılır.
@@ -369,6 +383,9 @@ Hayır. Süre duvar saatinden değil, videonun kendi zamanından okunur.
 </details>
 <details><summary>Forklift beklemesini "hata" mı "kayıp" mı işaretlerim?</summary>
 Kayıp. Standart süreye girmez ama israf payında görünür. Hata, yanlış basılan kayıttır ve hiçbir hesaba girmez.
+</details>
+<details><summary>İş yapıldı ama düğmeye geç bastım; "ölçüm hatası" mı?</summary>
+Hayır, "Süresi güvenilmez". Süresi ortalamaya girmez ama adım o çevrimde yapılmıştır, tekrarı sayılır. Ölçüm hatası iş yapılmadan yanlış basılan kayıttır.
 </details>
 <details><summary>Hesap kuralını yalnız core.js'te değiştirirsem ne olur?</summary>
 Ortak örnekler kırmızı olur; C# tarafı da değişmeden birleşmez.

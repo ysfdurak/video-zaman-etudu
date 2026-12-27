@@ -723,6 +723,8 @@ internal static class SelfTest
         Pump(200);
         Ready();
         Check("v2.5 ilk videonun kaydına tıklayınca o videoya geçer", window.TestClip == 0 && Math.Abs(window.TestPosition - 2000) <= 1, $"{window.TestClip} · {window.TestPosition}");
+        window.TestMark(1, "unreliable");
+        Check("süresi güvenilmez kayıt işaretlenir, ayrıca yazılır", s.Observations[1].Mark == "unreliable" && window.TestCards().Any(c => c.Details.Any(d => d == L.T("summary.unreliable", ("s", L.Seconds(3)), ("steps", press)))), All());
         window.TestMark(1, "error");
         Check("v2.5 hata hesaba girmez, ayrıca yazılır", s.Observations[1].Mark == "error" && window.TestCards().Any(c => c.Details.Any(d => d == L.T("summary.error", ("s", L.Seconds(3)), ("steps", press)))), All());
         Pump(200);

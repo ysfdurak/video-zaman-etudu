@@ -8,11 +8,11 @@ import {
   MODULES, hasModule, cleanModules, copySteps, observerAgreement, toRecord, fromRecord,
   sufficiencyCounts, recordAt, overlappingRecord, editableCycleMax, freeCode, settingsFieldError, parseTime,
   approvalIssues, approverName, revokeApproval, newStudySettings, allowanceMethod, cleanAllowanceMethod, concurrentSteps,
-  lossTime, errorTime, classShares, roundShares, recordMark, setRecordMark, relinkVideoName, standardPending, plainAverage,
+  lossTime, errorTime, unreliableTime, unsureSteps, classShares, roundShares, recordMark, setRecordMark, relinkVideoName, standardPending, plainAverage,
   clipOf, localMs, clipBase, clipName, clipOperator, videoCount, videoSpread, measureScope, cleanExtraVideos, MAX_VIDEOS,
   recommendedCycles, suggestAllowance, machineAllowance, ALLOWANCE_FACTORS, cleanAllowanceAnswers, SECOND_COLUMN_MAX_KG, repeatedRule, cleanRepeatedRule, paceWarnings, PACE_MAX, paceValid, allowanceHigh
 } from "./core.js";
-import { outliers, histogram, lineBalance, autoBalance, taktCheck, standardWork, improvements, analyzeSampling, sampleGoal, samplesLeft, measureCount, SAMPLE_MIN, randomMoment, stepFrame } from "./advanced.js";
+import { outliers, outlierMarks, histogram, lineBalance, autoBalance, taktCheck, standardWork, improvements, analyzeSampling, sampleGoal, samplesLeft, measureCount, SAMPLE_MIN, randomMoment, stepFrame } from "./advanced.js";
 import { stepChart, cycleChart, CLASS_COLORS, histogramChart, yamazumiChart, workChart, samplingChart } from "./charts.js";
 import { reportBytes, allowanceLineLabel } from "./report.js";
 import { makeBackup, readBackup, isZip } from "./backup.js";
@@ -1604,7 +1604,7 @@ function renderSegments() {
   }
   for (const o of clipObservations()) {
     const seg = document.createElement("span");
-    seg.className = "seg" + ({ loss: " loss", error: " excluded" }[recordMark(o)] ?? "") + (o === state.selectedRow ? " selected" : "");
+    seg.className = "seg" + ({ loss: " loss", error: " excluded", unreliable: " unreliable" }[recordMark(o)] ?? "") + (o === state.selectedRow ? " selected" : "");
     seg.style.left = (localMs(o.StartMs) / total) * 100 + "%";
     seg.style.width = Math.max(0.3, ((o.EndMs - o.StartMs) / total) * 100) + "%";
     seg.style.setProperty("--cls", CLASS_COLORS[o.Classification] ?? CLASS_COLORS[""]);
@@ -1612,9 +1612,9 @@ function renderSegments() {
   }
   const legend = $("segment-legend");
   const used = new Set(clipObservations().map((o) => recordMark(o) || o.Classification));
-  legend.replaceChildren(...["VA", "SVA", "NVA", "", "loss", "error"].filter((c) => used.has(c)).map((c) => {
+  legend.replaceChildren(...["VA", "SVA", "NVA", "", "loss", "unreliable", "error"].filter((c) => used.has(c)).map((c) => {
     const span = document.createElement("span");
-    if (c === "loss" || c === "error") { span.className = c === "loss" ? "loss" : "ex"; span.textContent = t("mark.short." + c); }
+    if (c === "loss" || c === "error" || c === "unreliable") { span.className = c === "error" ? "ex" : c; span.textContent = t("mark.short." + c); }
     else { span.style.setProperty("--c", CLASS_COLORS[c]); span.textContent = c || t("summary.noClass"); }
     return span;
   }));
@@ -1953,6 +1953,8 @@ function refreshAnalysis() {
       onOpen: (r) => { showRecords(); refreshObservations(); $("filter-step").value = r.Step; state.checked.clear(); refreshObservations(); },
       empty: t("analysis.empty")
     });
+  $("times-note").textContent = timesNote(rows);
+  $("times-note").hidden = !$("times-note").textContent;
   if (selected && previous !== selected.Step) fillStepSettings(selected);
   const spread = studyCycleSpread(study);
   renderTable("cycles", spread.Rows, (c) => [num(c.Cycle), num(fmt3(c.Elapsed)), num(fmt3(c.Workload)), num(c.Concurrent ? fmt3(c.Concurrent) : "—"), num(c.Incomplete ? t("cycles.incomplete") : (c.Outlier ? "⚠ " : "") + pct(c.DiffPercent))]);
@@ -2012,6 +2014,12 @@ function scopeNotes(study) {
 }
 
 /** Analizin özeti: çevrim başına standart süre, saatlik kapasite, yeterlilik ve sınıf dağılımı. */
+/** Çevrimdeki tekrarı kesin olmayan adımlar ve hangi çevrim olduğu; yoksa boş. Adım tablosunun altında ve Özet'te toplam sürenin kartında. */
+function timesNote(rows) {
+  const steps = unsureSteps(rows, t("times.cycle"));
+  return steps ? t("times.unsure", { steps }) : "";
+}
+
 function renderSummary(study, rows) {
   const box = $("summary");
   box.replaceChildren();
@@ -2035,7 +2043,7 @@ function renderSummary(study, rows) {
   const formula = t("formula." + allowanceMethod(study.Settings), { al: alText });
   // v1.12: tempo ve tolerans onaylanmadan sayı "standart süre" diye gösterilmez; kapasite ve takt da hesaplanmaz.
   const pending = standardPending(study);
-  card(t(!pending ? "summary.total" : plainAverage(study) ? "w.summary.average" : "w.summary.provisional"), total !== null ? `${fmt3(total)} ${unitS}` : "—", [...(missing ? [t("summary.incomplete")] : []), ...(pending ? [t("w.summary.pending"), ...(plainAverage(study) ? [] : [basis])] : [...(studyCycleSpread(study).Count < recommendedCycles(study).Floor || rows.some((r) => !r.Concurrent && r.Count > 0 && r.Sufficiency !== "Yeterli") ? [t("w.summary.few")] : []), basis, formula]),
+  card(t(!pending ? "summary.total" : plainAverage(study) ? "w.summary.average" : "w.summary.provisional"), total !== null ? `${fmt3(total)} ${unitS}` : "—", [...(missing ? [t("summary.incomplete")] : []), ...(timesNote(rows) ? [timesNote(rows)] : []), ...(pending ? [t("w.summary.pending"), ...(plainAverage(study) ? [] : [basis])] : [...(studyCycleSpread(study).Count < recommendedCycles(study).Floor || rows.some((r) => !r.Concurrent && r.Count > 0 && r.Sufficiency !== "Yeterli") ? [t("w.summary.few")] : []), basis, formula]),
     ...(inner !== null ? [t("summary.concurrent", { s: `${fmt3(inner)} ${unitS}` })] : []), ...machineNotes(study, rows, pending)]);
   if (!pending) card(t("summary.rate"), total > 0 ? t("summary.rateUnit", { n: (3600 / total).toLocaleString(locale(), { maximumFractionDigits: 0 }) }) : "—");
   // v1.13.4 (H1-1): takt doluluğu ve gereken operatör yalnız operatörün işiyle; makine adımı taktla ayrı karşılaştırılır (Rother ve Harris 2001).
@@ -2087,11 +2095,11 @@ function renderSummary(study, rows) {
   }
   const outs = outliers(study).reduce((sum, g) => sum + g.Rows.length, 0);
   if (outs) card(t("summary.outliersLabel"), t("summary.outliers", { n: outs }), [t("summary.outliersDetail")]);
-  // Kayıp NVA payındadır, hata hiç sayılmaz; ikisi de kartın altında ayrıca yazılır (C19).
+  // Kayıp NVA payındadır, hatanın ve güvenilmez kaydın süresi hiç sayılmaz; hepsi kartın altında ayrıca yazılır (C19).
   const { ByClass: byClass, AllMs: all, ConcurrentMs: innerMs } = classShares(study);
   const shown = Object.entries(byClass).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
   const rounded = roundShares(shown.map(([, v]) => (v / all) * 100));
-  const marks = [["summary.loss", lossTime(study)], ["summary.error", errorTime(study)]].filter(([, x]) => x.Ms > 0)
+  const marks = [["summary.loss", lossTime(study)], ["summary.unreliable", unreliableTime(study)], ["summary.error", errorTime(study)]].filter(([, x]) => x.Ms > 0)
     .map(([key, x]) => t(key, { s: sec(x.Ms / 1000), steps: x.Steps.join(", ") }));
   // v1.13.4 (H5-3): eşzamanlı adımın ev sahibinin içine düşen süresi bir kez sayılır; ne kadar olduğu ayrıca yazılır.
   if (innerMs > 0) marks.push(t("summary.concurrentShare", { s: sec(innerMs / 1000) }));
@@ -2732,6 +2740,7 @@ function renderAdvanced(study, rows, selected) {
   renderTable("outliers", flat, ({ g, o }) => [txt(g.Step), num(o.Cycle), num(fmtTime(o.StartMs)), num(fmt3(seconds(o))), num(`${fmt3(Math.max(0, g.Low))} – ${fmt3(g.High)}`)],
     { empty: t("outliers.none"), onSelect: ({ o }) => { showRecords(); selectRow(o); if (state.ready) seek(o.StartMs); refreshObservations(); } });
   $("exclude-outliers").disabled = flat.length === 0;
+  $("undo-outliers").hidden = state.outlierUndo?.study !== study;
 
   // Hat dengeleme
   const b = lineBalance(study);
@@ -2843,15 +2852,36 @@ on("clear-balance", async () => {
 });
 
 on("exclude-outliers", async () => {
-  const rows = outliers(state.current).flatMap((g) => g.Rows);
+  const rows = outlierMarks(state.current);
   if (!rows.length) return;
-  if (!(await ask(t("msg.excludeOutliersConfirm", { n: rows.length }), t("title.excludeOutliers")))) return;
+  const what = outlierText(rows);
+  if (!(await ask(t("msg.excludeOutliersConfirm", { what }), t("title.excludeOutliers")))) return;
   if (!(await allowChange("excluded"))) return;
-  for (const o of rows) { setRecordMark(o, "error"); if (!o.Note) o.Note = t("note.outlier"); }
+  state.outlierUndo = { study: state.current, rows: rows.map(({ Row, Mark }) => ({ Row, Mark, Noted: Row.Note ? "" : t("note.outlier") })) };
+  for (const { Row, Mark, Noted } of state.outlierUndo.rows) { setRecordMark(Row, Mark); if (Noted) Row.Note = Noted; }
   refreshObservations();
   await save();
   refreshAnalysis();
-  $("analysis-status").textContent = t("status.outliersExcluded", { n: rows.length });
+  $("analysis-status").textContent = t("status.outliersExcluded", { what });
+});
+/** Düğmenin ne yapacağı tek cümlede: "2 uzun kayıt: süresi güvenilmez; 1 kısa kayıt: yanlış basıldı". Windows: OutlierText. */
+function outlierText(rows) {
+  const n = (f) => rows.filter(f).length;
+  return [["outliers.long", n((x) => x.Long)], ["outliers.shortDone", n((x) => !x.Long && x.Mark === "unreliable")], ["outliers.shortError", n((x) => x.Mark === "error")]]
+    .filter(([, k]) => k).map(([key, k]) => t(key, { n: k })).join("; ");
+}
+/** Son "Aykırıları çıkar" işlemini geri alır; arada elle değiştirilen ya da silinen kayda dokunmaz. */
+on("undo-outliers", async () => {
+  const last = state.outlierUndo;
+  if (!last || last.study !== state.current) return;
+  const rows = last.rows.filter(({ Row, Mark }) => state.current.Observations.includes(Row) && recordMark(Row) === Mark);
+  if (rows.length && !(await allowChange("excluded"))) return;
+  for (const { Row, Noted } of rows) { setRecordMark(Row, ""); if (Noted && Row.Note === Noted) delete Row.Note; }
+  state.outlierUndo = null;
+  refreshObservations();
+  await save();
+  refreshAnalysis();
+  $("analysis-status").textContent = t("status.outliersUndone", { n: rows.length });
 });
 
 /** Adım kartları: kare, ad, sınıf, tür, bitiş anı, standart süre, israf/fikir. withFrames: video karelerini çiz. */

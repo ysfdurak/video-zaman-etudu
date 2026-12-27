@@ -1,7 +1,7 @@
 // v1.8 ileri analizler (masaüstü karşılığı: Core/Advanced.cs). Hepsi saf işlevdir; ekran ve Excel aynı sonucu kullanır.
 // Aykırı değer (IQR), dağılım (histogram), hat dengeleme (Yamazumi), standart iş kombinasyon tablosu,
 // iyileştirme listesi, iş örneklemesi ve adım karesi.
-import { analyzeSteps, inProcessOrder, deriveSteps, studentInv, concurrentSteps, stepOrder, stepLossSeconds } from "./core.js";
+import { analyzeSteps, inProcessOrder, deriveSteps, studentInv, concurrentSteps, stepOrder, stepLossSeconds, openCycles, recordMark } from "./core.js";
 
 const dur = (o) => o.EndMs - o.StartMs;
 const valid = (o) => !o.Excluded && o.EndMs > o.StartMs;
@@ -31,6 +31,37 @@ export function outliers(study, factor = 1.5) {
     if (out.length) result.push({ Step: step, Q1: q1 / 1000, Q3: q3 / 1000, Low: low / 1000, High: high / 1000, Rows: out });
   }
   return result;
+}
+
+/**
+ * "Aykırıları hesaptan çıkar" düğmesi her kayda hangi işareti verir? Uzun kayıtta iş yapılmıştır: süresi güvenilmez, tekrarı sayılır.
+ * Kısa kayıt (ortancanın altında) büyük olasılıkla yanlış basılmıştır: hiç sayılmaz, yayımlanmış davranış. İki kanıt bunu değiştirir:
+ * 1) Tekrar düzenliyse (çevrimlerin en az %75'inde aynı sayı; yarım kalmış olabilecek çevrim hariç): kısa kayıt çıkınca çevrim eksik kalıyorsa iş
+ *    yapılmıştır; çevrimde fazla kayıt varsa fazla olan kadar en kısa kayıt yanlış basılmıştır.
+ * 2) Tekrar düzensizse: 1 saniyeden uzun ve ortancanın beşte birinden uzun kayıt art arda iki basma olamaz, iş yapılmıştır.
+ * Dönen: [{ Row, Mark, Long }]. C#: Advanced.OutlierMarks.
+ */
+export const MISPRESS_MS = 1000;
+export function outlierMarks(study) {
+  const open = openCycles(study.Observations), out = [];
+  for (const g of outliers(study)) {
+    const short = g.Rows.filter((o) => dur(o) / 1000 < g.Low), done = new Set();
+    if (short.length) {
+      const counts = new Map(), sizes = new Map();
+      for (const o of study.Observations)
+        if (o.Step === g.Step && o.EndMs > o.StartMs && ["", "unreliable"].includes(recordMark(o))) counts.set(o.Cycle, (counts.get(o.Cycle) ?? 0) + 1);
+      for (const [c, n] of counts) if (!open.has(c)) sizes.set(n, (sizes.get(n) ?? 0) + 1);
+      const full = [...sizes.values()].reduce((a, b) => a + b, 0), [usual, seen] = [...sizes].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0] ?? [0, 0];
+      const steady = full >= 3 && seen >= 0.75 * full;
+      const least = Math.max(MISPRESS_MS, 200 * quantile(study.Observations.filter((o) => o.Step === g.Step && valid(o)).map((o) => dur(o) / 1000).sort((a, b) => a - b), 0.5));
+      for (const c of new Set(short.map((o) => o.Cycle))) {
+        const own = short.filter((o) => o.Cycle === c).sort((a, b) => dur(a) - dur(b) || a.StartMs - b.StartMs);
+        (steady && !open.has(c) ? own.slice(Math.max(0, counts.get(c) - usual)) : own.filter((o) => dur(o) >= least && !(steady && counts.get(c) > usual))).forEach((o) => done.add(o));
+      }
+    }
+    for (const o of g.Rows) { const long = !short.includes(o); out.push({ Row: o, Mark: long || done.has(o) ? "unreliable" : "error", Long: long }); }
+  }
+  return out;
 }
 
 /** Histogram: eşit genişlikte sınıflar; sınıf sayısı √n (3–10 arası). Dönen: [{ From, To, Count }] saniye. */

@@ -333,14 +333,15 @@ public partial class MainWindow
     /// <summary>Videonun bu bilgisayardaki yolu.</summary>
     private static string ClipPath(Study study, int clip) => clip == 0 ? study.Video : clip <= study.ExtraVideos.Count ? study.ExtraVideos[clip - 1].Path ?? "" : "";
 
-    /// <summary>Kaydın hesaptaki yeri: ilk seçenek (etiketi first) "", ardından isteğe bağlı "in", "loss", "error".</summary>
+    /// <summary>Kaydın hesaptaki yeri: ilk seçenek (etiketi first) "", ardından isteğe bağlı "in", "unreliable", "loss", "error".</summary>
     private static ComboBox MarkCombo(string first, bool withIn = false)
     {
         var items = new List<(string, string)>();
         if (withIn) items.Add(("in", L.T("mark.in")));
+        items.Add(("unreliable", L.T("mark.unreliable")));
         items.Add(("loss", L.T("mark.loss")));
         items.Add(("error", L.T("mark.error")));
-        var combo = Ui.TagCombo(items, 190);
+        var combo = Ui.TagCombo(items, 300);
         ((ComboBoxItem)combo.Items[0]).Content = L.T(first);
         return combo;
     }
@@ -592,8 +593,9 @@ public partial class MainWindow
     // ------------------------------------------------------------ zaman çizgisindeki ölçülen aralıklar
 
     private static readonly Brush ExcludedBrush = MakeHatch("#C7D0D6", "#8a979f");
+    private static readonly Brush UnreliableBrush = MakeHatch("#F6EBD3", "#b7791f");
     private static readonly Brush LossBrush = MakeHatch("#FBE3DA", "#d95f3b");
-    private static Brush MarkBrush(Observation o) => o.Mark switch { "loss" => LossBrush, "error" => ExcludedBrush, _ => Ui.ClassBrush(o.Classification) };
+    private static Brush MarkBrush(Observation o) => o.Mark switch { "loss" => LossBrush, "error" => ExcludedBrush, "unreliable" => UnreliableBrush, _ => Ui.ClassBrush(o.Classification) };
     private static Brush MakeHatch(string back, string line)
     {
         var group = new DrawingGroup();
@@ -629,11 +631,11 @@ public partial class MainWindow
         }
         segments.Children.Add(liveSegment);
         var used = ClipObservations.Select(o => o.Mark.Length > 0 ? o.Mark : o.Classification).ToHashSet();
-        foreach (var c in new[] { "VA", "SVA", "NVA", "", "loss", "error" }.Where(used.Contains))
+        foreach (var c in new[] { "VA", "SVA", "NVA", "", "loss", "unreliable", "error" }.Where(used.Contains))
         {
-            var swatch = new Rectangle { Width = 10, Height = 10, Fill = c == "error" ? ExcludedBrush : c == "loss" ? LossBrush : Ui.ClassBrush(c), Margin = new Thickness(0, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
+            var swatch = new Rectangle { Width = 10, Height = 10, Fill = c == "error" ? ExcludedBrush : c == "loss" ? LossBrush : c == "unreliable" ? UnreliableBrush : Ui.ClassBrush(c), Margin = new Thickness(0, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
             legend.Children.Add(swatch);
-            legend.Children.Add(new TextBlock { Text = c is "loss" or "error" ? L.T("mark.short." + c) : c == "" ? L.T("summary.noClass") : c, Foreground = Ui.Soft, FontSize = 12, Margin = new Thickness(0, 0, 12, 0) });
+            legend.Children.Add(new TextBlock { Text = c is "loss" or "unreliable" or "error" ? L.T("mark.short." + c) : c == "" ? L.T("summary.noClass") : c, Foreground = Ui.Soft, FontSize = 12, Margin = new Thickness(0, 0, 12, 0) });
         }
         UpdateLive(PositionMs);
     }
