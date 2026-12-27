@@ -499,6 +499,8 @@ public static class StudyRules
     public static MarkedTimeResult LossTime(Study study) => MarkedTime(study, "loss");
     /// <summary>Ölçüm hatası diye çıkarılan süre: hiçbir hesaba girmez, ayrıca yazılır.</summary>
     public static MarkedTimeResult ErrorTime(Study study) => MarkedTime(study, "error");
+    /// <summary>İş yapıldı ama süresi güvenilmez: süresi hiçbir hesaba girmez, ayrıca yazılır. Web: unreliableTime.</summary>
+    public static MarkedTimeResult UnreliableTime(Study study) => MarkedTime(study, "unreliable");
 
     /// <summary>
     /// Toplamı %100 olan paylar ekranda da 100 etsin: hepsi aşağı yuvarlanır, kalan birimler kesri en büyük olana verilir
@@ -518,7 +520,7 @@ public static class StudyRules
     }
 
     /// <summary>
-    /// Ölçülen sürenin sınıflara dağılımı (ms): hata hariç; kayıp NVA sayılır. Sınıfsız = "". Web: classShares.
+    /// Ölçülen sürenin sınıflara dağılımı (ms): hata ve süresi güvenilmez hariç; kayıp NVA sayılır. Sınıfsız = "". Web: classShares.
     /// v2.5.3: aynı an iki kez sayılmaz. Eşzamanlı (iç iş) adımın kaydının başka bir kaydın içine düşen kısmı ev sahibinin
     /// sınıfında zaten sayılmıştır; yalnız dışarıda kalan kısmı kendi sınıfına eklenir, içeride kalan ConcurrentMs olarak döner
     /// (Hines, P. &amp; Rich, N. (1997). The seven value stream mapping tools. IJOPM 17(1), 46–64).
@@ -527,7 +529,7 @@ public static class StudyRules
     {
         var by = new Dictionary<string, long> { ["VA"] = 0, ["SVA"] = 0, ["NVA"] = 0, [""] = 0 };
         var inner = ConcurrentSteps(study);
-        var counted = study.Observations.Where(o => o.Mark != "error" && o.EndMs > o.StartMs).ToList();
+        var counted = study.Observations.Where(o => (o.Mark is "" or "loss") && o.EndMs > o.StartMs).ToList();
         var union = new List<long[]>();
         foreach (var o in counted.Where(x => !inner.Contains(x.Step)).OrderBy(x => x.StartMs).ThenBy(x => x.EndMs))
         {

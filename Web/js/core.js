@@ -147,13 +147,15 @@ export const plainAverage = (study) => standardPending({ ...study, Basis: "", St
 
 /**
  * Kaydın hesaptaki yeri: "" standarda girer; "loss" gözlenen kayıp (standarda girmez, israf payına girer);
- * "error" ölçüm hatası (hiçbir analize girmez). Pakette Excluded + isteğe bağlı Loss; eski "kapsam dışı" = hata.
+ * "unreliable" iş yapıldı, süresi güvenilmez (ortalamaya girmez, adımın tekrarı sayılır); "error" ölçüm hatası, yanlış basıldı (hiçbir
+ * hesaba girmez). Pakette Excluded + isteğe bağlı Loss ya da Unreliable; ikisi de yoksa (eski kayıtlar, eski "kapsam dışı") hata sayılır.
  */
-export const RECORD_MARKS = ["loss", "error"];
-export const recordMark = (o) => (!o.Excluded ? "" : o.Loss === true ? "loss" : "error");
+export const RECORD_MARKS = ["unreliable", "loss", "error"];
+export const recordMark = (o) => (!o.Excluded ? "" : o.Loss === true ? "loss" : o.Unreliable === true ? "unreliable" : "error");
 export function setRecordMark(o, mark) {
   o.Excluded = RECORD_MARKS.includes(mark);
   if (mark === "loss") o.Loss = true; else delete o.Loss;
+  if (mark === "unreliable") o.Unreliable = true; else delete o.Unreliable;
   return o;
 }
 
@@ -600,6 +602,8 @@ function markedTime(study, mark) {
 export const lossTime = (study) => markedTime(study, "loss");
 /** Ölçüm hatası diye çıkarılan süre: hiçbir hesaba girmez, ayrıca yazılır. */
 export const errorTime = (study) => markedTime(study, "error");
+/** İş yapıldı ama süresi güvenilmez: süresi hiçbir hesaba girmez, ayrıca yazılır. */
+export const unreliableTime = (study) => markedTime(study, "unreliable");
 
 /**
  * Toplamı %100 olan paylar ekranda da 100 etsin: hepsi aşağı yuvarlanır, kalan birimler kesri en büyük olana verilir
@@ -614,7 +618,7 @@ export function roundShares(values, digits = 0) {
 }
 
 /**
- * Ölçülen sürenin sınıflara dağılımı (ms): hata hariç; kayıp NVA sayılır. Sınıfsız = "".
+ * Ölçülen sürenin sınıflara dağılımı (ms): hata ve süresi güvenilmez hariç; kayıp NVA sayılır. Sınıfsız = "".
  * v1.13.4 / Windows v2.5.3: paylar zaman çizelgesinden hesaplanır; aynı an iki kez sayılmaz. Eşzamanlı (iç iş) adımın
  * kaydı başka bir kaydın (ev sahibi) içine düşen kısmıyla ev sahibinin sınıfında zaten sayılmıştır; yalnız dışarıda kalan
  * kısmı kendi sınıfına eklenir. İçeride kalan süre ConcurrentMs olarak ayrıca döner. VA/SVA/NVA bir zaman diliminin hangi
@@ -624,7 +628,7 @@ export function roundShares(values, digits = 0) {
 export function classShares(study) {
   const out = { VA: 0, SVA: 0, NVA: 0, "": 0 };
   const inner = concurrentSteps(study);
-  const counted = study.Observations.filter((o) => recordMark(o) !== "error" && o.EndMs > o.StartMs);
+  const counted = study.Observations.filter((o) => ["", "loss"].includes(recordMark(o)) && o.EndMs > o.StartMs);
   // Eşzamanlı olmayan kayıtların birleşimi (sıralı, örtüşmeyen aralıklar).
   const union = [];
   for (const o of counted.filter((x) => !inner.has(x.Step)).sort((a, b) => a.StartMs - b.StartMs || a.EndMs - b.EndMs)) {
@@ -903,38 +907,40 @@ const collator = new Intl.Collator("tr");
 /** Adım, geçtiği çevrimde ortalama kaç kez yapılıyor? (3 kez "Etiketle" → 3).
  * Tek çevrimlik etütte tekrar, adımın örneklenmesi de olabilir (aynı işi beş kez ölçmek); ayırt edilemediği için bir kez sayılır.
  * 23 Aralık 2026: katkı standart ÷ N idi; bir çevrimde üç kez yapılan adım standart süreye bir kez giriyordu (7 sn yerine 3 sn).
- * 27 Aralık 2026: sayı yalnız geçerli kayıtlardan çıkıyordu; "ölçüm hatası" adımın çevrimde kaç kez yapıldığını da düşürüyordu
- * (10 sn yerine 8 sn). Ölçüm hatası SÜRE ortalamasına girmez ama iş yapılmıştır, sayıya girer. "Kayıp" ise araya giren beklemedir,
- * adımın kendisi değildir: ne sayıya ne ortalamaya girer (girseydi 8 sn yerine 8,5 sn çıkardı). Hiç yapılmamış işin kaydı silinir.
- * Bütün kayıtları hatalı çevrim (beşinci tur): iş o çevrimde bitmişse kayıtlar yine sayılır. Bitip bitmediği bilinmiyorsa (openCycles, ya da
- * adımın o çevrimde kaybı da var) öteki çevrimler hep aynı sayıyı veriyorsa o sayı kalır; vermiyorsa tahmin edilmez: yalnız geçerli kayıtlardan
- * gelen değer (eski sürüm) alınır, "çevrim sayılır" ve "sayılmaz" okumalarının dışındaysa yakın olanına çekilir ve Unsure ile bildirilir.
- * Geçerli kaydı olan tek çevrim varsa tekrar ancak hatalı çevrimler aynı sayıyı veriyorsa kabul edilir. C#: Analysis.TimesPerCycle. */
-function timesPerCycle(group, cycleCount, open) {
+ * 27 Aralık 2026: "Süresi güvenilmez" (unreliable) kayıtta iş yapılmıştır: ortalamaya girmez, sayıya girer. "Ölçüm hatası" (yanlış basıldı) ve
+ * "Kayıp" (araya giren bekleme) adımın yapılması değildir, sayıya da girmez. Güvenilmez kaydı olmayan adımda hesap eskisiyle birebir aynıdır.
+ * Bütün kayıtları güvenilmez çevrim: iş o çevrimde bitmişse kayıtlar sayılır. Bitip bitmediği bilinmiyorsa (openCycles, ya da adımın o
+ * çevrimde kaybı da var) öteki çevrimler hep aynı sayıyı veriyorsa o sayı kalır; vermiyorsa tahmin edilmez: yalnız geçerli kayıtlardan
+ * gelen değer alınır, "çevrim sayılır" ve "sayılmaz" okumalarının dışındaysa yakın olanına çekilir ve o çevrimler Unsure ile bildirilir.
+ * Geçerli kaydı olan tek çevrim varsa tekrar ancak öteki çevrimler aynı sayıyı veriyorsa kabul edilir. C#: Analysis.TimesPerCycle. */
+function timesPerCycle(group, valid, cycleCount, open) {
+  const sure = (Times) => ({ Times, Unsure: [] });
+  if (!valid.length) return sure(1);
+  if (!group.some((x) => recordMark(x) === "unreliable" && x.EndMs > x.StartMs)) return sure(cycleCount > 1 ? valid.length / new Set(valid.map((x) => x.Cycle)).size : 1);
   const cycles = new Map();
   for (const x of group) {
-    if (x.EndMs <= x.StartMs) continue;
+    const mark = recordMark(x);
+    if (x.EndMs <= x.StartMs || mark === "error") continue;
     if (!cycles.has(x.Cycle)) cycles.set(x.Cycle, { Id: x.Cycle, Valid: 0, All: 0, Loss: false });
-    const c = cycles.get(x.Cycle), mark = recordMark(x);
+    const c = cycles.get(x.Cycle);
     if (mark === "loss") c.Loss = true; else { c.All++; if (!mark) c.Valid++; }
   }
-  const seen = [...cycles.values()].filter((c) => c.All > 0), valid = seen.filter((c) => c.Valid > 0);
-  const sure = (Times) => ({ Times, Unsure: false }), sum = (list, f) => list.reduce((t, c) => t + c[f], 0);
-  if (!valid.length) return sure(1);
+  const seen = [...cycles.values()].filter((c) => c.All > 0), used = seen.filter((c) => c.Valid > 0);
+  const sum = (list, f) => list.reduce((t, c) => t + c[f], 0), ids = (list) => list.map((c) => c.Id).sort((a, b) => a - b);
   const steady = (list) => list.every((c) => c.All === list[0].All);
-  if (cycleCount < 2) return seen.length < 2 ? sure(1) : steady(seen) ? sure(seen[0].All) : { Times: 1, Unsure: true };
-  const unknown = seen.filter((c) => c.Valid === 0 && (c.Loss || open.has(c.Id))), known = seen.filter((c) => !unknown.includes(c));
+  if (cycleCount < 2) return seen.length < 2 ? sure(1) : steady(seen) ? sure(seen[0].All) : { Times: 1, Unsure: ids(seen.filter((c) => c.Valid === 0)) };
+  const isOpen = open(), unknown = seen.filter((c) => c.Valid === 0 && (c.Loss || isOpen.has(c.Id))), known = seen.filter((c) => !unknown.includes(c));
   const without = sum(known, "All") / known.length;
   if (sum(known, "All") * seen.length === sum(seen, "All") * known.length) return sure(without);
   if (known.length > 1 && steady(known) && unknown.every((c) => c.All <= known[0].All)) return sure(without);
-  const withAll = sum(seen, "All") / seen.length, old = sum(valid, "Valid") / valid.length;
-  return { Times: Math.min(Math.max(without, withAll), Math.max(Math.min(without, withAll), old)), Unsure: true };
+  const withAll = sum(seen, "All") / seen.length, old = sum(used, "Valid") / used.length;
+  return { Times: Math.min(Math.max(without, withAll), Math.max(Math.min(without, withAll), old)), Unsure: ids(unknown) };
 }
-/** Yarım kalmış olabilecek çevrimler: etüdün son çevrimi ve öteki bütün çevrimlerde geçen bir adımın hiç geçmediği çevrim. */
+/** Yarım kalmış olabilecek çevrimler: etüdün son çevrimi ve öteki bütün çevrimlerde geçen bir adımın hiç geçmediği çevrim. Yanlış basılan kayıt sayılmaz. */
 function openCycles(rows) {
   const steps = new Map(), all = new Set();
   for (const x of rows) {
-    if (x.EndMs <= x.StartMs) continue;
+    if (x.EndMs <= x.StartMs || recordMark(x) === "error") continue;
     all.add(x.Cycle);
     if (!steps.has(x.Step)) steps.set(x.Step, new Set());
     steps.get(x.Step).add(x.Cycle);
@@ -945,6 +951,8 @@ function openCycles(rows) {
   for (const seen of steps.values()) if (seen.size === all.size - 1) for (const c of all) if (!seen.has(c)) open.add(c);
   return open;
 }
+/** Tekrarı kesin olmayan adımlar, çevrim numarasıyla: "Koli al (çevrim 3, 10)". Yoksa boş. C#: StepResult.UnsureText. */
+export const unsureSteps = (rows, cycleWord) => rows.filter((r) => r.UnsureCycles.length).map((r) => `${r.Step} (${cycleWord} ${r.UnsureCycles.join(", ")})`).join(", ");
 /** "Her N çevrim" hücresi: 1, 5 ya da çevrimde birden çoksa "1 (×3)". */
 export const everyText = (r, lang = "tr") => (r.Times > 1 ? `${r.Every} (×${r.Times.toLocaleString(lang === "en" ? "en-GB" : "tr-TR", { maximumFractionDigits: 2 })})` : String(r.Every));
 
@@ -960,7 +968,8 @@ export function analyzeSteps(study) {
     byStep.get(row.Step).push(row);
   }
   const cycleCount = new Set(study.Observations.filter((x) => !x.Excluded && x.EndMs > x.StartMs).map((x) => x.Cycle)).size;
-  const open = openCycles(study.Observations);
+  let openSet = null;
+  const open = () => (openSet ??= openCycles(study.Observations)); // yalnız güvenilmez kaydı olan adım isterse hesaplanır
   const keys = [...byStep.keys()].sort(collator.compare);
   return keys.map((key) => {
     const group = byStep.get(key);
@@ -1001,14 +1010,14 @@ export function analyzeSteps(study) {
     }
     const normal = basis === null ? null : basis * pace / 100;
     const standard = normal === null ? null : machine.has(key) && !machineAllowance(settings) ? normal : withAllowance(normal, settings);
-    const { Times: times, Unsure: unsure } = timesPerCycle(group, cycleCount, open);
+    const { Times: times, Unsure: unsure } = timesPerCycle(group, valid, cycleCount, open);
     const every = Math.max(1, study.Frequency.has(key) ? study.Frequency.get(key) : 1);
     return {
       Step: key, Count: n, Excluded: group.length - n, Mean: mean, Median: median, Pace: pace, Rated: rated,
       Min: n === 0 ? null : values[0] / 1000, Max: n === 0 ? null : values[n - 1] / 1000,
       Deviation: sd, CriticalT: t, ErrorPercent: error,
       Sufficiency: error === null ? "Hesaplanamıyor" : error <= settings.TargetError ? "Yeterli" : "Yetersiz",
-      Base: basis, Normal: normal, Standard: standard, Every: every, Times: times, TimesUnsure: unsure,
+      Base: basis, Normal: normal, Standard: standard, Every: every, Times: times, UnsureCycles: unsure,
       Contribution: standard === null ? null : standard * times / every,
       // "Tekrarlanan düşük süre" anahtarı v1.13'ten kalır (eşdeğerlik dosyası); ekranda "En sık görülen süre (mod)" diye çevrilir.
       Method: settings.RepeatedLow ? (repeated === null ? "Tekrar yok; ortalamayı seçebilirsiniz" : lowestRule ? "En düşük tekrar eden süre" : "Tekrarlanan düşük süre") : "Ortalama",
@@ -1106,7 +1115,8 @@ export function exportPackage(study) {
       StartMs: o.StartMs, EndMs: o.EndMs, Seconds: seconds(o), Step: o.Step, Classification: o.Classification, Excluded: o.Excluded, Cycle: o.Cycle,
       ...(cleanNote(o.Note) ? { Note: cleanNote(o.Note) } : {}),
       ...(cleanRating(o.Rating) !== null ? { Rating: cleanRating(o.Rating) } : {}),
-      ...(recordMark(o) === "loss" ? { Loss: true } : {})
+      ...(recordMark(o) === "loss" ? { Loss: true } : {}),
+      ...(recordMark(o) === "unreliable" ? { Unreliable: true } : {})
     })),
     Frequency: Object.fromEntries(data.Frequency),
     // İsteğe bağlı (v1.5): Windows sürümü okurken yok sayar.
@@ -1198,6 +1208,7 @@ export function importPackage(bytes) {
       Notes: observations === null ? null : observations.map((node) => { try { return node instanceof JsonObject && node.has("Note") ? cleanNote(plain(node.get("Note"))) : ""; } catch { return ""; } }),
       Ratings: observations === null ? null : observations.map((node) => { try { return node instanceof JsonObject && node.has("Rating") ? cleanRating(plain(node.get("Rating"))) : null; } catch { return null; } }),
       Losses: observations === null ? null : observations.map((node) => node instanceof JsonObject && node.has("Loss") && node.get("Loss") === true),
+      Unreliables: observations === null ? null : observations.map((node) => node instanceof JsonObject && node.has("Unreliable") && node.get("Unreliable") === true),
       StudyType: readOptional(root, "StudyType"), Categories: readOptional(root, "Categories"),
       Samples: readOptional(root, "Samples"), SampleError: readOptional(root, "SampleError"),
       Modules: readOptional(root, "Modules"), Status: readOptional(root, "Status"),
@@ -1212,7 +1223,7 @@ export function importPackage(bytes) {
   validatePackage(data);
   return newStudy({
     Name: data.Name, Code: data.Code, ExpectedVideoName: fileName(data.VideoName),
-    Settings: data.Settings, Observations: data.Observations.map((o, i) => ({ ...o, ...(data.Notes?.[i] ? { Note: data.Notes[i] } : {}), ...(data.Ratings?.[i] != null ? { Rating: data.Ratings[i] } : {}), ...(data.Losses?.[i] && o.Excluded ? { Loss: true } : {}) })), Frequency: data.Frequency,
+    Settings: data.Settings, Observations: data.Observations.map((o, i) => ({ ...o, ...(data.Notes?.[i] ? { Note: data.Notes[i] } : {}), ...(data.Ratings?.[i] != null ? { Rating: data.Ratings[i] } : {}), ...(data.Losses?.[i] && o.Excluded ? { Loss: true } : data.Unreliables?.[i] && o.Excluded ? { Unreliable: true } : {}) })), Frequency: data.Frequency,
     Steps: cleanSteps(data.Steps), Info: cleanInfo(data.Info), StepPace: cleanStepPace(data.StepPace), Takt: cleanTakt(data.Takt),
     AllowanceParts: matchingParts(data.AllowanceParts, data.Settings.Allowance), AllowanceAnswers: cleanAllowanceAnswers(data.AllowanceAnswers),
     StudyType: cleanStudyType(data.StudyType), Categories: cleanCategories(data.Categories),

@@ -1,6 +1,6 @@
 // Desktop/StudyExport.cs karşılığı: aynı sayfalar, sütunlar ve ayar satırları.
 // Türkçe (varsayılan) çıktı masaüstüyle birebir aynıdır; İngilizce seçildiğinde başlıklar ve metin değerleri çevrilir.
-import { analyzeSteps, everyText, analyzeCycles, seconds, videoLabel, VERSION, INFO_FIELDS, inProcessOrder, totalStandard, studyCycleSpread, deriveSteps, ALLOWANCE_PARTS, matchingParts, requiredObservations, hasModule, sufficiencyCounts, allowanceMethod, concurrentSteps, lossTime, errorTime, classShares, recordMark, localMs, clipOf, videoCount, clipName, videoSpread, measureScope, recommendedCycles, machineAllowance, standardPending, plainAverage, repeatedRule, allowanceBreakdown } from "./core.js";
+import { analyzeSteps, everyText, analyzeCycles, seconds, videoLabel, VERSION, INFO_FIELDS, inProcessOrder, totalStandard, studyCycleSpread, deriveSteps, ALLOWANCE_PARTS, matchingParts, requiredObservations, hasModule, sufficiencyCounts, allowanceMethod, concurrentSteps, lossTime, errorTime, unreliableTime, classShares, recordMark, localMs, clipOf, videoCount, clipName, videoSpread, measureScope, recommendedCycles, machineAllowance, standardPending, plainAverage, repeatedRule, allowanceBreakdown } from "./core.js";
 import { workbook } from "./xlsx.js";
 import { outliers, lineBalance, taktCheck, standardWork, improvements, analyzeSampling, sampleGoal } from "./advanced.js";
 import { t, result } from "./i18n.js";
@@ -80,7 +80,7 @@ export function reportSheets(study, now = new Date(), lang = "tr") {
   const defs = new Map(deriveSteps(study).map((x) => [x.Name, x]));
   const { ByClass: byClass, AllMs: all } = classShares(study);
   const outCount = outliers(study).reduce((sum, g) => sum + g.Rows.length, 0);
-  const loss = lossTime(study), error = errorTime(study), scope = measureScope(study);
+  const loss = lossTime(study), error = errorTime(study), unreliable = unreliableTime(study), scope = measureScope(study);
   const balance = lineBalance(study);
   const takt = taktCheck(study, rows);
   const pending = standardPending(study);
@@ -101,8 +101,9 @@ export function reportSheets(study, now = new Date(), lang = "tr") {
     ...(balance.MinOperators !== null && hasModule(study, "Balance") ? [[tx("x.o.minOps"), int(balance.MinOperators)]] : []),
     [tx("x.o.notComputable"), int(sufficiencyCounts(rows).NotComputable)],
     ...Object.entries(byClass).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).map(([k, v]) => [tx("x.o.share") + " " + (k || tx("x.o.noClass")), (v / all) * 100]),
-    // C19: kayıp NVA payındadır, hata hiç sayılmaz; ikisi de ayrı satırda (yoksa satır yok)
+    // C19: kayıp NVA payındadır, hatanın ve güvenilmez kaydın süresi hiç sayılmaz; hepsi ayrı satırda (yoksa satır yok)
     ...(loss.Ms > 0 ? [[tx("x.o.loss"), loss.Ms / 1000], [tx("x.o.lossShare"), (loss.Ms / loss.AllMs) * 100]] : []),
+    ...(unreliable.Ms > 0 ? [[tx("x.o.unreliable"), unreliable.Ms / 1000]] : []),
     ...(error.Ms > 0 ? [[tx("x.o.error"), error.Ms / 1000]] : []),
     [tx("x.o.videos"), int(scope.Videos)], [tx("x.o.operatorNames"), int(scope.Operators)],
     ...videoSpread(study).filter((x) => x.Cycles).map((x) => [t("x.o.video", { n: x.Clip + 1 }, lang) + (x.Operator ? " · " + x.Operator : ""), x.Mean]),
@@ -118,7 +119,7 @@ export function reportSheets(study, now = new Date(), lang = "tr") {
       total && r.Contribution !== null && !r.Concurrent ? (r.Contribution / total) * 100 : null, suff(r),
       r.Sufficiency === "Yetersiz" ? int(requiredObservations(r, s)) : null,
       // v2.3: eşzamanlı adımın payı boş; açıklama sütununda "Eşzamanlı (iç iş), eklenmedi"
-      [r.Concurrent ? tx("x.o.concNote") : "", r.TimesUnsure ? tx("x.o.timesNote") : "", defs.get(r.Step)?.Note ?? ""].filter(Boolean).join(" · ")]);
+      [r.Concurrent ? tx("x.o.concNote") : "", r.UnsureCycles.length ? `${tx("x.o.timesNote")} (${tx("times.cycle")} ${r.UnsureCycles.join(", ")})` : "", defs.get(r.Step)?.Note ?? ""].filter(Boolean).join(" · ")]);
 
   // v1.8 sayfaları (eski sayfaların ardından). v1.13.4: makine adımı Dengeleme sayfasında işaretli; istasyon yüküne girmez.
   const machineTag = (p) => (p.Machine ? `${p.Step} (${tx("x.machineTag")})` : p.Step);

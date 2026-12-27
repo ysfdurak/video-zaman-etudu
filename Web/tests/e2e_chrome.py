@@ -489,6 +489,8 @@ async def main():
         check("v1.13 kayıt tablosunda video numarası", "2. video · 0:01,000" in await page.locator("#observations tbody tr").nth(4).inner_text(), await page.locator("#observations tbody tr").nth(4).inner_text())
         await page.locator("#observations tbody tr").nth(1).click(); await page.wait_for_timeout(700)
         check("v1.13 ilk videonun kaydına tıklayınca o videoya geçer", await page.input_value("#clip") == "0" and abs(await page.evaluate("document.getElementById('video').currentTime") - 2) < .1)
+        await page.select_option("#row-mark", "unreliable"); await page.click("#edit-row"); await page.wait_for_timeout(150)
+        check("kayıt 'süresi güvenilmez' olur", "süresi güvenilmez" in await page.locator("#observations tbody tr").nth(1).inner_text())
         await page.select_option("#row-mark", "error"); await page.click("#edit-row"); await page.wait_for_timeout(150)
         check("v1.13 kayıt 'hata' olur", "hata" in await page.locator("#observations tbody tr").nth(1).inner_text())
         await page.click("#tab-3"); await page.wait_for_timeout(150)

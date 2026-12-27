@@ -93,7 +93,7 @@ Otomatik uçtan uca test Chrome'da 48 adımı kapsadı. Kendi bilgisayarında ş
 - [ ] Kayıtlar'da ilk videonun kaydına tıkla: oynatıcı ilk videoya geçip o ana gidiyor. Programı kapat, etüdü yeniden aç: iki video da sorulmadan açılıyor.
 - [ ] Analiz: "2 video, 2 operatör" ve "Videolara göre çevrim" kartı. Excel ham ölçümlerde Video sütunu.
 - [ ] "Oranı bilmiyorum…": ayakta, 8 kg → %14. **Bu oranı yaz** → alanlar doluyor, sonuç hâlâ onay bekliyor.
-- [ ] Bir kaydı "Ölçüm hatası", birini "Kayıp" yap: kayıp NVA payında, hata ayrı satırda.
+- [ ] Bir kaydı "Ölçüm hatası", birini "Kayıp", birini "Süresi güvenilmez" yap: kayıp NVA payında, öteki ikisi ayrı satırda; güvenilmez kayıtlı adımın (×n) değeri düşmüyor, hatalınınki düşüyor.
 
 
 ## v2.5.3: yöntem uygunluğu

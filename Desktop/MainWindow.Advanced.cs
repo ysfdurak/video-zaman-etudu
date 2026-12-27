@@ -246,7 +246,7 @@ public partial class MainWindow
         if (rows.Count == 0) return;
         if (!Ask(L.T("msg.excludeOutliersConfirm", ("n", rows.Count)), L.T("title.excludeOutliers"))) return;
         if (!AllowChange("excluded")) return;
-        foreach (var o in rows) { o.Mark = "error"; o.Note ??= L.T("note.outlier"); }
+        foreach (var o in rows) { o.Mark = "unreliable"; o.Note ??= L.T("note.outlier"); }
         Save();
         RefreshObservations();
         RefreshAnalysis();

@@ -71,6 +71,8 @@ internal static class StudyExport
             summary.Add(new object?[] { Tx("x.o.loss"), loss.Ms / 1000d });
             summary.Add(new object?[] { Tx("x.o.lossShare"), (double)loss.Ms / loss.AllMs * 100 });
         }
+        var unreliable = StudyRules.UnreliableTime(study);
+        if (unreliable.Ms > 0) summary.Add(new object?[] { Tx("x.o.unreliable"), unreliable.Ms / 1000d });
         var error = StudyRules.ErrorTime(study);
         if (error.Ms > 0) summary.Add(new object?[] { Tx("x.o.error"), error.Ms / 1000d });
         // v2.5: sonucun kapsamı
@@ -102,7 +104,7 @@ internal static class StudyExport
                 total > 0 && r.Contribution is double c && !r.Concurrent ? c / total * 100 : null, Suff(r),
                 r.Sufficiency == "Yetersiz" ? StudyRules.RequiredObservations(r, s) : null,
                 // v2.3: eşzamanlı adımın payı boş; açıklama sütununda "Eşzamanlı (iç iş), eklenmedi"
-                string.Join(" · ", new[] { r.Concurrent ? Tx("x.o.concNote") : "", r.TimesUnsure ? Tx("x.o.timesNote") : "", def?.Note ?? "" }.Where(x => x.Length > 0)));
+                string.Join(" · ", new[] { r.Concurrent ? Tx("x.o.concNote") : "", r.UnsureCycles is { Count: > 0 } u ? $"{Tx("x.o.timesNote")} ({Tx("times.cycle")} {string.Join(", ", u)})" : "", def?.Note ?? "" }.Where(x => x.Length > 0)));
         }
 
         // Ham ölçümler: not ve tempo puanı sütunları yalnız veri varsa (yoksa v1.2 ile aynı).
