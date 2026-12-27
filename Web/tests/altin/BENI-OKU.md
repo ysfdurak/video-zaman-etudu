@@ -55,7 +55,9 @@ Bağımsız hesap bu sayıları uygulamayla ortak kullanır: tablo yanlışsa ik
 
 ## Kontrolün kendisi değişirse
 
-PR özeti ana daldaki düzenekle karşılaştırır ve şunları büyük yazar: silinen, girdisi, beklenen değeri ya da kümesi değişen soru; `bilinen.json`'a eklenen satır; karşılaştırma payı; eski kayıt sayısı; görünüm başına karşılaştırılan alan sayısı; içeriği değişen uyarlayıcı, eski kayıt ya da yarış dosyası. Eski kayıt ya da alan sayısı azalırsa kırmızı. Bir görünüm bilerek kaldırıldıysa `bilinen.json` → `gorunum`: `{"ad": "Excel EN", "neden": "..."}`. Ana dalda gündelik olan soru başka kümeye taşınsa da gerileme gerekçesi kabul edilmez. `yaris.mjs` ve `hesap.py`'deki değişiklik ancak kod incelemesinde görülür.
+PR özeti ana daldaki düzenekle karşılaştırır ve şunları büyük yazar: silinen, girdisi, beklenen değeri ya da kümesi değişen soru; `bilinen.json`'a eklenen satır; karşılaştırma payı; eski kayıt sayısı; görünüm başına karşılaştırılan alan sayısı; içeriği değişen uyarlayıcı, eski kayıt ya da yarış dosyası. Eski kayıt ya da alan sayısı azalırsa kırmızı. Bir görünüm bilerek kaldırıldıysa `bilinen.json` → `gorunum`: `{"ad": "Excel EN", "neden": "..."}`. Ana dalda gündelik olan soru başka kümeye taşınsa da gerileme gerekçesi kabul edilmez. Bu klasördeki her kod dosyasının değişmesi, eklenmesi ve silinmesi adıyla yazılır (`hesap.py`, `uret.py`, uyarlayıcı, yarış).
+
+Uyarlayıcı değişince ana daldaki uyarlayıcı da yeni kodu yargılar: onun yanlış dediğine PR'daki demiyorsa kırmızı. Hata uyarlayıcının kendisindeyse `bilinen.json` → `hakem`: `{"ad": "alan", "neden": "..."}`. Sorulardan alan kaldırılırsa da kırmızı; bilerekse `alan` listesine aynı biçimde yazılır. Beklenen değeri boş soru her zaman kırmızıdır.
 
 Haftada bir (pazar 03:47) aynı üreteç yeni sorular kurar ve ana daldaki kod son sürüm etiketiyle yarışır. Listede olmayan sessiz yanlış da kırmızıdır; soru dosyası çıktı olarak kalır. Hata düzeltilince soru `uret.py`'ye eklenir.
 
