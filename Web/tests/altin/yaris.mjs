@@ -190,10 +190,10 @@ export function duzenekFarki({ fark, dosya = [], agir, gerekce = {}, tolerans, e
     buyuk.push(`KALDIRILAN BEKLENEN: ${ad} (${n} soru)`);
     if (!yazili(ad, "alan")) kirmizi.push(`${n} sorudan "${ad}" alanı kaldırıldı`);
   }
-  for (const [ad, l] of Object.entries(hakem?.fark ?? {})) {
-    buyuk.push(`HAKEM YUMUŞADI: ${ad} (${kisa(l, 3)})`);
-    if (!yazili(ad, "hakem")) kirmizi.push(`ana daldaki hakem yeni kodda ${l.length} soruda "${ad}" yanlış diyor, PR'daki hakem demiyor (${kisa(l, 3)})`);
-  }
+  const yumusak = Object.entries(hakem?.fark ?? {}), acikla = (l) => kisa(l.map(([ad, x]) => `${ad} (${kisa(x, 2)})`), 4).replace(/soru daha$/, "alan daha");
+  if (yumusak.length) buyuk.push(`HAKEM YUMUŞADI: ${acikla(yumusak)}`);
+  const gerekcesiz = yumusak.filter(([ad]) => !yazili(ad, "hakem"));
+  if (gerekcesiz.length) kirmizi.push(`yeni kodda ana daldaki hakemin yanlış dediğine PR'daki hakem demiyor: ${acikla(gerekcesiz)}`);
   const izin = new Set(gorunumNeden.filter((x) => x.neden?.trim()).map((x) => x.ad));
   for (const g of alan ? new Set([...Object.keys(alan[0]), ...Object.keys(alan[1])]) : []) {
     const [a, b] = [alan[0][g] ?? 0, alan[1][g] ?? 0];
