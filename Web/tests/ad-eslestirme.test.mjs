@@ -32,3 +32,15 @@ test("operatör sayısı: Ali SIK ile Ali SİK iki kişi, IZMIR ile İzmir tek",
   assert.equal(new Set(["Ali SIK", "Ali SİK", "ali sık"].map(nameKeys([["Ali SIK", "Ali SİK", "ali sık"]]))).size, 2);
   assert.equal(new Set(["IZMIR", "İzmir"].map(nameKeys([["IZMIR"], ["İzmir"]]))).size, 1);
 });
+
+test("ad kümeye ancak kümedeki HER adla aynıysa girer: Kil ile KIL birleşince KİL ayrı kalır", () => {
+  const kume = (...l) => { const k = nameKeys(l); return l.flat().map(k); };
+  // KİL, Kil ile aynı ama KIL ile ayrıdır; biriyle aynı olması yetmez
+  for (const sira of [["Kil", "KIL", "KİL"], ["KIL", "Kil", "KİL"]]) {
+    const [a, b, c] = kume(...sira.map((x) => [x]));
+    assert.equal(a, b, sira.join()); assert.notEqual(c, a, sira.join());
+  }
+  const [x, y, z] = kume(["Kil", "KİL"], ["KIL"]);
+  assert.equal(x, y); assert.notEqual(z, x);
+  assert.equal(new Set(kume(["DIKIM"], ["Dikim"], ["dikim"])).size, 1);
+});

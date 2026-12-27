@@ -429,6 +429,9 @@ internal static class V2Checks
                 string a = x[0].GetString()!, b = x[1].GetString()!;
                 Check($"Ad {(same ? "aynı" : "ayrı")}: {a} / {b}", () => StudyRules.SameName(a, b) == same && StudyRules.SameName(b, a) == same);
             }
+        // KİL, Kil ile aynı ama KIL ile ayrıdır: kümedeki her adla aynı olmayan ad girmez
+        var key = StudyRules.NameKeys([["Kil"], ["KIL"], ["KİL"]]);
+        Check("Ad kümesi: her adla aynı olmayan ad girmez", () => key("Kil") == key("KIL") && key("KİL") != key("Kil"));
         int no = 0;
         foreach (var x in shared.GetProperty("Karsilastirma").EnumerateArray())
         {
