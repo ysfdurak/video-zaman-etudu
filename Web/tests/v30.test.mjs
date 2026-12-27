@@ -1,7 +1,8 @@
 // Bir çevrimde birden çok kez yapılan adım (23 Aralık 2026 denetimi): katkı standart ÷ N idi, 3 kez yapılan adım bir kez giriyordu.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { analyzeSteps, analyzeCycles, everyText, newStudy } from "../js/core.js";
+import { analyzeSteps, analyzeCycles, everyText, newStudy, setRecordMark } from "../js/core.js";
+import { reportSheets } from "../js/report.js";
 
 const etut = (cevrim, adimlar, frekans = {}) => {
   const Observations = []; let at = 0;
@@ -28,33 +29,56 @@ test("değişen tekrar sayısı ortalanır ve dile göre yazılır", () => {
   assert.equal(r.Contribution, 2.5); assert.equal(everyText(r, "tr"), "1 (×2,5)"); assert.equal(everyText(r, "en"), "1 (×2.5)");
 });
 
-// 27 Aralık 2026 (saha-olcum-01): dışarıda bırakılan kayıt süre ortalamasından çıkar, adımın çevrimde kaç kez yapıldığını değiştirmez.
-// Aynı sayılar C# tarafında: Checks/ExtraChecks.cs "dışarıda bırakılan kayıt çevrimde kaç kez sayısını düşürmez".
+// 27 Aralık 2026 (saha-olcum-01): ölçüm hatası süre ortalamasından çıkar, adımın çevrimde kaç kez yapıldığını değiştirmez.
+// Aynı sayılar C# tarafında: Checks/ExtraChecks.cs "ölçüm hatası çevrimde kaç kez sayısını düşürmez".
 const isaretle = (s, sec, isaret) => { for (const o of s.Observations.filter(sec)) { o.Excluded = true; if (isaret === "loss") o.Loss = true; } return s; };
 const toplam = (s) => analyzeSteps(s).reduce((t, r) => t + r.Contribution, 0);
-for (const isaret of ["error", "loss"]) {
-  test(`dışarıda bırakılan kayıt (${isaret}) çevrimde kaç kez sayısını düşürmez: 3 × 2 + 4 = 10 sn`, () => {
-    // 3 çevrim, Etiketle çevrimde 3 kez 2 sn, Kapat 4 sn; her çevrimde ortadaki Etiketle kaydı dışarıda.
-    const s = etut(3, () => [["Etiketle", 2000], ["Etiketle", 2000], ["Etiketle", 2000], ["Kapat", 4000]]);
-    let i = 0; isaretle(s, (o) => o.Step === "Etiketle" && i++ % 3 === 1, isaret);
-    const r = bul(s, "Etiketle");
-    assert.equal(r.Count, 6); assert.equal(r.Excluded, 3); assert.equal(r.Mean, 2);
-    assert.equal(r.Times, 3); assert.equal(r.Contribution, 6); assert.equal(toplam(s), 10);
-    assert.equal(everyText(r, "tr"), "1 (×3)");
-  });
-  test(`aykırı tek kayıt (${isaret}): ortalama 3 sn kalır, çevrimde 2 kez sayılır, 2 × 3 + 5 = 11 sn`, () => {
-    // 10 çevrim, Vida çevrimde 2 kez 3 sn, Kapak 5 sn; 4. çevrimde bir Vida kaydı 30 sn ölçülüp dışarıda bırakıldı.
-    const s = etut(10, (c) => [["Vida", c === 4 ? 30000 : 3000], ["Vida", 3000], ["Kapak", 5000]]);
-    isaretle(s, (o) => o.Step === "Vida" && o.EndMs - o.StartMs === 30000, isaret);
-    const r = bul(s, "Vida");
-    assert.equal(r.Count, 19); assert.equal(r.Mean, 3); assert.equal(r.Times, 2); assert.equal(r.Contribution, 6); assert.equal(toplam(s), 11);
-  });
-}
+test("ölçüm hatası çevrimde kaç kez sayısını düşürmez: 3 × 2 + 4 = 10 sn", () => {
+  // 3 çevrim, Etiketle çevrimde 3 kez 2 sn, Kapat 4 sn; her çevrimde ortadaki Etiketle kaydı ölçüm hatası.
+  const s = etut(3, () => [["Etiketle", 2000], ["Etiketle", 2000], ["Etiketle", 2000], ["Kapat", 4000]]);
+  let i = 0; isaretle(s, (o) => o.Step === "Etiketle" && i++ % 3 === 1, "error");
+  const r = bul(s, "Etiketle");
+  assert.equal(r.Count, 6); assert.equal(r.Excluded, 3); assert.equal(r.Mean, 2);
+  assert.equal(r.Times, 3); assert.equal(r.Contribution, 6); assert.equal(toplam(s), 10);
+  assert.equal(everyText(r, "tr"), "1 (×3)");
+});
+test("aykırı tek kayıt ölçüm hatası: ortalama 3 sn kalır, çevrimde 2 kez sayılır, 2 × 3 + 5 = 11 sn", () => {
+  // 10 çevrim, Vida çevrimde 2 kez 3 sn, Kapak 5 sn; 4. çevrimde bir Vida kaydı 30 sn ölçülüp dışarıda bırakıldı.
+  const s = etut(10, (c) => [["Vida", c === 4 ? 30000 : 3000], ["Vida", 3000], ["Kapak", 5000]]);
+  isaretle(s, (o) => o.Step === "Vida" && o.EndMs - o.StartMs === 30000, "error");
+  const r = bul(s, "Vida");
+  assert.equal(r.Count, 19); assert.equal(r.Mean, 3); assert.equal(r.Times, 2); assert.equal(r.Contribution, 6); assert.equal(toplam(s), 11);
+});
+
+// 27 Aralık 2026 (ikinci tur): kayıp araya giren beklemedir, adımın kendisi değildir. Ölçüm hatası sayıya girer ortalamaya girmez;
+// kayıp ikisine de girmez. Beklenen değerler elle hesaplandı (hesap ilk sütunda); aynı etütler C#'ta: Checks/ExtraChecks.cs.
+const ELLE = [
+  ["bekleme: Diz 1 × 5 + Koy 1 × 3 = 8 (4. çevrimde 20 sn bekleme)", 8, 4, (c) => [["Diz", 5000], ...(c === 4 ? [["Diz", 20000, "loss"]] : []), ["Koy", 3000]]],
+  ["aynı çevrimde iki bekleme: Al 1 × 4 + Bırak 1 × 1 = 5", 5, 5, (c) => [["Al", 4000], ...(c === 2 ? [["Al", 9000, "loss"], ["Al", 7000, "loss"]] : []), ["Bırak", 1000]]],
+  ["ölçüm hatası: Vidala 2 × 5 + Kapat 1 × 3 = 13", 13, 8, (c) => [["Vidala", c === 6 ? 500 : 5000, c === 6 ? "error" : ""], ["Vidala", 5000], ["Kapat", 3000]]],
+  ["ikisi birden: Etiket 3 × 2 + Kapat 1 × 4 = 10 (2. çevrimde hata, 3. çevrimde bekleme)", 10, 5, (c) => [["Etiket", 2000], ["Etiket", c === 2 ? 9000 : 2000, c === 2 ? "error" : ""], ["Etiket", 2000], ...(c === 3 ? [["Etiket", 30000, "loss"]] : []), ["Kapat", 4000]]],
+  ["bir çevrimde yalnız bekleme var: Tara (4 kayıt ÷ 2 çevrim) 2 × 1 + Koy 1 × 4 = 6", 6, 3, (c) => (c === 3 ? [["Tara", 8000, "loss"], ["Koy", 4000]] : [["Tara", 1000], ["Tara", 1000], ["Koy", 4000]])],
+  ["her 2 çevrimde bir: Al 1 × 3 + Kontrol 1 × 4 ÷ 2 = 5 (2. çevrimde bekleme)", 5, 4, (c) => [["Al", 3000], ...(c % 2 ? [] : [["Kontrol", 4000]]), ...(c === 2 ? [["Kontrol", 10000, "loss"]] : [])], { Kontrol: 2 }],
+  ["tempo %120, pay %10 (normalin yüzdesi): (2 × 2 + 1 × 5) × 1,2 × 1,1 = 11,88", 11.88, 5, (c) => [["Etiket", c === 1 ? 6000 : 2000, c === 1 ? "error" : ""], ["Etiket", 2000], ...(c === 4 ? [["Etiket", 15000, "loss"]] : []), ["Kapat", 5000]], {}, { Pace: 120, Allowance: 10, AllowanceMethod: "normal" }],
+];
+for (const [ad, beklenen, cevrim, adimlar, frekans = {}, ayar = {}] of ELLE) test(`elle hesap · ${ad}`, () => {
+  const s = etut(cevrim, adimlar, frekans); Object.assign(s.Settings, ayar);
+  let i = 0; for (let c = 1; c <= cevrim; c++) for (const [, , isaret] of adimlar(c)) setRecordMark(s.Observations[i++], isaret || "");
+  assert.ok(Math.abs(toplam(s) - beklenen) < 1e-9, `beklenen ${beklenen}, çıkan ${toplam(s)}`);
+  // Excel çıktısı aynı sayıyı yazar: Özet sayfasındaki adım satırlarının katkısı (7. sütun) toplanır
+  for (const dil of ["tr", "en"]) {
+    const adlar = new Set(s.Observations.map((o) => o.Step)); const deger = (x) => (x !== null && typeof x === "object" ? x.v ?? x.value ?? x.Value : x);
+    const sayfa = reportSheets(s, new Date(2026, 11, 27), dil).map((x) => x.rows ?? x.Rows ?? x.data).find((r) => r.filter((z) => adlar.has(deger(z?.[0])) && typeof deger(z[3]) === "number" && z.length >= 10).length === adlar.size);
+    assert.ok(sayfa, "adım satırları bulunamadı");
+    const katki = sayfa.filter((z) => adlar.has(deger(z?.[0])) && z.length >= 10).map((z) => deger(z[6]));
+    assert.ok(Math.abs(katki.reduce((a, b) => a + b, 0) - beklenen) < 1e-9, `${dil}: ${katki}`);
+  }
+});
 test("dışarıda kaydı olmayan adımda sayı değişmez; süresi sıfır kayıt (başla-bitir aynı an) tekrar sayılmaz", () => {
   const s = etut(3, () => [["Etiketle", 2000], ["Etiketle", 0], ["Etiketle", 2000], ["Kapat", 4000]]);
   assert.equal(bul(s, "Etiketle").Times, 2); assert.equal(bul(s, "Kapat").Times, 1); assert.equal(toplam(s), 8);
 });
-test("bir çevrimdeki bütün kayıtları dışarıda olan adım o çevrimde de yapılmış sayılır", () => {
+test("bir çevrimdeki bütün kayıtları ölçüm hatası olan adım o çevrimde de yapılmış sayılır", () => {
   // 4 çevrim, Bantla çevrimde 2 kez 1 sn; 2. çevrimin iki kaydı da dışarıda: yine çevrimde 2 kez.
   const s = etut(4, () => [["Bantla", 1000], ["Bantla", 1000], ["Kapat", 4000]]);
   isaretle(s, (o) => o.Step === "Bantla" && o.Cycle === 2, "error");

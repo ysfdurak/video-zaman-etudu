@@ -139,7 +139,7 @@ internal static class ExtraChecks
             for (int k = 0; k < 3; k++) tekrarli.Observations.Add(new Observation { Step = "Etiketle", Cycle = c, StartMs = at, EndMs = at += 2000 });
         }
         Check("çevrimde 3 kez yapılan adım üç kez girer (1 + 3×2 = 7 sn)", () => Near(Analysis.Steps(tekrarli).Sum(r => r.Contribution!.Value), 7));
-        // 27 Aralık 2026 (saha-olcum-01): dışarıda bırakılan kayıt süre ortalamasından çıkar, çevrimde kaç kez sayısını düşürmez.
+        // 27 Aralık 2026 (saha-olcum-01): ölçüm hatası süre ortalamasından çıkar, çevrimde kaç kez sayısını düşürmez.
         // Aynı sayılar tarayıcıda: Web/tests/v30.test.mjs.
         var disarida = new Study();
         for (int c = 1, at = 0; c <= 3; c++)
@@ -147,7 +147,7 @@ internal static class ExtraChecks
             for (int k = 0; k < 3; k++) disarida.Observations.Add(new Observation { Step = "Etiketle", Cycle = c, StartMs = at, EndMs = at += 2000, Excluded = k == 1 });
             disarida.Observations.Add(new Observation { Step = "Kapat", Cycle = c, StartMs = at, EndMs = at += 4000 });
         }
-        Check("dışarıda bırakılan kayıt çevrimde kaç kez sayısını düşürmez (3×2 + 4 = 10 sn)", () =>
+        Check("ölçüm hatası çevrimde kaç kez sayısını düşürmez (3×2 + 4 = 10 sn)", () =>
         {
             var etiketle = Analysis.Steps(disarida).Single(r => r.Step == "Etiketle");
             return etiketle.Count == 6 && Near(etiketle.Mean, 2) && Near(etiketle.Times, 3) && Near(etiketle.Contribution, 6) &&
@@ -165,6 +165,33 @@ internal static class ExtraChecks
             var vida = Analysis.Steps(aykiri).Single(r => r.Step == "Vida");
             return vida.Count == 19 && Near(vida.Mean, 3) && Near(vida.Times, 2) && Near(Analysis.Steps(aykiri).Sum(r => r.Contribution!.Value), 11);
         });
+        // İkinci tur: kayıp (araya giren bekleme) ne sayıya ne ortalamaya girer. Beklenenler elle hesaplandı; Web/tests/v30.test.mjs'teki ELLE ile aynı.
+        void Elle(string ad, double beklenen, int cevrim, Func<int, (string Adim, int Ms, string Isaret)[]> adimlar, Action<Study>? ayar = null)
+        {
+            var e = new Study();
+            for (int c = 1, at = 0; c <= cevrim; c++)
+                foreach (var (adim, ms, isaret) in adimlar(c))
+                    e.Observations.Add(new Observation { Step = adim, Cycle = c, StartMs = at, EndMs = at += ms, Excluded = isaret.Length > 0, Loss = isaret == "loss" ? true : null });
+            ayar?.Invoke(e);
+            Check("elle hesap · " + ad, () => Near(Analysis.Steps(e).Sum(r => r.Contribution!.Value), beklenen));
+        }
+        Elle("bekleme: 1×5 + 1×3 = 8", 8, 4, c => c == 4 ? new[] { ("Diz", 5000, ""), ("Diz", 20000, "loss"), ("Koy", 3000, "") } : new[] { ("Diz", 5000, ""), ("Koy", 3000, "") });
+        Elle("aynı çevrimde iki bekleme: 1×4 + 1×1 = 5", 5, 5, c => c == 2 ? new[] { ("Al", 4000, ""), ("Al", 9000, "loss"), ("Al", 7000, "loss"), ("Bırak", 1000, "") } : new[] { ("Al", 4000, ""), ("Bırak", 1000, "") });
+        Elle("ölçüm hatası: 2×5 + 1×3 = 13", 13, 8, c => new[] { ("Vidala", c == 6 ? 500 : 5000, c == 6 ? "error" : ""), ("Vidala", 5000, ""), ("Kapat", 3000, "") });
+        Elle("hata ve bekleme birlikte: 3×2 + 1×4 = 10", 10, 5, c =>
+        {
+            var l = new List<(string, int, string)> { ("Etiket", 2000, ""), ("Etiket", c == 2 ? 9000 : 2000, c == 2 ? "error" : ""), ("Etiket", 2000, "") };
+            if (c == 3) l.Add(("Etiket", 30000, "loss"));
+            l.Add(("Kapat", 4000, "")); return l.ToArray();
+        });
+        Elle("bir çevrimde yalnız bekleme: 2×1 + 1×4 = 6", 6, 3, c => c == 3 ? new[] { ("Tara", 8000, "loss"), ("Koy", 4000, "") } : new[] { ("Tara", 1000, ""), ("Tara", 1000, ""), ("Koy", 4000, "") });
+        Elle("her 2 çevrimde bir: 1×3 + 1×4÷2 = 5", 5, 4, c => c % 2 == 1 ? new[] { ("Al", 3000, "") } : c == 2 ? new[] { ("Al", 3000, ""), ("Kontrol", 4000, ""), ("Kontrol", 10000, "loss") } : new[] { ("Al", 3000, ""), ("Kontrol", 4000, "") }, e => e.Frequency["Kontrol"] = 2);
+        Elle("tempo %120, pay %10: (2×2 + 1×5) × 1,2 × 1,1 = 11,88", 11.88, 5, c =>
+        {
+            var l = new List<(string, int, string)> { ("Etiket", c == 1 ? 6000 : 2000, c == 1 ? "error" : ""), ("Etiket", 2000, "") };
+            if (c == 4) l.Add(("Etiket", 15000, "loss"));
+            l.Add(("Kapat", 5000, "")); return l.ToArray();
+        }, e => { e.Settings.Pace = 120; e.Settings.Allowance = 10; e.Settings.AllowanceMethod = "normal"; });
         Check("tek çevrimde beş ölçüm örneklemedir, çarpılmaz", () => Near(Analysis.Steps(S(R(0, 2000), R(2000, 4000), R(4000, 6000))).Single().Contribution, 2));
         Check("A09 seyrek katkı 2 sn/çevrim", () => Near(Analysis.Steps(rare).Single().Contribution, 2));
     }
