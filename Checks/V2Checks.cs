@@ -372,6 +372,8 @@ internal static class V2Checks
         if (root.TryGetProperty("Kayit", out var records)) RecordsShared(records);
         Check("v2.8.0 ortak dosyada iki gözlemci örnekleri var", () => root.TryGetProperty("Gozlemci", out _));
         if (root.TryGetProperty("Gozlemci", out var observers)) ObserversShared(observers);
+        Check("Ad eşleştirme örnekleri var", () => root.TryGetProperty("AdEslestirme", out _));
+        if (root.TryGetProperty("AdEslestirme", out var adlar)) NamesShared(adlar);
         if (root.TryGetProperty("Yontem", out var yontem)) YontemShared(yontem, demoPath);
         if (root.TryGetProperty("PayOnerisi", out var pay)) PayOnerisiShared(pay);
         if (demoPath == null) return;
@@ -417,6 +419,34 @@ internal static class V2Checks
     }
 
     /// <summary>v2.8.0 (24 Aralık 2026): iki gözlemci, çevrim sınırı ve boş kod tarayıcıyla aynı.</summary>
+    /// <summary>KIL ile KİL ayrı adımdır (K3 "Harf"); tarayıcıyla aynı satırlar.</summary>
+    private static void NamesShared(JsonElement shared)
+    {
+        Study Read(JsonElement x, string side) => StudyTransfer.ImportBytes(System.Text.Encoding.UTF8.GetBytes(x.GetProperty(side).GetString()!));
+        foreach (var (list, same) in new[] { ("Ayni", true), ("Farkli", false) })
+            foreach (var x in shared.GetProperty(list).EnumerateArray())
+            {
+                string a = x[0].GetString()!, b = x[1].GetString()!;
+                Check($"Ad {(same ? "aynı" : "ayrı")}: {a} / {b}", () => StudyRules.SameName(a, b) == same && StudyRules.SameName(b, a) == same);
+            }
+        // KİL, Kil ile aynı ama KIL ile ayrıdır: kümedeki her adla aynı olmayan ad girmez
+        var key = StudyRules.NameKeys([["Kil"], ["KIL"], ["KİL"]]);
+        Check("Ad kümesi: her adla aynı olmayan ad girmez", () => key("Kil") == key("KIL") && key("KİL") != key("Kil"));
+        int no = 0;
+        foreach (var x in shared.GetProperty("Karsilastirma").EnumerateArray())
+        {
+            Study a = Read(x, "A"), b = Read(x, "B");
+            var rows = StudyRules.Compare(a, b).Rows;
+            var seen = Observers.Agreement(a, b).Rows;
+            Check($"Ad eşleştirme örnek {++no}: önce/sonra satırları", () => rows.Count == x.GetProperty("Rows").GetArrayLength() &&
+                rows.Zip(x.GetProperty("Rows").EnumerateArray()).All(p => p.First.Step == p.Second.GetProperty("Step").GetString() &&
+                    Same(p.First.Before, Num(p.Second.GetProperty("Before"))) && Same(p.First.After, Num(p.Second.GetProperty("After")))));
+            Check($"Ad eşleştirme örnek {no}: gözlemci satırları", () => seen.Count == x.GetProperty("Observers").GetArrayLength() &&
+                seen.Zip(x.GetProperty("Observers").EnumerateArray()).All(p => p.First.Step == p.Second.GetProperty("Step").GetString() &&
+                    p.First.CountA == p.Second.GetProperty("CountA").GetInt32() && p.First.CountB == p.Second.GetProperty("CountB").GetInt32()));
+        }
+    }
+
     private static void ObserversShared(JsonElement shared)
     {
         Study Read(JsonElement x, string side) => StudyTransfer.ImportBytes(System.Text.Encoding.UTF8.GetBytes(x.GetProperty(side).GetString()!));

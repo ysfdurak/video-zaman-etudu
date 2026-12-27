@@ -372,12 +372,61 @@ public static class StudyRules
     /// <summary>Ad eşleştirme anahtarı: "I" iki dilde de eşleşir ("PICKING" = "Picking", "KIRMA" = "Kırma"). Web: nameKey.</summary>
     public static string NameKey(string s) => s.Trim().ToLower(Turkish).Replace('ı', 'i');
 
+    /// <summary>
+    /// İki ad aynı mı (ortak kural K3 "Harf"): Türkçe küçültmede ya da düz küçültmede eşitse, veya biri öbürünün İngilizce klavyeyle
+    /// bütünüyle büyük yazılmışıysa (IZMIR = İzmir). KIL ile KİL, sır ile sir ayrı adlardır. Web: sameName.
+    /// </summary>
+    public static bool SameName(string a, string b)
+    {
+        string x = a.Trim(), y = b.Trim();
+        static string Plain(string s) => string.Join('İ', s.Split('İ').Select(p => p.ToLowerInvariant()));
+        static string Caps(string s) => s.Replace('i', 'I').Replace('ı', 'I').Replace('İ', 'I').ToUpperInvariant();
+        static bool Upper(string s) => s == s.ToUpper(Turkish);
+        return x.ToLower(Turkish) == y.ToLower(Turkish) || Plain(x) == Plain(y)
+            || (Caps(x) == Caps(y) && ((x == Caps(x) && !Upper(y)) || (y == Caps(y) && !Upper(x))));
+    }
+
+    private sealed class NameGroup(string key)
+    {
+        public string Key { get; } = key;
+        public List<string> Names { get; } = [];
+        public HashSet<int> Studies { get; } = [];
+    }
+
+    /// <summary>
+    /// Etütlerdeki adları ortak anahtara bağlar. Bir ad kümeye ancak kümedeki her adla aynıysa girer; önce birebir aynı yazım aranır.
+    /// separate: aynı etütte ayrı yazılmış iki ad ayrı kalır. Dönüş: ad → anahtar. Web: nameKeys.
+    /// </summary>
+    public static Func<string, string> NameKeys(IReadOnlyList<IEnumerable<string>> lists, bool separate = false)
+    {
+        var keys = new Dictionary<string, NameGroup>();
+        var pools = new Dictionary<string, List<NameGroup>>();
+        for (int study = 0; study < lists.Count; study++)
+        {
+            var names = lists[study].Select(n => n.Trim()).Distinct().ToList();
+            var exact = names.Where(keys.ContainsKey).ToHashSet();
+            foreach (var n in exact) keys[n].Studies.Add(study);
+            foreach (var n in names.Where(n => !exact.Contains(n)))
+            {
+                string k = NameKey(n);
+                if (!pools.TryGetValue(k, out var pool)) pools[k] = pool = [];
+                var group = pool.Find(g => g.Names.All(m => SameName(m, n)) && !(separate && g.Studies.Contains(study)));
+                if (group is null) pool.Add(group = new NameGroup(pool.Count > 0 ? k + '\u0001' + pool.Count : k));
+                group.Names.Add(n);
+                group.Studies.Add(study);
+                keys[n] = group;
+            }
+        }
+        return name => keys.TryGetValue(name.Trim(), out var found) ? found.Key : NameKey(name);
+    }
+
     /// <summary>Önce / sonra: adımlar ada göre eşleşir (büyük/küçük harf ve baştaki/sondaki boşluk önemsiz). Fark = sonra − önce.</summary>
     public static Comparison Compare(Study before, Study after)
     {
-        static string Key(string s) => NameKey(s);
         var a = Analysis.Steps(before);
         var b = Analysis.Steps(after);
+        // Önce ölçülen adımlar: aynı etütte ölçülmüş iki yazım tek satıra düşüp kaybolmaz
+        var Key = NameKeys([a.Select(r => r.Step), b.Select(r => r.Step), StepOrder(before), StepOrder(after)], true);
         var rows = new List<CompareRow>();
         foreach (var name in StepOrder(before).Concat(StepOrder(after)))
         {
@@ -607,7 +656,8 @@ public static class StudyRules
         var times = study.IsSampling ? study.Samples.Select(x => x.AtMs ?? 0)
             : study.Observations.Where(o => !o.Excluded && o.EndMs > o.StartMs).Select(o => o.StartMs);
         var clips = times.Select(ClipOf).Distinct().ToList();
-        return (clips.Count, clips.Select(c => NameKey(ClipOperator(study, c))).Where(x => x.Length > 0).Distinct().Count());
+        var names = clips.Select(c => ClipOperator(study, c).Trim()).Where(x => x.Length > 0).Distinct().ToList();
+        return (clips.Count, names.Select(NameKeys([names])).Distinct().Count());
     }
 
     /// <summary>Videolara göre çevrim: tam çevrim sayısı ve ortalama çevrim süresi. Tek videoda boş liste.</summary>
