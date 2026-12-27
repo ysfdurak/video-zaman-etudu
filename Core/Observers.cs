@@ -19,13 +19,13 @@ public static class Observers
     private sealed record Item(string Step, string Key, Observation Row);
 
     /// <summary>Ölçümler: anahtar (adım | çevrim # sıra); sıra başlangıca göre.</summary>
-    private static List<Item> Index(Study study)
+    private static List<Item> Index(Study study, Func<string, string> key)
     {
         var seen = new Dictionary<string, int>();
         var list = new List<Item>();
         foreach (var o in study.Observations.Where(o => !o.Excluded && o.EndMs > o.StartMs).OrderBy(o => o.StartMs).ThenBy(o => o.EndMs))
         {
-            string step = StudyRules.NameKey(o.Step), group = step + "|" + o.Cycle;
+            string step = key(o.Step), group = step + "|" + o.Cycle;
             int i = seen.GetValueOrDefault(group);
             seen[group] = i + 1;
             list.Add(new Item(step, group + "#" + i, o));
@@ -34,25 +34,26 @@ public static class Observers
     }
 
     private sealed record Definition(string End, string? Start, string? Prev);
-    private static Dictionary<string, Definition> Definitions(Study study)
+    private static Dictionary<string, Definition> Definitions(Study study, Func<string, string> key)
     {
         var steps = StudyRules.DeriveSteps(study);
         var map = new Dictionary<string, Definition>();
         for (int i = 0; i < steps.Count; i++)
-            map[StudyRules.NameKey(steps[i].Name)] = new Definition(steps[i].Note ?? "", i == 0 ? null : steps[i - 1].Note ?? "", i == 0 ? null : steps[i - 1].Name);
+            map[key(steps[i].Name)] = new Definition(steps[i].Note ?? "", i == 0 ? null : steps[i - 1].Note ?? "", i == 0 ? null : steps[i - 1].Name);
         return map;
     }
 
     public static ObserverResult Agreement(Study a, Study b, long tolMs = 500, double tolPct = 5)
     {
         static double? Mean(IReadOnlyCollection<double> v) => v.Count > 0 ? v.Sum() / v.Count : null;
-        List<Item> ia = Index(a), ib = Index(b);
-        Dictionary<string, Definition> da = Definitions(a), db = Definitions(b);
+        var key = StudyRules.NameKeys([StudyRules.StepOrder(a), StudyRules.StepOrder(b)]);
+        List<Item> ia = Index(a, key), ib = Index(b, key);
+        Dictionary<string, Definition> da = Definitions(a, key), db = Definitions(b, key);
         var rows = new List<ObserverRow>();
         var done = new HashSet<string>();
         foreach (var name in StudyRules.StepOrder(a).Concat(StudyRules.StepOrder(b)))
         {
-            string k = StudyRules.NameKey(name);
+            string k = key(name);
             if (done.Contains(k)) continue;
             var pa = ia.Where(x => x.Step == k).ToList();
             var pb = ib.Where(x => x.Step == k).ToList();

@@ -7,7 +7,7 @@ import {
   importPackage, exportPackage, analyzeSteps, analyzeCycles, inProcessOrder, cycleSpread, totalStandard,
   compareStudies, requiredObservations, deriveSteps, stepOrder, matchingParts, newStudy, copySteps, newSettings, classShares, paceWarnings,
   suggestAllowance, cleanAllowanceAnswers, allowanceBreakdown, recordAt, overlappingRecord, parseTime,
-  observerAgreement, editableCycleMax, freeCode
+  observerAgreement, editableCycleMax, freeCode, sameName, measureScope
 } from "../../Web/js/core.js";
 import { outliers, histogram, lineBalance, autoBalance, taktCheck, standardWork, improvements, analyzeSampling, stepFrame, normalInv } from "../../Web/js/advanced.js";
 
@@ -74,6 +74,7 @@ export function build() {
       CopiedSteps: copySteps(study)
     },
     Gozlemci: gozlemci(),
+    AdEslestirme: adEslestirme(),
     Sampling: sampling(),
     V23: v23(),
     Kayit: kayit(),
@@ -247,6 +248,27 @@ function gozlemci() {
     CycleMax: [[], [1], [3, 1, 2], [7]].map((c) => ({ Cycles: c, Max: editableCycleMax(c.map((Cycle) => ({ Cycle }))) })),
     FreeCode: ["PW-03", "PW-04", "YENİ"].map((Code) => ({ Code, Existing: kodlar.map((k) => k.Code), Free: freeCode(Code, kodlar) }))
   };
+}
+
+/** Ad eşleştirme (K3 "Harf", 27 Aralık 2026): KİL adımı KIL ile birleşip önce/sonra karşılaştırmasından düşüyordu. Ayni ve Farkli elle yazıldı. */
+function adEslestirme() {
+  const Ayni = [["PICKING", "Picking"], ["KIRMA", "Kırma"], ["KIRMA", "kırma"], ["kil", "KİL"], ["kıl", "KIL"], ["Kil", "KIL"], ["ISI", "ısı"], ["IST-01", "ist-01"], ["İST-01", "ist-01"], ["IZMIR", "İzmir"],
+    ["ISTANBUL", "İstanbul"], ["IREM", "İrem"], ["KAPI KILIDI", "Kapı kilidi"], ["ILIK DIKIM", "Ilık dikim"], ["DİKİM", "Dikim"], ["DIKIM", "Dikim"], [" Toplama ", "toplama"], ["PAKETLEME", "Paketleme"], ["ÖLÇÜM", "ölçüm"],
+    ["ŞERİT ÇEKME", "Şerit çekme"], ["SERIT KESIMI", "Serit kesimi"], ["Etiket Basma", "ETİKET BASMA"], ["ETIKET BASMA", "Etiket Basma"], ["Fırın", "FIRIN"], ["Isıtma", "ISITMA"], ["ISITMA", "ısıtma"], ["İşleme", "İŞLEME"], ["IŞLEME", "İşleme"],
+    ["PIN 2", "Pin 2"], ["pin 2", "PIN 2"], ["PİN 2", "pin 2"], ["Vida Sıkma", "VIDA SIKMA"], ["VİDA SIKMA", "Vida Sıkma"], ["Çivi", "ÇİVİ"], ["ÇIVI", "Çivi"], ["Sıvı dolum", "SIVI DOLUM"], ["LIFT", "lift"], ["Lift", "LIFT"],
+    ["İniş", "İNİŞ"], ["Bitiş", "BİTİŞ"], ["BITIŞ", "Bitiş"], ["Kılıf", "KILIF"]];
+  const Farkli = [["KIL", "KİL"], ["kıl", "kil"], ["sır", "sir"], ["SIR", "SİR"], ["SIK", "SİK"], ["Sık", "Sik"], ["Isıl", "İsil"], ["ılık", "ilik"], ["ILIK", "İLİK"], ["Ilık", "İlik"], ["kın", "kin"], ["KIN", "KİN"], ["dız", "diz"], ["DIZ", "DİZ"],
+    ["TIP", "TİP"], ["tıp", "tip"], ["Tıp", "Tip"], ["PIS", "PİS"], ["pıs", "pis"], ["Ali SIK", "Ali SİK"], ["Ilgın", "İlgin"], ["KIT 1", "KİT 1"], ["Kıt 1", "Kit 1"], ["AKIL", "AKİL"], ["akıl", "akil"], ["KIR", "KİR"], ["kır", "kir"],
+    ["Ege", "Eğe"], ["Koç", "Köç"], ["Ol", "Öl"], ["Pick", "Pack"], ["KIL 1", "KIL 2"], ["KIL", "KILL"], ["Al-koy", "Al koy"], ["Çit", "Cit"], ["ASI", "ASİ"], ["ası", "asi"], ["BIT", "BİT"], ["bıt", "bit"], ["YIN", "YİN"], ["yın", "yin"], ["Kol", "Köl"]];
+  const S = (n, ms) => { const st = newStudy({ Name: "Hat", Code: "A", Video: "hat.mp4" }); st.Steps = n.map((Name) => ({ Name, Classification: "VA" }));
+    st.Observations = [1, 2, 3].flatMap((Cycle) => n.map((Step, i) => ({ StartMs: Cycle * 100000 + i * 20000, EndMs: Cycle * 100000 + i * 20000 + ms[i] + Cycle * 10, Step, Classification: "VA", Excluded: false, Cycle }))); return st; };
+  const Karsilastirma = [[S(["KIL", "KİL"], [5000, 9000]), S(["KIL", "KİL"], [4000, 9500])], [S(["Kil", "KIL", "Kum"], [5000, 9000, 1000]), S(["KİL", "kum"], [4000, 1200])],
+    [S(["Kırma", "KIRMA"], [5000, 7000]), S(["KIRMA"], [6000])], [S(["Kapı kilidi", "İzmir"], [5000, 3000]), S(["KAPI KILIDI", "IZMIR"], [4000, 3300])]]
+    .map(([x, y]) => { const A = exportPackage(x), B = exportPackage(y), c = compareStudies(importPackage(enc.encode(A)), importPackage(enc.encode(B))), g = observerAgreement(importPackage(enc.encode(A)), importPackage(enc.encode(B)));
+      return { A, B, Rows: c.Rows.map((r) => ({ Step: r.Step, Before: r.Before, After: r.After })), Observers: g.Rows.map((r) => ({ Step: r.Step, CountA: r.CountA, CountB: r.CountB })) }; });
+  for (const [x, y] of Ayni) if (!sameName(x, y) || !sameName(y, x)) throw new Error(`aynı olmalı: ${x} / ${y}`);
+  for (const [x, y] of Farkli) if (sameName(x, y) || sameName(y, x)) throw new Error(`ayrı olmalı: ${x} / ${y}`);
+  return { Ayni, Farkli, Karsilastirma };
 }
 
 /** İş örneklemesi senaryosu: paket ve beklenen sonuçlar. */

@@ -1131,6 +1131,467 @@
    }
   ]
  },
+ "AdEslestirme": {
+  "Ayni": [
+   [
+    "PICKING",
+    "Picking"
+   ],
+   [
+    "KIRMA",
+    "Kırma"
+   ],
+   [
+    "KIRMA",
+    "kırma"
+   ],
+   [
+    "kil",
+    "KİL"
+   ],
+   [
+    "kıl",
+    "KIL"
+   ],
+   [
+    "Kil",
+    "KIL"
+   ],
+   [
+    "ISI",
+    "ısı"
+   ],
+   [
+    "IST-01",
+    "ist-01"
+   ],
+   [
+    "İST-01",
+    "ist-01"
+   ],
+   [
+    "IZMIR",
+    "İzmir"
+   ],
+   [
+    "ISTANBUL",
+    "İstanbul"
+   ],
+   [
+    "IREM",
+    "İrem"
+   ],
+   [
+    "KAPI KILIDI",
+    "Kapı kilidi"
+   ],
+   [
+    "ILIK DIKIM",
+    "Ilık dikim"
+   ],
+   [
+    "DİKİM",
+    "Dikim"
+   ],
+   [
+    "DIKIM",
+    "Dikim"
+   ],
+   [
+    " Toplama ",
+    "toplama"
+   ],
+   [
+    "PAKETLEME",
+    "Paketleme"
+   ],
+   [
+    "ÖLÇÜM",
+    "ölçüm"
+   ],
+   [
+    "ŞERİT ÇEKME",
+    "Şerit çekme"
+   ],
+   [
+    "SERIT KESIMI",
+    "Serit kesimi"
+   ],
+   [
+    "Etiket Basma",
+    "ETİKET BASMA"
+   ],
+   [
+    "ETIKET BASMA",
+    "Etiket Basma"
+   ],
+   [
+    "Fırın",
+    "FIRIN"
+   ],
+   [
+    "Isıtma",
+    "ISITMA"
+   ],
+   [
+    "ISITMA",
+    "ısıtma"
+   ],
+   [
+    "İşleme",
+    "İŞLEME"
+   ],
+   [
+    "IŞLEME",
+    "İşleme"
+   ],
+   [
+    "PIN 2",
+    "Pin 2"
+   ],
+   [
+    "pin 2",
+    "PIN 2"
+   ],
+   [
+    "PİN 2",
+    "pin 2"
+   ],
+   [
+    "Vida Sıkma",
+    "VIDA SIKMA"
+   ],
+   [
+    "VİDA SIKMA",
+    "Vida Sıkma"
+   ],
+   [
+    "Çivi",
+    "ÇİVİ"
+   ],
+   [
+    "ÇIVI",
+    "Çivi"
+   ],
+   [
+    "Sıvı dolum",
+    "SIVI DOLUM"
+   ],
+   [
+    "LIFT",
+    "lift"
+   ],
+   [
+    "Lift",
+    "LIFT"
+   ],
+   [
+    "İniş",
+    "İNİŞ"
+   ],
+   [
+    "Bitiş",
+    "BİTİŞ"
+   ],
+   [
+    "BITIŞ",
+    "Bitiş"
+   ],
+   [
+    "Kılıf",
+    "KILIF"
+   ]
+  ],
+  "Farkli": [
+   [
+    "KIL",
+    "KİL"
+   ],
+   [
+    "kıl",
+    "kil"
+   ],
+   [
+    "sır",
+    "sir"
+   ],
+   [
+    "SIR",
+    "SİR"
+   ],
+   [
+    "SIK",
+    "SİK"
+   ],
+   [
+    "Sık",
+    "Sik"
+   ],
+   [
+    "Isıl",
+    "İsil"
+   ],
+   [
+    "ılık",
+    "ilik"
+   ],
+   [
+    "ILIK",
+    "İLİK"
+   ],
+   [
+    "Ilık",
+    "İlik"
+   ],
+   [
+    "kın",
+    "kin"
+   ],
+   [
+    "KIN",
+    "KİN"
+   ],
+   [
+    "dız",
+    "diz"
+   ],
+   [
+    "DIZ",
+    "DİZ"
+   ],
+   [
+    "TIP",
+    "TİP"
+   ],
+   [
+    "tıp",
+    "tip"
+   ],
+   [
+    "Tıp",
+    "Tip"
+   ],
+   [
+    "PIS",
+    "PİS"
+   ],
+   [
+    "pıs",
+    "pis"
+   ],
+   [
+    "Ali SIK",
+    "Ali SİK"
+   ],
+   [
+    "Ilgın",
+    "İlgin"
+   ],
+   [
+    "KIT 1",
+    "KİT 1"
+   ],
+   [
+    "Kıt 1",
+    "Kit 1"
+   ],
+   [
+    "AKIL",
+    "AKİL"
+   ],
+   [
+    "akıl",
+    "akil"
+   ],
+   [
+    "KIR",
+    "KİR"
+   ],
+   [
+    "kır",
+    "kir"
+   ],
+   [
+    "Ege",
+    "Eğe"
+   ],
+   [
+    "Koç",
+    "Köç"
+   ],
+   [
+    "Ol",
+    "Öl"
+   ],
+   [
+    "Pick",
+    "Pack"
+   ],
+   [
+    "KIL 1",
+    "KIL 2"
+   ],
+   [
+    "KIL",
+    "KILL"
+   ],
+   [
+    "Al-koy",
+    "Al koy"
+   ],
+   [
+    "Çit",
+    "Cit"
+   ],
+   [
+    "ASI",
+    "ASİ"
+   ],
+   [
+    "ası",
+    "asi"
+   ],
+   [
+    "BIT",
+    "BİT"
+   ],
+   [
+    "bıt",
+    "bit"
+   ],
+   [
+    "YIN",
+    "YİN"
+   ],
+   [
+    "yın",
+    "yin"
+   ],
+   [
+    "Kol",
+    "Köl"
+   ]
+  ],
+  "Karsilastirma": [
+   {
+    "A": "{\"Kind\":\"video-zaman-etudu\",\"Version\":1,\"Name\":\"Hat\",\"Code\":\"A\",\"VideoName\":\"hat.mp4\",\"Settings\":{\"Confidence\":95,\"TargetError\":5,\"Pace\":100,\"Allowance\":0,\"RepeatedLow\":false,\"GroupMs\":100,\"Stable\":false},\"Observations\":[{\"StartMs\":100000,\"EndMs\":105010,\"Seconds\":5.01,\"Step\":\"KIL\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":120000,\"EndMs\":129010,\"Seconds\":9.01,\"Step\":\"KİL\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":200000,\"EndMs\":205020,\"Seconds\":5.02,\"Step\":\"KIL\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":220000,\"EndMs\":229020,\"Seconds\":9.02,\"Step\":\"KİL\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":300000,\"EndMs\":305030,\"Seconds\":5.03,\"Step\":\"KIL\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":320000,\"EndMs\":329030,\"Seconds\":9.03,\"Step\":\"KİL\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":3}],\"Frequency\":{},\"Steps\":[{\"Name\":\"KIL\",\"Classification\":\"VA\"},{\"Name\":\"KİL\",\"Classification\":\"VA\"}]}",
+    "B": "{\"Kind\":\"video-zaman-etudu\",\"Version\":1,\"Name\":\"Hat\",\"Code\":\"A\",\"VideoName\":\"hat.mp4\",\"Settings\":{\"Confidence\":95,\"TargetError\":5,\"Pace\":100,\"Allowance\":0,\"RepeatedLow\":false,\"GroupMs\":100,\"Stable\":false},\"Observations\":[{\"StartMs\":100000,\"EndMs\":104010,\"Seconds\":4.01,\"Step\":\"KIL\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":120000,\"EndMs\":129510,\"Seconds\":9.51,\"Step\":\"KİL\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":200000,\"EndMs\":204020,\"Seconds\":4.02,\"Step\":\"KIL\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":220000,\"EndMs\":229520,\"Seconds\":9.52,\"Step\":\"KİL\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":300000,\"EndMs\":304030,\"Seconds\":4.03,\"Step\":\"KIL\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":320000,\"EndMs\":329530,\"Seconds\":9.53,\"Step\":\"KİL\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":3}],\"Frequency\":{},\"Steps\":[{\"Name\":\"KIL\",\"Classification\":\"VA\"},{\"Name\":\"KİL\",\"Classification\":\"VA\"}]}",
+    "Rows": [
+     {
+      "Step": "KIL",
+      "Before": 5.02,
+      "After": 4.02
+     },
+     {
+      "Step": "KİL",
+      "Before": 9.02,
+      "After": 9.52
+     }
+    ],
+    "Observers": [
+     {
+      "Step": "KIL",
+      "CountA": 3,
+      "CountB": 3
+     },
+     {
+      "Step": "KİL",
+      "CountA": 3,
+      "CountB": 3
+     }
+    ]
+   },
+   {
+    "A": "{\"Kind\":\"video-zaman-etudu\",\"Version\":1,\"Name\":\"Hat\",\"Code\":\"A\",\"VideoName\":\"hat.mp4\",\"Settings\":{\"Confidence\":95,\"TargetError\":5,\"Pace\":100,\"Allowance\":0,\"RepeatedLow\":false,\"GroupMs\":100,\"Stable\":false},\"Observations\":[{\"StartMs\":100000,\"EndMs\":105010,\"Seconds\":5.01,\"Step\":\"Kil\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":120000,\"EndMs\":129010,\"Seconds\":9.01,\"Step\":\"KIL\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":140000,\"EndMs\":141010,\"Seconds\":1.01,\"Step\":\"Kum\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":200000,\"EndMs\":205020,\"Seconds\":5.02,\"Step\":\"Kil\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":220000,\"EndMs\":229020,\"Seconds\":9.02,\"Step\":\"KIL\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":240000,\"EndMs\":241020,\"Seconds\":1.02,\"Step\":\"Kum\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":300000,\"EndMs\":305030,\"Seconds\":5.03,\"Step\":\"Kil\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":320000,\"EndMs\":329030,\"Seconds\":9.03,\"Step\":\"KIL\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":340000,\"EndMs\":341030,\"Seconds\":1.03,\"Step\":\"Kum\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":3}],\"Frequency\":{},\"Steps\":[{\"Name\":\"Kil\",\"Classification\":\"VA\"},{\"Name\":\"KIL\",\"Classification\":\"VA\"},{\"Name\":\"Kum\",\"Classification\":\"VA\"}]}",
+    "B": "{\"Kind\":\"video-zaman-etudu\",\"Version\":1,\"Name\":\"Hat\",\"Code\":\"A\",\"VideoName\":\"hat.mp4\",\"Settings\":{\"Confidence\":95,\"TargetError\":5,\"Pace\":100,\"Allowance\":0,\"RepeatedLow\":false,\"GroupMs\":100,\"Stable\":false},\"Observations\":[{\"StartMs\":100000,\"EndMs\":104010,\"Seconds\":4.01,\"Step\":\"KİL\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":120000,\"EndMs\":121210,\"Seconds\":1.21,\"Step\":\"kum\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":200000,\"EndMs\":204020,\"Seconds\":4.02,\"Step\":\"KİL\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":220000,\"EndMs\":221220,\"Seconds\":1.22,\"Step\":\"kum\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":300000,\"EndMs\":304030,\"Seconds\":4.03,\"Step\":\"KİL\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":320000,\"EndMs\":321230,\"Seconds\":1.23,\"Step\":\"kum\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":3}],\"Frequency\":{},\"Steps\":[{\"Name\":\"KİL\",\"Classification\":\"VA\"},{\"Name\":\"kum\",\"Classification\":\"VA\"}]}",
+    "Rows": [
+     {
+      "Step": "Kil",
+      "Before": 5.02,
+      "After": 4.02
+     },
+     {
+      "Step": "KIL",
+      "Before": 9.02,
+      "After": null
+     },
+     {
+      "Step": "Kum",
+      "Before": 1.02,
+      "After": 1.22
+     }
+    ],
+    "Observers": [
+     {
+      "Step": "Kil",
+      "CountA": 6,
+      "CountB": 0
+     },
+     {
+      "Step": "Kum",
+      "CountA": 3,
+      "CountB": 3
+     },
+     {
+      "Step": "KİL",
+      "CountA": 0,
+      "CountB": 3
+     }
+    ]
+   },
+   {
+    "A": "{\"Kind\":\"video-zaman-etudu\",\"Version\":1,\"Name\":\"Hat\",\"Code\":\"A\",\"VideoName\":\"hat.mp4\",\"Settings\":{\"Confidence\":95,\"TargetError\":5,\"Pace\":100,\"Allowance\":0,\"RepeatedLow\":false,\"GroupMs\":100,\"Stable\":false},\"Observations\":[{\"StartMs\":100000,\"EndMs\":105010,\"Seconds\":5.01,\"Step\":\"Kırma\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":120000,\"EndMs\":127010,\"Seconds\":7.01,\"Step\":\"KIRMA\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":200000,\"EndMs\":205020,\"Seconds\":5.02,\"Step\":\"Kırma\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":220000,\"EndMs\":227020,\"Seconds\":7.02,\"Step\":\"KIRMA\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":300000,\"EndMs\":305030,\"Seconds\":5.03,\"Step\":\"Kırma\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":320000,\"EndMs\":327030,\"Seconds\":7.03,\"Step\":\"KIRMA\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":3}],\"Frequency\":{},\"Steps\":[{\"Name\":\"Kırma\",\"Classification\":\"VA\"},{\"Name\":\"KIRMA\",\"Classification\":\"VA\"}]}",
+    "B": "{\"Kind\":\"video-zaman-etudu\",\"Version\":1,\"Name\":\"Hat\",\"Code\":\"A\",\"VideoName\":\"hat.mp4\",\"Settings\":{\"Confidence\":95,\"TargetError\":5,\"Pace\":100,\"Allowance\":0,\"RepeatedLow\":false,\"GroupMs\":100,\"Stable\":false},\"Observations\":[{\"StartMs\":100000,\"EndMs\":106010,\"Seconds\":6.01,\"Step\":\"KIRMA\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":200000,\"EndMs\":206020,\"Seconds\":6.02,\"Step\":\"KIRMA\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":300000,\"EndMs\":306030,\"Seconds\":6.03,\"Step\":\"KIRMA\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":3}],\"Frequency\":{},\"Steps\":[{\"Name\":\"KIRMA\",\"Classification\":\"VA\"}]}",
+    "Rows": [
+     {
+      "Step": "Kırma",
+      "Before": 5.02,
+      "After": null
+     },
+     {
+      "Step": "KIRMA",
+      "Before": 7.02,
+      "After": 6.02
+     }
+    ],
+    "Observers": [
+     {
+      "Step": "Kırma",
+      "CountA": 6,
+      "CountB": 3
+     }
+    ]
+   },
+   {
+    "A": "{\"Kind\":\"video-zaman-etudu\",\"Version\":1,\"Name\":\"Hat\",\"Code\":\"A\",\"VideoName\":\"hat.mp4\",\"Settings\":{\"Confidence\":95,\"TargetError\":5,\"Pace\":100,\"Allowance\":0,\"RepeatedLow\":false,\"GroupMs\":100,\"Stable\":false},\"Observations\":[{\"StartMs\":100000,\"EndMs\":105010,\"Seconds\":5.01,\"Step\":\"Kapı kilidi\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":120000,\"EndMs\":123010,\"Seconds\":3.01,\"Step\":\"İzmir\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":200000,\"EndMs\":205020,\"Seconds\":5.02,\"Step\":\"Kapı kilidi\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":220000,\"EndMs\":223020,\"Seconds\":3.02,\"Step\":\"İzmir\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":300000,\"EndMs\":305030,\"Seconds\":5.03,\"Step\":\"Kapı kilidi\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":320000,\"EndMs\":323030,\"Seconds\":3.03,\"Step\":\"İzmir\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":3}],\"Frequency\":{},\"Steps\":[{\"Name\":\"Kapı kilidi\",\"Classification\":\"VA\"},{\"Name\":\"İzmir\",\"Classification\":\"VA\"}]}",
+    "B": "{\"Kind\":\"video-zaman-etudu\",\"Version\":1,\"Name\":\"Hat\",\"Code\":\"A\",\"VideoName\":\"hat.mp4\",\"Settings\":{\"Confidence\":95,\"TargetError\":5,\"Pace\":100,\"Allowance\":0,\"RepeatedLow\":false,\"GroupMs\":100,\"Stable\":false},\"Observations\":[{\"StartMs\":100000,\"EndMs\":104010,\"Seconds\":4.01,\"Step\":\"KAPI KILIDI\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":120000,\"EndMs\":123310,\"Seconds\":3.31,\"Step\":\"IZMIR\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":200000,\"EndMs\":204020,\"Seconds\":4.02,\"Step\":\"KAPI KILIDI\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":220000,\"EndMs\":223320,\"Seconds\":3.32,\"Step\":\"IZMIR\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":300000,\"EndMs\":304030,\"Seconds\":4.03,\"Step\":\"KAPI KILIDI\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":320000,\"EndMs\":323330,\"Seconds\":3.33,\"Step\":\"IZMIR\",\"Classification\":\"VA\",\"Excluded\":false,\"Cycle\":3}],\"Frequency\":{},\"Steps\":[{\"Name\":\"KAPI KILIDI\",\"Classification\":\"VA\"},{\"Name\":\"IZMIR\",\"Classification\":\"VA\"}]}",
+    "Rows": [
+     {
+      "Step": "Kapı kilidi",
+      "Before": 5.02,
+      "After": 4.02
+     },
+     {
+      "Step": "İzmir",
+      "Before": 3.02,
+      "After": 3.32
+     }
+    ],
+    "Observers": [
+     {
+      "Step": "Kapı kilidi",
+      "CountA": 3,
+      "CountB": 3
+     },
+     {
+      "Step": "İzmir",
+      "CountA": 3,
+      "CountB": 3
+     }
+    ]
+   }
+  ]
+ },
  "Sampling": {
   "Package": "{\"Kind\":\"video-zaman-etudu\",\"Version\":1,\"Name\":\"Forklift kullanımı\",\"Code\":\"IO-01\",\"VideoName\":\"forklift.mp4\",\"Settings\":{\"Confidence\":90,\"TargetError\":5,\"Pace\":100,\"Allowance\":0,\"RepeatedLow\":false,\"GroupMs\":100,\"Stable\":false},\"Observations\":[],\"Frequency\":{},\"StudyType\":\"sampling\",\"Categories\":[{\"Name\":\"Yük taşıyor\",\"Classification\":\"VA\"},{\"Name\":\"Boş gidiyor\",\"Classification\":\"NVA\"},{\"Name\":\"Bekliyor\",\"Classification\":\"NVA\"}],\"Samples\":[{\"AtMs\":0,\"Category\":\"Yük taşıyor\"},{\"AtMs\":7919,\"Category\":\"Yük taşıyor\"},{\"AtMs\":15838,\"Category\":\"Şarjda\"},{\"AtMs\":23757,\"Category\":\"Yük taşıyor\"},{\"AtMs\":31676,\"Category\":\"Yük taşıyor\"},{\"AtMs\":39595,\"Category\":\"Boş gidiyor\",\"Note\":\"rampa dolu\"},{\"AtMs\":47514,\"Category\":\"Boş gidiyor\"},{\"AtMs\":55433,\"Category\":\"Yük taşıyor\"},{\"AtMs\":63352,\"Category\":\"Yük taşıyor\"},{\"AtMs\":71271,\"Category\":\"Şarjda\"},{\"AtMs\":79190,\"Category\":\"Yük taşıyor\"},{\"AtMs\":87109,\"Category\":\"Yük taşıyor\"},{\"AtMs\":95028,\"Category\":\"Boş gidiyor\"},{\"AtMs\":102947,\"Category\":\"Boş gidiyor\"},{\"AtMs\":110866,\"Category\":\"Yük taşıyor\"},{\"AtMs\":118785,\"Category\":\"Yük taşıyor\"},{\"AtMs\":126704,\"Category\":\"Şarjda\"},{\"AtMs\":134623,\"Category\":\"Yük taşıyor\"},{\"AtMs\":142542,\"Category\":\"Yük taşıyor\"},{\"AtMs\":150461,\"Category\":\"Boş gidiyor\"},{\"AtMs\":158380,\"Category\":\"Boş gidiyor\"},{\"AtMs\":166299,\"Category\":\"Yük taşıyor\"},{\"AtMs\":174218,\"Category\":\"Yük taşıyor\"},{\"AtMs\":182137,\"Category\":\"Şarjda\"},{\"AtMs\":190056,\"Category\":\"Yük taşıyor\"},{\"AtMs\":197975,\"Category\":\"Yük taşıyor\"},{\"AtMs\":205894,\"Category\":\"Boş gidiyor\"},{\"AtMs\":213813,\"Category\":\"Boş gidiyor\"},{\"AtMs\":221732,\"Category\":\"Yük taşıyor\"},{\"AtMs\":229651,\"Category\":\"Yük taşıyor\"},{\"AtMs\":237570,\"Category\":\"Şarjda\"},{\"AtMs\":245489,\"Category\":\"Yük taşıyor\"},{\"AtMs\":253408,\"Category\":\"Yük taşıyor\"},{\"AtMs\":261327,\"Category\":\"Boş gidiyor\"},{\"AtMs\":269246,\"Category\":\"Boş gidiyor\"},{\"AtMs\":277165,\"Category\":\"Yük taşıyor\"},{\"AtMs\":285084,\"Category\":\"Yük taşıyor\"},{\"AtMs\":293003,\"Category\":\"Şarjda\"},{\"AtMs\":300922,\"Category\":\"Yük taşıyor\"},{\"AtMs\":308841,\"Category\":\"Yük taşıyor\"},{\"AtMs\":316760,\"Category\":\"Boş gidiyor\"},{\"AtMs\":324679,\"Category\":\"Boş gidiyor\"},{\"AtMs\":332598,\"Category\":\"Yük taşıyor\"},{\"AtMs\":340517,\"Category\":\"Yük taşıyor\"},{\"AtMs\":348436,\"Category\":\"Şarjda\"},{\"AtMs\":356355,\"Category\":\"Yük taşıyor\"},{\"AtMs\":364274,\"Category\":\"Yük taşıyor\"},{\"AtMs\":372193,\"Category\":\"Boş gidiyor\"},{\"AtMs\":380112,\"Category\":\"Boş gidiyor\"},{\"AtMs\":388031,\"Category\":\"Yük taşıyor\"},{\"AtMs\":395950,\"Category\":\"Yük taşıyor\"},{\"AtMs\":403869,\"Category\":\"Şarjda\"},{\"AtMs\":411788,\"Category\":\"Yük taşıyor\"},{\"AtMs\":419707,\"Category\":\"Yük taşıyor\"},{\"AtMs\":427626,\"Category\":\"Boş gidiyor\"},{\"AtMs\":435545,\"Category\":\"Boş gidiyor\"},{\"AtMs\":443464,\"Category\":\"Yük taşıyor\"}],\"SampleError\":4}",
   "Expected": {

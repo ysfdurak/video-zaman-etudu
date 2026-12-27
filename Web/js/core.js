@@ -187,8 +187,8 @@ export function measureScope(study) {
   const times = study.StudyType === "sampling" ? study.Samples.map((x) => x.AtMs)
     : study.Observations.filter((o) => !o.Excluded && o.EndMs > o.StartMs).map((o) => o.StartMs);
   const clips = [...new Set(times.map(clipOf))].sort((a, b) => a - b);
-  const names = new Set(clips.map((c) => nameKey(clipOperator(study, c))).filter(Boolean));
-  return { Videos: clips.length, Operators: names.size };
+  const names = new Set(clips.map((c) => clipOperator(study, c).trim()).filter(Boolean)), key = nameKeys([[...names]]);
+  return { Videos: clips.length, Operators: new Set([...names].map(key)).size };
 }
 
 /** Videolara göre çevrim: tam çevrim sayısı ve ortalama çevrim süresi. Tek videoda boş liste. */
@@ -726,12 +726,13 @@ export function totalStandard(rows) {
 }
 
 /**
- * Önce / sonra karşılaştırması: adımlar ada göre eşleşir (büyük/küçük harf ve boşluk önemsiz).
+ * Önce / sonra karşılaştırması: adımlar ada göre eşleşir (büyük/küçük harf ve boşluk önemsiz; KIL ile KİL ayrı adımdır).
  * Fark = sonra − önce; yüzde önceye göre. Yalnız birinde olan adım da listelenir.
  */
 export function compareStudies(before, after) {
-  const key = nameKey;
   const a = analyzeSteps(before), b = analyzeSteps(after);
+  // Önce ölçülen adımlar: aynı etütte ölçülmüş iki yazım tek satıra düşüp kaybolmaz
+  const key = nameKeys([a.map((r) => r.Step), b.map((r) => r.Step), stepOrder(before), stepOrder(after)], true);
   const rows = [];
   for (const name of [...stepOrder(before), ...stepOrder(after)]) {
     if (rows.some((r) => key(r.Step) === key(name))) continue;
@@ -762,7 +763,7 @@ export function compareStudies(before, after) {
  * Excluded ve süresi sıfır olan ölçümler dışarıda kalır. Windows karşılığı Core/Observers.cs; ortak örnekler Shared/ek-alanlar.json.
  */
 export function observerAgreement(a, b, { tolMs = 500, tolPct = 5 } = {}) {
-  const key = nameKey;
+  const key = nameKeys([stepOrder(a), stepOrder(b)]);
   const valid = (study) => study.Observations.filter((o) => !o.Excluded && o.EndMs > o.StartMs)
     .sort((x, y) => x.StartMs - y.StartMs || x.EndMs - y.EndMs);
   const index = (study) => {
@@ -1248,6 +1249,36 @@ function plain(node) {
 
 /** Ad eşleştirme anahtarı: büyük/küçük harf ve baştaki boşluk önemsiz. "I" iki dilde de eşleşir ("PICKING" = "Picking", "KIRMA" = "Kırma"). Masaüstü: StudyRules.NameKey. */
 export const nameKey = (s) => s.trim().toLocaleLowerCase("tr").replace(/ı/g, "i");
+
+/**
+ * İki ad aynı mı (ortak kural K3 "Harf"): Türkçe küçültmede ya da düz küçültmede eşitse, veya biri öbürünün İngilizce klavyeyle
+ * bütünüyle büyük yazılmışıysa (IZMIR = İzmir, KAPI KILIDI = Kapı kilidi). KIL ile KİL, sır ile sir ayrı adlardır. Masaüstü: StudyRules.SameName.
+ */
+export function sameName(a, b) {
+  const x = a.trim(), y = b.trim(), tr = (s) => s.toLocaleLowerCase("tr"), plain = (s) => s.split("İ").map((p) => p.toLowerCase()).join("İ");
+  const caps = (s) => s.replace(/[iıİ]/g, "I").toUpperCase(), upper = (s) => s === s.toLocaleUpperCase("tr");
+  return tr(x) === tr(y) || plain(x) === plain(y) || (caps(x) === caps(y) && ((x === caps(x) && !upper(y)) || (y === caps(y) && !upper(x))));
+}
+
+/**
+ * Etütlerdeki adları ortak anahtara bağlar. lists: etüt başına ad listesi. Bir ad kümeye ancak kümedeki her adla aynıysa girer; önce
+ * birebir aynı yazım aranır. separate: aynı etütte ayrı yazılmış iki ad ayrı kalır. Dönüş: ad → anahtar. Masaüstü: StudyRules.NameKeys.
+ */
+export function nameKeys(lists, separate = false) {
+  const keys = new Map(), pools = new Map(), all = lists.map((l) => [...new Set(l.map((n) => n.trim()))]);
+  all.forEach((names, study) => {
+    const exact = names.filter((n) => keys.has(n));
+    for (const n of exact) keys.get(n).studies.add(study);
+    for (const n of names) {
+      if (exact.includes(n)) continue;
+      const k = nameKey(n), pool = pools.get(k) ?? [];
+      let c = pool.find((g) => g.names.every((m) => sameName(m, n)) && !(separate && g.studies.has(study)));
+      if (!c) { c = { key: pool.length ? `${k}\u0001${pool.length}` : k, names: [], studies: new Set() }; pool.push(c); pools.set(k, pool); }
+      c.names.push(n); c.studies.add(study); keys.set(n, c);
+    }
+  });
+  return (name) => keys.get(name.trim())?.key ?? nameKey(name);
+}
 
 /**
  * "1,5", "1.5", "1e2" kabul; binlik ayırıcı yok. lang verilirse iki türlü okunabilen yazım reddedilir:
