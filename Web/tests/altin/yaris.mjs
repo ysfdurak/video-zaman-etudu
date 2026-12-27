@@ -1,13 +1,17 @@
 #!/usr/bin/env node
 // Sürekli kontrol yarışı: aynı altın sorular iki sürümde koşar, sonuçlar uygulamadan bağımsız hesapla karşılaştırılır.
-// ORTAK DOSYA: projeye özgü hiçbir şey içermez (hedef yeri ysfdurak.com/sablonlar/surekli-kontrol). Bağımlılık yok.
+// Kaynak: ysfdurak.com/sablonlar/surekli-kontrol/yaris.mjs
+// Kopya `esitle.sh` ile gelir, elle değişmez (tara.py → kopya-sapma). Projeye özgü hiçbir şey içermez, bağımlılık yok. Ayrıntı: README.md.
 //
 //   node yaris.mjs --uyarlayici u.mjs --sorular altin.json --yeni . --eski ../yayinda [--bilinen bilinen.json]
 //                  [--eski-kayit klasör] [--yayindaki ../yayinda/…/klasör] [--sessiz-kirmizi 1] [--ozet dosya] [--yakalanan dosya] [--saniye 60]
-// --yayindaki: ana daldaki soru klasörü (altin.json, bilinen.json, uyarlayici.mjs, eski-kayit). Düzeneğin kendisinde yapılan değişiklik özette büyük yazılır.
+// --yayindaki: ana daldaki soru klasörü (altin.json, bilinen.json, uyarlayıcı, eski-kayit). Düzeneğin kendisinde yapılan değişiklik özette büyük yazılır.
 //
+// uyari: true, false ya da görünüm başına { ad: true }.
+// Uyarlayıcı .mjs ya da .py olabilir (.py: yanındaki yaris_isci.py koşturur, işlev adları aynı, eskiKayit yerine eski_kayit).
 // Uyarlayıcı: yukle(kök) → sürüm; kostur(sürüm, soru) → { gorunum: { ad: iç içe sonuç }, uyari } ya da { hata: "red" | "çöktü: …" };
 // eskiKayit(sürüm, kayıt) → aynı biçim. Soru: { id, kume, konu, girdi, beklenen } (beklenen: iç içe sonuç ya da { hata: "red" }).
+// Soruda "bilinemez": "neden" varsa doğru sayı girdiden çıkmaz: uygulama uyarıyorsa özete yalnız sayısı yazılır, uyarmıyorsa sessiz yanlıştır.
 // Görünüm beklenenin bir bölümünü verebilir; beklenen her alan en az bir görünümde bulunmalıdır.
 // KIRMIZI: gündelikte yalnız eski doğru; öteki kümede yalnız eski doğru ve bilinen.json "kabul"de gerekçesi yok; yeni sessiz yanlış;
 // eski kayıt ya da karşılaştırılan alan sayısı ana dala göre azaldıysa (alan için bilinen.json "gorunum"da gerekçe yoksa); --sessiz-kirmizi: listede
@@ -15,8 +19,10 @@
 import { readFileSync, writeFileSync, appendFileSync, existsSync, readdirSync, mkdtempSync, rmSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
+
+export const SURUM = "1.0.0";
 
 export function duz(nesne, on = "", cikti = {}) {
   for (const [k, v] of Object.entries(nesne ?? {})) {
@@ -53,7 +59,8 @@ export function denetle(beklenen, cevap, tolerans, onceki) {
     for (const [alan, v] of Object.entries(duz(sonuc))) if (alan in bek && !(alan in burada) && esit(bek[alan], v ?? null, alan, tolerans)) yanlis.push({ alan: `${ad} › ${alan}`, beklenen: bek[alan], gelen: "alan yok" });
   }
   for (const alan of Object.keys(bek)) if (!gorulen.has(alan)) yanlis.push({ alan, beklenen: bek[alan], gelen: "alan yok" });
-  return { dogru: !yanlis.length, sessiz: yanlis.length > 0 && !cevap.uyari, yanlis };
+  const soyledi = (y) => (cevap.uyari !== null && typeof cevap.uyari === "object" ? Boolean(cevap.uyari[y.alan.split(" › ")[0]]) : Boolean(cevap.uyari));
+  return { dogru: !yanlis.length, sessiz: yanlis.some((y) => !soyledi(y)), yanlis };
 }
 
 /** İki sürümün cevabından tek sınıf. Eskide doğru olan bir alan yenide yanlışsa, başka alanlar iki sürümde yanlış olsa da "yalnizEski"dir. */
@@ -82,7 +89,8 @@ export function yarisi({ sorular, eski, yeni, tolerans, bilinen = {}, gundelikti
   }
   return {
     kume, satir, coken, kirmizi: satir.filter((x) => x.kirmizi),
-    bilinenAcik: satir.filter((x) => x.sinif === "ikisiYanlis" && x.aciklama), yeniAcik: satir.filter((x) => x.sinif === "ikisiYanlis" && !x.kirmizi && !x.aciklama),
+    bilinenAcik: satir.filter((x) => x.sinif === "ikisiYanlis" && x.aciklama), yeniAcik: satir.filter((x) => x.sinif === "ikisiYanlis" && !x.kirmizi && !x.aciklama && !(x.soru.bilinemez && !x.sessiz)),
+    bilinemez: satir.filter((x) => x.sinif === "ikisiYanlis" && !x.kirmizi && !x.aciklama && x.soru.bilinemez && !x.sessiz),
     duzelen: satir.filter((x) => acik.has(x.soru.id) && ["ikisi", "yalnizYeni"].includes(x.sinif)).map((x) => x.soru.id)
   };
 }
@@ -99,11 +107,12 @@ export function eskiKayitlar({ kayitlar, cevap, tolerans, bilinen = {} }) {
 export function setFarki(eskiSorular, yeniSorular) {
   const iz = (s) => JSON.stringify([s.tur, s.girdi]), eskiIz = new Set(eskiSorular.map(iz)), kalan = new Map(), kimlik = new Map(yeniSorular.map((s) => [s.id, s]));
   for (const s of yeniSorular) kalan.set(iz(s), [...(kalan.get(iz(s)) ?? []), s]);
-  const f = { silinen: [], beklenen: [], girdi: [], kume: [], gundelikti: new Set(), eklenen: yeniSorular.filter((s) => !eskiIz.has(iz(s))).length };
+  const f = { silinen: [], beklenen: [], girdi: [], kume: [], bilinemez: [], gundelikti: new Set(), eklenen: yeniSorular.filter((s) => !eskiIz.has(iz(s))).length };
   for (const s of eskiSorular) {
     const y = kalan.get(iz(s))?.shift(), yerine = kimlik.get(s.id);
     if (!y) { (yerine && yerine.konu === s.konu && !eskiIz.has(iz(yerine)) ? f.girdi : f.silinen).push(s.id); continue; }
     if (JSON.stringify(s.beklenen) !== JSON.stringify(y.beklenen)) f.beklenen.push(y.id);
+    if (y.bilinemez && !s.bilinemez) f.bilinemez.push(y.id);
     if (s.kume !== y.kume) f.kume.push(`${s.id} → ${y.id}`);
     if (s.kume === "gundelik") f.gundelikti.add(y.id);
   }
@@ -129,9 +138,10 @@ export function alanSayisi(sorular, cevap) {
 }
 
 /** Düzenekteki değişikliklerin büyük yazılan satırı ve kırmızı nedenleri. */
-export function duzenekFarki({ fark, gerekce = {}, tolerans, eskiKayitSayisi, alan, gorunumNeden = [] }) {
+export function duzenekFarki({ fark, dosya = [], gerekce = {}, tolerans, eskiKayitSayisi, alan, gorunumNeden = [] }) {
   const buyuk = [], kirmizi = [], ek = (ad, l) => l?.length && buyuk.push(`${ad}: ${l.length} (${kisa(l, 4)})`);
-  if (fark) { ek("SİLİNEN SORU", fark.silinen); ek("BEKLENENİ DEĞİŞEN SORU", fark.beklenen); ek("GİRDİSİ DEĞİŞEN SORU", fark.girdi); ek("KÜMESİ DEĞİŞEN SORU", fark.kume); }
+  if (fark) { ek("SİLİNEN SORU", fark.silinen); ek("BEKLENENİ DEĞİŞEN SORU", fark.beklenen); ek("GİRDİSİ DEĞİŞEN SORU", fark.girdi); ek("KÜMESİ DEĞİŞEN SORU", fark.kume); ek("BİLİNEMEZ SAYILAN SORU", fark.bilinemez); }
+  if (dosya.length) buyuk.push(`DEĞİŞEN DOSYA: ${dosya.join(", ")}`);
   const ad = { kabul: "GERİLEMESİ KABUL EDİLEN SORU", acik: "BİLİNEN AÇIĞA EKLENEN SORU", eskiKayit: "FARKI KABUL EDİLEN ESKİ KAYIT", gorunum: "KALDIRILMASI KABUL EDİLEN GÖRÜNÜM" };
   for (const [k, l] of Object.entries(gerekce)) ek(ad[k] ?? k.toUpperCase(), l);
   if (tolerans && JSON.stringify(tolerans[0]) !== JSON.stringify(tolerans[1])) buyuk.push(`KARŞILAŞTIRMA PAYI: ${JSON.stringify(tolerans[0])} → ${JSON.stringify(tolerans[1])}`);
@@ -149,7 +159,7 @@ export function duzenekFarki({ fark, gerekce = {}, tolerans, eskiKayitSayisi, al
   return { buyuk, kirmizi };
 }
 
-const say = (v) => (typeof v === "number" ? String(Number(v.toPrecision(7))) : v === null ? "boş" : String(v)).slice(0, 60);
+const say = (v) => (typeof v === "number" ? String(Number(v.toPrecision(7))) : v === null || v === "" ? "boş" : String(v)).slice(0, 60);
 const kisa = (l, n = 6) => l.slice(0, n).join(", ") + (l.length > n ? ` ve ${l.length - n} soru daha` : "");
 
 /** "hesap › adim › Topla › katki" → "Ekran: Topla, standarda katkı (sn)". Sözcükler soru dosyasındaki "adlar"dan; listede olmayan parça (adım adı) olduğu gibi kalır. */
@@ -164,10 +174,10 @@ export function ozet({ yaris, eskiKayit, duzenek = { buyuk: [], kirmizi: [] }, s
   const cikti = [], n = yaris.satir.length, kirmizi = durdu.length > 0 || duzenek.kirmizi.length > 0 || yaris.kirmizi.length > 0 || (eskiKayit?.kirmizi.length ?? 0) > 0;
   if (duzenek.buyuk.length) cikti.push(`⚠️ **KONTROLÜN KENDİSİ DEĞİŞTİ. ${duzenek.buyuk.join(" · ")}**`);
   if (yaris.coken && !durdu.length) cikti.push(`⚠️ Yayındaki sürüm ${yaris.coken} soruyu koşamadı: o sorularda geriye gidiş görülemez. Uyarlayıcı eksik işlevi atlamalı (\`?.\`).`);
-  const acik = yaris.bilinenAcik.length + yaris.yeniAcik.length;
+  const acik = yaris.bilinenAcik.length + yaris.yeniAcik.length, bilinemez = yaris.bilinemez.length ? ` ${yaris.bilinemez.length} soruda doğru sayı bilinemez, uygulama uyarıyor.` : "";
   if (!kirmizi) {
     const duzelen = yaris.duzelen.length ? ` Düzelen açık, bilinen.json'dan düşür: ${kisa(yaris.duzelen)}.` : "", yeni = yaris.yeniAcik.length ? ` Listede olmayan açık: ${kisa(yaris.yeniAcik.map((x) => x.soru.id))}.` : "";
-    cikti.push(`✅ Sürekli kontrol: ${n} soruda yayındaki sürümden geriye gidiş yok (yeni doğrulan ${yaris.satir.filter((x) => x.sinif === "yalnizYeni").length}, iki sürümün de yanlış yaptığı ${acik}).${eskiKayit ? ` ${eskiKayit.toplam} eski kayıt açıldı, gerekçesiz sessiz fark yok.` : ""}${duzelen}${yeni}${not} ${sure} sn.`);
+    cikti.push(`✅ Sürekli kontrol: ${n} soruda yayındaki sürümden geriye gidiş yok (yeni doğrulan ${yaris.satir.filter((x) => x.sinif === "yalnizYeni").length}, iki sürümün de yanlış yaptığı ${acik}).${bilinemez}${eskiKayit ? ` ${eskiKayit.toplam} eski kayıt açıldı, gerekçesiz sessiz fark yok.` : ""}${duzelen}${yeni}${not} ${sure} sn.`);
     return { kirmizi, metin: cikti.join("\n") + "\n" };
   }
   cikti.push(`❌ **Sürekli kontrol kırmızı** (${n} soru, ${sure} sn)${durdu.length || duzenek.kirmizi.length ? `: ${[...durdu, ...duzenek.kirmizi].join("; ")}` : ""}${not}`);
@@ -189,9 +199,11 @@ function surec(uyarlayici, kok, sorular, eski, saniye) {
   const klasor = mkdtempSync(join(tmpdir(), "yaris-")), girdi = join(klasor, "girdi.json"), cikti = join(klasor, "cikti.json");
   try {
     writeFileSync(girdi, JSON.stringify({ sorular, eski }));
-    const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), "--isci", uyarlayici, kok, girdi, cikti], { timeout: saniye * 1000, encoding: "utf8", maxBuffer: 1e8 });
+    const kod = fileURLToPath(import.meta.url), py = uyarlayici.endsWith(".py");
+    const [program, ...arg] = py ? [process.env.PYTHON ?? "python3", "-B", join(dirname(kod), "yaris_isci.py")] : [process.execPath, kod, "--isci"];
+    const r = spawnSync(program, [...arg, uyarlayici, kok, girdi, cikti], { timeout: saniye * 1000, encoding: "utf8", maxBuffer: 1e8 });
     if (r.error?.code === "ETIMEDOUT") return { hata: `${saniye} saniyede bitmedi` };
-    if (r.status !== 0) return { hata: (r.stderr || r.error?.message || "çöktü").trim().split("\n").filter((s) => /Error/.test(s)).at(-1)?.slice(0, 200) ?? "çöktü" };
+    if (r.status !== 0) return { hata: (r.stderr || r.error?.message || "çöktü").trim().split("\n").filter((s) => /Error|Exception/.test(s)).at(-1)?.slice(0, 200) ?? "çöktü" };
     return JSON.parse(readFileSync(cikti, "utf8"));
   } finally { rmSync(klasor, { recursive: true, force: true }); }
 }
@@ -203,6 +215,16 @@ async function isci([uyarlayici, kok, girdi, cikti]) {
   writeFileSync(cikti, JSON.stringify(sonuc)); // JSON'da NaN ve Infinity null olur: beklenen sayıysa yanlış sayılır
 }
 
+/** İçeriği değişen ya da silinen düzenek dosyaları: uyarlayıcı, eski kayıtlar ve yarışın kendisi (yalnız adları). */
+export function dosyaFarki(eskiKlasor, yollar) {
+  const oku = (d) => (existsSync(d) ? readFileSync(d, "utf8") : null), cikti = [];
+  for (const [ad, yol] of yollar) {
+    const once = oku(join(eskiKlasor, ad));
+    if (once !== null && once !== oku(yol)) cikti.push(ad);
+  }
+  return cikti;
+}
+
 function ana(argv) {
   const a = {};
   for (let i = 0; i < argv.length; i += 2) a[argv[i].replace(/^--/, "")] = argv[i + 1];
@@ -210,17 +232,20 @@ function ana(argv) {
   const oku = (d) => JSON.parse(readFileSync(d, "utf8")), basla = Date.now(), saniye = Number(a.saniye ?? 60);
   const set = oku(a.sorular), bilinen = a.bilinen && existsSync(a.bilinen) ? oku(a.bilinen) : {}, uyarlayici = resolve(a.uyarlayici);
   if (new Set(set.sorular.map((s) => s.id)).size !== set.sorular.length) { console.error("Aynı kimlikli iki soru var."); return 2; }
-  const kayitlar = a["eski-kayit"] ? readdirSync(a["eski-kayit"]).filter((d) => d.endsWith(".json")).sort().flatMap((d) => oku(join(a["eski-kayit"], d))) : [];
+  const kayitlar = a["eski-kayit"] && existsSync(a["eski-kayit"]) ? readdirSync(a["eski-kayit"]).filter((d) => d.endsWith(".json")).sort().flatMap((d) => oku(join(a["eski-kayit"], d))) : [];
   const y = surec(uyarlayici, resolve(a.yeni), set.sorular, kayitlar, saniye), e = surec(uyarlayici, resolve(a.eski), set.sorular, [], saniye);
   // Düzenek ana daldakiyle karşılaştırılır. Görünüm için ana daldaki uyarlayıcı aynı sorulara aynı (yayındaki) kodda koşar: fark yalnız uyarlayıcıdandır.
-  const yk = a.yayindaki, var_ = yk && existsSync(join(yk, "altin.json")) && existsSync(join(yk, "uyarlayici.mjs"));
+  const yk = a.yayindaki, uy = basename(uyarlayici), var_ = yk && existsSync(join(yk, "altin.json")) && existsSync(join(yk, uy));
   let fark = null, duzenek, not = "";
   if (var_) {
     const once = oku(join(yk, "altin.json")), kk = join(yk, "eski-kayit"), eskiBilinen = existsSync(join(yk, "bilinen.json")) ? oku(join(yk, "bilinen.json")) : {};
-    const o = surec(resolve(yk, "uyarlayici.mjs"), resolve(a.eski), set.sorular, [], saniye);
+    const o = surec(resolve(yk, uy), resolve(a.eski), set.sorular, [], saniye);
     fark = setFarki(once.sorular, set.sorular);
-    duzenek = duzenekFarki({ fark, gerekce: gerekceFarki(eskiBilinen, bilinen), tolerans: [once.tolerans, set.tolerans], gorunumNeden: bilinen.gorunum,
-      eskiKayitSayisi: [existsSync(kk) ? readdirSync(kk).filter((d) => d.endsWith(".json")).reduce((n, d) => n + oku(join(kk, d)).length, 0) : 0, kayitlar.length],
+    const kayitDosyasi = existsSync(kk) ? readdirSync(kk).filter((d) => d.endsWith(".json")).sort() : [];
+    const dosya = dosyaFarki(yk, [[uy, uyarlayici], ["yaris.mjs", fileURLToPath(import.meta.url)], ["yaris_isci.py", join(dirname(fileURLToPath(import.meta.url)), "yaris_isci.py")],
+      ...(a["eski-kayit"] ? kayitDosyasi.map((d) => [join("eski-kayit", d), join(a["eski-kayit"], d)]) : [])]);
+    duzenek = duzenekFarki({ fark, dosya, gerekce: gerekceFarki(eskiBilinen, bilinen), tolerans: [once.tolerans, set.tolerans], gorunumNeden: bilinen.gorunum,
+      eskiKayitSayisi: [kayitDosyasi.reduce((n, d) => n + oku(join(kk, d)).length, 0), kayitlar.length],
       alan: o.hata || e.hata ? null : [alanSayisi(set.sorular, o.cevap), alanSayisi(set.sorular, e.cevap)] });
     if (o.hata) not = ` Ana daldaki uyarlayıcı koşmadı (${o.hata}): görünüm sayısı karşılaştırılamadı.`;
   } else if (yk) not = " Ana dalda soru dosyası yok: soru seti, gerekçe ve görünüm değişikliği karşılaştırılamadı.";
