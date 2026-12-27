@@ -22,7 +22,7 @@ internal static class GoldenChecks
         foreach (var q in set.RootElement.GetProperty("sorular").EnumerateArray())
         {
             string id = q.GetProperty("id").GetString()!, kind = q.GetProperty("tur").GetString()!;
-            if (kind is not ("etut" or "paket" or "ornekleme" or "pay" or "karsilastirma")) { skipped++; continue; }
+            if (kind is not ("etut" or "paket" or "ornekleme" or "pay" or "karsilastirma" or "gozlemci" or "konum")) { skipped++; continue; }
             total++;
             string? wrong = Answer(kind, q.GetProperty("girdi"), q.GetProperty("beklenen"));
             if (open.Contains(id)) { if (wrong is null) closed.Add(id); continue; }
@@ -44,6 +44,8 @@ internal static class GoldenChecks
             if (kind == "etut")
             {
                 var study = Build(g);
+                if (g.TryGetProperty("hedefEsit", out var equal))
+                    study.Settings.TargetError = Analysis.Steps(study).Single(r => r.Step == equal[0].GetString()).ErrorPercent!.Value * equal[1].GetDouble();
                 if (g.TryGetProperty("dugme", out _)) foreach (var m in Advanced.OutlierMarks(study)) m.Row.Mark = m.Mark;
                 var direct = StudyValues(study);
                 if (refuse) return "geçersiz ayar uyarısız hesaplandı";
@@ -54,11 +56,13 @@ internal static class GoldenChecks
                 "paket" => Package(g.GetProperty("metin").GetString()!),
                 "ornekleme" => Sampling(g),
                 "pay" => Allowance(g),
+                "gozlemci" => Observe(g),
+                "konum" => new() { ["genel › deger"] = StudyRules.ParseTime(g.GetProperty("metin").GetString(), "Alan") },
                 _ => CompareTwo(g)
             };
             return refuse ? "bozuk paket kabul edildi" : Compare(expected, got, kind);
         }
-        catch (Exception e) when (e is InvalidDataException or ArgumentException) { return refuse ? null : "reddedildi: " + e.Message; }
+        catch (Exception e) when (e is InvalidDataException or ArgumentException or FormatException) { return refuse ? null : "reddedildi: " + e.Message; }
     }
 
     private static Study Build(JsonElement g)
@@ -94,7 +98,8 @@ internal static class GoldenChecks
             var def = steps[r[1].GetInt32()].Def;
             var o = new Observation { Cycle = r[0].GetInt32(), Step = def.Name, Classification = def.Classification, StartMs = r[2].GetInt64(), EndMs = r[3].GetInt64() };
             if (r.GetArrayLength() > 4 && Marks.TryGetValue(r[4].GetString()!, out var mark)) o.Mark = mark;
-            if (r.GetArrayLength() > 5) o.Rating = r[5].GetDouble();
+            if (r.GetArrayLength() > 5 && r[5].ValueKind == JsonValueKind.Number) o.Rating = r[5].GetDouble();
+            if (r.GetArrayLength() > 6) o.Note = r[6].GetString();
             study.Observations.Add(o);
         }
         return study;
@@ -120,6 +125,7 @@ internal static class GoldenChecks
             d[p + "sapma"] = r.Deviation; d[p + "t"] = r.CriticalT; d[p + "hata"] = r.ErrorPercent; d[p + "yeter"] = Enough.GetValueOrDefault(r.Sufficiency, r.Sufficiency);
             d[p + "gereken"] = r.Sufficiency == "Yetersiz" ? StudyRules.RequiredObservations(r, study.Settings) : null;
             d[p + "baz"] = r.Base; d[p + "normal"] = r.Normal; d[p + "std"] = r.Standard; d[p + "tekrar"] = r.Count > 0 ? r.Times : null; d[p + "katki"] = r.Contribution;
+            d[p + "herTR"] = r.EveryText(System.Globalization.CultureInfo.GetCultureInfo("tr-TR")); d[p + "herEN"] = r.EveryText(System.Globalization.CultureInfo.GetCultureInfo("en-GB"));
         }
         var total = StudyRules.TotalStandard(rows);
         var spread = StudyRules.StudyCycleSpread(study);
@@ -127,6 +133,9 @@ internal static class GoldenChecks
         var guide = StudyRules.RecommendedCycles(study);
         var shares = StudyRules.ClassShares(study);
         const string g = "genel › ";
+        var ordered = study.Observations.OrderBy(o => o.StartMs).ThenBy(o => o.EndMs).ToList();
+        d[g + "notlar"] = string.Join(" | ", ordered.Select(o => string.IsNullOrEmpty(o.Note) ? "-" : o.Note));
+        d[g + "puanlar"] = string.Join(" | ", ordered.Select(o => o.Rating?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "-"));
         d[g + "toplam"] = total.Total; d[g + "eksik"] = total.Incomplete; d[g + "eszamanli"] = StudyRules.ConcurrentStandard(rows);
         d[g + "yetersiz"] = rows.Count(r => r.Sufficiency == "Yetersiz"); d[g + "hesaplanamayan"] = rows.Count(r => r.Sufficiency == "Hesaplanamıyor" && r.Count > 0);
         d[g + "kayip"] = StudyRules.LossTime(study).Ms / 1000d; d[g + "yanlisBasma"] = StudyRules.ErrorTime(study).Ms / 1000d; d[g + "guvenilmez"] = StudyRules.UnreliableTime(study).Ms / 1000d;
@@ -188,6 +197,21 @@ internal static class GoldenChecks
         return new() { ["genel › kisisel"] = r.Personal, ["genel › yorgunluk"] = r.Fatigue, ["genel › toplam"] = r.Total };
     }
 
+    private static readonly Dictionary<string, string> Reasons = new() { ["start"] = "başlangıç", ["end"] = "bitiş", ["duration"] = "süre", ["unmatched"] = "eşi olmayan ölçüm", ["nopair"] = "hiç eşleşme yok" };
+
+    private static Dictionary<string, object?> Observe(JsonElement g)
+    {
+        var r = Observers.Agreement(Build(g.GetProperty("a")), Build(g.GetProperty("b")));
+        var d = new Dictionary<string, object?> { ["genel › satir"] = r.Rows.Count, ["genel › bakilacak"] = r.Checked };
+        foreach (var x in r.Rows)
+        {
+            string p = $"adim › {x.Step} › ";
+            d[p + "ortA"] = x.MeanA; d[p + "ortB"] = x.MeanB; d[p + "yuzde"] = x.DiffPercent; d[p + "bas"] = x.StartDiff; d[p + "bit"] = x.EndDiff; d[p + "cift"] = x.Pairs;
+            d[p + "essiz"] = x.Unmatched; d[p + "durum"] = x.Ok ? "tamam" : "bak"; d[p + "neden"] = string.Join(", ", x.Reasons.Select(k => Reasons.GetValueOrDefault(k, k)));
+        }
+        return d;
+    }
+
     private static Dictionary<string, object?> CompareTwo(JsonElement g)
     {
         var r = StudyRules.Compare(Build(g.GetProperty("once")), Build(g.GetProperty("sonra")));
@@ -202,7 +226,7 @@ internal static class GoldenChecks
     {
         foreach (var (key, want) in Flat(expected, ""))
         {
-            if (key is "genel › etiket" or "genel › kapasite" or "genel › ham" or "genel › hamBitis" or "genel › hamGiren") continue;
+            if (key is "genel › etiket" or "genel › kapasite" or "genel › ham" or "genel › hamBitis" or "genel › hamGiren" || key.EndsWith("› katkiPayi")) continue;
             if (!got.TryGetValue(key, out var have)) return $"{view} › {key}: alan yok";
             bool same = want.ValueKind switch
             {

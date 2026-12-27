@@ -21,8 +21,8 @@ export function etutKur({ core }, g) {
   return core.newStudy({
     Name: "Altın soru", Code: "ALTIN", ExpectedVideoName: "video.mp4", Settings, Takt: g.takt ?? null, Basis: g.dayanak ?? "confirmed",
     ExtraVideos: Array.from({ length: (g.video ?? 1) - 1 }, (_, i) => ({ Name: `video${i + 2}.mp4` })),
-    Observations: g.kayit.map(([Cycle, no, StartMs, EndMs, isaret, puan]) => {
-      const o = core.newObservation({ Cycle, Step: adim[no].ad, Classification: adim[no].sinif, StartMs, EndMs, ...(puan ? { Rating: puan } : {}) });
+    Observations: g.kayit.map(([Cycle, no, StartMs, EndMs, isaret, puan, not]) => {
+      const o = core.newObservation({ Cycle, Step: adim[no].ad, Classification: adim[no].sinif, StartMs, EndMs, ...(puan ? { Rating: puan } : {}), ...(not ? { Note: not } : {}) });
       if (isaret) core.setRecordMark(o, ISARET[isaret]);
       if (isaret && !core.RECORD_MARKS.includes(ISARET[isaret])) o.Excluded = true; // işareti tanımayan sürümde kullanıcının yapabildiği tek şey
       return o;
@@ -31,6 +31,26 @@ export function etutKur({ core }, g) {
     Frequency: new Map(adim.filter((a) => a.her > 1).map((a) => [a.ad, a.her])),
     StepPace: new Map(adim.filter((a) => a.tempo).map((a) => [a.ad, a.tempo]))
   });
+}
+
+// Excel sütunları başlık adıyla bulunur: araya sütun eklenmesi zararsızdır. Adı değişmiş sütun, sütun sayısı aynıysa eski yerinden okunur.
+const SUTUN = {
+  ham: ["cevrim adim basMs bitMs bas bit sure sinif yer", { tr: "Çevrim|Adım|Başlangıç (ms)|Bitiş (ms)|Başlangıç (sn)|Bitiş (sn)|Süre (sn)|Sınıf|Hesaptaki yeri", en: "Cycle|Step|Start (ms)|End (ms)|Start (s)|End (s)|Duration (s)|Class|In the calculation" }],
+  adim: ["ad n disi ort medyan enaz encok sapma t hata yeter baz normal std her katki yontem", {
+    tr: "Adım|Geçerli n|Dışlanan n|Ortalama (sn)|Medyan (sn)|Min (sn)|Maks (sn)|Örneklem std sapması|Kritik t|Bağıl hata (%)|Yeterlilik|Baz (sn)|Normal (sn)|Standart (sn)|Her N çevrimde|Standart katkı (sn/çevrim)|Yöntem",
+    en: "Step|Valid n|Excluded n|Mean (s)|Median (s)|Min (s)|Max (s)|Sample std dev|Critical t|Relative error (%)|Sufficiency|Base (s)|Normal (s)|Standard (s)|Every N cycles|Standard contribution (s/cycle)|Method" }],
+  cevrim: ["no gecen isyuku", { tr: "Çevrim|Ölçülen geçen süre (sn)|İş yükü (sn)", en: "Cycle|Measured elapsed time (s)|Workload (s)" }],
+  ozet: ["ad sinif n tempo std her katki pay yeter gereken aciklama", { tr: "Adım|Sınıf|Geçerli n|Tempo (%)|Standart (sn)|Her N çevrimde|Katkı (sn/çevrim)|Pay (%)|Yeterlilik|Gereken n (yaklaşık)|Bitiş anı / açıklama",
+    en: "Step|Class|Valid n|Pace (%)|Standard (s)|Every N cycles|Contribution (s/cycle)|Share (%)|Sufficiency|Required n (approx.)|End point / description" }],
+  ornek: ["ad sinif sayi pay alt ust gereken", { tr: "Kategori|Sınıf|Gözlem|Pay (%)|Alt sınır (%)|Üst sınır (%)|Gereken gözlem", en: "Category|Class|Observations|Share (%)|Lower bound (%)|Upper bound (%)|Required observations" }]
+};
+/** Başlık satırı ve altındaki satırlar → [{ alan: değer }]. Bulunamayan sütun "sütun yok" okunur ve yanlış sayılır. */
+function tablo(satirlar, tur, lang, ek = {}) {
+  const bas = satirlar[0] ?? [], alan = SUTUN[tur][0].split(" "), ad = SUTUN[tur][1][lang].split("|"), yer = {}, ekAdlari = Object.values(ek);
+  const asil = bas.filter((x) => !ekAdlari.includes(x)).length;
+  alan.forEach((a, i) => { const j = bas.indexOf(ad[i]); yer[a] = j >= 0 ? j : asil === ad.length && !ad.includes(bas[i]) ? i : -1; });
+  for (const [a, x] of Object.entries(ek)) if (bas.includes(x)) yer[a] = bas.indexOf(x);
+  return satirlar.slice(1).filter((r) => r.length).map((r) => Object.fromEntries(Object.entries(yer).map(([a, j]) => [a, j < 0 ? "sütun yok" : r[j] ?? null])));
 }
 
 const YETER = { "Yeterli": "evet", "Yetersiz": "hayir", "Hesaplanamıyor": "na" };
@@ -54,6 +74,9 @@ function hesap({ core, adv }, study) {
       isyuku: cycles.reduce((t, c) => t + c.Workload, 0), gecen: cycles.reduce((t, c) => t + c.Elapsed, 0), tablo: rec.Table, taban: rec.Floor }
   };
   if (shares.AllMs) genel.pay = paylar(Object.fromEntries(Object.entries(shares.ByClass).map(([k, v]) => [k, (v / shares.AllMs) * 100])));
+  const sirali = [...study.Observations].sort((a, b) => a.StartMs - b.StartMs || a.EndMs - b.EndMs), dizi = (alan) => sirali.map((o) => o[alan] || "-").join(" | ");
+  if (sirali.some((o) => o.Note)) genel.notlar = dizi("Note");
+  if (sirali.some((o) => o.Rating)) genel.puanlar = dizi("Rating");
   const video = core.videoSpread(study).filter((v) => v.Cycles);
   if (video.length) genel.video = Object.fromEntries(video.map((v) => [`v${v.Clip + 1}`, v.Mean]));
   if (study.Takt) {
@@ -100,16 +123,18 @@ async function excelden(surum, study, lang) {
   if (pay.length) genel.pay = Object.fromEntries(pay.filter(([k]) => ["VA", "SVA", "NVA"].includes(k)));
   if (study.Takt && ad === "standart" && genel.toplam !== null) genel.takt = { doluluk: deger("x.o.load"), operator: deger("x.o.operators"), makine: (deger("x.o.machineOver") ?? "").replaceAll(", ", " ") };
   if (deger("x.o.eff") !== null) genel.denge = { verim: deger("x.o.eff"), darbogaz: deger("x.o.bottleneck") };
-  const ham = bul("x.sheet.raw").slice(1), topla = (l) => l.reduce((s, r) => s + r[6], 0);
-  Object.assign(genel, { hamBitis: ham.reduce((s, r) => s + r[5], 0), ham: topla(ham), hamGiren: topla(ham.filter((r) => r[8] === tx("mark.short.in"))) });
-  const cevrim = bul("x.sheet.cycles").slice(1);
-  Object.assign(genel.cevrim, { gecen: cevrim.reduce((s, r) => s + r[1], 0), isyuku: cevrim.reduce((s, r) => s + r[2], 0) });
-  const adim = {}, bos = (v) => v ?? null;
-  for (const r of ozet.slice(ayrac + 1)) if (r.length) adim[r[0]] = { n: r[2], std: bos(r[4]), katki: bos(r[6]), gereken: bos(r[9]) };
-  for (const r of bul("x.sheet.steps").slice(1)) {
-    if (!adim[r[0]]) { adim[r[0]] = { n: "Özet sayfasında yok" }; continue; }
-    if (bos(r[13]) !== adim[r[0]].std || bos(r[15]) !== adim[r[0]].katki) adim[r[0]].std = "Özet ve Adım analizi sayfaları farklı";
-    Object.assign(adim[r[0]], { disi: r[2], ort: bos(r[3]), medyan: bos(r[4]), enaz: bos(r[5]), encok: bos(r[6]), sapma: bos(r[7]), t: bos(r[8]), hata: bos(r[9]), baz: bos(r[11]), normal: bos(r[12]) });
+  const ham = tablo(bul("x.sheet.raw"), "ham", lang, { not: tx("x.note"), puan: tx("x.rating"), video: tx("x.rawVideo") }), topla = (l) => l.reduce((s, r) => s + r.sure, 0);
+  if (ham.some((r) => r.not)) genel.notlar = ham.map((r) => r.not || "-").join(" | ");
+  if (ham.some((r) => r.puan)) genel.puanlar = ham.map((r) => r.puan || "-").join(" | ");
+  Object.assign(genel, { hamBitis: ham.reduce((s, r) => s + r.bit, 0), ham: topla(ham), hamGiren: topla(ham.filter((r) => r.yer === tx("mark.short.in"))) });
+  const cevrim = tablo(bul("x.sheet.cycles"), "cevrim", lang);
+  Object.assign(genel.cevrim, { gecen: cevrim.reduce((s, r) => s + r.gecen, 0), isyuku: cevrim.reduce((s, r) => s + r.isyuku, 0) });
+  const adim = {}, her = lang === "tr" ? "herTR" : "herEN";
+  for (const r of tablo(ozet.slice(ayrac), "ozet", lang)) adim[r.ad] = { n: r.n, std: r.std, katki: r.katki, katkiPayi: r.pay, gereken: r.gereken, [her]: String(r.her) };
+  for (const { ad, n, std, katki, her: hucre, yeter, yontem, ...r } of tablo(bul("x.sheet.steps"), "adim", lang)) {
+    if (!adim[ad]) { adim[ad] = { n: "Özet sayfasında yok" }; continue; }
+    if (std !== adim[ad].std || katki !== adim[ad].katki || n !== adim[ad].n || String(hucre) !== adim[ad][her]) adim[ad].std = "Özet ve Adım analizi sayfaları farklı";
+    Object.assign(adim[ad], r);
   }
   return { genel, adim };
 }
@@ -123,9 +148,12 @@ async function gorunumler(surum, study) {
     "Excel TR": await excelden(surum, study, "tr"), "Excel EN": await excelden(surum, study, "en") } };
 }
 
+const NEDEN = { start: "başlangıç", end: "bitiş", duration: "süre", unmatched: "eşi olmayan ölçüm", nopair: "hiç eşleşme yok" };
+
 const TUR = {
   async etut(v, g) {
     const study = etutKur(v, g);
+    if (g.hedefEsit) study.Settings.TargetError = v.core.analyzeSteps(study).find((r) => r.Step === g.hedefEsit[0]).ErrorPercent * g.hedefEsit[1];
     if (g.dugme) {
       if (v.adv.outlierMarks) for (const x of v.adv.outlierMarks(study)) v.core.setRecordMark(x.Row, x.Mark);
       else for (const x of v.adv.outliers(study)) x.Rows.forEach((o) => { o.Excluded = true; });
@@ -147,9 +175,9 @@ const TUR = {
         adim: Object.fromEntries(r.Rows.map((x) => [x.Category, { sayi: x.Count, pay: x.Share, alt: x.Low, ust: x.High, gereken: x.Required }])) };
     };
     const tx = (k) => v.t(k, {}, "tr"), sayfa = await excel(v, v.rapor.reportBytes(study, new Date(0), "tr")), ozet = sayfa.find((s) => s.ad === tx("x.sheet.summary")).satir;
-    const satir = sayfa.find((s) => s.ad === tx("x.sheet.sampling")).satir.slice(1);
+    const satir = tablo(sayfa.find((s) => s.ad === tx("x.sheet.sampling")).satir, "ornek", "tr");
     return { gorunum: { hesap: oku(study), paket: oku(paketle(v, study)), kayıt: oku(kaydet(v, study)), "Excel TR": { genel: { n: ozet.find((r) => r[0] === tx("x.o.n"))[1], hedef: ozet.find((r) => r[0] === tx("x.o.required"))[1] },
-      adim: Object.fromEntries(satir.map((r) => [r[0], { sayi: r[2], pay: r[3], alt: r[4], ust: r[5], gereken: r[6] }])) } } };
+      adim: Object.fromEntries(satir.map(({ ad, sinif, ...r }) => [ad, r])) } } };
   },
   karsilastirma(v, g) {
     const r = v.core.compareStudies(etutKur(v, g.once), etutKur(v, g.sonra));
@@ -157,9 +185,9 @@ const TUR = {
       adim: Object.fromEntries(r.Rows.map((x) => [x.Step, { once: x.Before, sonra: x.After, fark: x.Diff }])) };
   },
   gozlemci(v, g) {
-    const r = v.core.observerAgreement(etutKur(v, g.a), etutKur(v, g.b));
+    const r = v.core.observerAgreement(etutKur(v, g.a), etutKur(v, g.b)), metni = (k) => (["tr", "en"].every((l) => ![undefined, "", `obs.reason.${k}`].includes(v.t(`obs.reason.${k}`, {}, l))) ? NEDEN[k] ?? k : `${k}: metni yok`);
     return { genel: { satir: r.Rows.length, bakilacak: r.Checked }, adim: Object.fromEntries(r.Rows.map((x) => [x.Step,
-      { ortA: x.MeanA, ortB: x.MeanB, yuzde: x.DiffPercent, bas: x.StartDiff, bit: x.EndDiff, cift: x.Pairs, essiz: x.Unmatched, durum: x.Status === "ok" ? "tamam" : "bak" }])) };
+      { ortA: x.MeanA, ortB: x.MeanB, yuzde: x.DiffPercent, bas: x.StartDiff, bit: x.EndDiff, cift: x.Pairs, essiz: x.Unmatched, durum: x.Status === "ok" ? "tamam" : "bak", neden: x.Reasons.map(metni).join(", ") }])) };
   },
   pay(v, g) {
     const r = v.core.suggestAllowance({ Weight: g.kg, Personal: g.kisisel, ...g.cevap });

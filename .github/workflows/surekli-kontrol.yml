@@ -1,13 +1,16 @@
 # Sürekli kontrol: aynı altın sorular PR'ın kodunda ve yayındaki kodda (main) koşar; doğru cevap uygulamadan bağımsız hesaplanır.
 # Yöntem, bilinen açıklar ve gerekçe yazma: Web/tests/altin/BENI-OKU.md
-# Elle: Actions > Sürekli kontrol > Run workflow; tohum yazılırsa taze sorular üretilir, yakalanan sorular dosya olarak çıkar.
+# Haftada bir (ve elle, tohum yazılınca) aynı üreteç yeni sorular kurar: ana daldaki kod son sürüm etiketiyle yarışır; yalnız eski doğruysa ya da
+# sonuç sessizce yanlışsa kırmızı. Yakalanan sorular dosya olarak çıkar, depoya kendiliğinden yazılmaz.
 name: Sürekli kontrol
 on:
   pull_request:
+  schedule:
+    - cron: '47 0 * * 0' # Pazar 03:47 TR = 00:47 UTC: taze sorular, yayımlanmış son sürüme karşı
   workflow_dispatch:
     inputs:
       tohum:
-        description: 'Taze soru tohumu (boş: depodaki soru seti)'
+        description: 'Taze soru tohumu (boş: depodaki soru seti, ana dala karşı)'
         required: false
         default: ''
 permissions:
@@ -23,6 +26,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Yayındaki kod (main)
+        if: github.event_name != 'schedule' && inputs.tohum == ''
         uses: actions/checkout@v7
         with:
           ref: main
@@ -35,18 +39,24 @@ jobs:
           python-version: '3.13'
       - name: Soru seti üreteçle aynı mı
         run: python3 -B Web/tests/altin/uret.py --denetle
-      - name: Taze sorular
-        if: inputs.tohum != ''
-        env:
-          TOHUM: ${{ inputs.tohum }}
-        run: python3 -B Web/tests/altin/uret.py --tohum "$TOHUM" --cikti "$RUNNER_TEMP/taze.json"
-      - name: Yarış
+      - name: Yarış (depodaki sorular, ana dala karşı)
+        if: github.event_name != 'schedule' && inputs.tohum == ''
+        run: |
+          a=Web/tests/altin
+          node $a/yaris.mjs --uyarlayici $a/uyarlayici.mjs --sorular $a/altin.json --bilinen $a/bilinen.json --eski-kayit $a/eski-kayit --yayindaki .yayinda/$a --yeni . --eski .yayinda --ozet "$GITHUB_STEP_SUMMARY" --yakalanan "$RUNNER_TEMP/yakalanan.json"
+      - name: Yarış (taze sorular, son sürüm etiketine karşı)
+        if: github.event_name == 'schedule' || inputs.tohum != ''
         env:
           TOHUM: ${{ inputs.tohum }}
         run: |
-          altin=Web/tests/altin
-          if [ -n "$TOHUM" ]; then set -- --sorular "$RUNNER_TEMP/taze.json"; else set -- --sorular $altin/altin.json --bilinen $altin/bilinen.json --eski-sorular .yayinda/$altin/altin.json --eski-kayit $altin/eski-kayit; fi
-          node $altin/yaris.mjs --uyarlayici $altin/uyarlayici.mjs --yeni . --eski .yayinda "$@" --ozet "$GITHUB_STEP_SUMMARY" --yakalanan "$RUNNER_TEMP/yakalanan.json"
+          a=Web/tests/altin
+          tohum="${TOHUM:-$(date -u +%Y%m%d)}"
+          git fetch --quiet --depth=1 origin 'refs/tags/v*:refs/tags/v*'
+          etiket="$(git tag -l 'v*' --sort=-v:refname | head -n 1)"
+          git worktree add --quiet --detach .yayinda "$etiket"
+          echo "Taze sorular: tohum $tohum, karşı sürüm $etiket" | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 -B $a/uret.py --tohum "$tohum" --cikti "$RUNNER_TEMP/taze.json"
+          node $a/yaris.mjs --uyarlayici $a/uyarlayici.mjs --sorular "$RUNNER_TEMP/taze.json" --sessiz-kirmizi 1 --yeni . --eski .yayinda --ozet "$GITHUB_STEP_SUMMARY" --yakalanan "$RUNNER_TEMP/yakalanan.json"
       - name: Yakalanan sorular
         if: always()
         uses: actions/upload-artifact@v7

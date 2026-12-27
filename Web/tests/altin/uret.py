@@ -10,6 +10,7 @@ import copy
 import json
 import random
 import sys
+from fractions import Fraction
 from pathlib import Path
 
 import hesap
@@ -25,9 +26,9 @@ def ayar(**k):
     return {**VARSAYILAN, **k}
 
 
-def adim(ad, sinif="VA", tur="", es=False, her=1, tempo=None, ist="", sure=5.0, kez=1):
-    """kez: çevrimde kaç kez yapıldığı; sayı ya da çevrim numarasını alan işlev."""
-    return dict(ad=ad, sinif=sinif, tur=tur, es=es, her=her, tempo=tempo, ist=ist, sure=sure, kez=kez)
+def adim(ad, sinif="VA", tur="", es=False, her=1, tempo=None, ist="", sure=5.0, kez=1, faz=0):
+    """kez: çevrimde kaç kez yapıldığı; sayı ya da çevrim numarasını alan işlev. her=5, faz=1: 1., 6., 11. çevrimde yapılır."""
+    return dict(faz=faz, ad=ad, sinif=sinif, tur=tur, es=es, her=her, tempo=tempo, ist=ist, sure=sure, kez=kez)
 
 
 class Cekim:
@@ -39,7 +40,7 @@ class Cekim:
         for c in range(1, cevrim + 1):
             v = (c - 1) * video // cevrim
             son = c == cevrim
-            sira = [a for a in adimlar if not a["es"] and c % a["her"] == 0]
+            sira = [a for a in adimlar if not a["es"] and c % a["her"] == a["faz"] % a["her"]]
             if son and kes:
                 sira = sira[:kes]
                 self.yarim.add(c)
@@ -116,8 +117,10 @@ def etut_girdi(a, cekim, takt=None, dayanak="confirmed", dugme=False, liste=True
     no = {x["ad"]: i for i, x in enumerate(cekim.adimlar)}
     satir = []
     for k in cekim.kayit:
-        s = [k["cevrim"], no[k["adim"]], k["bas"], k["bit"]]
-        satir.append(s + ([k["isaret"]] if k["isaret"] or k["puan"] else []) + ([k["puan"]] if k["puan"] else []))
+        s = [k["cevrim"], no[k["adim"]], k["bas"], k["bit"], k["isaret"], k["puan"], k.get("not")]
+        while s[-1] in ("", None):
+            s.pop()
+        satir.append(s)
     alan = dict(ad="", sinif="", tur="", es=False, her=1, tempo=None, ist="")
     return dict(ayar={k: v for k, v in a.items() if v != VARSAYILAN[k] or k in ("tempo", "pay", "yontem")}, dayanak=dayanak, takt=takt, video=cekim.video,
                 **({"dugme": True} if dugme else {}), **({} if liste else {"listesiz": True}),
@@ -293,6 +296,82 @@ def zor(s, r):
         s.ekle("zor", "pay önerisi", "pay", dict(kisisel=kisisel, kg=kg, cevap=cevap), hesap.pay_onerisi(kisisel, kg, cevap))
 
 
+def not_yaz(r, c, notlu, puanli):
+    for i, k in enumerate(c.kayit):
+        if notlu and (i == 1 or r.random() < 0.4):
+            k["not"] = r.choice(["Bant bitti", "Koli ezik: \"yeniden\" <kapatıldı>", "İkinci kişi yardım etti", "12,5 kg", "A & B rafı"])
+        if puanli and (i == 2 or r.random() < 0.6):
+            k["puan"] = r.choice([80, 87.5, 95, 110, 120])
+
+
+def aileler(s, r):
+    """Bağımsız kabul ölçümünde kaçan hataların girdi aileleri (27 Aralık 2026). Her aile sınırın iki yanını ve üstünü sorar."""
+    for i in range(9):  # kayıt notu ve puanı: ayrı ayrı, birlikte, birden çok videoda
+        c = Cekim(r, rastgele_adimlar(r, 3), 4 if i < 6 else 6, video=1 if i < 6 else 2)
+        not_yaz(r, c, i % 3 != 1, i % 3 != 0)
+        s.etut("zor", "kayıt notu ve tempo puanı", ayar(tempo=105, pay=10), c)
+    for i in range(12):  # her N çevrimde bir yapılan iş ilk ya da ara çevrimde yapılıyor; son çevrimde olmaması çevrimi yarım yapmaz
+        her, faz = [(3, 1), (5, 1), (10, 1), (4, 2)][i % 4]
+        adimlar = rastgele_adimlar(r, 4)
+        adimlar[-1].update(her=her, faz=faz)
+        if i >= 8:
+            adimlar[0]["kez"] = r.randint(2, 3)
+        c = Cekim(r, adimlar, r.randint(5, 9), video=2 if i % 4 == 3 else 1, kes=2 if i in (5, 9) else None)
+        s.etut("gundelik" if i < 4 else "zor", "seyrek iş ilk çevrimlerde yapılıyor", ayar(pay=12), c)
+    for i in range(4):  # yarım tekrar: "1 (×1,5)" ve "1 (×1.5)"
+        adimlar = rastgele_adimlar(r, 3)
+        adimlar[1]["kez"] = (lambda d: lambda c: d[c % len(d)])([[1, 2], [2, 3], [1, 1, 2], [2, 2, 3, 2, 2, 2]][i])
+        s.etut("zor", "kesirli tekrar, her N çevrimde hücresi", ayar(pay=10), Cekim(r, adimlar, [6, 4, 6, 6][i]))
+    for i, kat in enumerate([1, 1, 1, 0.999, 1.001]):  # bağıl hata hedefe tam eşitse ölçüm yeterlidir
+        c = Cekim(r, rastgele_adimlar(r, 3), 6 + i)
+        ad, a = c.adimlar[i % 3]["ad"], ayar(pay=10)
+        sinir = hesap.etut(a, c.adimlar, c.kayit)["adim"][ad]["hata"] * kat
+        s.ekle("zor", "hata hedefe tam eşit ve komşuları", "etut", {**etut_girdi(a, c), "hedefEsit": [ad, kat]}, hesap.etut({**a, "hedef": sinir}, c.adimlar, c.kayit))
+    ara, bulunan = random.Random(20), 0  # yük takta tam bölünür ama ondalık kalıntı yüzünden kılpayı fazla görünür: operatör sayısı bir artmamalı
+    while bulunan < 9:
+        ms, tempo, pay, m = [ara.randrange(10, 90) * 100 for _ in range(3)], ara.choice([90, 105, 110, 115]), ara.choice([8, 10, 12, 15]), ara.choice([1, 2, 3])
+        tam = sum(Fraction(x) for x in ms) * tempo * (100 + pay) / 10**7
+        takt = float(tam / m)
+        fazla = sum(x / 1000 * tempo / 100 * (1 + pay / 100) for x in ms) / takt > m
+        if Fraction(repr(takt)) * m != tam or fazla == (bulunan % 3 == 2):
+            continue
+        c = elle([adim("Topla"), adim("Paketle", "SVA"), adim("Yürü", "NVA")], [[(n, x / 1000) for n, x in enumerate(ms)]] * 3)
+        s.etut("zor", "iş yükü takta tam bölünüyor", ayar(tempo=tempo, pay=pay), c, takt=takt)
+        assert s.sorular[-1]["beklenen"]["genel"]["takt"]["enAz"] == m
+        bulunan += 1
+    for v, say in [([1000, 1100, 1200, 1300, 1600], 0), ([1000, 1100, 1200, 1300, 1601], 1), ([1000, 1100, 1200, 1300, 1599], 0), ([700, 1000, 1100, 1200, 1300], 0), ([699, 1000, 1100, 1200, 1300], 1), ([5000, 5000, 5000, 5000], 0)]:
+        s.etut("zor", "süre tam aykırı sınırında ve komşuları", ayar(), elle([adim("Topla")], [[(0, x / 1000)] for x in v]))
+        assert s.sorular[-1]["beklenen"]["genel"]["aykiri"] == say
+    for dk in (0.1, 0.25, 0.5, 1, 2):
+        for fark in (0, 0.001):
+            s.etut("zor", "çevrim süresi tablo sınırında", ayar(), elle([adim("Topla")], [[(0, dk * 60 + fark)]] * 3))
+    for ms in ([1049, 1050, 1149, 1150], [1250, 1349, 1350, 1449]):
+        for kural in ("lowest", "mode"):
+            s.etut("zor", "süre grubunun sınırında", ayar(tekrar=kural), elle([adim("Topla")], [[(0, x / 1000)] for x in ms]))
+    for metin, ms in [("1:59", 119000), ("1:59,999", 119999), ("1:60", None), ("1:60,0", None), ("1:61", None), ("0:60", None), ("60", 60000), ("61", 61000), ("1:59:59", 7199000), ("1:59:60", None), ("1:61:00", None),
+                      ("60:00", 3600000), ("90:30", 5430000), ("0:59:59,999", 3599999), ("0:00:60", None)]:
+        s.ekle("zor", "konum yazımı: 60 sınırı", "konum", dict(metin=metin), dict(genel=dict(deger=ms)) if ms is not None else dict(hata="red"))
+    is_ = lambda: [adim("Topla", "VA"), adim("Paketle", "SVA")]
+    for konu, dbas, dbit in [("başlangıç farkı", 600, 0), ("bitiş farkı", 0, 600), ("tam sınırda: 0,5 sn", 500, 500), ("sınırın 1 ms üstü", 501, 501), ("ikisi de kayık", -900, 900), ("süre farkı tam %5", 0, 500), ("süre farkı %5 üstü", -250, 251)]:
+        uzun = 10 if "%5" in konu else 40
+        a = elle(is_(), [[(0, uzun), (1, uzun)]] * 3, bosluk=5000)
+        for k in a.kayit:
+            k["bas"], k["bit"] = k["bas"] + 2000, k["bit"] + 2000
+        b = copy.deepcopy(a)
+        for k in b.kayit:
+            if k["adim"] == "Topla":
+                k["bas"], k["bit"] = k["bas"] + dbas, k["bit"] + dbit
+        gozlemci_sor(s, "zor", f"iki gözlemci, neden: {konu}", a, b)
+    for konu, sil, kaydir in [("bir ölçümün eşi yok", lambda k: k["adim"] == "Topla" and k["cevrim"] == 2, 0), ("bir adım ikinci kişide yok", lambda k: k["adim"] == "Topla", 0), ("bir adımın çevrimleri hiç tutmuyor", None, 7)]:
+        a = elle(is_(), [[(0, 20), (1, 20)]] * 3)
+        b = copy.deepcopy(a)
+        if sil:
+            b.kayit = [k for k in b.kayit if not sil(k)]
+        for k in b.kayit if kaydir else []:
+            k["cevrim"] += kaydir if k["adim"] == "Paketle" else 0
+        gozlemci_sor(s, "zor", f"iki gözlemci, neden: {konu}", a, b)
+
+
 def ornek_sor(s, kume, konu, kategori, gozlem, guven, hedef, defter=None):
     s.ekle(kume, konu, "ornekleme", dict(guven=guven, hedef=hedef, kategori=[list(k) for k in kategori], gozlem=[[k for k, _ in kategori].index(g) for g in gozlem]),
            hesap.ornekleme(kategori, gozlem, guven, hedef), defter)
@@ -447,14 +526,29 @@ def soru_seti(tohum):
     s = Set()
     gundelik(s, random.Random(f"gundelik-{tohum}"))
     zor(s, random.Random(f"zor-{tohum}"))
+    aileler(s, random.Random(f"aileler-{tohum}"))
     bozuk(s)
     defterden(s)
     return s.sorular
 
 
+ADLAR_OZET = dict(  # PR özetinde alan adı yerine yazılan sözcükler; boş olan yazılmaz
+    genel="", adim="", hesap="Ekran", paket="Paketten açınca", toplam="çevrim başına standart süre (sn)", eszamanli="eşzamanlı iş (sn)", eksik="toplam eksik mi", etiket="sonucun adı", kapasite="saatlik kapasite",
+    cevrim="çevrim", n="sayı", ort="ortalama (sn)", cv="değişkenlik (%)", yarim="yarım sayılan çevrimler", isyuku="iş yükü (sn)", gecen="geçen süre (sn)", tablo="önerilen sayı", taban="en az sayı", video="videoya göre çevrim (sn)",
+    pay="süre payı (%)", kayip="kayıp süre (sn)", guvenilmez="süresi güvenilmez (sn)", yanlisBasma="yanlış basılan (sn)", ham="ham kayıt toplamı (sn)", hamGiren="hesaba giren ham süre (sn)", hamBitis="ham bitiş konumları (sn)",
+    aykiri="aykırı kayıt sayısı", yetersiz="yetersiz adım sayısı", hesaplanamayan="hesaplanamayan adım sayısı", takt="takt", yuk="operatör yükü (sn)", doluluk="doluluk (%)", operator="gereken operatör", enAz="en az operatör",
+    makine="taktı aşan makine", dagitim="istasyon dağıtımı", denge="hat dengesi", verim="verim (%)", darbogaz="darboğaz", enb="en yüklü istasyon (sn)", operatorSuresi="operatör süresi (sn)", isSuresi="toplam iş süresi (sn)",
+    disi="dışlanan sayı", medyan="ortanca (sn)", enaz="en kısa (sn)", encok="en uzun (sn)", sapma="standart sapma", t="t değeri", hata="bağıl hata (%)", yeter="yeterli mi", gereken="gereken gözlem", baz="seçilen süre (sn)",
+    normal="normal süre (sn)", std="standart süre (sn)", tekrar="çevrimde kaç kez", katki="standarda katkı (sn)", katkiPayi="standarttaki payı (%)", herTR="Her N çevrimde hücresi", herEN="Her N çevrimde hücresi",
+    notlar="kayıt notları", puanlar="kayıt puanları", deger="okunan değer", hedef="hedef gözlem", kalan="kalan gözlem", listede="listedeki ölçüm sayısı", sayi="sayı", alt="alt sınır (%)", ust="üst sınır (%)",
+    once="önce (sn)", sonra="sonra (sn)", fark="fark (sn)", yuzde="fark (%)", satir="satır sayısı", ortak="ortak adım", bakilacak="bakılacak adım", ortA="1. kişi ortalaması (sn)", ortB="2. kişi ortalaması (sn)",
+    bas="başlangıç farkı (sn)", bit="bitiş farkı (sn)", cift="eşleşen ölçüm", essiz="eşi olmayan ölçüm", durum="durum", neden="neden", kisisel="kişisel pay", yorgunluk="yorgunluk payı", alinan="yedeklenen", acilan="geri açılan",
+    acilamayan="açılamayan", sure="süre toplamı (sn)", var="çakışma var mı", paylar="gösterilen paylar", ad="adlar", tur="adım türleri")
+
+
 def yaz(tohum, sorular):
     satir = ",\n".join(json.dumps(x, ensure_ascii=False, separators=(",", ":")) for x in sorular)
-    return f'{{"tohum":{json.dumps(tohum)},"tolerans":{{"goreli":1e-7,"mutlak":{{"gereken":1}}}},"sorular":[\n{satir}\n]}}\n'
+    return f'{{"tohum":{json.dumps(tohum)},"tolerans":{{"goreli":1e-7,"mutlak":{{"gereken":1}}}},"adlar":{json.dumps(ADLAR_OZET, ensure_ascii=False, separators=(",", ":"))},"sorular":[\n{satir}\n]}}\n'
 
 
 if __name__ == "__main__":

@@ -7,7 +7,7 @@ Her PR'da aynı sorular iki koda sorulur: PR'ın kodu ve yayındaki kod (`main`)
 | `uret.py` | Soruları kurar (sabit tohum), `altin.json`'u yazar. `--tohum N --cikti dosya`: taze sorular |
 | `hesap.py` | Beklenen sonuçlar. Uygulama kodunu çalıştırmaz, çıktısını okumaz |
 | `uyarlayici.mjs` | Bir soruyu tarayıcı koduna sorar. C# karşılığı `Checks/GoldenChecks.cs` |
-| `yaris.mjs` | Karşılaştırma, karar, özet. Projeye özgü bir şey içermez |
+| `yaris.mjs` | Karşılaştırma, karar, özet. Projeye özgü bir şey içermez; alan adlarının Türkçesi `altin.json` → `adlar` |
 | `bilinen.json` | `acik`: iki sürümün de yanlış yaptığı sorular. `kabul`: gerekçeli gerileme (gündelikte geçmez). `eskiKayit`: gerekçeli eski kayıt farkı |
 | `eski-kayit/` | v2.7.2, v2.7.5, v2.8.0, v2.9.0 kodunun yazdığı paketler, tarayıcı kayıtları ve o gün gösterdiği sayılar (`eski-kayit-uret.mjs`) |
 
@@ -28,11 +28,33 @@ node $a/yaris.mjs --uyarlayici $a/uyarlayici.mjs --sorular $a/altin.json --bilin
 - **Eşzamanlı iş** toplama girmez; payda başka işin içinde kalan kısmı bir kez sayılır.
 - **Birden çok video:** n. videonun konumu (n − 1) × 10⁹ ms ile başlar.
 - **Güven:** Student t (tam sayı serbestlik derecesinde kapalı seri), örneklem sapması. Gereken gözlem: bağıl hatayı hedefe indiren en küçük n (±1 kabul, ekranda "yaklaşık").
+- **Yarım çevrim (çevrim süresi için):** ekrandaki kural kayıtlardan karar verir: her videonun son çevriminde, öteki çevrimlerin hepsinde geçerli ölçümü olan çevrimlik bir iş eksikse o çevrim ortalamaya girmez. Ara çevrimde bir işin ölçümü dışarıdaysa çevrim o süre kadar kısa görünür. Bu bir karardır; soru uygulamanın kararı uyguladığını gösterir, kararın iyi olduğunu göstermez.
+- **Tek çevrimde 3 ölçüm 1 sayılır:** iş gerçekten 3 kez yapılmış da olabilir, kayıttan ayırt edilemez. Bu da karardır.
 - **Aykırı:** Tukey 1,5 × IQR, çeyrekler R tip 7, en az 4 kayıt.
 - **Sayı yazımı:** "12,5" ve "12.5" aynı; Türkçede "1.250", İngilizcede "1,250" iki türlü okunduğu için reddedilir.
-- Karşılaştırma payı: 10⁻⁷ göreli. Çevrim süresi, bir işin geçerli ölçümü eksik kalan çevrim varsa sorulmaz.
+- Karşılaştırma payı: 10⁻⁷ göreli.
 
 Her etüt beş yerde karşılaştırılır: hesap, paketten açınca, tarayıcı kaydından açınca, Türkçe ve İngilizce Excel dosyası.
+
+## Tablo ve sınırların kaynağı
+
+Bağımsız hesap bu sayıları uygulamayla ortak kullanır: tablo yanlışsa iki taraf da aynı yanlışı yapar.
+
+| Sayı | Uygulamanın gösterdiği kaynak | Durum |
+|---|---|---|
+| Pay tablosu (kişisel 5/7, temel 4, duruş, ışık, gürültü, dikkat, tekdüzelik) | Kanawaty (1992), ILO; Freivalds ve Niebel (2009); ikinci sütun Abu Bakar vd. üzerinden | Kaynağın aslına bu işte bakılmadı: **doğrulanmadı**. Uygulama ikinci sütunun yük ve tekdüzelik satırlarını kendisi de doğrulanmamış sayıyor |
+| Ağırlık payı (libre) | Aynı tablo | **Doğrulanmadı** |
+| Çevrim sayısı tablosu (200 … 3) | General Electric (Erie Works) Time Study Manual | Aslına bakılmadı: **doğrulanmadı** |
+| İş örneklemesinde en az 30 gözlem | "Yaygın alt sınır", kaynak adı yok | **Doğrulanmadı** |
+| İki gözlemci sınırları (0,5 sn, %5) | Kaynak yok | Ürün kararı |
+| Aykırı için en az 4 kayıt | Kaynak yok | Ürün kararı |
+| t ve normal dağılım, Tukey 1,5 × IQR | Formülden hesaplanır | Bağımsız hesap |
+
+## Kontrolün kendisi değişirse
+
+PR özeti ana daldaki düzenekle karşılaştırır ve şunları büyük yazar: silinen, girdisi, beklenen değeri ya da kümesi değişen soru; `bilinen.json`'a eklenen satır; karşılaştırma payı; eski kayıt sayısı; görünüm başına karşılaştırılan alan sayısı. Eski kayıt ya da alan sayısı azalırsa kırmızı. Bir görünüm bilerek kaldırıldıysa `bilinen.json` → `gorunum`: `{"ad": "Excel EN", "neden": "..."}`. Ana dalda gündelik olan soru başka kümeye taşınsa da gerileme gerekçesi kabul edilmez. `yaris.mjs` ve `hesap.py`'deki değişiklik ancak kod incelemesinde görülür.
+
+Haftada bir (pazar 03:47) aynı üreteç yeni sorular kurar ve ana daldaki kod son sürüm etiketiyle yarışır. Listede olmayan sessiz yanlış da kırmızıdır; soru dosyası çıktı olarak kalır. Hata düzeltilince soru `uret.py`'ye eklenir.
 
 ## Kırmızı olunca
 

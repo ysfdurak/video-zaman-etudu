@@ -5,6 +5,7 @@ kurduğu için adımın hangi çevrimde kaç kez yapıldığını bilir ("is" al
 """
 import math
 from collections import defaultdict
+from decimal import ROUND_HALF_UP, Decimal
 from functools import lru_cache
 from statistics import NormalDist, fmean, median, quantiles, stdev
 
@@ -98,6 +99,25 @@ def tekrar_eden(ms, grup_ms, kural):
     return min(aday)[0] if kural == "lowest" else min(aday, key=lambda a: (-a[1], a[0]))[0]
 
 
+def her_hucresi(her, tekrar, ayrac):
+    """Excel'deki "Her N çevrimde" hücresi: 1, 5 ya da çevrimde birden çoksa "1 (×1,5)"; en çok iki basamak, dile göre ondalık ayracı."""
+    if tekrar <= 1:
+        return str(her)
+    sayi = format(Decimal(repr(tekrar)).quantize(Decimal("0.01"), ROUND_HALF_UP), "f").rstrip("0").rstrip(".")
+    return f"{her} (×{sayi.replace('.', ayrac)})"
+
+
+def yarim_gorunen(gecerli, adimlar):
+    """Kayıtlardan yarım görünen çevrimler: her videonun son çevriminde, öteki çevrimlerin hepsinde geçerli ölçümü olan çevrimlik bir işin ölçümü yok."""
+    var, video = {(k["cevrim"], k["adim"]) for k in gecerli}, {}
+    for k in gecerli:
+        video[k["cevrim"]] = k["bas"] // DILIM
+    sonlar = {max(c for c in video if video[c] == v) for v in video.values()}
+    ara = set(video) - sonlar
+    duzenli = [a["ad"] for a in adimlar if a["her"] == 1 and ara and all((c, a["ad"]) in var for c in ara)]
+    return {c for c in sonlar if any((c, ad) not in var for ad in duzenli)}
+
+
 def birlesim(araliklar):
     """Üst üste binen anlar bir kez sayılır."""
     toplam, son = 0, -math.inf
@@ -144,6 +164,8 @@ def etut(ayar, adimlar, kayitlar, takt=None, dayanak="confirmed", yarim=()):
                 r["tekrar"] = sum(tam) / len(tam)
             else:
                 r["tekrar"] = 1
+            if r["tekrar"] != 1 or a["her"] != 1:
+                r["herTR"], r["herEN"] = her_hucresi(a["her"], r["tekrar"], ","), her_hucresi(a["her"], r["tekrar"], ".")
             if r["std"] is not None:
                 r["katki"] = r["std"] * r["tekrar"] / a["her"]
         if n > 1:
@@ -168,15 +190,15 @@ def etut(ayar, adimlar, kayitlar, takt=None, dayanak="confirmed", yarim=()):
     g["etiket"] = "standart" if not bekler else "ortalama" if degersiz and not ayar["tekrar"] else "gecici"
     g["kapasite"] = None if bekler or not toplam else 3600 / toplam
 
-    # Çevrim süresi: ancak her tam çevrimde her çevrimlik adımın geçerli ölçümü varsa sorulur
-    olculen = {(k["cevrim"], k["adim"]) for k in gecerli}
-    yapan = {(k["cevrim"], k["adim"]) for k in kayitlar if k["is"]}
-    tamlar = [c for c in cevrimler if c not in yarim]
-    if tamlar and not any(c not in yarim and (c, a) not in olculen for c, a in yapan):
+    # Çevrim süresi: çevrimin geçerli kayıtlarının kapladığı süre; yarım görünen çevrim ortalamaya girmez. Üretecin "yarim" bilgisi burada
+    # kullanılmaz: çevrimdeki tek kaydı güvenilmez olan iş de çevrimi eksik gösterir ve ekrandaki ortalamanın kuralı budur (BENI-OKU.md).
+    eksikler = yarim_gorunen(gecerli, adimlar)
+    tamlar = [c for c in cevrimler if c not in eksikler]
+    if tamlar:
         sure = [birlesim([(k["bas"], k["bit"]) for k in gecerli if k["cevrim"] == c]) / 1000 for c in tamlar]
         ort = fmean(sure)
         g["cevrim"] = dict(n=len(sure), ort=ort, cv=stdev(sure) / ort * 100 if len(sure) > 1 else None,
-                           yarim=" ".join(str(c) for c in cevrimler if c in yarim),
+                           yarim=" ".join(str(c) for c in cevrimler if c in eksikler),
                            isyuku=sum(k["bit"] - k["bas"] for k in gecerli) / 1000, gecen=birlesim([(k["bas"], k["bit"]) for k in gecerli]) / 1000)
         tablo = next((m for sinir, m in ILK_TABLO if ort / 60 <= sinir + 1e-9), 3)
         g["cevrim"].update(tablo=tablo, taban=min(5 if ayar["kararli"] else 10, tablo))
@@ -204,6 +226,12 @@ def etut(ayar, adimlar, kayitlar, takt=None, dayanak="confirmed", yarim=()):
 
     g["hamBitis"] = sum(k["bit"] % DILIM for k in kayitlar) / 1000  # Excel'de konum videonun kendi başından yazılır
 
+    sirali = sorted(kayitlar, key=lambda k: (k["bas"], k["bit"]))
+    if any(k.get("not") for k in kayitlar):
+        g["notlar"] = " | ".join(k.get("not") or "-" for k in sirali)
+    if any(k["puan"] for k in kayitlar):
+        g["puanlar"] = " | ".join(f"{k['puan']:g}" if k["puan"] else "-" for k in sirali)
+
     def disarida(liste):
         s = aykirilar(liste)
         return sum(x < s[0] - 1e-9 or x > s[1] + 1e-9 for x in liste) if s else 0
@@ -213,8 +241,8 @@ def etut(ayar, adimlar, kayitlar, takt=None, dayanak="confirmed", yarim=()):
 
     if takt and el:
         g["takt"] = dict(yuk=sum(el), doluluk=sum(el) / takt * 100, operator=sum(el) / takt, enAz=math.ceil(sum(el) / takt - 1e-9),
-                         makine=" ".join(ad for ad, r in kendi.items() if tanim[ad]["tur"] == "Machine" and r["katki"] > takt))
-        if max(el) <= takt:  # otomatik dağıtım: süreç sırası bozulmaz, sığmayan iş yeni istasyon açar; makine ve eşzamanlı iş yer tutmaz
+                         makine=" ".join(ad for ad, r in kendi.items() if tanim[ad]["tur"] == "Machine" and r["katki"] > takt + 1e-9))
+        if max(el) <= takt + 1e-9:  # otomatik dağıtım: süreç sırası bozulmaz, sığmayan iş yeni istasyon açar; makine ve eşzamanlı iş yer tutmaz
             no, dolu, dagit = 1, 0.0, []
             for a in adimlar:
                 if a["ad"] in satir:
@@ -224,6 +252,8 @@ def etut(ayar, adimlar, kayitlar, takt=None, dayanak="confirmed", yarim=()):
                     dolu += is_yuku
                     dagit.append(str(no))
             g["dagitim"] = " ".join(dagit)
+    for ad, r in kendi.items():
+        r["katkiPayi"] = r["katki"] / toplam * 100
     istasyon = defaultdict(float)
     for ad, r in kendi.items():
         if tanim[ad]["ist"]:
@@ -279,8 +309,9 @@ def gozlemci(a, b, adlar, sinir_ms=500, sinir_yuzde=5):
         bit = fmean(abs(ka[k][1] - kb[k][1]) for k in ortak) / 1000 if ortak else None
         yuzde = (ob - oa) / oa * 100 if oa and ob else None
         essiz = len(ka) + len(kb) - 2 * len(ortak)
-        kotu = not ortak or essiz > 0 or bas * 1000 > sinir_ms or bit * 1000 > sinir_ms or (yuzde is not None and abs(yuzde) > sinir_yuzde)
-        satir[ad] = dict(ortA=oa, ortB=ob, yuzde=yuzde, bas=bas, bit=bit, cift=len(ortak), essiz=essiz, durum="bak" if kotu else "tamam")
+        neden = [ad for ad, var in (("başlangıç", ortak and bas * 1000 > sinir_ms), ("bitiş", ortak and bit * 1000 > sinir_ms), ("süre", yuzde is not None and abs(yuzde) > sinir_yuzde),
+                                    ("eşi olmayan ölçüm", essiz > 0), ("hiç eşleşme yok", not ortak)) if var]
+        satir[ad] = dict(ortA=oa, ortB=ob, yuzde=yuzde, bas=bas, bit=bit, cift=len(ortak), essiz=essiz, durum="bak" if neden else "tamam", neden=", ".join(neden))
     return dict(genel=dict(satir=len(adlar), bakilacak=sum(r["durum"] == "bak" for r in satir.values())), adim=satir)
 
 
