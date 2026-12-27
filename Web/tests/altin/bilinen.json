@@ -1,18 +1,5 @@
 {
- "acik": [
-  {
-   "soru": "zor-084",
-   "neden": "Tekrar sayısı bilinemez; uygulama yaklaşık değer verir ve \"çevrimdeki tekrar sayısı kesin değil\" der (sessiz değil)."
-  },
-  {
-   "soru": "zor-085",
-   "neden": "Tekrar sayısı bilinemez; uygulama yaklaşık değer verir ve \"çevrimdeki tekrar sayısı kesin değil\" der (sessiz değil)."
-  },
-  {
-   "soru": "zor-086",
-   "neden": "Tekrar sayısı bilinemez; uygulama yaklaşık değer verir ve \"çevrimdeki tekrar sayısı kesin değil\" der (sessiz değil)."
-  }
- ],
+ "acik": [],
  "kabul": [],
  "eskiKayit": []
 }

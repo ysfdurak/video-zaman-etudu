@@ -118,6 +118,14 @@ def yarim_gorunen(gecerli, adimlar):
     return {c for c in sonlar if any((c, ad) not in var for ad in duzenli)}
 
 
+def gruplar(ms, grup_ms):
+    """Süre grupları: [(grup ortalaması sn, kaç kez)]."""
+    kova = defaultdict(list)
+    for x in ms:
+        kova[math.floor(x / grup_ms + 0.5)].append(x)
+    return [(fmean(v) / 1000, len(v)) for v in kova.values()]
+
+
 def birlesim(araliklar):
     """Üst üste binen anlar bir kez sayılır."""
     toplam, son = 0, -math.inf
@@ -149,6 +157,7 @@ def etut(ayar, adimlar, kayitlar, takt=None, dayanak="confirmed", yarim=()):
             r["baz"] = baz and baz / 1000
             genel = a["tempo"] or (100 if a["tur"] == "Machine" else ayar["tempo"])
             puan = [k["puan"] or genel for k in olcum]
+            r["tempo"] = fmean(puan) if ayar["tekrar"] else sum(m * q for m, q in zip(ms, puan)) / sum(ms)
             # Ortalama yönteminde her kaydın kendi normal süresi bulunur, sonra ortalanır; tekrar yönteminde puanların düz ortalaması
             if r["baz"] is not None:
                 r["normal"] = r["baz"] * fmean(puan) / 100 if ayar["tekrar"] else fmean(m * q / 100 for m, q in zip(ms, puan)) / 1000
@@ -201,6 +210,8 @@ def etut(ayar, adimlar, kayitlar, takt=None, dayanak="confirmed", yarim=()):
                            yarim=" ".join(str(c) for c in cevrimler if c in eksikler),
                            isyuku=sum(k["bit"] - k["bas"] for k in gecerli) / 1000, gecen=birlesim([(k["bas"], k["bit"]) for k in gecerli]) / 1000)
         tablo = next((m for sinir, m in ILK_TABLO if ort / 60 <= sinir + 1e-9), 3)
+        boylar = [birlesim([(k["bas"], k["bit"]) for k in gecerli if k["cevrim"] == c]) / 1000 for c in cevrimler]
+        g["cevrim"].update(nolar=" ".join(map(str, cevrimler)), enUzun=max(boylar), eszamanliCevrim=sum(k["bit"] - k["bas"] for k in gecerli if tanim[k["adim"]]["es"]) / 1000)
         g["cevrim"].update(tablo=tablo, taban=min(5 if ayar["kararli"] else 10, tablo))
         videolar = {k["bas"] // DILIM for k in kayitlar}
         if len(videolar) > 1:
@@ -232,6 +243,20 @@ def etut(ayar, adimlar, kayitlar, takt=None, dayanak="confirmed", yarim=()):
     if any(k["puan"] for k in kayitlar):
         g["puanlar"] = " | ".join(f"{k['puan']:g}" if k["puan"] else "-" for k in sirali)
 
+    # Excel'in öteki sütunları: ham sayfa ve ayarlar girdiyle hücre hücre aynı olmalı (fark sayısı 0); kalanlar tek özet sayıyla sorulur
+    g["hamFark"] = g["ayarFark"] = 0
+    g["sira"] = " | ".join(satir)
+    g["siniflar"] = " ".join(tanim[ad]["sinif"] or "-" for ad in satir)
+    g["esNotu"] = " | ".join(ad for ad in satir if tanim[ad]["es"])
+    g["yontem"] = " ".join(sorted({"ortalama" if not ayar["tekrar"] else "yok" if r["baz"] is None else ayar["tekrar"] for r in satir.values()}))
+    hepsi = [x for ad in satir for x in gruplar([k["bit"] - k["bas"] for k in gecerli if k["adim"] == ad], ayar["grup"])]
+    g["grup"] = dict(n=len(hepsi), ozet=sum(s * n * n for s, n in hepsi))
+    g["videoSayisi"] = len({k["bas"] // DILIM for k in gecerli})
+    g["kayipPayi"] = g["kayip"] / g["ham"] * 100 if g["kayip"] else 0
+    israf = {ad: sum(k["bit"] - k["bas"] for k in kayitlar if k["adim"] == ad and k["isaret"] == "k") / 1000 for ad in satir}
+    aday = [ad for ad in satir if tanim[ad]["sinif"] == "NVA" or israf[ad]]
+    g["iyilestirme"] = dict(adim=" | ".join(aday), katki=sum(satir[ad]["katki"] or 0 for ad in aday), kayip=sum(israf[ad] for ad in aday))
+
     def disarida(liste):
         s = aykirilar(liste)
         return sum(x < s[0] - 1e-9 or x > s[1] + 1e-9 for x in liste) if s else 0
@@ -242,6 +267,8 @@ def etut(ayar, adimlar, kayitlar, takt=None, dayanak="confirmed", yarim=()):
     if takt and el:
         g["takt"] = dict(yuk=sum(el), doluluk=sum(el) / takt * 100, operator=sum(el) / takt, enAz=math.ceil(sum(el) / takt - 1e-9),
                          makine=" ".join(ad for ad, r in kendi.items() if tanim[ad]["tur"] == "Machine" and r["katki"] > takt + 1e-9))
+        if not bekler:
+            g["takt"]["sure"] = takt
         if max(el) <= takt + 1e-9:  # otomatik dağıtım: süreç sırası bozulmaz, sığmayan iş yeni istasyon açar; makine ve eşzamanlı iş yer tutmaz
             no, dolu, dagit = 1, 0.0, []
             for a in adimlar:
@@ -260,7 +287,7 @@ def etut(ayar, adimlar, kayitlar, takt=None, dayanak="confirmed", yarim=()):
             istasyon[tanim[ad]["ist"]] += 0 if tanim[ad]["tur"] == "Machine" else r["katki"]
     if istasyon and max(istasyon.values()) > 0:
         enb = max(istasyon.values())
-        g["denge"] = dict(verim=sum(istasyon.values()) / (len(istasyon) * enb) * 100, darbogaz=max(istasyon, key=istasyon.get), enb=enb)
+        g["denge"] = dict(verim=sum(istasyon.values()) / (len(istasyon) * enb) * 100, darbogaz=max(istasyon, key=istasyon.get), enb=enb, yuk=sum(istasyon.values()))
     if kendi:
         an, son = 0.0, 0.0
         for a in adimlar:  # operatör işi arka arkaya, makine başladığı andan paralel
@@ -269,6 +296,7 @@ def etut(ayar, adimlar, kayitlar, takt=None, dayanak="confirmed", yarim=()):
                 an = an if a["tur"] == "Machine" else bitis
                 son = max(son, bitis)
         g["operatorSuresi"] = an
+        g["isToplam"] = sum(r["katki"] or 0 for r in satir.values())
         if not ic:
             g["isSuresi"] = son
     return dict(genel=g, adim=satir)
@@ -285,7 +313,7 @@ def ornekleme(kategoriler, gozlemler, guven, hedef):
                          gereken=math.ceil(z * z * p * (1 - p) / e**2 - 1e-9))
         sinif[s] += p * 100
     hedef_n = max(30, max(r["gereken"] for r in satir.values()))
-    return dict(genel=dict(n=n, hedef=hedef_n, kalan=max(0, hedef_n - n), listede=n, pay={k: v for k, v in sinif.items() if v > 0}), adim=satir)
+    return dict(genel=dict(n=n, ornekFark=0, hedef=hedef_n, kalan=max(0, hedef_n - n), listede=n, pay={k: v for k, v in sinif.items() if v > 0}), adim=satir)
 
 
 def karsilastirma(once, sonra, esles):
