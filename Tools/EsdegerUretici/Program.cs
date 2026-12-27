@@ -126,7 +126,7 @@ M("Observations null", System.Text.RegularExpressions.Regex.Replace(b, "\"Observ
 M("Observations nesne", System.Text.RegularExpressions.Regex.Replace(b, "\"Observations\":\\[.*?\\]", "\"Observations\":{}"));
 M("ölçüm null", b.Replace("\"Observations\":[", "\"Observations\":[null,")); M("ölçüm sayı", b.Replace("\"Observations\":[", "\"Observations\":[5,"));
 M("ölçüm boş nesne", b.Replace("\"Observations\":[", "\"Observations\":[{},"));
-M("ölçüm yalnız zaman", b.Replace("\"Observations\":[", "\"Observations\":[{\"StartMs\":3000,\"EndMs\":4000},"));
+M("ölçüm yalnız zaman", /* adı yok: 27 Aralık 2026'dan beri reddedilir */ b.Replace("\"Observations\":[", "\"Observations\":[{\"StartMs\":3000,\"EndMs\":4000},"));
 M("StartMs ondalık", b.Replace("\"StartMs\":1000", "\"StartMs\":1000.5")); M("StartMs 1000.0", b.Replace("\"StartMs\":1000", "\"StartMs\":1000.0"));
 M("StartMs üslü", b.Replace("\"StartMs\":1000", "\"StartMs\":1e3")); M("StartMs negatif", b.Replace("\"StartMs\":1000", "\"StartMs\":-1"));
 M("StartMs -0", b.Replace("\"StartMs\":0", "\"StartMs\":-0"));

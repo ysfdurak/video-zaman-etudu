@@ -2,7 +2,7 @@
 import {
   newStudy, newObservation, seconds, videoLabel, everyText, analyzeSteps, analyzeCycles, studentInv, validateSettings,
   exportPackage, importPackage, suggestedFileName, parseNumber, parsePositiveInt, EXTENSION,
-  INFO_FIELDS, cleanInfo, cleanSteps, deriveSteps, inProcessOrder, studyCycleSpread, fullCycles, totalStandard, compareStudies, cleanTakt, stepOrder, VERSION, requiredObservations,
+  INFO_FIELDS, cleanInfo, cleanSteps, deriveSteps, inProcessOrder, studyCycleSpread, fullCycles, totalStandard, compareStudies, cleanTakt, stepOrder, VERSION, resultChange, RULE, requiredObservations,
   ALLOWANCE_PARTS, cleanAllowanceParts, allowanceSum,
   cleanRating, cleanCategories, cleanSampleError, WORK_TYPES, WASTES,
   MODULES, hasModule, cleanModules, copySteps, observerAgreement, toRecord, fromRecord,
@@ -285,6 +285,8 @@ function updateHeader() {
   sep.textContent = "/";
   h.append(sep, state.current ? `${state.current.Code} · ${state.current.Name}` : t("header.studies"));
   document.title = state.current ? `${state.current.Code} · ${t("app.title")}` : t("app.docTitle");
+  const c = state.resultChange; // eski kuralla kaydedilmiş etütte sonuç değiştiyse tek satır; fark yoksa görünmez
+  setStatusText("result-note", c ? t("result.changed", { before: fmt3(c.Before), after: fmt3(c.After), why: t("result.why." + c.Rule) }) : "");
   document.querySelector('meta[name="description"]')?.setAttribute("content", t("app.docDesc"));
 }
 
@@ -593,6 +595,8 @@ async function openStudy(study) {
   state.current = study;
   state.base = study.Updated; // başka sekmenin kaydını ezmemek için: bu sekmenin bildiği son kayıt
   state.selectedStudyId = study.Id;
+  state.resultChange = resultChange(study);
+  study.Rule = RULE; // bilgi gösterildi; ilk değişiklikte kaydedilir
   updateHeader();
   stopMeasure();
   state.selectedStart = null;
@@ -650,7 +654,7 @@ function closeStudy() {
   stopMeasure();
   state.selectedStart = null;
   unloadVideo();
-  state.current = null;
+  state.current = state.resultChange = null;
   state.selectedRow = state.selectedResult = null;
   state.undo = [];
   for (const id of ["observations", "results", "cycles", "groups"]) $(id).tBodies[0].replaceChildren();

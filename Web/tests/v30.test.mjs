@@ -157,7 +157,7 @@ const DUGME = [
   ["yanlış basılan kısa kayıt hiç sayılmaz, uzun kayıt güvenilmez", 10, (c) => [["Etiket", c === 3 ? 9000 : etiket(c, 0)], ["Etiket", etiket(c, 1)], ...(c === 5 ? [["Etiket", 300]] : []), ["Kapat", 4000]], ["uzun 3: unreliable", "kısa 5: error"], 2],
   ["düzenli tekrarda çevrimi tamamlayan kısa kayıtta iş yapılmıştır", 10, (c) => [["Etiket", c === 4 ? 500 : etiket(c, 0)], ["Etiket", etiket(c, 1)], ["Kapat", 4000]], ["kısa 4: unreliable"], 2],
   ["çevrimde bir fazla varsa en kısası yanlış basılmıştır", 10, (c) => [["Etiket", c === 4 ? 1200 : etiket(c, 0)], ["Etiket", etiket(c, 1)], ...(c === 4 ? [["Etiket", 250]] : []), ["Kapat", 4000]], ["kısa 4: unreliable", "kısa 4: error"], 2],
-  ["yarım kalmış olabilecek son çevrimde 1 sn'den kısa kayıt: eski davranış", 10, (c) => (c === 10 ? [["Etiket", etiket(c, 0)], ["Etiket", 300]] : [["Etiket", etiket(c, 0)], ["Etiket", etiket(c, 1)], ["Etiket", etiket(c, 2)], ["Kapat", 4000]]), ["kısa 10: error"], 28 / 10],
+  ["yarıda kesilen son çevrimde 1 sn'den kısa kayıt yanlış basma; o çevrim tekrara girmez", 10, (c) => (c === 10 ? [["Etiket", etiket(c, 0)], ["Etiket", 300]] : [["Etiket", etiket(c, 0)], ["Etiket", etiket(c, 1)], ["Etiket", etiket(c, 2)], ["Kapat", 4000]]), ["kısa 10: error"], 3],
 ];
 for (const [ad, cevrim, adimlar, isaretler, tekrar] of DUGME) test(`toplu çıkarma · ${ad}`, () => {
   const s = etut(cevrim, adimlar); assert.deepEqual(isle(s), isaretler); assert.ok(Math.abs(bul(s, "Etiket").Times - tekrar) < 1e-9, String(bul(s, "Etiket").Times));

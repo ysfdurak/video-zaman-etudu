@@ -237,8 +237,37 @@ internal static class ExtraChecks
         Dugme("uzun güvenilmez, yanlış basılan kısa sayılmaz", 10, c => c == 5 ? new[] { ("Etiket", Et(c, 0)), ("Etiket", Et(c, 1)), ("Etiket", 300), ("Kapat", 4000) } : new[] { ("Etiket", c == 3 ? 9000 : Et(c, 0)), ("Etiket", Et(c, 1)), ("Kapat", 4000) }, "uzun 3: unreliable, kısa 5: error", 2);
         Dugme("çevrimi tamamlayan kısa kayıtta iş yapılmıştır", 10, c => new[] { ("Etiket", c == 4 ? 500 : Et(c, 0)), ("Etiket", Et(c, 1)), ("Kapat", 4000) }, "kısa 4: unreliable", 2);
         Dugme("bir fazla varsa en kısası yanlış basma", 10, c => c == 4 ? new[] { ("Etiket", 1200), ("Etiket", Et(c, 1)), ("Etiket", 250), ("Kapat", 4000) } : new[] { ("Etiket", Et(c, 0)), ("Etiket", Et(c, 1)), ("Kapat", 4000) }, "kısa 4: unreliable, kısa 4: error", 2);
-        Dugme("yarım kalmış olabilecek son çevrim: eski davranış", 10, c => c == 10 ? new[] { ("Etiket", Et(c, 0)), ("Etiket", 300) } : new[] { ("Etiket", Et(c, 0)), ("Etiket", Et(c, 1)), ("Etiket", Et(c, 2)), ("Kapat", 4000) }, "kısa 10: error", 2.8);
+        Dugme("yarıda kesilen son çevrim tekrara girmez", 10, c => c == 10 ? new[] { ("Etiket", Et(c, 0)), ("Etiket", 300) } : new[] { ("Etiket", Et(c, 0)), ("Etiket", Et(c, 1)), ("Etiket", Et(c, 2)), ("Kapat", 4000) }, "kısa 10: error", 3);
         Dugme("düzensiz tekrar: 1,8 sn iş, 0,4 sn yanlış basma", 9, c => Enumerable.Range(0, 1 + c % 3).Select(k => ("Taşı", 6000 + (c * 3 + k) % 5 * 60)).Concat(c == 2 ? new[] { ("Taşı", 1800) } : c == 7 ? new[] { ("Taşı", 400) } : Array.Empty<(string, int)>()).Append(("Kapat", 4000)).ToArray(), "kısa 2: unreliable, kısa 7: error", null);
+        // Sürekli kontrolün bulduğu üç hata (27 Aralık 2026); beklenenler elle, aynıları Web/tests/v32.test.mjs'te.
+        Study Cekim(params (string Adim, int Sn)[][] cevrimler)
+        {
+            var e = new Study { Name = "E", Code = "E-1" };
+            long at = 0;
+            for (int c = 0; c < cevrimler.Length; c++) foreach (var (adim, sn) in cevrimler[c]) e.Observations.Add(new Observation { Step = adim, Cycle = c + 1, StartMs = at, EndMs = at += sn * 1000L });
+            return e;
+        }
+        var tam = new[] { ("Al", 1), ("Etiketle", 2), ("Etiketle", 2), ("Etiketle", 2), ("Kapat", 3) }; // 1 + 3×2 + 3 = 10 sn
+        var kesik = new[] { ("Al", 1), ("Etiketle", 2) };
+        double? Toplam(Study e) => StudyRules.TotalStandard(Analysis.Steps(e)).Total;
+        Check("yarıda kesilen son çevrim standart süreyi kısaltmaz", () => Near(Toplam(Cekim(tam, tam, kesik)), 10) && Near(Toplam(Cekim(tam, kesik)), 10));
+        Check("tam olan son çevrim sayılmaya devam eder", () => Near(Toplam(Cekim(tam, tam, new[] { ("Al", 1), ("Etiketle", 2), ("Kapat", 3) })), 1 + 2 * 7 / 3d + 3));
+        StepResult Oran(int n, double yuzde) => new("A", n, 0, 100, 100, 100, 100, yuzde, null, null, "Yetersiz", 100, 100, 100, 1, 100, "Ortalama", Array.Empty<DurationGroup>());
+        Check("gereken gözlem hedefi tutan en küçük sayı: 6, 64, 6", () => StudyRules.RequiredObservations(Oran(2, 4.172), new Settings()) == 6 &&
+            StudyRules.RequiredObservations(Oran(10, 20), new Settings()) == 64 && StudyRules.RequiredObservations(Oran(5, 0.1), new Settings()) == 6);
+        Check("eski etüdün sonucu değiştiyse önceki ve şimdiki toplam; fark yoksa yok", () =>
+        {
+            var e = Cekim(tam, tam, kesik);
+            e.Updated = new DateTime(2026, 12, 26, 10, 0, 0);
+            if (StudyRules.ResultChange(e) is not var (before, after, rule) || !Near(before, 1 + 14 / 3d + 3) || !Near(after, 10) || rule != 1) return false;
+            e.Updated = new DateTime(2026, 12, 20, 10, 0, 0);
+            if (StudyRules.ResultChange(e) is not var (once, _, _) || !Near(once, 6)) return false;
+            var eski = StudyTransfer.ImportBytes(StudyTransfer.ExportBytes(e));
+            e.Rule = StudyRules.CurrentRule;
+            var yeni = StudyTransfer.ImportBytes(StudyTransfer.ExportBytes(e));
+            return StudyRules.ResultChange(e) is null && StudyRules.ResultChange(eski) is not null && StudyRules.ResultChange(yeni) is null && StudyRules.ResultChange(Cekim(tam, tam)) is null &&
+                StudyTransfer.ExportBytes(e, withRule: false).SequenceEqual(StudyTransfer.ExportBytes(eski));
+        });
         Check("tek çevrimde beş ölçüm örneklemedir, çarpılmaz", () => Near(Analysis.Steps(S(R(0, 2000), R(2000, 4000), R(4000, 6000))).Single().Contribution, 2));
         Check("A09 seyrek katkı 2 sn/çevrim", () => Near(Analysis.Steps(rare).Single().Contribution, 2));
     }

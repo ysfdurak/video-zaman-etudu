@@ -223,9 +223,10 @@ export async function kostur(surum, soru) {
 /** Önceki sürümün yazdığı paket ve tarayıcı kaydı, bu sürümde açılınca. Beklenen: o sürümün gösterdiği sayılar (kayit.beklenen). */
 export async function eskiKayit(surum, kayit) {
   try {
-    const { core } = surum, ac = (s) => ozetle(surum, s);
-    const paket = ac(core.importPackage(new TextEncoder().encode(kayit.paket))), yerel = ac(core.fromRecord(structuredClone(kayit.kayit)));
-    return { gorunum: { paket, kayıt: yerel }, uyari: false };
+    const { core } = surum, paket = core.importPackage(new TextEncoder().encode(kayit.paket)), yerel = core.fromRecord(structuredClone(kayit.kayit));
+    // Açılınca "önceki sürümde X idi" yazıyorsa ve X gerçekten o gün gösterilen sayıysa fark söylenmiş sayılır.
+    const soyler = (s) => Math.abs((core.resultChange?.(s)?.Before ?? NaN) - kayit.beklenen.genel.toplam) < 0.0005;
+    return { gorunum: { paket: ozetle(surum, paket), kayıt: ozetle(surum, yerel) }, uyari: { paket: soyler(paket), kayıt: soyler(yerel) } };
   } catch (e) {
     return { hata: `açılmadı: ${e.message}` };
   }

@@ -269,18 +269,57 @@ public static class StudyRules
     /// </summary>
     public static IReadOnlyList<int> IncompleteCycles(Study study, IReadOnlyList<CycleResult> cycles)
     {
+        return CutEnds(study, cycles.Select(c => c.Cycle).ToList(), study.Observations.Where(o => !o.Excluded && o.EndMs > o.StartMs).ToList());
+    }
+
+    /// <summary>
+    /// Yarıda kesilen çevrimler: IncompleteCycles ile aynı kural, ama süresi güvenilmez kayıtta iş yapılmıştır, eksik sayılmaz. Bu çevrimde bir
+    /// işin kaç kez yapıldığı bilinmez; tekrar ortalamasına girmez. Web: cutCycles.
+    /// </summary>
+    public static IReadOnlySet<int> CutCycles(Study study)
+    {
+        var rows = study.Observations.Where(o => o.EndMs > o.StartMs && o.Mark is "" or "unreliable").ToList();
+        return CutEnds(study, rows.Select(o => o.Cycle).Distinct().Order().ToList(), rows).ToHashSet();
+    }
+
+    private static IReadOnlyList<int> CutEnds(Study study, IReadOnlyList<int> cycles, IReadOnlyList<Observation> rows)
+    {
         if (cycles.Count < 2) return Array.Empty<int>();
-        var stepsOf = cycles.ToDictionary(c => c.Cycle, _ => new HashSet<string>());
-        foreach (var o in study.Observations)
-            if (!o.Excluded && o.EndMs > o.StartMs && stepsOf.TryGetValue(o.Cycle, out var set)) set.Add(o.Step);
+        var stepsOf = cycles.ToDictionary(c => c, _ => new HashSet<string>());
+        foreach (var o in rows) if (stepsOf.TryGetValue(o.Cycle, out var set)) set.Add(o.Step);
         // Her videonun son çevrimi yarım kalmış olabilir (tek videoda yalnız son çevrim).
         var clipOfCycle = new Dictionary<int, int>();
-        foreach (var o in study.Observations) if (!o.Excluded && o.EndMs > o.StartMs) clipOfCycle[o.Cycle] = ClipOf(o.StartMs);
-        var ends = cycles.GroupBy(c => clipOfCycle[c.Cycle]).Select(g => g.Last().Cycle).ToList();
-        var earlier = cycles.Where(c => !ends.Contains(c.Cycle)).Select(c => stepsOf[c.Cycle]).ToList();
+        foreach (var o in rows) clipOfCycle[o.Cycle] = ClipOf(o.StartMs);
+        var ends = cycles.GroupBy(c => clipOfCycle[c]).Select(g => g.Last()).ToList();
+        var earlier = cycles.Where(c => !ends.Contains(c)).Select(c => stepsOf[c]).ToList();
         if (earlier.Count == 0) return Array.Empty<int>();
         var required = earlier[0].Where(step => Math.Max(1, study.Frequency.GetValueOrDefault(step, 1)) == 1 && earlier.All(s => s.Contains(step))).ToList();
         return ends.Where(cycle => required.Any(step => !stepsOf[cycle].Contains(step))).Order().ToList();
+    }
+
+    /// <summary>
+    /// Hesap kuralının sürümü (Study.Rule). 0: çevrimde birden çok kez yapılan adım bir kez girerdi (v2.7.4 ve öncesi). 1: yarım kalan son çevrim
+    /// tekrar ortalamasına girerdi (v2.9.0'a kadar). 2: bugünkü. Hesap her etütte bugünkü kuralla yapılır. Web: RULE.
+    /// </summary>
+    public const int CurrentRule = 2;
+    private static readonly DateTime Rule1From = new(2026, 12, 24, 0, 0, 0, DateTimeKind.Utc); // v2.7.5'in günü
+
+    /// <summary>
+    /// Eski kuralla kaydedilmiş etüt bugün başka sonuç veriyorsa önceki ve şimdiki toplam; fark yoksa ya da etüt bugünkü kuralla kaydedildiyse null.
+    /// Sınır: 1. kural çıktıktan sonra da eski programla kaydedilmiş etütte 0. kural ayırt edilemez. Web: resultChange.
+    /// </summary>
+    public static (double Before, double After, int Rule)? ResultChange(Study study) =>
+        study.Rule >= CurrentRule ? null : ResultChange(study, study.Updated.ToUniversalTime() < Rule1From ? 0 : 1);
+
+    public static (double Before, double After, int Rule)? ResultChange(Study study, int rule)
+    {
+        if (study.IsSampling) return null;
+        try
+        {
+            if (TotalStandard(Analysis.Steps(study, rule)).Total is not double before || TotalStandard(Analysis.Steps(study)).Total is not double after) return null;
+            return Math.Round(before, 3) == Math.Round(after, 3) ? null : (before, after, rule);
+        }
+        catch (ArgumentException) { return null; } // geçersiz ayar: Analiz ekranı nedeni kendisi söyler
     }
 
     /// <summary>Etüdün çevrim değişkenliği: yarım kalan son çevrim ortalamanın dışında (Web: studyCycleSpread).</summary>
@@ -444,19 +483,19 @@ public static class StudyRules
             tb is double tv && tv != 0 && ta is not null ? (ta - tv) / tv * 100 : null);
     }
 
-    /// <summary>Hedef hataya ulaşmak için gereken yaklaşık gözlem sayısı (t dağılımıyla yinelemeli). Yetersiz satırlar için.</summary>
+    /// <summary>Hedef hataya ulaşmak için gereken yaklaşık gözlem sayısı: bağıl hatayı hedefe indiren en küçük n. Yetersiz satırlar için. Web: requiredObservations.</summary>
     public static int RequiredObservations(StepResult r, Settings settings)
     {
         double p = (1 + settings.Confidence / 100) / 2;
         double k = (r.Deviation ?? 0) * 100 / (settings.TargetError * (r.Mean ?? 1));
-        int n = r.Count;
-        for (int i = 0; i < 50; i++)
+        int Need(int n) => (int)Math.Min(int.MaxValue, Math.Ceiling(Math.Pow(StudentT.InvCDF(0, 1, n - 1, p) * k, 2)));
+        int low = r.Count, high = Math.Max(r.Count + 1, Need(r.Count + 1)); // low yetmez, high yeter
+        while (high - low > 1)
         {
-            int next = Math.Max(r.Count + 1, (int)Math.Ceiling(Math.Pow(StudentT.InvCDF(0, 1, n - 1, p) * k, 2)));
-            if (next == n) break;
-            n = next;
+            int mid = low + (high - low) / 2;
+            if (Need(mid) <= mid) high = mid; else low = mid;
         }
-        return n;
+        return high;
     }
 
     /// <summary>

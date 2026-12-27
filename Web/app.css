@@ -40,6 +40,7 @@ section { background: var(--panel); border: 1px solid var(--line); border-top: n
 p { margin: 4px 0 10px; }
 .note { background: #fff8e6; border: 1px solid #f0dca8; padding: 8px 10px; border-radius: var(--radius); }
 .hint { color: var(--ink-soft); font-size: 13px; }
+.result-note { margin: 10px 24px; }
 .status { min-height: 1.45em; font-weight: 600; color: var(--accent-dark); }
 h2 { font-size: 14px; margin: 12px 0 6px; }
 

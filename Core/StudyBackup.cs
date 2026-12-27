@@ -72,7 +72,7 @@ public static class StudyBackup
             var known = new HashSet<string>();
             foreach (var study in existing)
             {
-                try { known.Add(Text(StudyTransfer.ExportBytes(study))); }
+                try { known.Add(Text(StudyTransfer.ExportBytes(study, withRule: false))); }
                 catch (Exception e) when (e is InvalidDataException or ArgumentException) { /* bozuk kayıt karşılaştırılmaz */ }
             }
             var add = new List<Study>();
@@ -94,7 +94,7 @@ public static class StudyBackup
                         memory.Write(buffer, 0, read);
                     }
                     var study = StudyTransfer.ImportBytes(memory.ToArray());
-                    string text = Text(StudyTransfer.ExportBytes(study));
+                    string text = Text(StudyTransfer.ExportBytes(study, withRule: false));
                     if (!known.Add(text)) { same++; continue; }
                     add.Add(study);
                 }

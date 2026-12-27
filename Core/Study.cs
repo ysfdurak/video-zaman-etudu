@@ -212,6 +212,8 @@ public sealed class Study
     public string Basis { get; set; } = "";
     /// <summary>v2.5: ek videolar (ilki Video'dur). n. videonun konumları n × StudyRules.ClipMs'ten başlar. Web: Study.ExtraVideos.</summary>
     public List<ExtraVideo> ExtraVideos { get; set; } = new();
+    /// <summary>Etüdün en son kaydedildiği hesap kuralı (Web: Rule). Yoksa eski sürüm; yalnız "sonuç değişti" bilgisi için, hesabı değiştirmez.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? Rule { get; set; }
     public bool HasModule(string module) => Modules is null || Modules.Contains(module);
 }
 
@@ -284,7 +286,8 @@ public record CycleResult(int Cycle, double Elapsed, double Workload, double Con
 
 public static class Analysis
 {
-    public static IReadOnlyList<StepResult> Steps(Study study)
+    /// <summary>rule: yalnız eski sonucu göstermek için (StudyRules.ResultChange); hesap her yerde bugünkü kuralla yapılır.</summary>
+    public static IReadOnlyList<StepResult> Steps(Study study, int rule = StudyRules.CurrentRule)
     {
         var settings = study.Settings;
         settings.Validate();
@@ -292,6 +295,7 @@ public static class Analysis
         // Makinenin hızı operatörün temposuna bağlı değildir: makine adımında (adıma özel tempo yoksa) tempo 100.
         var machine = study.Steps.Where(x => x.Type == "Machine").Select(x => x.Name).ToHashSet();
         int cycleCount = study.Observations.Where(x => !x.Excluded && x.EndMs > x.StartMs).Select(x => x.Cycle).Distinct().Count();
+        IReadOnlySet<int> cut = rule < 2 ? new HashSet<int>() : StudyRules.CutCycles(study);
         var open = new Lazy<HashSet<int>>(() => OpenCycles(study.Observations)); // yalnız güvenilmez kaydı olan adım isterse hesaplanır
         return study.Observations.GroupBy(x => x.Step).OrderBy(g => g.Key).Select(group =>
         {
@@ -330,7 +334,11 @@ public static class Analysis
             // Adımın geçtiği çevrimde ortalama kaç kez yapıldığı (web: timesPerCycle); katkı bununla çarpılır. Tek çevrimlik etütte tekrar
             // örnekleme de olabilir, bir kez sayılır.
             // Süresi güvenilmez kayıt ortalamaya girmez, sayıya girer; ölçüm hatası (yanlış basıldı) ve kayıp ikisine de girmez (web: timesPerCycle).
-            var (times, unsure) = TimesPerCycle(group, valid, cycleCount, open);
+            // Yarıda kesilen son çevrim sayıya girmez, süresi ortalamaya girer; adım yalnız orada ölçüldüyse eldeki tek sayı odur.
+            var whole = cut.Count == 0 ? valid : valid.Where(x => !cut.Contains(x.Cycle)).ToList();
+            var (times, unsure) = rule < 1 ? (1d, (IReadOnlyList<int>)Array.Empty<int>())
+                : whole.Count > 0 ? TimesPerCycle(cut.Count == 0 ? group : group.Where(x => !cut.Contains(x.Cycle)), whole, cycleCount, open)
+                : TimesPerCycle(group, valid, cycleCount, open);
             int every = Math.Max(1, study.Frequency.GetValueOrDefault(group.Key, 1));
             return new StepResult(group.Key, n, group.Count() - n, mean, median,
                 n == 0 ? null : values[0] / 1000d, n == 0 ? null : values[^1] / 1000d,

@@ -55,6 +55,8 @@ public partial class MainWindow : Window
     private readonly TextBlock studiesStatus = Ui.Text("", 13.5, true, Ui.Accent);
     // Her değişiklik kendiliğinden kaydedilir; son kayıt saati başlıkta görünür.
     private readonly TextBlock savedHint = Ui.Hint("");
+    private readonly TextBlock resultNote = Ui.Text("", 13, true);
+    private (double Before, double After, int Rule)? resultChange;
     private Button openButton = null!, exportButton = null!, deleteButton = null!, compareButton = null!;
     private readonly Button resumeLast = new() { Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(0, 0, 0, 10), HorizontalAlignment = HorizontalAlignment.Left, Background = Ui.Accent, Foreground = Brushes.White, FontWeight = FontWeights.SemiBold, Visibility = Visibility.Collapsed };
 
@@ -102,6 +104,10 @@ public partial class MainWindow : Window
         var bar = BuildUpdateBar();
         DockPanel.SetDock(bar, Dock.Top);
         shell.Children.Add(bar);
+        resultNote.Margin = new Thickness(0, 8, 0, 0);
+        resultNote.TextWrapping = TextWrapping.Wrap;
+        DockPanel.SetDock(resultNote, Dock.Top);
+        shell.Children.Add(resultNote);
         shell.Children.Add(tabs);
         Content = shell;
         UpdateHeader();
@@ -139,9 +145,15 @@ public partial class MainWindow : Window
         });
     }
 
-    private void UpdateHeader() => header.Text = current == null
-        ? $"{L.T("header.brand")}   /   {L.T("header.studies")}"
-        : $"{L.T("header.brand")}   /   {current.Code} · {current.Name}";
+    private void UpdateHeader()
+    {
+        header.Text = current == null
+            ? $"{L.T("header.brand")}   /   {L.T("header.studies")}"
+            : $"{L.T("header.brand")}   /   {current.Code} · {current.Name}";
+        // Eski kuralla kaydedilmiş etütte sonuç değiştiyse tek satır; fark yoksa görünmez (tarayıcı: result-note)
+        resultNote.Text = resultChange is var (before, after, rule) ? L.T("result.changed", ("before", L.Num3(before)), ("after", L.Num3(after)), ("why", L.T("result.why." + rule))) : "";
+        resultNote.Visibility = resultNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
 
     /// <summary>Dil değişince pencere yeni dilde kurulur; açık etüt ve bölüm korunur. Ölçüm kayıtları zaten kaydedilmiştir.</summary>
     private void SwitchLanguage()
@@ -414,7 +426,7 @@ public partial class MainWindow : Window
         var study = new Study
         {
             Name = newName.Text.Trim(), Code = newCode.Text.Trim() is { Length: > 0 } typed ? typed : AutoCode(), Video = newVideo.Text,
-            Basis = sampling ? "" : "pending",
+            Basis = sampling ? "" : "pending", Rule = StudyRules.CurrentRule,
             // v2.3: yeni etütte pay normal sürenin yüzdesi (× (1 + p)); eski ve içe alınan etütler kendi yöntemiyle kalır.
             Settings = Settings.ForNewStudy(),
             StudyType = sampling ? "sampling" : "",
@@ -565,6 +577,8 @@ public partial class MainWindow : Window
         selectedStudyId = study.Id;
         LastStudyId = study.Id;
         AttachDemoVideo(study);
+        resultChange = StudyRules.ResultChange(study);
+        study.Rule = StudyRules.CurrentRule; // bilgi gösterildi; ilk değişiklikte kaydedilir
         UpdateHeader();
         StopMeasure();
         selectedStart = null;
@@ -619,6 +633,7 @@ public partial class MainWindow : Window
         ready = false;
         timeline.IsEnabled = false;
         current = null;
+        resultChange = null;
         savedHint.Text = "";
         selectedRow = null;
         selectedResult = null;

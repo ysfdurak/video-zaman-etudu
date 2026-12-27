@@ -4,9 +4,13 @@
 - "Ölçüm hatası" eski anlamını korur ve etiketi bunu açıkça yazar: "yanlış basıldı, hiç sayılmaz". "Kayıp" değişmedi. **Kayıtlı etütlerin sonucu değişmez.**
 - Adımın bir çevrimdeki bütün kayıtları güvenilmezse ve o çevrim yarım kalmış olabilirse sayı öteki çevrimlerden gelir; onlar da farklıysa "çevrimdeki tekrar sayısı kesin değil" notu çevrim numarasıyla yazılır: Özet'te toplam sürenin kartında, adım tablosunun altında ve Excel'de.
 - Paket: kayıtta isteğe bağlı `Unreliable` alanı. Eski sürüm yeni paketi açar, bu kaydı "ölçüm hatası" gösterir.
-- Sürekli kontrol: her PR'da 435 altın soru yayındaki sürümle yarışır, beklenen sonuç bağımsız hesaptan gelir (`Web/tests/altin/BENI-OKU.md`). Program değişmedi.
+- **Video tekrarlanan işin ortasında bitince standart süre kısalmıyor (iki sürüm).** Üç etiketten biri yapıştırılmışken biten çekimde o yarım çevrim tekrar sayısını düşürüyordu; denenen etütlerde sonuç %3-9 kısaydı.
+- **"Gereken gözlem" az ölçümde eksik yazılıyordu (iki sürüm).** Örnek: 4 yazıyordu, hedef hata için 6 gerekiyor.
+- **Eski etüdü açınca sonuç değiştiyse söylenir.** Üstte tek satır: önceki süre, şimdiki süre ve nedeni. Fark yoksa görünmez. Tarih taşımayan çok eski paketlerde (v1.15.3 ve öncesi) söylenemez.
+- Adım adı yazılmamış ölçüm içeren paket artık reddedilir; ölçüm "Adım" adıyla hesaba giriyordu.
+- Sürekli kontrol: her PR'da 435 altın soru yayındaki sürümle yarışır, beklenen sonuç bağımsız hesaptan gelir (`Web/tests/altin/BENI-OKU.md`). Programı değiştirmez.
 
-Testler: `Web/tests/v30.test.mjs`, `Checks/ExtraChecks.cs`; ortak örnekler (`Shared/esdeger-ornekler.json`) değişmeden geçer.
+Testler: `Web/tests/v30.test.mjs`, `Web/tests/v32.test.mjs`, `Checks/ExtraChecks.cs`; ortak örnekler (`Shared/esdeger-ornekler.json`) değişmeden geçer.
 
 # v1.15.5 (tarayıcı) · v2.9.0 (Windows) · Video İş Etüdü — yeni sürüm haberi
 
