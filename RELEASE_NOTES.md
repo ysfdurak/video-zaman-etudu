@@ -1,8 +1,8 @@
 # Sıradaki sürüm (yayımlanmadı)
 
-- **"Ölçüm hatası" işareti adımın çevrimde kaç kez yapıldığını düşürmüyor (iki sürüm).** Çevrimde birden çok kez yapılan adımda (kolide üç etiket gibi) her çevrimde bir kayıt "ölçüm hatası" işaretlenince yalnız süresi değil sayısı da hesaptan çıkıyordu; standart süre eksik çıkıyordu (10 sn yerine 8 sn). Artık hata yalnız süre ortalamasından çıkar, "(×3)" değişmez. Aykırı kayıtları toplu çıkaran düğme de aynı kuralı izler.
+- **"Ölçüm hatası" işareti adımın çevrimde kaç kez yapıldığını düşürmüyor (iki sürüm).** Çevrimde birden çok kez yapılan adımda (kolide üç etiket gibi) her çevrimde bir kayıt "ölçüm hatası" işaretlenince yalnız süresi değil sayısı da hesaptan çıkıyordu; standart süre eksik çıkıyordu (10 sn yerine 8 sn). Artık hata yalnız süre ortalamasından çıkar, "(×3)" değişmez. Aykırı kayıtları toplu çıkaran düğme de aynı kuralı izler. Sayı, adımın en az bir geçerli kaydı olan çevrimlerden çıkar; yarım kalan çevrimdeki tek hatalı kayıt sonucu değiştirmez. Kayıt düzenlemedeki seçenek artık "süresi sayılmaz, tekrarı sayılır" yazıyor.
 - "Kayıp" (araya giren bekleme) eskisi gibi ne ortalamaya ne sayıya girer; israf payında görünür. İş gerçekte hiç yapılmadıysa kaydı işaretlemeyin, silin; yardım metni ve aykırı kayıt onayı bunu yazar.
-- Kayıtlı etütlerde ölçüm hatası işaretli kaydı olan adımların standart süresi bu sürümle değişebilir (çoğunlukla artar). Yalnız kayıp işaretli kaydı olan ya da hiç işaretli kaydı olmayan etütler aynı kalır.
+- Kayıtlı etütlerde ölçüm hatası işaretli kaydı olan adımların standart süresi bu sürümle artabilir (hiçbir etütte azalmaz). Yalnız kayıp işaretli kaydı olan ya da hiç işaretli kaydı olmayan etütler aynı kalır.
 
 Testler: `Web/tests/v30.test.mjs`, `Checks/ExtraChecks.cs`, ortak örnekler `Shared/esdeger-ornekler.json`.
 

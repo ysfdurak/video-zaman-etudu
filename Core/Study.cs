@@ -322,8 +322,10 @@ public static class Analysis
             // örnekleme de olabilir, bir kez sayılır.
             // 27 Aralık 2026: ölçüm hatası süre ortalamasına girmez ama sayıya girer (iş yapılmıştır; 10 sn yerine 8 sn çıkıyordu).
             // Kayıp (Loss) araya giren beklemedir, adımın kendisi değildir: ne sayıya ne ortalamaya girer.
-            var observed = group.Where(x => x.Loss != true && x.EndMs > x.StartMs).ToList();
-            double times = valid.Count == 0 || cycleCount < 2 ? 1 : (double)observed.Count / observed.Select(x => x.Cycle).Distinct().Count();
+            // Sayı yalnız adımın en az bir geçerli kaydı olan çevrimlerden çıkar: yarım çevrimdeki tek hatalı kayıt sayıyı düşürmez (6 yerine 5,8 sn çıkıyordu).
+            var validCycles = valid.Select(x => x.Cycle).ToHashSet();
+            int observed = group.Count(x => (!x.Excluded || x.Loss != true) && x.EndMs > x.StartMs && validCycles.Contains(x.Cycle));
+            double times = valid.Count == 0 || cycleCount < 2 ? 1 : (double)observed / validCycles.Count;
             int every = Math.Max(1, study.Frequency.GetValueOrDefault(group.Key, 1));
             return new StepResult(group.Key, n, group.Count() - n, mean, median,
                 n == 0 ? null : values[0] / 1000d, n == 0 ? null : values[^1] / 1000d,

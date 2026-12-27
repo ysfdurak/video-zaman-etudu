@@ -192,6 +192,11 @@ internal static class ExtraChecks
             if (c == 4) l.Add(("Etiket", 15000, "loss"));
             l.Add(("Kapat", 5000, "")); return l.ToArray();
         }, e => { e.Settings.Pace = 120; e.Settings.Allowance = 10; e.Settings.AllowanceMethod = "normal"; });
+        // Tekrar yalnız adımın en az bir geçerli kaydı olan çevrimlerden sayılır; son ikisi bilinen sınır, eski sürümle aynı (docs/PROJE.md, C19).
+        Elle("yarım çevrimde tek kayıt hata: 2×1 + 1×4 = 6", 6, 5, c => c == 5 ? new[] { ("Tara", 1000, "error") } : new[] { ("Tara", 1000, ""), ("Tara", 1000, ""), ("Koy", 4000, "") });
+        Elle("değişken tekrar 2, 2, 5, sonuncuda bir hata: 3×1 + 1×4 = 7", 7, 3, c => Enumerable.Range(0, c == 3 ? 5 : 2).Select(k => ("Tara", 1000, c == 3 && k == 0 ? "error" : "")).Append(("Koy", 4000, "")).ToArray());
+        Elle("bilinen sınır, uzamış adım kayıp işaretli: 1,9×3 + 1×5 = 10,7", 10.7, 10, c => new[] { ("Vida", c == 4 ? 30000 : 3000, c == 4 ? "loss" : ""), ("Vida", 3000, ""), ("Kapak", 5000, "") });
+        Elle("bilinen sınır, iki çevrimden biri tümüyle hatalı: 1×2 + 1×4 = 6", 6, 2, c => { var m = c == 2 ? "error" : ""; return new[] { ("Etiket", 2000, m), ("Etiket", 2000, m), ("Etiket", 2000, m), ("Kapat", 4000, m) }; });
         Check("tek çevrimde beş ölçüm örneklemedir, çarpılmaz", () => Near(Analysis.Steps(S(R(0, 2000), R(2000, 4000), R(4000, 6000))).Single().Contribution, 2));
         Check("A09 seyrek katkı 2 sn/çevrim", () => Near(Analysis.Steps(rare).Single().Contribution, 2));
     }

@@ -60,6 +60,12 @@ const ELLE = [
   ["bir çevrimde yalnız bekleme var: Tara (4 kayıt ÷ 2 çevrim) 2 × 1 + Koy 1 × 4 = 6", 6, 3, (c) => (c === 3 ? [["Tara", 8000, "loss"], ["Koy", 4000]] : [["Tara", 1000], ["Tara", 1000], ["Koy", 4000]])],
   ["her 2 çevrimde bir: Al 1 × 3 + Kontrol 1 × 4 ÷ 2 = 5 (2. çevrimde bekleme)", 5, 4, (c) => [["Al", 3000], ...(c % 2 ? [] : [["Kontrol", 4000]]), ...(c === 2 ? [["Kontrol", 10000, "loss"]] : [])], { Kontrol: 2 }],
   ["tempo %120, pay %10 (normalin yüzdesi): (2 × 2 + 1 × 5) × 1,2 × 1,1 = 11,88", 11.88, 5, (c) => [["Etiket", c === 1 ? 6000 : 2000, c === 1 ? "error" : ""], ["Etiket", 2000], ...(c === 4 ? [["Etiket", 15000, "loss"]] : []), ["Kapat", 5000]], {}, { Pace: 120, Allowance: 10, AllowanceMethod: "normal" }],
+  // Dördüncü tur (t4-zaman-01): tekrar yalnız adımın en az bir geçerli kaydı olan çevrimlerden sayılır.
+  ["yarım çevrimde tek kayıt hata: Tara (8 kayıt ÷ 4 çevrim) 2 × 1 + Koy 1 × 4 = 6", 6, 5, (c) => (c === 5 ? [["Tara", 1000, "error"]] : [["Tara", 1000], ["Tara", 1000], ["Koy", 4000]])],
+  ["değişken tekrar 2, 2, 5, sonuncuda bir hata: (2 + 2 + 5) ÷ 3 = 3 × 1 + Koy 1 × 4 = 7", 7, 3, (c) => [...Array.from({ length: c === 3 ? 5 : 2 }, (_, k) => ["Tara", 1000, c === 3 && k === 0 ? "error" : ""]), ["Koy", 4000]]],
+  // Bilinen iki sınır; ikisi de eski sürümle (97db987) aynı, işaretten ayırt edilemiyor (docs/PROJE.md, C19).
+  ["bilinen sınır, beklemeyle uzamış adım kayıp işaretli: Vida (19 ÷ 10) 1,9 × 3 + Kapak 1 × 5 = 10,7 (işe göre 11)", 10.7, 10, (c) => [["Vida", c === 4 ? 30000 : 3000, c === 4 ? "loss" : ""], ["Vida", 3000], ["Kapak", 5000]]],
+  ["bilinen sınır, iki çevrimden biri tümüyle hatalı: tek geçerli çevrim, Etiket 1 × 2 + Kapat 1 × 4 = 6 (işe göre 10)", 6, 2, (c) => [["Etiket", 2000], ["Etiket", 2000], ["Etiket", 2000], ["Kapat", 4000]].map((x) => (c === 2 ? [...x, "error"] : x))],
 ];
 for (const [ad, beklenen, cevrim, adimlar, frekans = {}, ayar = {}] of ELLE) test(`elle hesap · ${ad}`, () => {
   const s = etut(cevrim, adimlar, frekans); Object.assign(s.Settings, ayar);
@@ -78,8 +84,8 @@ test("dışarıda kaydı olmayan adımda sayı değişmez; süresi sıfır kayı
   const s = etut(3, () => [["Etiketle", 2000], ["Etiketle", 0], ["Etiketle", 2000], ["Kapat", 4000]]);
   assert.equal(bul(s, "Etiketle").Times, 2); assert.equal(bul(s, "Kapat").Times, 1); assert.equal(toplam(s), 8);
 });
-test("bir çevrimdeki bütün kayıtları ölçüm hatası olan adım o çevrimde de yapılmış sayılır", () => {
-  // 4 çevrim, Bantla çevrimde 2 kez 1 sn; 2. çevrimin iki kaydı da dışarıda: yine çevrimde 2 kez.
+test("bir çevrimdeki bütün kayıtları ölçüm hatası olan adımda sayı öteki çevrimlerden gelir", () => {
+  // 4 çevrim, Bantla çevrimde 2 kez 1 sn; 2. çevrimin iki kaydı da dışarıda: 6 kayıt ÷ 3 çevrim = 2 kez.
   const s = etut(4, () => [["Bantla", 1000], ["Bantla", 1000], ["Kapat", 4000]]);
   isaretle(s, (o) => o.Step === "Bantla" && o.Cycle === 2, "error");
   assert.equal(bul(s, "Bantla").Times, 2); assert.equal(toplam(s), 6);
