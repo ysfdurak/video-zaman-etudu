@@ -1,0 +1,63 @@
+{
+ "acik": [
+  {
+   "soru": "gundelik-115",
+   "neden": "\"Gereken gözlem\" iki değer arasında salınıp küçüğünde duruyor (4 yazıyor; 4 ve 5 gözlem hedef hatayı sağlamaz, 6 sağlar). core.js requiredObservations."
+  },
+  {
+   "soru": "zor-079",
+   "neden": "Son çevrimde tekrarlanan iş yarıda kesilince eksik tekrar da ortalamaya giriyor: standart süre olması gerekenden kısa, uyarı yok."
+  },
+  {
+   "soru": "zor-080",
+   "neden": "Son çevrimde tekrarlanan iş yarıda kesilince eksik tekrar da ortalamaya giriyor: standart süre olması gerekenden kısa, uyarı yok."
+  },
+  {
+   "soru": "zor-081",
+   "neden": "Son çevrimde tekrarlanan iş yarıda kesilince eksik tekrar da ortalamaya giriyor: standart süre olması gerekenden kısa, uyarı yok."
+  },
+  {
+   "soru": "zor-082",
+   "neden": "Son çevrimde tekrarlanan iş yarıda kesilince eksik tekrar da ortalamaya giriyor: standart süre olması gerekenden kısa, uyarı yok."
+  },
+  {
+   "soru": "zor-083",
+   "neden": "Son çevrimde tekrarlanan iş yarıda kesilince eksik tekrar da ortalamaya giriyor: standart süre olması gerekenden kısa, uyarı yok."
+  },
+  {
+   "soru": "zor-084",
+   "neden": "Tekrar sayısı bilinemez; uygulama yaklaşık değer verir ve \"çevrimdeki tekrar sayısı kesin değil\" der (sessiz değil)."
+  },
+  {
+   "soru": "zor-085",
+   "neden": "Tekrar sayısı bilinemez; uygulama yaklaşık değer verir ve \"çevrimdeki tekrar sayısı kesin değil\" der (sessiz değil)."
+  },
+  {
+   "soru": "zor-086",
+   "neden": "Tekrar sayısı bilinemez; uygulama yaklaşık değer verir ve \"çevrimdeki tekrar sayısı kesin değil\" der (sessiz değil)."
+  },
+  {
+   "soru": "bozuk-020",
+   "neden": "Adım adı alanı hiç olmayan ölçüm \"Adım\" adıyla uyarısız açılıyor."
+  }
+ ],
+ "kabul": [],
+ "eskiKayit": [
+  {
+   "kayit": "v2.7.2/çevrimden çevrime değişen tekrar",
+   "neden": "v2.7.4'te düzeltilen hata: çevrimde birden çok kez yapılan adım standarda bir kez giriyordu. Yeni sayı doğru; kaydı açana farkın söylenmediği bilinen eksik."
+  },
+  {
+   "kayit": "v2.7.2/çekim tekrarlanan işin ortasında bitti",
+   "neden": "v2.7.4'te düzeltilen hata: çevrimde birden çok kez yapılan adım standarda bir kez giriyordu. Yeni sayı doğru; kaydı açana farkın söylenmediği bilinen eksik."
+  },
+  {
+   "kayit": "v2.7.2/çevrimde üç kez yapılan adım standarda üç kez girer",
+   "neden": "v2.7.4'te düzeltilen hata: çevrimde birden çok kez yapılan adım standarda bir kez giriyordu. Yeni sayı doğru; kaydı açana farkın söylenmediği bilinen eksik."
+  },
+  {
+   "kayit": "v2.7.2/yanlış basılan kayıt tekrarı artırmaz",
+   "neden": "v2.7.4'te düzeltilen hata: çevrimde birden çok kez yapılan adım standarda bir kez giriyordu. Yeni sayı doğru; kaydı açana farkın söylenmediği bilinen eksik."
+  }
+ ]
+}

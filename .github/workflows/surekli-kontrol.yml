@@ -1,0 +1,56 @@
+# Sürekli kontrol: aynı altın sorular PR'ın kodunda ve yayındaki kodda (main) koşar; doğru cevap uygulamadan bağımsız hesaplanır.
+# Yöntem, bilinen açıklar ve gerekçe yazma: Web/tests/altin/BENI-OKU.md
+# Elle: Actions > Sürekli kontrol > Run workflow; tohum yazılırsa taze sorular üretilir, yakalanan sorular dosya olarak çıkar.
+name: Sürekli kontrol
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      tohum:
+        description: 'Taze soru tohumu (boş: depodaki soru seti)'
+        required: false
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  yaris:
+    name: Yayındaki sürümle yarış
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Yayındaki kod (main)
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          path: .yayinda
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Soru seti üreteçle aynı mı
+        run: python3 -B Web/tests/altin/uret.py --denetle
+      - name: Taze sorular
+        if: inputs.tohum != ''
+        env:
+          TOHUM: ${{ inputs.tohum }}
+        run: python3 -B Web/tests/altin/uret.py --tohum "$TOHUM" --cikti "$RUNNER_TEMP/taze.json"
+      - name: Yarış
+        env:
+          TOHUM: ${{ inputs.tohum }}
+        run: |
+          altin=Web/tests/altin
+          if [ -n "$TOHUM" ]; then set -- --sorular "$RUNNER_TEMP/taze.json"; else set -- --sorular $altin/altin.json --bilinen $altin/bilinen.json --eski-sorular .yayinda/$altin/altin.json --eski-kayit $altin/eski-kayit; fi
+          node $altin/yaris.mjs --uyarlayici $altin/uyarlayici.mjs --yeni . --eski .yayinda "$@" --ozet "$GITHUB_STEP_SUMMARY" --yakalanan "$RUNNER_TEMP/yakalanan.json"
+      - name: Yakalanan sorular
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: yakalanan-sorular
+          path: ${{ runner.temp }}/yakalanan.json
+          if-no-files-found: ignore
