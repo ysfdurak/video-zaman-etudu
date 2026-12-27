@@ -9,6 +9,7 @@ namespace VideoZamanEtudu;
 /// </summary>
 internal static class GoldenChecks
 {
+    private static HashSet<string> browserOnly = new();
     private static readonly Dictionary<string, string> Marks = new() { ["g"] = "unreliable", ["k"] = "loss", ["h"] = "error" };
     private static readonly Dictionary<string, string> Enough = new() { ["Yeterli"] = "evet", ["Yetersiz"] = "hayir", ["Hesaplanamıyor"] = "na" };
 
@@ -17,7 +18,8 @@ internal static class GoldenChecks
         using var set = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(folder, "altin.json")));
         using var known = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(folder, "bilinen.json")));
         var open = known.RootElement.GetProperty("acik").EnumerateArray().Select(x => x.GetProperty("soru").GetString()!).ToHashSet();
-        int total = 0, skipped = 0, failures = 0;
+        browserOnly = set.RootElement.GetProperty("yalnizTarayici").EnumerateArray().Select(x => x.GetString()!).ToHashSet();
+        int total = 0, unknowable = 0, skipped = 0, failures = 0;
         var closed = new List<string>();
         foreach (var q in set.RootElement.GetProperty("sorular").EnumerateArray())
         {
@@ -25,13 +27,14 @@ internal static class GoldenChecks
             if (kind is not ("etut" or "paket" or "ornekleme" or "pay" or "karsilastirma" or "gozlemci" or "konum")) { skipped++; continue; }
             total++;
             string? wrong = Answer(kind, q.GetProperty("girdi"), q.GetProperty("beklenen"));
+            if (q.TryGetProperty("bilinemez", out _)) { unknowable++; continue; } // doğru sayı girdiden çıkmaz
             if (open.Contains(id)) { if (wrong is null) closed.Add(id); continue; }
             if (wrong is null) continue;
             failures++;
             if (failures <= 10) Console.WriteLine($"ALTIN SORU KALDI  {id} {q.GetProperty("konu").GetString()}: {wrong}");
         }
         if (failures > 0) throw new InvalidOperationException($"{failures}/{total} altın soru yanlış.");
-        Console.WriteLine($"Altın sorular geçti: {total} soru ({open.Count} bilinen açık, {skipped} yalnız tarayıcıda sorulan)." +
+        Console.WriteLine($"Altın sorular geçti: {total} soru ({open.Count} bilinen açık, {unknowable} bilinemez, {skipped} yalnız tarayıcıda sorulan)." +
             (closed.Count > 0 ? $" Windows'ta doğru çıkan bilinen açık: {string.Join(", ", closed)}." : ""));
     }
 
@@ -121,7 +124,7 @@ internal static class GoldenChecks
         foreach (var r in rows)
         {
             string p = $"adim › {r.Step} › ";
-            d[p + "n"] = r.Count; d[p + "disi"] = r.Excluded; d[p + "ort"] = r.Mean; d[p + "medyan"] = r.Median; d[p + "enaz"] = r.Min; d[p + "encok"] = r.Max;
+            d[p + "n"] = r.Count; d[p + "disi"] = r.Excluded; d[p + "tempo"] = r.Pace; d[p + "ort"] = r.Mean; d[p + "medyan"] = r.Median; d[p + "enaz"] = r.Min; d[p + "encok"] = r.Max;
             d[p + "sapma"] = r.Deviation; d[p + "t"] = r.CriticalT; d[p + "hata"] = r.ErrorPercent; d[p + "yeter"] = Enough.GetValueOrDefault(r.Sufficiency, r.Sufficiency);
             d[p + "gereken"] = r.Sufficiency == "Yetersiz" ? StudyRules.RequiredObservations(r, study.Settings) : null;
             d[p + "baz"] = r.Base; d[p + "normal"] = r.Normal; d[p + "std"] = r.Standard; d[p + "tekrar"] = r.Count > 0 ? r.Times : null; d[p + "katki"] = r.Contribution;
@@ -148,10 +151,10 @@ internal static class GoldenChecks
         foreach (var v in StudyRules.VideoSpread(study).Where(v => v.Cycles > 0)) d[g + $"video › v{v.Clip + 1}"] = v.Mean;
         var balance = Advanced.LineBalance(study);
         var takt = Advanced.TaktCheck(rows, study.Takt);
-        d[g + "takt › yuk"] = takt.Operator; d[g + "takt › doluluk"] = takt.Load; d[g + "takt › operator"] = takt.Operators;
+        d[g + "takt › yuk"] = takt.Operator; d[g + "takt › sure"] = study.Takt; d[g + "takt › doluluk"] = takt.Load; d[g + "takt › operator"] = takt.Operators;
         d[g + "takt › makine"] = string.Join(" ", takt.MachineOver); d[g + "takt › enAz"] = balance.MinOperators;
         d[g + "dagitim"] = string.Join(" ", Advanced.AutoBalance(study).Select(x => x.Station));
-        d[g + "denge › verim"] = balance.Efficiency; d[g + "denge › darbogaz"] = balance.Bottleneck; d[g + "denge › enb"] = balance.Max;
+        d[g + "denge › verim"] = balance.Efficiency; d[g + "denge › darbogaz"] = balance.Bottleneck; d[g + "denge › enb"] = balance.Max; d[g + "denge › yuk"] = balance.Stations.Sum(s => s.Load);
         if (total.Total is not null)
         {
             var work = Advanced.StandardWork(study);
@@ -221,12 +224,12 @@ internal static class GoldenChecks
         return d;
     }
 
-    /// <summary>Beklenen her alan karşılaştırılır; yalnız Excel'de ve tarayıcıda bulunan alanlar (etiket, kapasite, ham) burada sorulmaz.</summary>
+    /// <summary>Beklenen her alan karşılaştırılır; altin.json "yalnizTarayici" listesindekiler (tarayıcının Excel dosyası) burada sorulmaz.</summary>
     private static string? Compare(JsonElement expected, Dictionary<string, object?> got, string view)
     {
         foreach (var (key, want) in Flat(expected, ""))
         {
-            if (key is "genel › etiket" or "genel › kapasite" or "genel › ham" or "genel › hamBitis" or "genel › hamGiren" || key.EndsWith("› katkiPayi")) continue;
+            if (key.Split(" › ").Any(browserOnly.Contains)) continue;
             if (!got.TryGetValue(key, out var have)) return $"{view} › {key}: alan yok";
             bool same = want.ValueKind switch
             {

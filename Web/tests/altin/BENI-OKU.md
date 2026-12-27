@@ -7,7 +7,7 @@ Her PR'da aynı sorular iki koda sorulur: PR'ın kodu ve yayındaki kod (`main`)
 | `uret.py` | Soruları kurar (sabit tohum), `altin.json`'u yazar. `--tohum N --cikti dosya`: taze sorular |
 | `hesap.py` | Beklenen sonuçlar. Uygulama kodunu çalıştırmaz, çıktısını okumaz |
 | `uyarlayici.mjs` | Bir soruyu tarayıcı koduna sorar. C# karşılığı `Checks/GoldenChecks.cs` |
-| `yaris.mjs` | Karşılaştırma, karar, özet. Projeye özgü bir şey içermez; alan adlarının Türkçesi `altin.json` → `adlar` |
+| `yaris.mjs` | Karşılaştırma, karar, özet. Ortak şablondan kopyalanır, burada değiştirilmez (`ysfdurak.com/sablonlar/surekli-kontrol`); alan adlarının Türkçesi `altin.json` → `adlar` |
 | `bilinen.json` | `acik`: iki sürümün de yanlış yaptığı sorular. `kabul`: gerekçeli gerileme (gündelikte geçmez). `eskiKayit`: gerekçeli eski kayıt farkı |
 | `eski-kayit/` | v2.7.2, v2.7.5, v2.8.0, v2.9.0 kodunun yazdığı paketler, tarayıcı kayıtları ve o gün gösterdiği sayılar (`eski-kayit-uret.mjs`) |
 
@@ -35,6 +35,9 @@ node $a/yaris.mjs --uyarlayici $a/uyarlayici.mjs --sorular $a/altin.json --bilin
 - Karşılaştırma payı: 10⁻⁷ göreli.
 
 Her etüt beş yerde karşılaştırılır: hesap, paketten açınca, tarayıcı kaydından açınca, Türkçe ve İngilizce Excel dosyası.
+Excel'in bütün sayfaları okunur. Ham ölçümler, Ayarlar ve Gözlemler girdiyle hücre hücre karşılaştırılır (fark sayısı 0 olmalı); öteki sütunlar kendi alanıyla ya da toplamıyla sorulur. Sorulmayanlar: künye satırları, durum ve onay, dışa aktarma tarihi, program sürümü, adım notu.
+
+`bilinemez` yazan soruda doğru sayı kayıtlardan çıkmaz (tekrarı düzensiz, son çevrimi güvenilmez etüt). Uygulama uyardığı sürece özete yalnız sayısı yazılır; uyarı kaybolursa kırmızı.
 
 ## Tablo ve sınırların kaynağı
 
@@ -52,7 +55,7 @@ Bağımsız hesap bu sayıları uygulamayla ortak kullanır: tablo yanlışsa ik
 
 ## Kontrolün kendisi değişirse
 
-PR özeti ana daldaki düzenekle karşılaştırır ve şunları büyük yazar: silinen, girdisi, beklenen değeri ya da kümesi değişen soru; `bilinen.json`'a eklenen satır; karşılaştırma payı; eski kayıt sayısı; görünüm başına karşılaştırılan alan sayısı. Eski kayıt ya da alan sayısı azalırsa kırmızı. Bir görünüm bilerek kaldırıldıysa `bilinen.json` → `gorunum`: `{"ad": "Excel EN", "neden": "..."}`. Ana dalda gündelik olan soru başka kümeye taşınsa da gerileme gerekçesi kabul edilmez. `yaris.mjs` ve `hesap.py`'deki değişiklik ancak kod incelemesinde görülür.
+PR özeti ana daldaki düzenekle karşılaştırır ve şunları büyük yazar: silinen, girdisi, beklenen değeri ya da kümesi değişen soru; `bilinen.json`'a eklenen satır; karşılaştırma payı; eski kayıt sayısı; görünüm başına karşılaştırılan alan sayısı; içeriği değişen uyarlayıcı, eski kayıt ya da yarış dosyası. Eski kayıt ya da alan sayısı azalırsa kırmızı. Bir görünüm bilerek kaldırıldıysa `bilinen.json` → `gorunum`: `{"ad": "Excel EN", "neden": "..."}`. Ana dalda gündelik olan soru başka kümeye taşınsa da gerileme gerekçesi kabul edilmez. `yaris.mjs` ve `hesap.py`'deki değişiklik ancak kod incelemesinde görülür.
 
 Haftada bir (pazar 03:47) aynı üreteç yeni sorular kurar ve ana daldaki kod son sürüm etiketiyle yarışır. Listede olmayan sessiz yanlış da kırmızıdır; soru dosyası çıktı olarak kalır. Hata düzeltilince soru `uret.py`'ye eklenir.
 

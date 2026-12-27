@@ -25,18 +25,6 @@
    "neden": "Son çevrimde tekrarlanan iş yarıda kesilince eksik tekrar da ortalamaya giriyor: standart süre olması gerekenden kısa, uyarı yok."
   },
   {
-   "soru": "zor-084",
-   "neden": "Tekrar sayısı bilinemez; uygulama yaklaşık değer verir ve \"çevrimdeki tekrar sayısı kesin değil\" der (sessiz değil)."
-  },
-  {
-   "soru": "zor-085",
-   "neden": "Tekrar sayısı bilinemez; uygulama yaklaşık değer verir ve \"çevrimdeki tekrar sayısı kesin değil\" der (sessiz değil)."
-  },
-  {
-   "soru": "zor-086",
-   "neden": "Tekrar sayısı bilinemez; uygulama yaklaşık değer verir ve \"çevrimdeki tekrar sayısı kesin değil\" der (sessiz değil)."
-  },
-  {
    "soru": "gundelik-143",
    "neden": "\"Gereken gözlem\" iki değer arasında salınıp küçüğünde duruyor (3 yazıyor, 5 gerekir). core.js requiredObservations."
   },
