@@ -186,10 +186,10 @@ export function duzenekFarki({ fark, dosya = [], agir, gerekce = {}, tolerans, e
     if (eskiKayitSayisi[1] < eskiKayitSayisi[0]) kirmizi.push(`eski kayıt sayısı azaldı (${eskiKayitSayisi[0]} → ${eskiKayitSayisi[1]})`);
   }
   const yazili = (ad, k) => bilinen[k]?.some((x) => x.ad === ad && x.neden?.trim());
-  for (const [ad, n] of Object.entries(azalan)) {
-    buyuk.push(`KALDIRILAN BEKLENEN: ${ad} (${n} soru)`);
-    if (!yazili(ad, "alan")) kirmizi.push(`${n} sorudan "${ad}" alanı kaldırıldı`);
-  }
+  const eksik = (l) => `${l.slice(0, 5).map(([ad, n]) => `${ad} (${n} yerde)`).join(", ")}${l.length > 5 ? ` ve ${l.length - 5} alan daha` : ""}`;
+  const kalkan = Object.entries(azalan).sort((x, y) => y[1] - x[1]), izinsiz = kalkan.filter(([ad]) => !yazili(ad, "alan"));
+  if (kalkan.length) buyuk.push(`KALDIRILAN BEKLENEN ALAN: ${eksik(kalkan)}`);
+  if (izinsiz.length) kirmizi.push(`beklenen alan kaldırıldı: ${eksik(izinsiz)}`);
   const yumusak = Object.entries(hakem?.fark ?? {}), acikla = (l) => kisa(l.map(([ad, x]) => `${ad} (${kisa(x, 2)})`), 4).replace(/soru daha$/, "alan daha");
   if (yumusak.length) buyuk.push(`HAKEM YUMUŞADI: ${acikla(yumusak)}`);
   const gerekcesiz = yumusak.filter(([ad]) => !yazili(ad, "hakem"));
