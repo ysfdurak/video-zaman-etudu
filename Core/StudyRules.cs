@@ -302,22 +302,28 @@ public static class StudyRules
     /// tekrar ortalamasına girerdi (v2.9.0'a kadar). 2: bugünkü. Hesap her etütte bugünkü kuralla yapılır. Web: RULE.
     /// </summary>
     public const int CurrentRule = 2;
+    /// <summary>Paketten gelen ve kuralı yazılmamış etüt; içe alınınca kayıtta kalır. Web: RULE_UNKNOWN.</summary>
+    public const int UnknownRule = -1;
     private static readonly DateTime Rule1From = new(2026, 12, 24, 0, 0, 0, DateTimeKind.Utc); // v2.7.5'in günü
 
     /// <summary>
     /// Eski kuralla kaydedilmiş etüt bugün başka sonuç veriyorsa önceki ve şimdiki toplam; fark yoksa ya da etüt bugünkü kuralla kaydedildiyse null.
+    /// Kural bilinmiyorsa (UnknownRule: paket tarih taşımaz) ve eski kurallardan biri bile başka sonuç veriyorsa Before null: ekran "değişmiş olabilir" der.
     /// Sınır: 1. kural çıktıktan sonra da eski programla kaydedilmiş etütte 0. kural ayırt edilemez. Web: resultChange.
     /// </summary>
-    public static (double Before, double After, int Rule)? ResultChange(Study study) =>
-        study.Rule >= CurrentRule ? null : ResultChange(study, study.Updated.ToUniversalTime() < Rule1From ? 0 : 1);
+    public static (double? Before, double After, int? Rule)? ResultChange(Study study) =>
+        study.Rule >= CurrentRule ? null : ResultChange(study, study.Rule == UnknownRule ? null : study.Updated.ToUniversalTime() < Rule1From ? 0 : 1);
 
-    public static (double Before, double After, int Rule)? ResultChange(Study study, int rule)
+    /// <summary>rule null: hangi eski kuralla kaydedildiği bilinmiyor.</summary>
+    public static (double? Before, double After, int? Rule)? ResultChange(Study study, int? rule)
     {
         if (study.IsSampling) return null;
         try
         {
-            if (TotalStandard(Analysis.Steps(study, rule)).Total is not double before || TotalStandard(Analysis.Steps(study)).Total is not double after) return null;
-            return Math.Round(before, 3) == Math.Round(after, 3) ? null : (before, after, rule);
+            if (TotalStandard(Analysis.Steps(study)).Total is not double after) return null;
+            double? Old(int k) => TotalStandard(Analysis.Steps(study, k)).Total is double v && Math.Round(v, 3) != Math.Round(after, 3) ? v : null; // aynıysa null
+            if (rule is not int known) return Old(0) is null && Old(1) is null ? null : (null, after, null);
+            return Old(known) is double before ? (before, after, known) : null;
         }
         catch (ArgumentException) { return null; } // geçersiz ayar: Analiz ekranı nedeni kendisi söyler
     }

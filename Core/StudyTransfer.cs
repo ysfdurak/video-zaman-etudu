@@ -116,7 +116,7 @@ public static class StudyTransfer
             OriginalVideoName = StudyRules.CleanOriginalVideoName(study.OriginalVideoName, data.VideoName) is { Length: > 0 } first ? first : null,
             Basis = StudyRules.CleanBasis(study.Basis) is { Length: > 0 } basis ? basis : null,
             ExtraVideos = StudyRules.CleanExtraVideos(study.ExtraVideos) is { Count: > 0 } videos ? videos : null,
-            Rule = withRule && study.Rule >= StudyRules.CurrentRule && StudyRules.ResultChange(study, 1) is not null ? study.Rule : null
+            Rule = withRule && study.Rule >= StudyRules.CurrentRule && StudyRules.ResultChange(study, null) is not null ? study.Rule : null
         };
         var bytes = JsonSerializer.SerializeToUtf8Bytes(output, WriteOptions);
         CheckSize(bytes.Length);
@@ -200,7 +200,7 @@ public static class StudyTransfer
             OriginalVideoName = StudyRules.CleanOriginalVideoName(OptionalString(root, "OriginalVideoName"), FileName(data.VideoName)),
             Basis = StudyRules.CleanBasis(OptionalString(root, "Basis")),
             ExtraVideos = StudyRules.CleanExtraVideos(Optional<List<ExtraVideo?>>(root, "ExtraVideos")),
-            Rule = root.TryGetProperty("Rule", out var rule) && rule.ValueKind == JsonValueKind.Number && rule.TryGetInt32(out var saved) && saved >= StudyRules.CurrentRule ? saved : null
+            Rule = root.TryGetProperty("Rule", out var rule) && rule.ValueKind == JsonValueKind.Number && rule.TryGetInt32(out var saved) && saved >= StudyRules.CurrentRule ? saved : StudyRules.UnknownRule
         };
         StudyRules.CleanApproval(imported);
         return imported;

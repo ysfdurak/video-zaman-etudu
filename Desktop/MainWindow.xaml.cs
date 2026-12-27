@@ -56,7 +56,7 @@ public partial class MainWindow : Window
     // Her değişiklik kendiliğinden kaydedilir; son kayıt saati başlıkta görünür.
     private readonly TextBlock savedHint = Ui.Hint("");
     private readonly TextBlock resultNote = Ui.Text("", 13, true);
-    private (double Before, double After, int Rule)? resultChange;
+    private (double? Before, double After, int? Rule)? resultChange;
     private Button openButton = null!, exportButton = null!, deleteButton = null!, compareButton = null!;
     private readonly Button resumeLast = new() { Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(0, 0, 0, 10), HorizontalAlignment = HorizontalAlignment.Left, Background = Ui.Accent, Foreground = Brushes.White, FontWeight = FontWeights.SemiBold, Visibility = Visibility.Collapsed };
 
@@ -151,7 +151,9 @@ public partial class MainWindow : Window
             ? $"{L.T("header.brand")}   /   {L.T("header.studies")}"
             : $"{L.T("header.brand")}   /   {current.Code} · {current.Name}";
         // Eski kuralla kaydedilmiş etütte sonuç değiştiyse tek satır; fark yoksa görünmez (tarayıcı: result-note)
-        resultNote.Text = resultChange is var (before, after, rule) ? L.T("result.changed", ("before", L.Num3(before)), ("after", L.Num3(after)), ("why", L.T("result.why." + rule))) : "";
+        resultNote.Text = resultChange is not var (before, after, rule) ? ""
+            : before is null ? L.T("result.maybe", ("after", L.Num3(after)))
+            : L.T("result.changed", ("before", L.Num3(before)), ("after", L.Num3(after)), ("why", L.T("result.why." + rule)));
         resultNote.Visibility = resultNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -565,6 +567,7 @@ public partial class MainWindow : Window
     {
         if (current == null) return;
         current.Updated = DateTime.Now;
+        if (resultChange is not null) { resultChange = null; UpdateHeader(); } // etüt değişti: satırdaki "şimdi" sayısı eskidi
         store.Save(current);
         savedHint.Text = " · " + L.T("d.autosaved", ("time", current.Updated.ToString("HH:mm:ss")));
         ReloadStudies();

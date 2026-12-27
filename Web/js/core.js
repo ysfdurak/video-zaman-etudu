@@ -95,7 +95,10 @@ export function paceWarnings(study) {
  */
 export const RULE = 2;
 const RULE_1_FROM = "2026-12-23T20:35:44Z"; // 1. kural bu an yayımlandı (tarayıcı sürümü birleşince yayına çıkar)
-const cleanRule = (v) => (Number.isInteger(v) && v >= RULE ? v : null);
+/** Paketten gelen ve kuralı yazılmamış etüt: paket tarih taşımaz, hangi kuralla kaydedildiği bilinemez. İçe alınınca kayıtta kalır (kayıt tarihi içe alma günüdür). */
+export const RULE_UNKNOWN = -1;
+const cleanRule = (v) => (Number.isInteger(v) && (v >= RULE || v === RULE_UNKNOWN) ? v : null);
+const currentRule = (v) => cleanRule(v) >= RULE;
 
 export function newObservation(fields = {}) {
   return { StartMs: 0, EndMs: 0, Step: "Adım", Classification: "", Excluded: false, Cycle: 1, ...fields };
@@ -1055,14 +1058,18 @@ export function analyzeSteps(study, rule = RULE) {
 
 /**
  * Eski kuralla kaydedilmiş etüt bugün başka sonuç veriyorsa { Before, After, Rule }; fark yoksa ya da etüt bugünkü kuralla kaydedildiyse null.
- * Hangi kuralla kaydedildiği Rule'dan, yoksa kayıt tarihinden anlaşılır; paket tarih taşımaz, 1. kural sayılır. C#: StudyRules.ResultChange.
+ * Hangi kuralla kaydedildiği Rule'dan, yoksa kayıt tarihinden anlaşılır. Bilinmiyorsa (RULE_UNKNOWN) ve eski kurallardan biri bile başka sonuç
+ * veriyorsa Before null döner: ekran "değişmiş olabilir" der, sayı uydurmaz. C#: StudyRules.ResultChange.
  */
 export function resultChange(study) {
-  if (study.StudyType === "sampling" || cleanRule(study.Rule)) return null;
+  if (study.StudyType === "sampling" || currentRule(study.Rule)) return null;
   const rule = Date.parse(study.Updated) < Date.parse(RULE_1_FROM) ? 0 : 1;
   try {
-    const before = totalStandard(analyzeSteps(study, rule)).Total, after = totalStandard(analyzeSteps(study)).Total;
-    return before === null || after === null || before.toFixed(3) === after.toFixed(3) ? null : { Before: before, After: after, Rule: rule };
+    const total = (k) => totalStandard(analyzeSteps(study, k)).Total, after = total(RULE), differs = (v) => v !== null && v.toFixed(3) !== after.toFixed(3);
+    if (after === null) return null;
+    if (study.Rule === RULE_UNKNOWN) return differs(total(0)) || differs(total(1)) ? { Before: null, After: after, Rule: null } : null;
+    const before = total(rule);
+    return differs(before) ? { Before: before, After: after, Rule: rule } : null;
   } catch { return null; } // geçersiz ayar: Analiz ekranı nedeni kendisi söyler
 }
 
@@ -1183,7 +1190,7 @@ export function exportPackage(study) {
     ...(cleanBasis(study.Basis) ? { Basis: cleanBasis(study.Basis) } : {}),
     // v1.13 / Windows v2.5: ek videolar (ilki VideoName'dedir)
     ...(cleanExtraVideos(study.ExtraVideos).length ? { ExtraVideos: cleanExtraVideos(study.ExtraVideos) } : {}),
-    ...(cleanRule(study.Rule) && resultChange({ ...study, Rule: null, Updated: "" }) ? { Rule: cleanRule(study.Rule) } : {})
+    ...(currentRule(study.Rule) && resultChange({ ...study, Rule: RULE_UNKNOWN }) ? { Rule: cleanRule(study.Rule) } : {})
   });
   const bytes = new TextEncoder().encode(json);
   if (bytes.length <= 0 || bytes.length > MAX_BYTES) throw new PackageError("Etüt paketi boş olamaz ve 32 MB’ı aşamaz.", "pkg.size");
@@ -1270,7 +1277,7 @@ export function importPackage(bytes) {
     AllowanceParts: matchingParts(data.AllowanceParts, data.Settings.Allowance), AllowanceAnswers: cleanAllowanceAnswers(data.AllowanceAnswers),
     StudyType: cleanStudyType(data.StudyType), Categories: cleanCategories(data.Categories),
     Samples: cleanSamples(data.Samples), SampleError: cleanSampleError(data.SampleError),
-    ...approval(data), OriginalVideoName: cleanOriginalVideoName(data.OriginalVideoName, fileName(data.VideoName)), Basis: cleanBasis(data.Basis), ExtraVideos: cleanExtraVideos(data.ExtraVideos), Rule: cleanRule(data.Rule)
+    ...approval(data), OriginalVideoName: cleanOriginalVideoName(data.OriginalVideoName, fileName(data.VideoName)), Basis: cleanBasis(data.Basis), ExtraVideos: cleanExtraVideos(data.ExtraVideos), Rule: currentRule(data.Rule) ? data.Rule : RULE_UNKNOWN
   });
 }
 

@@ -225,7 +225,8 @@ export async function eskiKayit(surum, kayit) {
   try {
     const { core } = surum, paket = core.importPackage(new TextEncoder().encode(kayit.paket)), yerel = core.fromRecord(structuredClone(kayit.kayit));
     // Açılınca "önceki sürümde X idi" yazıyorsa ve X gerçekten o gün gösterilen sayıysa fark söylenmiş sayılır.
-    const soyler = (s) => Math.abs((core.resultChange?.(s)?.Before ?? NaN) - kayit.beklenen.genel.toplam) < 0.0005;
+    // Paket tarih taşımaz: orada sayı yazmadan "değişmiş olabilir" demek yeter. Yanlış bir "önceki sayı" söylenmemiş sayılır.
+    const soyler = (s) => { const c = core.resultChange?.(s); return Boolean(c) && (c.Before === null || Math.abs(c.Before - kayit.beklenen.genel.toplam) < 0.0005); };
     return { gorunum: { paket: ozetle(surum, paket), kayıt: ozetle(surum, yerel) }, uyari: { paket: soyler(paket), kayıt: soyler(yerel) } };
   } catch (e) {
     return { hata: `açılmadı: ${e.message}` };

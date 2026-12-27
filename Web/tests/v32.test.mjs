@@ -49,17 +49,20 @@ test("eski etüt açılınca sonuç değiştiyse söylenir, yalnız fark varsa",
   assert.equal(resultChange(etut(yarim)), null, "bugün açılan etüt");
   assert.equal(resultChange(etut([TAM, TAM], { Rule: null, Updated: "2026-12-25T10:00:00Z" })), null, "fark yok");
   assert.equal(resultChange(etut(yarim, { Rule: null, StudyType: "sampling" })), null);
-  for (const lang of ["tr", "en"]) for (const k of ["result.changed", "result.why.0", "result.why.1"]) assert.notEqual(t(k, {}, lang), k);
+  for (const lang of ["tr", "en"]) for (const k of ["result.changed", "result.maybe", "result.why.0", "result.why.1"]) assert.notEqual(t(k, {}, lang), k);
 });
-test("kural işareti: kayıtta ve pakette korunur, eski sonucu aynı olan pakete yazılmaz, yedek karşılaştırmasını etkilemez", async () => {
+test("kural işareti: kayıtta ve pakette korunur, eski kurallarla sonucu aynı olan pakete yazılmaz, yedek karşılaştırmasını etkilemez", async () => {
   const yarim = etut([TAM, TAM, [["Al", 1], ["Etiketle", 2]]]);
   assert.equal(JSON.parse(exportPackage(yarim)).Rule, RULE);
   assert.equal(resultChange(paket(yarim)), null);
   assert.equal(resultChange(fromRecord(structuredClone(toRecord(yarim)))), null);
-  assert.equal("Rule" in JSON.parse(exportPackage(etut([TAM, TAM]))), false);
+  assert.equal("Rule" in JSON.parse(exportPackage(etut([[["Al", 1], ["Kapat", 3]], [["Al", 1], ["Kapat", 3]]]))), false);
+  assert.equal(resultChange(paket(etut([TAM, TAM]))), null, "bugün yazılan pakette tekrar olsa da satır yok");
   const eski = { ...yarim, Rule: null };
   assert.equal("Rule" in JSON.parse(exportPackage(eski)), false);
-  assert.ok(resultChange(paket(eski)));
+  assert.deepEqual(resultChange(paket(eski)), { Before: null, After: 10, Rule: null }, "paket tarih taşımaz: önceki sayı yazılmaz");
+  assert.equal(resultChange(fromRecord(structuredClone(toRecord(paket(eski))))).Before, null, "içe alınıp kaydedilince de");
+  assert.equal(resultChange(paket({ ...etut([[["Al", 1], ["Kapat", 3]], [["Al", 1], ["Kapat", 3]]]), Rule: null })), null, "hiçbir eski kural fark etmiyorsa satır yok");
   const r = await readBackup(makeBackup([eski]).bytes, [yarim]);
   assert.deepEqual([r.add.length, r.same], [0, 1]);
 });

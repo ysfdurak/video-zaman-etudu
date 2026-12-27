@@ -6,7 +6,7 @@
 - Paket: kayıtta isteğe bağlı `Unreliable` alanı. Eski sürüm yeni paketi açar, bu kaydı "ölçüm hatası" gösterir.
 - **Video tekrarlanan işin ortasında bitince standart süre kısalmıyor (iki sürüm).** Üç etiketten biri yapıştırılmışken biten çekimde o yarım çevrim tekrar sayısını düşürüyordu; denenen etütlerde sonuç %3-9 kısaydı.
 - **"Gereken gözlem" az ölçümde eksik yazılıyordu (iki sürüm).** Örnek: 4 yazıyordu, hedef hata için 6 gerekiyor.
-- **Eski etüdü açınca sonuç değiştiyse söylenir.** Üstte tek satır: önceki süre, şimdiki süre ve nedeni. Fark yoksa görünmez. Tarih taşımayan çok eski paketlerde (v1.15.3 ve öncesi) söylenemez.
+- **Eski etüdü açınca sonuç değiştiyse söylenir.** Üstte tek satır: önceki süre, şimdiki süre ve nedeni. Fark yoksa görünmez. Paket tarih taşımadığı için paketten açılan eski etütte sayı yazılmaz, yalnız "değişmiş olabilir" denir.
 - Adım adı yazılmamış ölçüm içeren paket artık reddedilir; ölçüm "Adım" adıyla hesaba giriyordu.
 - Sürekli kontrol: her PR'da 435 altın soru yayındaki sürümle yarışır, beklenen sonuç bağımsız hesaptan gelir (`Web/tests/altin/BENI-OKU.md`). Programı değiştirmez.
 

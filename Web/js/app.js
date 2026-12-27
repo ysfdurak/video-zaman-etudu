@@ -286,7 +286,7 @@ function updateHeader() {
   h.append(sep, state.current ? `${state.current.Code} · ${state.current.Name}` : t("header.studies"));
   document.title = state.current ? `${state.current.Code} · ${t("app.title")}` : t("app.docTitle");
   const c = state.resultChange; // eski kuralla kaydedilmiş etütte sonuç değiştiyse tek satır; fark yoksa görünmez
-  setStatusText("result-note", c ? t("result.changed", { before: fmt3(c.Before), after: fmt3(c.After), why: t("result.why." + c.Rule) }) : "");
+  setStatusText("result-note", !c ? "" : c.Before === null ? t("result.maybe", { after: fmt3(c.After) }) : t("result.changed", { before: fmt3(c.Before), after: fmt3(c.After), why: t("result.why." + c.Rule) }));
   document.querySelector('meta[name="description"]')?.setAttribute("content", t("app.docDesc"));
 }
 
@@ -1645,6 +1645,7 @@ function updateLiveSegment(now = state.ready ? positionMs() : 0) {
 async function save() {
   if (!state.current) return;
   state.current.Updated = new Date().toISOString();
+  if (state.resultChange) { state.resultChange = null; updateHeader(); } // etüt değişti: satırdaki "şimdi" sayısı eskidi
   const snapshot = state.current;
   // Taban (state.base) yazma sırasında okunur: art arda kayıtlarda bir öncekinin yazdığı Updated tabandır.
   state.saving = state.saving.catch(() => {}).then(async () => {

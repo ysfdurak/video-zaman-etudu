@@ -265,7 +265,7 @@ internal static class ExtraChecks
             var eski = StudyTransfer.ImportBytes(StudyTransfer.ExportBytes(e));
             e.Rule = StudyRules.CurrentRule;
             var yeni = StudyTransfer.ImportBytes(StudyTransfer.ExportBytes(e));
-            return StudyRules.ResultChange(e) is null && StudyRules.ResultChange(eski) is not null && StudyRules.ResultChange(yeni) is null && StudyRules.ResultChange(Cekim(tam, tam)) is null &&
+            return StudyRules.ResultChange(e) is null && StudyRules.ResultChange(eski) is var (bilinmeyen, simdi, _) && bilinmeyen is null && Near(simdi, 10) && StudyRules.ResultChange(yeni) is null && StudyRules.ResultChange(Cekim(tam, tam)) is null &&
                 StudyTransfer.ExportBytes(e, withRule: false).SequenceEqual(StudyTransfer.ExportBytes(eski));
         });
         Check("tek çevrimde beş ölçüm örneklemedir, çarpılmaz", () => Near(Analysis.Steps(S(R(0, 2000), R(2000, 4000), R(4000, 6000))).Single().Contribution, 2));
