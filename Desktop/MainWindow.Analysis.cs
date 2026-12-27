@@ -22,6 +22,7 @@ public partial class MainWindow
     /// <summary>v2.3 pay yöntemi: 0 = normal sürenin yüzdesi (× (1 + p)), 1 = vardiyanın yüzdesi (÷ (1 − p)).</summary>
     private readonly ComboBox allowanceMethod = new() { Width = 250, MinHeight = 28 };
     private readonly TextBlock cyclesNote = Ui.Hint("");
+    private readonly TextBlock timesNote = Ui.Hint("");
     private readonly CheckBox stable = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 8) };
     private readonly Dictionary<string, TextBox> allowanceParts = new();
     private readonly Expander allowanceBox = new() { Margin = new Thickness(0, 2, 0, 6) };
@@ -149,7 +150,7 @@ public partial class MainWindow
         ((StackPanel)help.Content).Children.Insert(0, analysisGuide);
         groupsBox = Ui.Stack(Ui.Text(L.T("h.groups"), 14, true), groups);
         Sub("sub.sum", Ui.Stack(Ui.Title(L.T("h.results")), summary, charts, help));
-        Sub("sub.steps", Ui.Stack(Ui.Title(L.T("h.stepTable")), stepSettings, results, groupsBox));
+        Sub("sub.steps", Ui.Stack(Ui.Title(L.T("h.stepTable")), stepSettings, results, timesNote, groupsBox));
         Sub("sub.cycles", Ui.Stack(Ui.Title(L.T("h.cycles")), Ui.Hint(L.T("cycles.hint")), cycles, cyclesNote));
         Sub("sub.dist", BuildDistSection());
         analysisTabs.SelectionChanged += (_, e) => { if (ReferenceEquals(e.Source, analysisTabs) && current != null) Guard(RefreshAnalysis); };
@@ -580,6 +581,8 @@ public partial class MainWindow
             c.Concurrent > 0 ? L.Num3(c.Concurrent) : "—", c.Incomplete ? L.T("cycles.incomplete") : (c.Outlier ? "⚠ " : "") + L.Pct(c.DiffPercent, 0, true))).ToList();
         cyclesNote.Text = CycleNote(study, spread.Rows);
         cyclesNote.Visibility = cyclesNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        timesNote.Text = TimesNote(rows);
+        timesNote.Visibility = timesNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         RenderSummary(study, rows);
         RenderCharts();
         RenderAdvanced(study, rows, selected);
@@ -601,6 +604,13 @@ public partial class MainWindow
         int overlap = list.Count(c => c.Workload - c.Concurrent > c.Elapsed + 1e-6);
         if (overlap > 0) notes.Add(L.T("cycles.overlap", ("k", overlap)));
         return string.Join(" ", notes);
+    }
+
+    /// <summary>Çevrimdeki tekrarı kesin olmayan adımlar için tek satır not (tarayıcı: times-note); yoksa boş.</summary>
+    internal static string TimesNote(IEnumerable<StepResult> rows)
+    {
+        var steps = rows.Where(r => r.TimesUnsure).Select(r => r.Step).ToList();
+        return steps.Count == 0 ? "" : L.T("times.unsure", ("steps", string.Join(", ", steps)));
     }
 
     /// <summary>Sonucun neyi kapsadığı: kaç video, kaç operatör; tek operatörde ekip standardı için ne yapılacağı.</summary>

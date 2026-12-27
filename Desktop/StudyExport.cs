@@ -102,7 +102,7 @@ internal static class StudyExport
                 total > 0 && r.Contribution is double c && !r.Concurrent ? c / total * 100 : null, Suff(r),
                 r.Sufficiency == "Yetersiz" ? StudyRules.RequiredObservations(r, s) : null,
                 // v2.3: eşzamanlı adımın payı boş; açıklama sütununda "Eşzamanlı (iç iş), eklenmedi"
-                string.Join(" · ", new[] { r.Concurrent ? Tx("x.o.concNote") : "", def?.Note ?? "" }.Where(x => x.Length > 0)));
+                string.Join(" · ", new[] { r.Concurrent ? Tx("x.o.concNote") : "", r.TimesUnsure ? Tx("x.o.timesNote") : "", def?.Note ?? "" }.Where(x => x.Length > 0)));
         }
 
         // Ham ölçümler: not ve tempo puanı sütunları yalnız veri varsa (yoksa v1.2 ile aynı).

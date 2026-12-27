@@ -166,14 +166,15 @@ internal static class ExtraChecks
             return vida.Count == 19 && Near(vida.Mean, 3) && Near(vida.Times, 2) && Near(Analysis.Steps(aykiri).Sum(r => r.Contribution!.Value), 11);
         });
         // İkinci tur: kayıp (araya giren bekleme) ne sayıya ne ortalamaya girer. Beklenenler elle hesaplandı; Web/tests/v30.test.mjs'teki ELLE ile aynı.
-        void Elle(string ad, double beklenen, int cevrim, Func<int, (string Adim, int Ms, string Isaret)[]> adimlar, Action<Study>? ayar = null)
+        void Elle(string ad, double beklenen, int cevrim, Func<int, (string Adim, int Ms, string Isaret)[]> adimlar, Action<Study>? ayar = null, string belirsiz = "")
         {
             var e = new Study();
             for (int c = 1, at = 0; c <= cevrim; c++)
                 foreach (var (adim, ms, isaret) in adimlar(c))
                     e.Observations.Add(new Observation { Step = adim, Cycle = c, StartMs = at, EndMs = at += ms, Excluded = isaret.Length > 0, Loss = isaret == "loss" ? true : null });
             ayar?.Invoke(e);
-            Check("elle hesap · " + ad, () => Near(Analysis.Steps(e).Sum(r => r.Contribution!.Value), beklenen));
+            Check("elle hesap · " + ad, () => Near(Analysis.Steps(e).Sum(r => r.Contribution!.Value), beklenen) &&
+                string.Join(",", Analysis.Steps(e).Where(r => r.TimesUnsure).Select(r => r.Step)) == belirsiz);
         }
         Elle("bekleme: 1×5 + 1×3 = 8", 8, 4, c => c == 4 ? new[] { ("Diz", 5000, ""), ("Diz", 20000, "loss"), ("Koy", 3000, "") } : new[] { ("Diz", 5000, ""), ("Koy", 3000, "") });
         Elle("aynı çevrimde iki bekleme: 1×4 + 1×1 = 5", 5, 5, c => c == 2 ? new[] { ("Al", 4000, ""), ("Al", 9000, "loss"), ("Al", 7000, "loss"), ("Bırak", 1000, "") } : new[] { ("Al", 4000, ""), ("Bırak", 1000, "") });
@@ -192,11 +193,20 @@ internal static class ExtraChecks
             if (c == 4) l.Add(("Etiket", 15000, "loss"));
             l.Add(("Kapat", 5000, "")); return l.ToArray();
         }, e => { e.Settings.Pace = 120; e.Settings.Allowance = 10; e.Settings.AllowanceMethod = "normal"; });
-        // Tekrar yalnız adımın en az bir geçerli kaydı olan çevrimlerden sayılır; son ikisi bilinen sınır, eski sürümle aynı (docs/PROJE.md, C19).
+        // Tekrar yalnız adımın en az bir geçerli kaydı olan çevrimlerden sayılır; sonuncusu bilinen sınır, eski sürümle aynı (docs/PROJE.md, C19).
         Elle("yarım çevrimde tek kayıt hata: 2×1 + 1×4 = 6", 6, 5, c => c == 5 ? new[] { ("Tara", 1000, "error") } : new[] { ("Tara", 1000, ""), ("Tara", 1000, ""), ("Koy", 4000, "") });
         Elle("değişken tekrar 2, 2, 5, sonuncuda bir hata: 3×1 + 1×4 = 7", 7, 3, c => Enumerable.Range(0, c == 3 ? 5 : 2).Select(k => ("Tara", 1000, c == 3 && k == 0 ? "error" : "")).Append(("Koy", 4000, "")).ToArray());
         Elle("bilinen sınır, uzamış adım kayıp işaretli: 1,9×3 + 1×5 = 10,7", 10.7, 10, c => new[] { ("Vida", c == 4 ? 30000 : 3000, c == 4 ? "loss" : ""), ("Vida", 3000, ""), ("Kapak", 5000, "") });
-        Elle("bilinen sınır, iki çevrimden biri tümüyle hatalı: 1×2 + 1×4 = 6", 6, 2, c => { var m = c == 2 ? "error" : ""; return new[] { ("Etiket", 2000, m), ("Etiket", 2000, m), ("Etiket", 2000, m), ("Kapat", 4000, m) }; });
+        // Bütün kayıtları hatalı çevrim: iş bittiyse sayılır; bilinmiyorsa eski değer ve not (TimesUnsure).
+        (string, int, string)[] Tekrar(int n, int ms, Func<int, bool> hata) => Enumerable.Range(0, n).Select(k => ("T", ms, hata(k) ? "error" : "")).Append(("K", 4000, "")).ToArray();
+        Elle("iki çevrimden biri tümüyle hatalı, tekrar aynı: 3×2 + 1×4 = 10", 10, 2, c => { var m = c == 2 ? "error" : ""; return new[] { ("Etiket", 2000, m), ("Etiket", 2000, m), ("Etiket", 2000, m), ("Kapat", 4000, m) }; });
+        Elle("ilk çevrim tümüyle hatalı, tekrar 1 ve 3: 2×1 + 1×4 = 6", 6, 3, c => Tekrar(c == 1 ? 1 : c == 2 ? 3 : 0, 1000, k => c == 1 || k == 2));
+        Elle("ortada tümüyle hatalı çevrim, tekrar 2, 1, 3, 2: 2×1 + 1×4 = 6", 6, 4, c => Tekrar(new[] { 2, 1, 3, 2 }[c - 1], 1000, k => c == 2));
+        Elle("yarım çevrim ortada, tekrar hep 2: 2×1 + 1×4 = 6", 6, 4, c => c == 2 ? new[] { ("T", 1000, "error") } : Tekrar(2, 1000, k => false));
+        Elle("belirsiz, tekrar 3, 2, 1 (son çevrim hatalı): eski değer 2×1 + 1×4 = 6", 6, 3, c => Tekrar(4 - c, 1000, k => c == 3 || (c == 1 && k == 0)), null, "T");
+        Elle("belirsiz, tekrar 3, 4, 1 (son çevrim hatalı): 8÷3×3 + 1×4 = 12", 12, 3, c => Tekrar(new[] { 3, 4, 1 }[c - 1], 3000, k => k == 0), null, "T");
+        Elle("belirsiz, 2. çevrimde hata ve kayıp birlikte, tekrar 3, 1, 2, 1: 1,75×4 + 1×4 = 11", 11, 4, c => c == 2 ? new[] { ("T", 4000, "error"), ("T", 9000, "loss"), ("K", 4000, "") } : Tekrar(c == 1 ? 3 : c == 3 ? 2 : 1, 4000, k => c == 1 && k == 0), null, "T");
+        Elle("belirsiz, tek geçerli çevrimde 5 kayıt, ikincide 1 hata: 1×2 = 2", 2, 2, c => c == 1 ? Enumerable.Repeat(("İş", 2000, ""), 5).ToArray() : new[] { ("İş", 2000, "error") }, null, "İş");
         Check("tek çevrimde beş ölçüm örneklemedir, çarpılmaz", () => Near(Analysis.Steps(S(R(0, 2000), R(2000, 4000), R(4000, 6000))).Single().Contribution, 2));
         Check("A09 seyrek katkı 2 sn/çevrim", () => Near(Analysis.Steps(rare).Single().Contribution, 2));
     }

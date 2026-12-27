@@ -1,8 +1,10 @@
 // Bir çevrimde birden çok kez yapılan adım (23 Aralık 2026 denetimi): katkı standart ÷ N idi, 3 kez yapılan adım bir kez giriyordu.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { analyzeSteps, analyzeCycles, everyText, newStudy, setRecordMark } from "../js/core.js";
 import { reportSheets } from "../js/report.js";
+import { t } from "../js/i18n.js";
 
 const etut = (cevrim, adimlar, frekans = {}) => {
   const Observations = []; let at = 0;
@@ -63,14 +65,24 @@ const ELLE = [
   // Dördüncü tur (t4-zaman-01): tekrar yalnız adımın en az bir geçerli kaydı olan çevrimlerden sayılır.
   ["yarım çevrimde tek kayıt hata: Tara (8 kayıt ÷ 4 çevrim) 2 × 1 + Koy 1 × 4 = 6", 6, 5, (c) => (c === 5 ? [["Tara", 1000, "error"]] : [["Tara", 1000], ["Tara", 1000], ["Koy", 4000]])],
   ["değişken tekrar 2, 2, 5, sonuncuda bir hata: (2 + 2 + 5) ÷ 3 = 3 × 1 + Koy 1 × 4 = 7", 7, 3, (c) => [...Array.from({ length: c === 3 ? 5 : 2 }, (_, k) => ["Tara", 1000, c === 3 && k === 0 ? "error" : ""]), ["Koy", 4000]]],
-  // Bilinen iki sınır; ikisi de eski sürümle (97db987) aynı, işaretten ayırt edilemiyor (docs/PROJE.md, C19).
+  // Bilinen sınır; eski sürümle (97db987) aynı, "kayıp" işaretinden ayırt edilemiyor (docs/PROJE.md, C19).
   ["bilinen sınır, beklemeyle uzamış adım kayıp işaretli: Vida (19 ÷ 10) 1,9 × 3 + Kapak 1 × 5 = 10,7 (işe göre 11)", 10.7, 10, (c) => [["Vida", c === 4 ? 30000 : 3000, c === 4 ? "loss" : ""], ["Vida", 3000], ["Kapak", 5000]]],
-  ["bilinen sınır, iki çevrimden biri tümüyle hatalı: tek geçerli çevrim, Etiket 1 × 2 + Kapat 1 × 4 = 6 (işe göre 10)", 6, 2, (c) => [["Etiket", 2000], ["Etiket", 2000], ["Etiket", 2000], ["Kapat", 4000]].map((x) => (c === 2 ? [...x, "error"] : x))],
+  // Beşinci tur (t5-zaman-01): bütün kayıtları hatalı çevrim, iş o çevrimde bittiyse sayılır; bilinmiyorsa eski değer ve not.
+  ["iki çevrimden biri tümüyle hatalı, tekrar aynı: Etiket 3 × 2 + Kapat 1 × 4 = 10", 10, 2, (c) => [["Etiket", 2000], ["Etiket", 2000], ["Etiket", 2000], ["Kapat", 4000]].map((x) => (c === 2 ? [...x, "error"] : x))],
+  ["ilk çevrim tümüyle hatalı, tekrar 1 ve 3: T (1 + 3) ÷ 2 = 2 × 1 + K 1 × 4 = 6", 6, 3, (c) => [...(c === 1 ? [["T", 1000, "error"]] : c === 2 ? [["T", 1000], ["T", 1000], ["T", 1000, "error"]] : []), ["K", 4000]]],
+  ["ortada tümüyle hatalı çevrim, tekrar 2, 1, 3, 2: T (2 + 1 + 3 + 2) ÷ 4 = 2 × 1 + K 1 × 4 = 6", 6, 4, (c) => [...Array.from({ length: [2, 1, 3, 2][c - 1] }, () => ["T", 1000, c === 2 ? "error" : ""]), ["K", 4000]]],
+  ["yarım çevrim ortada (K yok), tekrar hep 2: T 2 × 1 + K 1 × 4 = 6", 6, 4, (c) => (c === 2 ? [["T", 1000, "error"]] : [["T", 1000], ["T", 1000], ["K", 4000]])],
+  // Not çıkanlar: son çevrimin bitip bitmediği bilinmiyor.
+  ["belirsiz, son çevrim tümüyle hatalı, tekrar 3, 2, 1: sayılırsa 2, sayılmazsa 2,5, eski değer (2 + 2) ÷ 2 = 2: 2 × 1 + K 1 × 4 = 6", 6, 3, (c) => [...Array.from({ length: 4 - c }, (_, k) => ["T", 1000, c === 3 || (c === 1 && k === 0) ? "error" : ""]), ["K", 4000]], {}, {}, ["T"]],
+  ["belirsiz, tekrar 3, 4, 1 (son çevrim hatalı): eski değer (2 + 3) ÷ 2 = 2,5, sayılırsa 8 ÷ 3 = 2,667, sayılmazsa 3,5: 2,667 × 3 + K 1 × 4 = 12", 12, 3, (c) => [...Array.from({ length: [3, 4, 1][c - 1] }, (_, k) => ["T", 3000, k === 0 ? "error" : ""]), ["K", 4000]], {}, {}, ["T"]],
+  ["belirsiz, 2. çevrimde hata ve kayıp birlikte (kayıp uzamış tekrar olabilir), tekrar 3, 1, 2, 1: sayılırsa 1,75, sayılmazsa 2, eski değer 5 ÷ 3: 1,75 × 4 + K 1 × 4 = 11", 11, 4, (c) => [...(c === 1 ? [["T", 4000, "error"], ["T", 4000], ["T", 4000]] : c === 2 ? [["T", 4000, "error"], ["T", 9000, "loss"]] : c === 3 ? [["T", 4000], ["T", 4000]] : [["T", 4000]]), ["K", 4000]], {}, {}, ["T"]],
+  ["belirsiz, tek geçerli çevrimde 5 kayıt, ikinci çevrimde 1 hata: örnekleme olabilir, 1 × 2 = 2", 2, 2, (c) => (c === 1 ? Array(5).fill(["İş", 2000]) : [["İş", 2000, "error"]]), {}, {}, ["İş"]],
 ];
-for (const [ad, beklenen, cevrim, adimlar, frekans = {}, ayar = {}] of ELLE) test(`elle hesap · ${ad}`, () => {
+for (const [ad, beklenen, cevrim, adimlar, frekans = {}, ayar = {}, belirsiz = []] of ELLE) test(`elle hesap · ${ad}`, () => {
   const s = etut(cevrim, adimlar, frekans); Object.assign(s.Settings, ayar);
   let i = 0; for (let c = 1; c <= cevrim; c++) for (const [, , isaret] of adimlar(c)) setRecordMark(s.Observations[i++], isaret || "");
   assert.ok(Math.abs(toplam(s) - beklenen) < 1e-9, `beklenen ${beklenen}, çıkan ${toplam(s)}`);
+  assert.deepEqual(analyzeSteps(s).filter((r) => r.TimesUnsure).map((r) => r.Step), belirsiz, "kesin değil notu");
   // Excel çıktısı aynı sayıyı yazar: Özet sayfasındaki adım satırlarının katkısı (7. sütun) toplanır
   for (const dil of ["tr", "en"]) {
     const adlar = new Set(s.Observations.map((o) => o.Step)); const deger = (x) => (x !== null && typeof x === "object" ? x.v ?? x.value ?? x.Value : x);
@@ -78,6 +90,8 @@ for (const [ad, beklenen, cevrim, adimlar, frekans = {}, ayar = {}] of ELLE) tes
     assert.ok(sayfa, "adım satırları bulunamadı");
     const katki = sayfa.filter((z) => adlar.has(deger(z?.[0])) && z.length >= 10).map((z) => deger(z[6]));
     assert.ok(Math.abs(katki.reduce((a, b) => a + b, 0) - beklenen) < 1e-9, `${dil}: ${katki}`);
+    const not = t("x.o.timesNote", {}, dil), notlu = sayfa.filter((z) => adlar.has(deger(z?.[0])) && z.length >= 10 && z.some((x) => String(deger(x)).includes(not))).map((z) => deger(z[0]));
+    assert.deepEqual(notlu, belirsiz, `${dil}: Excel'deki not`);
   }
 });
 test("dışarıda kaydı olmayan adımda sayı değişmez; süresi sıfır kayıt (başla-bitir aynı an) tekrar sayılmaz", () => {
@@ -89,4 +103,9 @@ test("bir çevrimdeki bütün kayıtları ölçüm hatası olan adımda sayı ö
   const s = etut(4, () => [["Bantla", 1000], ["Bantla", 1000], ["Kapat", 4000]]);
   isaretle(s, (o) => o.Step === "Bantla" && o.Cycle === 2, "error");
   assert.equal(bul(s, "Bantla").Times, 2); assert.equal(toplam(s), 6);
+});
+test("ekran notu: yalnız tekrarı kesin olmayan adım varsa yazılır, iki dilde adımı söyler", () => {
+  const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8"), html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /id="times-note" hidden/); assert.match(app, /\$\("times-note"\)\.hidden = unsure\.length === 0/);
+  assert.match(t("times.unsure", { steps: "Etiket" }, "tr"), /kesin değil: Etiket/); assert.match(t("times.unsure", { steps: "Etiket" }, "en"), /uncertain: Etiket/);
 });

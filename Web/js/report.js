@@ -118,7 +118,7 @@ export function reportSheets(study, now = new Date(), lang = "tr") {
       total && r.Contribution !== null && !r.Concurrent ? (r.Contribution / total) * 100 : null, suff(r),
       r.Sufficiency === "Yetersiz" ? int(requiredObservations(r, s)) : null,
       // v2.3: eşzamanlı adımın payı boş; açıklama sütununda "Eşzamanlı (iç iş), eklenmedi"
-      [r.Concurrent ? tx("x.o.concNote") : "", defs.get(r.Step)?.Note ?? ""].filter(Boolean).join(" · ")]);
+      [r.Concurrent ? tx("x.o.concNote") : "", r.TimesUnsure ? tx("x.o.timesNote") : "", defs.get(r.Step)?.Note ?? ""].filter(Boolean).join(" · ")]);
 
   // v1.8 sayfaları (eski sayfaların ardından). v1.13.4: makine adımı Dengeleme sayfasında işaretli; istasyon yüküne girmez.
   const machineTag = (p) => (p.Machine ? `${p.Step} (${tx("x.machineTag")})` : p.Step);

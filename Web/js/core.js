@@ -906,13 +906,45 @@ const collator = new Intl.Collator("tr");
  * 27 Aralık 2026: sayı yalnız geçerli kayıtlardan çıkıyordu; "ölçüm hatası" adımın çevrimde kaç kez yapıldığını da düşürüyordu
  * (10 sn yerine 8 sn). Ölçüm hatası SÜRE ortalamasına girmez ama iş yapılmıştır, sayıya girer. "Kayıp" ise araya giren beklemedir,
  * adımın kendisi değildir: ne sayıya ne ortalamaya girer (girseydi 8 sn yerine 8,5 sn çıkardı). Hiç yapılmamış işin kaydı silinir.
- * Sayı yalnız adımın en az bir geçerli kaydı olan çevrimlerden çıkar: yarım kalan çevrimdeki tek kayıt hatalıysa o çevrim
- * adımın kaç kez yapıldığını göstermez (6 sn yerine 5,8 sn çıkıyordu). */
-const timesPerCycle = (group, valid, cycleCount) => {
-  if (!valid.length || cycleCount < 2) return 1;
-  const cycles = new Set(valid.map((x) => x.Cycle));
-  return group.filter((x) => recordMark(x) !== "loss" && x.EndMs > x.StartMs && cycles.has(x.Cycle)).length / cycles.size;
-};
+ * Bütün kayıtları hatalı çevrim (beşinci tur): iş o çevrimde bitmişse kayıtlar yine sayılır. Bitip bitmediği bilinmiyorsa (openCycles, ya da
+ * adımın o çevrimde kaybı da var) öteki çevrimler hep aynı sayıyı veriyorsa o sayı kalır; vermiyorsa tahmin edilmez: yalnız geçerli kayıtlardan
+ * gelen değer (eski sürüm) alınır, "çevrim sayılır" ve "sayılmaz" okumalarının dışındaysa yakın olanına çekilir ve Unsure ile bildirilir.
+ * Geçerli kaydı olan tek çevrim varsa tekrar ancak hatalı çevrimler aynı sayıyı veriyorsa kabul edilir. C#: Analysis.TimesPerCycle. */
+function timesPerCycle(group, cycleCount, open) {
+  const cycles = new Map();
+  for (const x of group) {
+    if (x.EndMs <= x.StartMs) continue;
+    if (!cycles.has(x.Cycle)) cycles.set(x.Cycle, { Id: x.Cycle, Valid: 0, All: 0, Loss: false });
+    const c = cycles.get(x.Cycle), mark = recordMark(x);
+    if (mark === "loss") c.Loss = true; else { c.All++; if (!mark) c.Valid++; }
+  }
+  const seen = [...cycles.values()].filter((c) => c.All > 0), valid = seen.filter((c) => c.Valid > 0);
+  const sure = (Times) => ({ Times, Unsure: false }), sum = (list, f) => list.reduce((t, c) => t + c[f], 0);
+  if (!valid.length) return sure(1);
+  const steady = (list) => list.every((c) => c.All === list[0].All);
+  if (cycleCount < 2) return seen.length < 2 ? sure(1) : steady(seen) ? sure(seen[0].All) : { Times: 1, Unsure: true };
+  const unknown = seen.filter((c) => c.Valid === 0 && (c.Loss || open.has(c.Id))), known = seen.filter((c) => !unknown.includes(c));
+  const without = sum(known, "All") / known.length;
+  if (sum(known, "All") * seen.length === sum(seen, "All") * known.length) return sure(without);
+  if (known.length > 1 && steady(known) && unknown.every((c) => c.All <= known[0].All)) return sure(without);
+  const withAll = sum(seen, "All") / seen.length, old = sum(valid, "Valid") / valid.length;
+  return { Times: Math.min(Math.max(without, withAll), Math.max(Math.min(without, withAll), old)), Unsure: true };
+}
+/** Yarım kalmış olabilecek çevrimler: etüdün son çevrimi ve öteki bütün çevrimlerde geçen bir adımın hiç geçmediği çevrim. */
+function openCycles(rows) {
+  const steps = new Map(), all = new Set();
+  for (const x of rows) {
+    if (x.EndMs <= x.StartMs) continue;
+    all.add(x.Cycle);
+    if (!steps.has(x.Step)) steps.set(x.Step, new Set());
+    steps.get(x.Step).add(x.Cycle);
+  }
+  let last = null;
+  for (const c of all) if (last === null || c > last) last = c;
+  const open = new Set(last === null ? [] : [last]);
+  for (const seen of steps.values()) if (seen.size === all.size - 1) for (const c of all) if (!seen.has(c)) open.add(c);
+  return open;
+}
 /** "Her N çevrim" hücresi: 1, 5 ya da çevrimde birden çoksa "1 (×3)". */
 export const everyText = (r, lang = "tr") => (r.Times > 1 ? `${r.Every} (×${r.Times.toLocaleString(lang === "en" ? "en-GB" : "tr-TR", { maximumFractionDigits: 2 })})` : String(r.Every));
 
@@ -928,6 +960,7 @@ export function analyzeSteps(study) {
     byStep.get(row.Step).push(row);
   }
   const cycleCount = new Set(study.Observations.filter((x) => !x.Excluded && x.EndMs > x.StartMs).map((x) => x.Cycle)).size;
+  const open = openCycles(study.Observations);
   const keys = [...byStep.keys()].sort(collator.compare);
   return keys.map((key) => {
     const group = byStep.get(key);
@@ -968,14 +1001,14 @@ export function analyzeSteps(study) {
     }
     const normal = basis === null ? null : basis * pace / 100;
     const standard = normal === null ? null : machine.has(key) && !machineAllowance(settings) ? normal : withAllowance(normal, settings);
-    const times = timesPerCycle(group, valid, cycleCount);
+    const { Times: times, Unsure: unsure } = timesPerCycle(group, cycleCount, open);
     const every = Math.max(1, study.Frequency.has(key) ? study.Frequency.get(key) : 1);
     return {
       Step: key, Count: n, Excluded: group.length - n, Mean: mean, Median: median, Pace: pace, Rated: rated,
       Min: n === 0 ? null : values[0] / 1000, Max: n === 0 ? null : values[n - 1] / 1000,
       Deviation: sd, CriticalT: t, ErrorPercent: error,
       Sufficiency: error === null ? "Hesaplanamıyor" : error <= settings.TargetError ? "Yeterli" : "Yetersiz",
-      Base: basis, Normal: normal, Standard: standard, Every: every, Times: times,
+      Base: basis, Normal: normal, Standard: standard, Every: every, Times: times, TimesUnsure: unsure,
       Contribution: standard === null ? null : standard * times / every,
       // "Tekrarlanan düşük süre" anahtarı v1.13'ten kalır (eşdeğerlik dosyası); ekranda "En sık görülen süre (mod)" diye çevrilir.
       Method: settings.RepeatedLow ? (repeated === null ? "Tekrar yok; ortalamayı seçebilirsiniz" : lowestRule ? "En düşük tekrar eden süre" : "Tekrarlanan düşük süre") : "Ortalama",

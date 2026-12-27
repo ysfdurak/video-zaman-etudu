@@ -1953,6 +1953,9 @@ function refreshAnalysis() {
       onOpen: (r) => { showRecords(); refreshObservations(); $("filter-step").value = r.Step; state.checked.clear(); refreshObservations(); },
       empty: t("analysis.empty")
     });
+  const unsure = rows.filter((r) => r.TimesUnsure).map((r) => r.Step);
+  $("times-note").hidden = unsure.length === 0;
+  $("times-note").textContent = unsure.length ? t("times.unsure", { steps: unsure.join(", ") }) : "";
   if (selected && previous !== selected.Step) fillStepSettings(selected);
   const spread = studyCycleSpread(study);
   renderTable("cycles", spread.Rows, (c) => [num(c.Cycle), num(fmt3(c.Elapsed)), num(fmt3(c.Workload)), num(c.Concurrent ? fmt3(c.Concurrent) : "—"), num(c.Incomplete ? t("cycles.incomplete") : (c.Outlier ? "⚠ " : "") + pct(c.DiffPercent))]);
