@@ -28,6 +28,11 @@ test("eksik alan, koşmayan soru ve kabul edilen bozuk girdi yanlış sayılır"
   assert.deepEqual([denetle({ hata: "red" }, { hata: "red" }).dogru, denetle({ hata: "red" }, { hata: "çöktü: x" }).dogru, denetle({ hata: "red" }, cevap(1)).sessiz], [true, false, true]);
   assert.equal(sinifla(denetle({ genel: { a: 1 } }, cevap(1)), denetle({ genel: { a: 1 } }, { hata: "çöktü: x" })).sinif, "yalnizEski");
 });
+test("bir görünümde kaybolan alan, başka görünümde durduğu için gizlenmez", () => {
+  const iki = (x) => ({ gorunum: { hesap: { genel: { a: 10, b: 2 } }, paket: { genel: x } }, uyari: false });
+  const r = kos(iki({ a: 10, b: 2 }), iki({ a: 10 }));
+  assert.equal(r.kirmizi[0]?.alan.alan, "paket › genel › b");
+});
 test("eski kayıt: sessiz fark kırmızı, gerekçeli fark değil", () => {
   const kayitlar = [{ id: "v1/a", beklenen: { genel: { a: 1 } } }], c = { "v1/a": { gorunum: { paket: { genel: { a: 2 } } }, uyari: false } };
   assert.equal(eskiKayitlar({ kayitlar, cevap: c }).kirmizi.length, 1);

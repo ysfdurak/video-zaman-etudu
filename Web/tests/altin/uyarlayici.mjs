@@ -75,8 +75,7 @@ function hesap({ core, adv }, study) {
   };
   if (shares.AllMs) genel.pay = paylar(Object.fromEntries(Object.entries(shares.ByClass).map(([k, v]) => [k, (v / shares.AllMs) * 100])));
   const sirali = [...study.Observations].sort((a, b) => a.StartMs - b.StartMs || a.EndMs - b.EndMs), dizi = (alan) => sirali.map((o) => o[alan] || "-").join(" | ");
-  if (sirali.some((o) => o.Note)) genel.notlar = dizi("Note");
-  if (sirali.some((o) => o.Rating)) genel.puanlar = dizi("Rating");
+  Object.assign(genel, { notlar: dizi("Note"), puanlar: dizi("Rating") });
   const video = core.videoSpread(study).filter((v) => v.Cycles);
   if (video.length) genel.video = Object.fromEntries(video.map((v) => [`v${v.Clip + 1}`, v.Mean]));
   if (study.Takt) {
@@ -124,8 +123,7 @@ async function excelden(surum, study, lang) {
   if (study.Takt && ad === "standart" && genel.toplam !== null) genel.takt = { doluluk: deger("x.o.load"), operator: deger("x.o.operators"), makine: (deger("x.o.machineOver") ?? "").replaceAll(", ", " ") };
   if (deger("x.o.eff") !== null) genel.denge = { verim: deger("x.o.eff"), darbogaz: deger("x.o.bottleneck") };
   const ham = tablo(bul("x.sheet.raw"), "ham", lang, { not: tx("x.note"), puan: tx("x.rating"), video: tx("x.rawVideo") }), topla = (l) => l.reduce((s, r) => s + r.sure, 0);
-  if (ham.some((r) => r.not)) genel.notlar = ham.map((r) => r.not || "-").join(" | ");
-  if (ham.some((r) => r.puan)) genel.puanlar = ham.map((r) => r.puan || "-").join(" | ");
+  Object.assign(genel, { notlar: ham.map((r) => r.not || "-").join(" | "), puanlar: ham.map((r) => r.puan || "-").join(" | ") });
   Object.assign(genel, { hamBitis: ham.reduce((s, r) => s + r.bit, 0), ham: topla(ham), hamGiren: topla(ham.filter((r) => r.yer === tx("mark.short.in"))) });
   const cevrim = tablo(bul("x.sheet.cycles"), "cevrim", lang);
   Object.assign(genel.cevrim, { gecen: cevrim.reduce((s, r) => s + r.gecen, 0), isyuku: cevrim.reduce((s, r) => s + r.isyuku, 0) });

@@ -33,8 +33,9 @@ export function esit(beklenen, gelen, ad = "", tolerans = {}) {
   return Math.abs(beklenen - gelen) <= Math.max(mutlak, (tolerans.goreli ?? 1e-7) * Math.abs(beklenen));
 }
 
-/** Bir sürümün bir soruya cevabı: { dogru, sessiz, yanlis: [{ alan, beklenen, gelen }] }. alan = "görünüm › …". */
-export function denetle(beklenen, cevap, tolerans) {
+/** onceki: öteki sürümün cevabı; onda bulunan bir görünüm alanı burada yoksa yanlıştır (kaydedince kaybolan takt gibi).
+ * Bir sürümün bir soruya cevabı: { dogru, sessiz, yanlis: [{ alan, beklenen, gelen }] }. alan = "görünüm › …". */
+export function denetle(beklenen, cevap, tolerans, onceki) {
   if (!cevap) return { dogru: false, sessiz: false, yanlis: [{ alan: "koşmadı", beklenen: "cevap", gelen: "yok" }] };
   if (beklenen.hata) {
     const dogru = cevap.hata === beklenen.hata;
@@ -46,6 +47,10 @@ export function denetle(beklenen, cevap, tolerans) {
     if (!(alan in bek)) continue;
     gorulen.add(alan);
     if (!esit(bek[alan], gelen ?? null, alan, tolerans)) yanlis.push({ alan: `${ad} › ${alan}`, beklenen: bek[alan], gelen: gelen ?? null });
+  }
+  for (const [ad, sonuc] of Object.entries(onceki?.gorunum ?? {})) {
+    const burada = duz(cevap.gorunum[ad]);
+    for (const [alan, v] of Object.entries(duz(sonuc))) if (alan in bek && !(alan in burada) && esit(bek[alan], v ?? null, alan, tolerans)) yanlis.push({ alan: `${ad} › ${alan}`, beklenen: bek[alan], gelen: "alan yok" });
   }
   for (const alan of Object.keys(bek)) if (!gorulen.has(alan)) yanlis.push({ alan, beklenen: bek[alan], gelen: "alan yok" });
   return { dogru: !yanlis.length, sessiz: yanlis.length > 0 && !cevap.uyari, yanlis };
@@ -63,7 +68,7 @@ export function yarisi({ sorular, eski, yeni, tolerans, bilinen = {}, gundelikti
   let coken = 0;
   const kume = {}, satir = [], kabul = new Map((bilinen.kabul ?? []).map((x) => [x.soru, x.neden])), acik = new Map((bilinen.acik ?? []).map((x) => [x.soru, x.neden]));
   for (const soru of sorular) {
-    const e = denetle(soru.beklenen, eski[soru.id], tolerans), y = denetle(soru.beklenen, yeni[soru.id], tolerans), s = sinifla(e, y);
+    const e = denetle(soru.beklenen, eski[soru.id], tolerans), y = denetle(soru.beklenen, yeni[soru.id], tolerans, eski[soru.id]), s = sinifla(e, y);
     const k = (kume[soru.kume] ??= { ikisi: 0, yalnizYeni: 0, yalnizEski: 0, ikisiYanlis: 0, sessizEski: 0, sessizYeni: 0 });
     k[s.sinif]++;
     k.sessizEski += e.sessiz;
@@ -149,6 +154,7 @@ const kisa = (l, n = 6) => l.slice(0, n).join(", ") + (l.length > n ? ` ve ${l.l
 
 /** "hesap › adim › Topla › katki" → "Ekran: Topla, standarda katkı (sn)". Sözcükler soru dosyasındaki "adlar"dan; listede olmayan parça (adım adı) olduğu gibi kalır. */
 export function alanAdi(alan, adlar = {}) {
+  if (alan === "hata") return "kabul ya da ret";
   const p = alan.split(" › ").map((x) => adlar[x] ?? x).filter(Boolean);
   return p.length > 1 && !["genel", "adim"].includes(alan.split(" › ")[0]) ? `${p[0]}: ${p.slice(1).join(", ")}` : p.join(", ");
 }

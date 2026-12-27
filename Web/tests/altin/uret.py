@@ -318,6 +318,10 @@ def aileler(s, r):
             adimlar[0]["kez"] = r.randint(2, 3)
         c = Cekim(r, adimlar, r.randint(5, 9), video=2 if i % 4 == 3 else 1, kes=2 if i in (5, 9) else None)
         s.etut("gundelik" if i < 4 else "zor", "seyrek iş ilk çevrimlerde yapılıyor", ayar(pay=12), c)
+    for i in range(5):  # aynı aile, az çevrim: seyrek iş son çevrim dışında her çevrimde görünüyor, yine de her çevrimlik iş değildir
+        adimlar = rastgele_adimlar(r, 3)
+        adimlar[-1].update(her=[2, 5, 2, 4, 3][i], faz=1)
+        s.etut("zor", "seyrek iş son çevrim dışında hep görünüyor", ayar(pay=12), Cekim(r, adimlar, 4 if i == 2 else 2, video=2 if i == 2 else 1))
     for i in range(4):  # yarım tekrar: "1 (×1,5)" ve "1 (×1.5)"
         adimlar = rastgele_adimlar(r, 3)
         adimlar[1]["kez"] = (lambda d: lambda c: d[c % len(d)])([[1, 2], [2, 3], [1, 1, 2], [2, 2, 3, 2, 2, 2]][i])

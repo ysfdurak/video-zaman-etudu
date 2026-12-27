@@ -41,6 +41,10 @@
    "neden": "\"Gereken gözlem\" iki değer arasında salınıp küçüğünde duruyor (3 yazıyor, 5 gerekir). core.js requiredObservations."
   },
   {
+   "soru": "zor-153",
+   "neden": "\"Gereken gözlem\" iki değer arasında salınıp küçüğünde duruyor (3 yazıyor, 5 gerekir). core.js requiredObservations."
+  },
+  {
    "soru": "bozuk-020",
    "neden": "Adım adı alanı hiç olmayan ölçüm \"Adım\" adıyla uyarısız açılıyor."
   }
