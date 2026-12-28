@@ -290,6 +290,9 @@ public static class StudyRules
         return CutEnds(study, cycles.Select(c => c.Cycle).ToList(), study.Observations.Where(o => !o.Excluded && o.EndMs > o.StartMs).ToList());
     }
 
+    /// <summary>Adım çevrimlerin çoğunda görüldü mü: beşte üçünden fazlasında. Web: mostly.</summary>
+    internal static bool Mostly(int k, int n) => k * 5 > n * 3;
+
     /// <summary>
     /// Yarıda kesilen çevrimler: IncompleteCycles ile aynı kural, ama süresi güvenilmez kayıtta iş yapılmıştır, eksik sayılmaz. Bu çevrimde bir
     /// işin kaç kez yapıldığı bilinmez; tekrar ortalamasına girmez. Web: cutCycles.
@@ -301,7 +304,7 @@ public static class StudyRules
     }
 
     /// <summary>
-    /// Adım önceki çevrimlerin yarıdan azında görülmese de (kaydı unutulmuş olabilir) düzenli sayılır, ama yalnız son çevrimde ondan sonra
+    /// Adım önceki çevrimlerin beşte üçünden fazlasında görülmüşse (kaydı unutulmuş olabilir; tam iki çevrimde bir görülüyorsa değil) düzenli sayılır, ama yalnız son çevrimde ondan sonra
     /// gelen hiçbir adım yoksa; karşılaştırılacak tek önceki çevrim varken de aynı koşul aranır. legacy: 6. kural ve öncesi. Web: cutEnds.
     /// </summary>
     private static IReadOnlyList<int> CutEnds(Study study, IReadOnlyList<int> cycles, IReadOnlyList<Observation> rows, bool legacy = false)
@@ -325,6 +328,8 @@ public static class StudyRules
             var both = earlier.Where(m => m.ContainsKey(t) && m.ContainsKey(step)).ToList();
             return both.Count(m => m[t] > m[step]) * 2 > both.Count;
         }
+        // Adım önceki çevrimlerde tam iki çevrimde bir var ve sıra "yok"ta: son çevrimde olmaması beklenir
+        bool EverySecond(string step) => n > 1 && earlier.Select((m, i) => m.ContainsKey(step) == ((n - i) % 2 == 1)).All(x => x);
         // Tekrarlanan işin ortasında kesilme: çevrimin son işi önceki bütün çevrimlerde hep aynı sayıda, burada daha az yapılmış
         var done = study.Observations.Where(o => o.EndMs > o.StartMs && o.Mark is "" or "unreliable").ToList();
         bool CutInRepeat(int cycle)
@@ -337,7 +342,7 @@ public static class StudyRules
         return ends.Where(cycle => seen.Any(p =>
         {
             var here = firstOf[cycle];
-            if (here.ContainsKey(p.Key) || (legacy ? p.Value < n : p.Value * 2 <= n && !CutInRepeat(cycle))) return false;
+            if (here.ContainsKey(p.Key) || (legacy ? p.Value < n : !(Mostly(p.Value, n) && !EverySecond(p.Key)) && !CutInRepeat(cycle))) return false;
             return legacy || (p.Value == n && n > 1) || !here.Keys.Any(t => After(t, p.Key));
         })).Order().ToList();
     }

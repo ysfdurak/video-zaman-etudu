@@ -427,7 +427,7 @@ public static class Analysis
         if (seen == 0 && inCut > 0 && outOf > 0) return (inCut, total, written > 1 ? "manual" : written is not null ? "one" : "cut");
         if (seen == 1 && total == 2 && cut.Count == 1 && inCut == 0 && !(written > 1)) return (seen, total, written is not null ? "one" : "two");
         if (seen == 0 || seen >= outOf) return (0, 0, "");
-        bool most = seen * 2 > outOf;
+        bool most = StudyRules.Mostly(seen, outOf);
         string kind = written > 1 ? "manual" : written is not null ? (most ? "" : "one") : most ? "assumed" : outOf < 3 ? "two" : "split";
         return kind.Length > 0 ? (seen, outOf, kind) : (0, 0, "");
     }

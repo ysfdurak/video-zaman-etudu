@@ -552,7 +552,8 @@ export function cycleSpread(cycles, limitPercent = 20, incomplete = []) {
 /**
  * Yarım kalan son çevrim: her çevrimde yapılan (sıklığı 1) ve önceki bütün çevrimlerde ölçülmüş bir adım
  * son çevrimde yoksa son çevrim yarımdır (ör. video bitti, yalnız ilk adım ölçüldü). En az iki çevrim gerekir;
- * 28 Aralık 2026: adım önceki çevrimlerin yarıdan azında görülmese de (kaydı unutulmuş olabilir) düzenli sayılır, ama yalnız son
+ * 28 Aralık 2026: adım önceki çevrimlerin beşte üçünden fazlasında görülmüşse (kaydı unutulmuş olabilir) düzenli sayılır; ama tam iki çevrimde bir görülüyorsa (var, yok, var) sayılmaz: tam olan son
+ * çevrim yarım görünmesin, ama yalnız son
  * çevrimde ondan sonra gelen hiçbir adım yoksa: video ortasında biten çekimde sondaki adımlar eksik kalır. Karşılaştırılacak tek önceki çevrim
  * varken de aynı koşul aranır (çekim tekrarlanan işin ortasında kesilmişse çevrim sayısı azken de tanınır: üç etiketten biri yapıştırılmış); yoksa ilk çevrimde yapılan ara sıra iş, tam olan ikinci çevrimi yarım gösterirdi. legacy: 6. kural ve öncesi.
  * kapsam dışı ve süresiz kayıtlar sayılmaz. Core/StudyRules.cs › IncompleteCycles ile aynı kural.
@@ -560,6 +561,8 @@ export function cycleSpread(cycles, limitPercent = 20, incomplete = []) {
 export function incompleteCycles(study, cycles = analyzeCycles(study)) {
   return cutEnds(study, cycles.map((c) => c.Cycle), study.Observations.filter((o) => !o.Excluded && o.EndMs > o.StartMs));
 }
+/** Adım çevrimlerin çoğunda görüldü mü: beşte üçünden fazlasında. Yarı eşiğinde iki çevrimde bir yapılan iş 5'te 3, 7'de 4 görülünce "her çevrimde" sayılıyordu (bağımsız denetim, 28 Aralık 2026). C#: StudyRules.Mostly. */
+const mostly = (k, n) => k * 5 > n * 3;
 function cutEnds(study, cycles, rows, legacy = false) {
   if (cycles.length < 2) return [];
   const firstOf = new Map(cycles.map((c) => [c, new Map()])); // çevrim → adım → adımın o çevrimdeki ilk anı
@@ -574,6 +577,8 @@ function cutEnds(study, cycles, rows, legacy = false) {
   for (const m of earlier) for (const step of m.keys()) if (Math.max(1, study.Frequency?.get(step) ?? 1) === 1) seen.set(step, (seen.get(step) ?? 0) + 1);
   // t, s'den sonra mı başlıyor: ikisinin birlikte görüldüğü önceki çevrimlerin çoğunda
   const after = (t, step) => { const both = earlier.filter((m) => m.has(t) && m.has(step)); return both.filter((m) => m.get(t) > m.get(step)).length * 2 > both.length; };
+  // Adım önceki çevrimlerde tam iki çevrimde bir var ve sıra "yok"ta: son çevrimde olmaması beklenir
+  const everySecond = (step) => n > 1 && earlier.every((m, i) => m.has(step) === ((n - i) % 2 === 1));
   // Tekrarlanan işin ortasında kesilme: çevrimin son işi önceki bütün çevrimlerde hep aynı sayıda, burada daha az yapılmış
   const done = study.Observations.filter((o) => o.EndMs > o.StartMs && ["", "unreliable"].includes(recordMark(o)));
   const cutInRepeat = (cycle) => {
@@ -583,7 +588,7 @@ function cutEnds(study, cycles, rows, legacy = false) {
   };
   return ends.filter((cycle) => [...seen].some(([step, k]) => {
     const here = firstOf.get(cycle);
-    if (here.has(step) || (legacy ? k < n : k * 2 <= n && !cutInRepeat(cycle))) return false;
+    if (here.has(step) || (legacy ? k < n : !(mostly(k, n) && !everySecond(step)) && !cutInRepeat(cycle))) return false;
     return legacy || (k === n && n > 1) || ![...here.keys()].some((t) => after(t, step));
   })).sort((x, y) => x - y);
 }
@@ -1077,9 +1082,9 @@ export const everyText = (r, lang = "tr") => {
   return r.Times > 1 ? `${n(r.Every)} (×${n(r.Times)})` : n(r.Every);
 };
 /**
- * Adım tam çevrimlerin kaçında görüldü (saha kararı, 28 Aralık 2026). Hepsindeyse null. Sıklık elle yazılmadıysa: "assumed" çoğunda (yarıdan
- * fazlasında) görüldü, kaydı unutulmuş sayılır, bölünmez; "two" en çok iki çevrim var, sıklık anlaşılamaz, bölünmez; "split" süresi görüldüğü çevrim oranına
- * bölünür. Elle yazıldıysa o geçerlidir: "manual"; 1 yazılı ama çevrimlerin en çok yarısında görülüyorsa "one" (eski sürüm 1'i kendiliğinden yazardı).
+ * Adım tam çevrimlerin kaçında görüldü (saha kararı, 28 Aralık 2026). Hepsindeyse null. Sıklık elle yazılmadıysa: "assumed" çoğunda (beşte
+ * üçünden fazlasında: mostly) görüldü, kaydı unutulmuş sayılır, bölünmez; "two" en çok iki çevrim var, sıklık anlaşılamaz, bölünmez; "split" süresi görüldüğü çevrim oranına
+ * bölünür. Elle yazıldıysa o geçerlidir: "manual"; 1 yazılı ama çevrimlerin en çok beşte üçünde görülüyorsa "one" (eski sürüm 1'i kendiliğinden yazardı).
  * Süresi güvenilmez kayıtta iş yapılmıştır, görülmüş sayılır. Adımın yalnız "ölçüm hatası" ya da "kayıp" kaydı olan çevrimde yapılıp yapılmadığı
  * bilinmez: orana hiç girmez. full: yarıda kesilenler dışındaki çevrimler, cut: yarıda kesilenler. Karşılaştıracak tam çevrim kalmadığında da ne
  * yapıldığı söylenir, hesap değişmez: iki çevrimden ikincisi yarım sayıldıysa "two"; adım yalnız yarım çevrimde görüldüyse "cut". C#: Analysis.SeenIn.
@@ -1093,7 +1098,7 @@ function seenIn(group, full, cut, written) {
     else if (did && cut.has(x.Cycle)) inCut.add(x.Cycle);
   }
   for (const c of done) unknown.delete(c);
-  const Seen = done.size, OutOf = full.size - unknown.size, most = Seen * 2 > OutOf, total = full.size + cut.size;
+  const Seen = done.size, OutOf = full.size - unknown.size, most = mostly(Seen, OutOf), total = full.size + cut.size;
   if (!Seen && inCut.size && OutOf) return { Seen: inCut.size, OutOf: total, As: written > 1 ? "manual" : written ? "one" : "cut" };
   if (Seen === 1 && total === 2 && cut.size === 1 && !inCut.size && !(written > 1)) return { Seen, OutOf: total, As: written ? "one" : "two" };
   if (!Seen || Seen >= OutOf) return null;

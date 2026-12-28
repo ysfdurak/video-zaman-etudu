@@ -334,7 +334,7 @@ internal static class ExtraChecks
             Study On(int eksik) => Cekim(Enumerable.Range(0, 10).Select(i => i < eksik ? yok : var_).ToArray());
             StepResult P(Study e) => Analysis.Steps(e).Single(x => x.Step == "Paketle");
             var bir = On(6); bir.Frequency["Paketle"] = 1; var elle = On(6); elle.Frequency["Paketle"] = 50; var bilerek = On(1); bilerek.Frequency["Paketle"] = 1;
-            return Near(Toplam(On(1)), 25) && P(On(1)).SeenAs == "assumed" && Near(Toplam(On(4)), 25) && Near(Toplam(On(5)), 20) && P(On(5)).SeenAs == "split" &&
+            return Near(Toplam(On(1)), 25) && P(On(1)).SeenAs == "assumed" && Near(Toplam(On(3)), 25) && Near(Toplam(On(4)), 21) && Near(Toplam(On(5)), 20) && P(On(5)).SeenAs == "split" &&
                 Near(Toplam(bir), 25) && P(bir).SeenAs == "one" && Near(Toplam(elle), 15.2) && P(elle).SeenAs == "manual" && P(bilerek).SeenAs == "";
         });
         Check("pay girilmedi: boş ile bilerek 0 ayrılır; eski etütte onay belirler; paket taşır", () =>
@@ -366,6 +366,13 @@ internal static class ExtraChecks
             son.Frequency["Kontrol"] = 4;
             return Near(Toplam(son), 20) && R(son).SeenAs == "manual";
         });
+        Check("iki çevrimde bir yapılan iş: 4-30 çevrim, iki başlangıç, çevrimin sonunda ya da başında; son çevrim yarım sayılmaz", () =>
+            new[] { true, false }.All(sonda => Enumerable.Range(4, 27).All(n => new[] { 0, 1 }.All(faz =>
+            {
+                var e = Cekim(Enumerable.Range(0, n).Select(i => i % 2 != faz ? new[] { ("İş", 10) } : sonda ? new[] { ("İş", 10), ("Kontrol", 20) } : new[] { ("Kontrol", 20), ("İş", 10) }).ToArray());
+                int kac = (n + 1 - faz) / 2;
+                return Near(Toplam(e), 10 + 20d * kac / n) && Analysis.Steps(e).Single(x => x.Step == "Kontrol") is { SeenAs: "split" } r && r.Seen == kac && r.OutOf == n && StudyRules.CutCycles(e).Count == 0;
+            }))));
         Check("sonucu değiştiren her nedenin payı: −1,1 ve −1; üç basamak yuvarlaması web ile aynı", () =>
             StudyRules.ResultChange(Bekle()) is var (_, _, _, _, p) && p.SequenceEqual(new[] { -1.1, -1 }) && StudyRules.Shown(13.839499999999999) == 13.84);
         Check("eski sürümde kaydedilmiş dosya: elle tekrar ya da makine payı düşmüşse söylenir", () =>

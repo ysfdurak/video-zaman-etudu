@@ -97,7 +97,7 @@ test("A. yarım kalan son çevrim orana girmez; çoğunda görülen adımın eks
 });
 test("çoğunluk sınırı ve elle yazılan sıklık (10 çevrim, Paketle 10 sn, öteki işler 15 sn)", () => {
   const on = (eksik, n) => { const s = kur(Array.from({ length: 10 }, (_, i) => [["Al", 10], ...(i < eksik ? [] : [["Paketle", 10]]), ["Koy", 5]]), { Al: "", Paketle: "", Koy: "" }); if (n) s.Frequency.set("Paketle", n); return s; };
-  for (const [eksik, n, beklenen, as] of [[1, 0, 25, "assumed"], [4, 0, 25, "assumed"], [5, 0, 20, "split"], [9, 0, 16, "split"], [6, 1, 25, "one"], [6, 50, 15.2, "manual"], [1, 1, 25, null], [0, 3, 15 + 10 / 3, null]]) {
+  for (const [eksik, n, beklenen, as] of [[1, 0, 25, "assumed"], [3, 0, 25, "assumed"], [4, 0, 21, "split"], [5, 0, 20, "split"], [9, 0, 16, "split"], [6, 1, 25, "one"], [6, 50, 15.2, "manual"], [1, 1, 25, null], [0, 3, 15 + 10 / 3, null]]) {
     const s = on(eksik, n); yakin(top(s), beklenen, `${eksik} eksik`); assert.equal(bul(s, "Paketle").SeenAs, as, `${eksik} eksik, sıklık ${n}`);
   }
   assert.equal(seenText(bul(on(1), "Paketle"), "tr"), "10 çevrimin 1 tanesinde kaydı yok, her çevrimde yapılmış sayıldı");
@@ -210,6 +210,13 @@ test("iki çevrimde ve yalnız yarım çevrimde görülen işte satır hep çık
   yakin(top(son()), 35); assert.equal(as(son()), "cut"); assert.equal(as(son(1)), "one"); yakin(top(son(4)), 20); assert.equal(as(son(4)), "manual");
   assert.equal(as(kur([[I, K], [I, K]], tur)), null); assert.equal(as(kur([[I, K]], tur)), null);
   for (const lang of ["tr", "en"]) assert.notEqual(t("seen.cut", {}, lang), "seen.cut");
+});
+test("iki çevrimde bir yapılan iş: 4-30 çevrim, iki başlangıç, iş çevrimin sonunda ya da başında; tam olan son çevrim yarım sayılmaz", () => {
+  for (const sonda of [true, false]) for (let n = 4; n <= 30; n++) for (const faz of [0, 1]) {
+    const kac = Array.from({ length: n }, (_, i) => i).filter((i) => i % 2 === faz).length;
+    const s = kur(Array.from({ length: n }, (_, i) => (i % 2 !== faz ? [["İş", 10]] : sonda ? [["İş", 10], ["Kontrol", 20]] : [["Kontrol", 20], ["İş", 10]])), { İş: "", Kontrol: "" }), r = bul(s, "Kontrol");
+    yakin(top(s), 10 + 20 * kac / n, `${n} çevrim, faz ${faz}, ${sonda ? "sonda" : "başta"}`); assert.deepEqual([r.SeenAs, r.Seen, r.OutOf], ["split", kac, n]); assert.deepEqual(incompleteCycles(s), []);
+  }
 });
 test("sonucu değiştiren her nedenin payı yazılır, toplamı farkı tutar", () => {
   const eski = { Rule: null, Updated: "2026-12-25T10:00:00Z" };

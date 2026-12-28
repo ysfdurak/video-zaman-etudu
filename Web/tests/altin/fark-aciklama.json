@@ -45,7 +45,7 @@
   "sorular": []
  },
  {
-  "tur": "az çevrimde görülen adım: en çok yarısındaysa görüldüğü çevrimlere bölünüyor, çoğundaysa bölünmüyor",
+  "tur": "az çevrimde görülen adım: en çok beşte üçündeyse görüldüğü çevrimlere bölünüyor, çoğundaysa bölünmüyor",
   "sayi": 0,
   "ozet": "10 sn iş, 4 çevrimin 1'inde 18 sn bekleme, sıklık yazılmamış: 28 sn yerine 14,5 sn; ana daldaki sorularda sıklığı yazılmamış seyrek adım yoktu, yeni sorular zor kümesinin sonunda",
   "neden": "Kullanıcının kararları (28 Aralık 2026): program oranı kullanır ve söyler, kutuya yazılan sıklık üstündür; çoğunlukta görülen adımın eksik kaydı unutulmuş sayılır.",

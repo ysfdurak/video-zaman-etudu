@@ -147,6 +147,8 @@ async function excelden(surum, study, lang, g) {
   for (const { ad, n, std, katki, her: hucre, yeter, yontem, ...r } of tablo(bul("x.sheet.steps"), "adim", lang)) {
     if (!adim[ad]) { adim[ad] = { n: "Özet sayfasında yok" }; continue; }
     if (std !== adim[ad].std || katki !== adim[ad].katki || n !== adim[ad].n || herYaz(hucre) !== adim[ad][her]) adim[ad].std = "Özet ve Adım analizi sayfaları farklı";
+    // Sayı hücresi yuvarlanmadan durmalı: standart ÷ hücre = katkı (yazılan iki basamak bunu göstermez)
+    if (typeof hucre === "number" && typeof std === "number" && Math.abs(std / hucre - katki) > 1e-9) adim[ad].std = "Her N çevrimde hücresi katkıyı vermiyor";
     Object.assign(adim[ad], r);
   }
   // Hesap sayfası (yayındaki sürümde yoksa sorulmaz): ara değerler öteki sayfalarla aynı, son satır toplam

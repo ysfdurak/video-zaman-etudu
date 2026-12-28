@@ -456,9 +456,17 @@ def saha(s):
     sor("seyrek adım: yanlış basılan kayıt oranı bozmaz, 3 çevrimin 1'i", ayar(), elle(ara(), dort((1, 0.5, "h"))), 10 + 18 / 3)
     sor("bir kez görülen iş, 5 çevrim: görüldüğü çevrime göre", ayar(), elle([adim("Topla"), adim("Hazırlık", "SVA")], [[(1, 120), (0, 10)]] + [[(0, 10)]] * 4), 10 + 120 / 5)
     sor("bir kez görülen iş, 50 çevrimde bir yazılmış", ayar(), elle([adim("Topla"), adim("Hazırlık", "SVA", her=50)], [[(1, 120), (0, 10)]] + [[(0, 10)]] * 4), 10 + 120 / 50)
-    for yok, kacta, toplam in ((1, 10, 25), (4, 10, 25), (5, 10, 15 + 10 * 5 / 10), (6, 10, 15 + 10 * 4 / 10), (2, 5, 25), (1, 3, 25), (2, 3, 15 + 10 / 3), (1, 2, 25)):
+    for yok, kacta, toplam in ((1, 10, 25), (3, 10, 25), (4, 10, 15 + 10 * 6 / 10), (6, 10, 15 + 10 * 4 / 10), (2, 5, 15 + 10 * 3 / 5), (1, 4, 25), (1, 3, 25), (2, 3, 15 + 10 / 3), (1, 2, 25)):
         c = elle([adim("Al", "SVA"), adim("Paketle"), adim("Koy")], [[(0, 10), (2, 5)] if no < yok else [(0, 10), (1, 10), (2, 5)] for no in range(kacta)])
         sor(f"{kacta} çevrimin {yok} tanesinde kaydı yok: çoğunluk sınırı", ayar(), c, toplam)
+    # İki çevrimde bir yapılan iş: çekim hangi çevrimden başlarsa başlasın ve iş çevrimin neresinde olursa olsun görüldüğü çevrime bölünür
+    for kacta in (4, 5, 6, 7, 9, 12):
+        for faz in (0, 1):
+            for basta in (False, True):
+                kac = sum(no % 2 == faz for no in range(kacta))
+                c = elle([adim("Kontrol", "SVA"), adim("İş")] if basta else [adim("İş"), adim("Kontrol", "SVA")],
+                         [[(0, 20), (1, 10)] if basta and no % 2 == faz else [(1, 10)] if basta else [(0, 10), (1, 20)] if no % 2 == faz else [(0, 10)] for no in range(kacta)])
+                sor(f"iki çevrimde bir yapılan iş {'başta' if basta else 'sonda'}, {kacta} çevrim, {faz + 1}. çevrimden başlıyor", ayar(), c, 10 + 20 * kac / kacta)
     c = elle(ara(), [[(0, 10)], [(0, 10), (1, 18)], [(0, 10)], [(0, 10)]])
     c.adimlar.append(adim("Kapat", "VA"))
     for k in list(c.kayit):  # her çevrim Kapat ile biter; son çevrim Kapat'tan önce kesildi
