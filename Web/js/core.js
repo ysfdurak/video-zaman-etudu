@@ -88,6 +88,18 @@ export function paceWarnings(study) {
     Any: paceOutOfScale(s.Pace) || steps.length > 0 || records > 0 };
 }
 
+/**
+ * Hesap kuralının sürümü (kayıttaki ve paketteki isteğe bağlı Rule alanı). 0: v1.15.3 ve öncesi, çevrimde birden çok kez yapılan adım bir kez
+ * girerdi. 1: v1.15.4-1.15.5, yarım kalan son çevrim tekrar ortalamasına girerdi. 2: bugünkü. Yalnız "sonuç değişti" bilgisi için (resultChange);
+ * hesap her etütte bugünkü kuralla yapılır. C#: StudyRules.CurrentRule.
+ */
+export const RULE = 2;
+const RULE_1_FROM = "2026-12-23T20:35:44Z"; // 1. kural bu an yayımlandı (tarayıcı sürümü birleşince yayına çıkar)
+/** Paketten gelen ve kuralı yazılmamış etüt: paket tarih taşımaz, hangi kuralla kaydedildiği bilinemez. İçe alınınca kayıtta kalır (kayıt tarihi içe alma günüdür). */
+export const RULE_UNKNOWN = -1;
+const cleanRule = (v) => (Number.isInteger(v) && (v >= RULE || v === RULE_UNKNOWN) ? v : null);
+const currentRule = (v) => cleanRule(v) >= RULE;
+
 export function newObservation(fields = {}) {
   return { StartMs: 0, EndMs: 0, Step: "Adım", Classification: "", Excluded: false, Cycle: 1, ...fields };
 }
@@ -98,7 +110,7 @@ export function newStudy(fields = {}) {
     Updated: new Date().toISOString(), Observations: [], Settings: newSettings(), Frequency: new Map(),
     Steps: [], Info: {}, StepPace: new Map(), Takt: null, AllowanceParts: {}, AllowanceAnswers: {},
     StudyType: "", Categories: [], Samples: [], SampleError: null,
-    Modules: null, Status: "", ApprovedBy: "", ApprovedAt: "", OriginalVideoName: "", Basis: "", ExtraVideos: [], ...fields
+    Modules: null, Status: "", ApprovedBy: "", ApprovedAt: "", OriginalVideoName: "", Basis: "", ExtraVideos: [], Rule: RULE, ...fields
   };
 }
 
@@ -480,19 +492,31 @@ export function cycleSpread(cycles, limitPercent = 20, incomplete = []) {
  * kapsam dışı ve süresiz kayıtlar sayılmaz. Core/StudyRules.cs › IncompleteCycles ile aynı kural.
  */
 export function incompleteCycles(study, cycles = analyzeCycles(study)) {
+  return cutEnds(study, cycles.map((c) => c.Cycle), study.Observations.filter((o) => !o.Excluded && o.EndMs > o.StartMs));
+}
+function cutEnds(study, cycles, rows) {
   if (cycles.length < 2) return [];
-  const stepsOf = new Map(cycles.map((c) => [c.Cycle, new Set()]));
-  for (const o of study.Observations) if (!o.Excluded && o.EndMs > o.StartMs) stepsOf.get(o.Cycle)?.add(o.Step);
+  const stepsOf = new Map(cycles.map((c) => [c, new Set()]));
+  for (const o of rows) stepsOf.get(o.Cycle)?.add(o.Step);
   // Her videonun son çevrimi yarım kalmış olabilir (tek videoda yalnız son çevrim).
   const lastOf = new Map(), clipOfCycle = new Map();
-  for (const o of study.Observations) if (!o.Excluded && o.EndMs > o.StartMs) clipOfCycle.set(o.Cycle, clipOf(o.StartMs));
-  for (const c of cycles) lastOf.set(clipOfCycle.get(c.Cycle), c.Cycle);
+  for (const o of rows) clipOfCycle.set(o.Cycle, clipOf(o.StartMs));
+  for (const c of cycles) lastOf.set(clipOfCycle.get(c), c);
   const ends = [...lastOf.values()];
-  const earlier = cycles.filter((c) => !ends.includes(c.Cycle)).map((c) => stepsOf.get(c.Cycle));
+  const earlier = cycles.filter((c) => !ends.includes(c)).map((c) => stepsOf.get(c));
   const every = (step) => Math.max(1, study.Frequency?.has(step) ? study.Frequency.get(step) : 1);
   if (!earlier.length) return [];
   const required = [...earlier[0]].filter((step) => every(step) === 1 && earlier.every((s) => s.has(step)));
   return ends.filter((cycle) => required.some((step) => !stepsOf.get(cycle).has(step))).sort((a, b) => a - b);
+}
+
+/**
+ * Yarıda kesilen çevrimler: incompleteCycles ile aynı kural, ama süresi güvenilmez kayıtta iş yapılmıştır, eksik sayılmaz.
+ * Bu çevrimde bir işin kaç kez yapıldığı bilinmez; tekrar ortalamasına girmez (timesPerCycle). C#: StudyRules.CutCycles.
+ */
+export function cutCycles(study) {
+  const rows = study.Observations.filter((o) => o.EndMs > o.StartMs && ["", "unreliable"].includes(recordMark(o)));
+  return new Set(cutEnds(study, [...new Set(rows.map((o) => o.Cycle))].sort((a, b) => a - b), rows));
 }
 
 /**
@@ -913,6 +937,8 @@ const collator = new Intl.Collator("tr");
  * Bütün kayıtları güvenilmez çevrim: iş o çevrimde bitmişse kayıtlar sayılır. Bitip bitmediği bilinmiyorsa (openCycles, ya da adımın o
  * çevrimde kaybı da var) öteki çevrimler hep aynı sayıyı veriyorsa o sayı kalır; vermiyorsa tahmin edilmez: yalnız geçerli kayıtlardan
  * gelen değer alınır, "çevrim sayılır" ve "sayılmaz" okumalarının dışındaysa yakın olanına çekilir ve o çevrimler Unsure ile bildirilir.
+ * Yarıda kesilen son çevrim (cutCycles) sayıya girmez: tekrarlanan iş orada ortasında kalmış olabilir (üç etiketten biri yapıştırılmışken video
+ * bitti). Süresi ortalamaya girer. Adım yalnız o çevrimde ölçüldüyse eldeki tek sayı odur.
  * Geçerli kaydı olan tek çevrim varsa tekrar ancak öteki çevrimler aynı sayıyı veriyorsa kabul edilir. C#: Analysis.TimesPerCycle. */
 function timesPerCycle(group, valid, cycleCount, open) {
   const sure = (Times) => ({ Times, Unsure: [] });
@@ -957,7 +983,8 @@ export const unsureSteps = (rows, cycleWord) => rows.filter((r) => r.UnsureCycle
 /** "Her N çevrim" hücresi: 1, 5 ya da çevrimde birden çoksa "1 (×3)". */
 export const everyText = (r, lang = "tr") => (r.Times > 1 ? `${r.Every} (×${r.Times.toLocaleString(lang === "en" ? "en-GB" : "tr-TR", { maximumFractionDigits: 2 })})` : String(r.Every));
 
-export function analyzeSteps(study) {
+/** rule: yalnız eski sonucu göstermek için (resultChange); hesap her yerde bugünkü kuralla yapılır. */
+export function analyzeSteps(study, rule = RULE) {
   const settings = study.Settings;
   validateSettings(settings);
   const inner = concurrentSteps(study);
@@ -971,6 +998,7 @@ export function analyzeSteps(study) {
   const cycleCount = new Set(study.Observations.filter((x) => !x.Excluded && x.EndMs > x.StartMs).map((x) => x.Cycle)).size;
   let openSet = null;
   const open = () => (openSet ??= openCycles(study.Observations)); // yalnız güvenilmez kaydı olan adım isterse hesaplanır
+  const cut = rule < 2 ? new Set() : cutCycles(study), full = (list) => list.filter((x) => !cut.has(x.Cycle));
   const keys = [...byStep.keys()].sort(collator.compare);
   return keys.map((key) => {
     const group = byStep.get(key);
@@ -1011,7 +1039,8 @@ export function analyzeSteps(study) {
     }
     const normal = basis === null ? null : basis * pace / 100;
     const standard = normal === null ? null : machine.has(key) && !machineAllowance(settings) ? normal : withAllowance(normal, settings);
-    const { Times: times, Unsure: unsure } = timesPerCycle(group, valid, cycleCount, open);
+    const whole = cut.size ? full(valid) : valid; // tam çevrimlerdeki geçerli kayıtlar
+    const { Times: times, Unsure: unsure } = rule < 1 ? { Times: 1, Unsure: [] } : whole.length ? timesPerCycle(cut.size ? full(group) : group, whole, cycleCount, open) : timesPerCycle(group, valid, cycleCount, open);
     const every = Math.max(1, study.Frequency.has(key) ? study.Frequency.get(key) : 1);
     return {
       Step: key, Count: n, Excluded: group.length - n, Mean: mean, Median: median, Pace: pace, Rated: rated,
@@ -1025,6 +1054,23 @@ export function analyzeSteps(study) {
       Groups: groups, Concurrent: inner.has(key), Machine: machine.has(key)
     };
   });
+}
+
+/**
+ * Eski kuralla kaydedilmiş etüt bugün başka sonuç veriyorsa { Before, After, Rule }; fark yoksa ya da etüt bugünkü kuralla kaydedildiyse null.
+ * Hangi kuralla kaydedildiği Rule'dan, yoksa kayıt tarihinden anlaşılır. Bilinmiyorsa (RULE_UNKNOWN) ve eski kurallardan biri bile başka sonuç
+ * veriyorsa Before null döner: ekran "değişmiş olabilir" der, sayı uydurmaz. C#: StudyRules.ResultChange.
+ */
+export function resultChange(study) {
+  if (study.StudyType === "sampling" || currentRule(study.Rule)) return null;
+  const rule = Date.parse(study.Updated) < Date.parse(RULE_1_FROM) ? 0 : 1;
+  try {
+    const total = (k) => totalStandard(analyzeSteps(study, k)).Total, after = total(RULE), differs = (v) => v !== null && v.toFixed(3) !== after.toFixed(3);
+    if (after === null) return null;
+    if (study.Rule === RULE_UNKNOWN) return differs(total(0)) || differs(total(1)) ? { Before: null, After: after, Rule: null } : null;
+    const before = total(rule);
+    return differs(before) ? { Before: before, After: after, Rule: rule } : null;
+  } catch { return null; } // geçersiz ayar: Analiz ekranı nedeni kendisi söyler
 }
 
 /** Çevrimler: ölçülen geçen süre (kayıtların birleşimi), iş yükü (kayıt sürelerinin toplamı) ve
@@ -1093,7 +1139,7 @@ function validatePackage(data) {
     if (isBlank(key) || value < 1) throw new PackageError("Etüt paketinde geçersiz iş sıklığı var.", "pkg.frequency");
 }
 
-/** Etüt → .vzetud metni (masaüstüyle aynı alan adları ve sıra). */
+/** Etüt → .vzetud metni (masaüstüyle aynı alan adları ve sıra). Rule yalnız eski kural başka sonuç verecekse yazılır. */
 export function exportPackage(study) {
   const data = {
     Kind: FORMAT, Version: PACKAGE_VERSION, Name: study.Name, Code: study.Code,
@@ -1143,7 +1189,8 @@ export function exportPackage(study) {
     // v1.12 (tarayıcı): tempo ve tolerans onayı; Windows v2.3 okurken yok sayar
     ...(cleanBasis(study.Basis) ? { Basis: cleanBasis(study.Basis) } : {}),
     // v1.13 / Windows v2.5: ek videolar (ilki VideoName'dedir)
-    ...(cleanExtraVideos(study.ExtraVideos).length ? { ExtraVideos: cleanExtraVideos(study.ExtraVideos) } : {})
+    ...(cleanExtraVideos(study.ExtraVideos).length ? { ExtraVideos: cleanExtraVideos(study.ExtraVideos) } : {}),
+    ...(currentRule(study.Rule) && resultChange({ ...study, Rule: RULE_UNKNOWN }) ? { Rule: cleanRule(study.Rule) } : {})
   });
   const bytes = new TextEncoder().encode(json);
   if (bytes.length <= 0 || bytes.length > MAX_BYTES) throw new PackageError("Etüt paketi boş olamaz ve 32 MB’ı aşamaz.", "pkg.size");
@@ -1171,6 +1218,7 @@ function readObservation(node) {
   if (!(node instanceof JsonObject)) throw new JsonError();
   const o = newObservation();
   const fields = { StartMs: readInt64, EndMs: readInt64, Step: readString, Classification: readString, Excluded: readBool, Cycle: readInt32 };
+  if (!node.has("Step")) throw new JsonError(); // adı yazılmamış ölçüm "Adım" adıyla sessizce hesaba giriyordu (27 Aralık 2026)
   for (const [name, read] of Object.entries(fields)) if (node.has(name)) o[name] = read(node.get(name));
   return o;
 }
@@ -1214,7 +1262,7 @@ export function importPackage(bytes) {
       Samples: readOptional(root, "Samples"), SampleError: readOptional(root, "SampleError"),
       Modules: readOptional(root, "Modules"), Status: readOptional(root, "Status"),
       ApprovedBy: readOptional(root, "ApprovedBy"), ApprovedAt: readOptional(root, "ApprovedAt"),
-      OriginalVideoName: readOptional(root, "OriginalVideoName"), Basis: readOptional(root, "Basis"), ExtraVideos: readOptional(root, "ExtraVideos")
+      OriginalVideoName: readOptional(root, "OriginalVideoName"), Basis: readOptional(root, "Basis"), ExtraVideos: readOptional(root, "ExtraVideos"), Rule: readOptional(root, "Rule")
     };
   } catch (error) {
     if (error instanceof PackageError) throw error;
@@ -1229,7 +1277,7 @@ export function importPackage(bytes) {
     AllowanceParts: matchingParts(data.AllowanceParts, data.Settings.Allowance), AllowanceAnswers: cleanAllowanceAnswers(data.AllowanceAnswers),
     StudyType: cleanStudyType(data.StudyType), Categories: cleanCategories(data.Categories),
     Samples: cleanSamples(data.Samples), SampleError: cleanSampleError(data.SampleError),
-    ...approval(data), OriginalVideoName: cleanOriginalVideoName(data.OriginalVideoName, fileName(data.VideoName)), Basis: cleanBasis(data.Basis), ExtraVideos: cleanExtraVideos(data.ExtraVideos)
+    ...approval(data), OriginalVideoName: cleanOriginalVideoName(data.OriginalVideoName, fileName(data.VideoName)), Basis: cleanBasis(data.Basis), ExtraVideos: cleanExtraVideos(data.ExtraVideos), Rule: currentRule(data.Rule) ? data.Rule : RULE_UNKNOWN
   });
 }
 
@@ -1333,19 +1381,23 @@ export function fromRecord(record) {
     Samples: cleanSamples(record.Samples), SampleError: cleanSampleError(record.SampleError),
     ...approval(record),
     OriginalVideoName: cleanOriginalVideoName(record.OriginalVideoName, String(record.Video ?? "") ? fileName(String(record.Video)) : String(record.ExpectedVideoName ?? "")),
-    Basis: cleanBasis(record.Basis), ExtraVideos: cleanExtraVideos(record.ExtraVideos)
+    Basis: cleanBasis(record.Basis), ExtraVideos: cleanExtraVideos(record.ExtraVideos), Rule: cleanRule(record.Rule)
   };
 }
 
-/** Hedef hataya ulaşmak için gereken yaklaşık gözlem sayısı (t dağılımıyla yinelemeli). Yetersiz satırlar için. */
+/**
+ * Hedef hataya ulaşmak için gereken yaklaşık gözlem sayısı: bugünkü sapmayla bağıl hatayı hedefe indiren en küçük n. Yetersiz satırlar için.
+ * t gözlem arttıkça küçülür: n ≥ (t(n−1)·k)² bir kez sağlanınca hep sağlanır, ikiye bölmeyle bulunur. 27 Aralık 2026'ya kadar yineleme az ölçümde
+ * iki değer arasında gidip geliyor ve küçüğünü yazıyordu (6 yerine 4). C#: StudyRules.RequiredObservations.
+ */
 export function requiredObservations(r, settings) {
   const p = (1 + settings.Confidence / 100) / 2;
   const k = (r.Deviation * 100) / (settings.TargetError * r.Mean);
-  let n = r.Count;
-  for (let i = 0; i < 50; i++) {
-    const next = Math.max(r.Count + 1, Math.ceil(Math.pow(studentInv(n - 1, p) * k, 2)));
-    if (next === n) break;
-    n = next;
+  const need = (n) => Math.ceil(Math.pow(studentInv(n - 1, p) * k, 2));
+  let low = r.Count, high = Math.max(r.Count + 1, need(r.Count + 1)); // low yetmez, high yeter
+  while (high - low > 1) {
+    const mid = Math.floor((low + high) / 2);
+    if (need(mid) <= mid) high = mid; else low = mid;
   }
-  return n;
+  return high;
 }

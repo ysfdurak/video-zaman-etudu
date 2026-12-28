@@ -94,15 +94,15 @@ export const isZip = (bytes) => bytes.length >= 4 && bytes[0] === 0x50 && bytes[
 export async function readBackup(bytes, existing = []) {
   const entries = (await unzip(bytes)).filter((e) => e.name.toLowerCase().endsWith(EXTENSION));
   if (!entries.length) throw new PackageError("Yedekte etüt paketi (.vzetud) yok.", "backup.empty");
-  const known = new Set();
-  for (const s of existing) { try { known.add(exportPackage(s)); } catch { /* bozuk kayıt karşılaştırılmaz */ } }
+  const known = new Set(), content = (s) => exportPackage({ ...s, Rule: null }); // hesap kuralı işareti içerik değildir
+  for (const s of existing) { try { known.add(content(s)); } catch { /* bozuk kayıt karşılaştırılmaz */ } }
   const add = [], failed = [];
   let same = 0;
   for (const entry of entries) {
     try {
       if (!entry.data) throw new Error();
       const study = importPackage(entry.data);
-      const text = exportPackage(study);
+      const text = content(study);
       if (known.has(text)) { same++; continue; }
       known.add(text);
       add.push(study);

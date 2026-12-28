@@ -11569,7 +11569,7 @@
           "Normal": 23.711714285714287,
           "Standard": 23.711714285714287,
           "Every": 1,
-          "Contribution": 41.4955,
+          "Contribution": 31.61561904761905,
           "Method": "Ortalama",
           "Groups": [
             {
@@ -14426,7 +14426,7 @@
           "Normal": 4.7214285714285715,
           "Standard": 7.0786035553651745,
           "Every": 1,
-          "Contribution": 12.387556221889055,
+          "Contribution": 11.79767259227529,
           "Method": "Ortalama",
           "Groups": [
             {
@@ -14455,7 +14455,7 @@
           "Normal": 5.477142857142857,
           "Standard": 8.211608481473547,
           "Every": 2,
-          "Contribution": 9.580209895052473,
+          "Contribution": 12.317412722210321,
           "Method": "Ortalama",
           "Groups": [
             {
@@ -17874,50 +17874,8 @@
     {
       "Name": "ölçüm yalnız zaman",
       "Base64": "eyJLaW5kIjoidmlkZW8temFtYW4tZXR1ZHUiLCJWZXJzaW9uIjoxLCJOYW1lIjoiw5ZybmVrIGV0w7x0IiwiQ29kZSI6IkstMSIsIlZpZGVvTmFtZSI6InYubXA0IiwiU2V0dGluZ3MiOnsiQ29uZmlkZW5jZSI6OTUsIlRhcmdldEVycm9yIjo1LCJQYWNlIjoxMDUuNSwiQWxsb3dhbmNlIjoxMiwiUmVwZWF0ZWRMb3ciOmZhbHNlLCJHcm91cE1zIjoyNTAsIlN0YWJsZSI6ZmFsc2V9LCJPYnNlcnZhdGlvbnMiOlt7IlN0YXJ0TXMiOjMwMDAsIkVuZE1zIjo0MDAwfSx7IlN0YXJ0TXMiOjAsIkVuZE1zIjoxMDAwLCJTZWNvbmRzIjoxLCJTdGVwIjoiVG9wbGFtYSIsIkNsYXNzaWZpY2F0aW9uIjoiVkEiLCJFeGNsdWRlZCI6ZmFsc2UsIkN5Y2xlIjoxfSx7IlN0YXJ0TXMiOjEwMDAsIkVuZE1zIjoyNTAwLCJTZWNvbmRzIjoxLjUsIlN0ZXAiOiJQYWtldGxlbWUiLCJDbGFzc2lmaWNhdGlvbiI6IiIsIkV4Y2x1ZGVkIjp0cnVlLCJDeWNsZSI6Mn1dLCJGcmVxdWVuY3kiOnsiVG9wbGFtYSI6Mn19",
-      "Accept": true,
-      "Expected": {
-        "Name": "Örnek etüt",
-        "Code": "K-1",
-        "ExpectedVideoName": "v.mp4",
-        "Settings": {
-          "Confidence": 95,
-          "TargetError": 5,
-          "Pace": 105.5,
-          "Allowance": 12,
-          "RepeatedLow": false,
-          "GroupMs": 250,
-          "Stable": false
-        },
-        "Observations": [
-          {
-            "StartMs": 3000,
-            "EndMs": 4000,
-            "Step": "Adım",
-            "Classification": "",
-            "Excluded": false,
-            "Cycle": 1
-          },
-          {
-            "StartMs": 0,
-            "EndMs": 1000,
-            "Step": "Toplama",
-            "Classification": "VA",
-            "Excluded": false,
-            "Cycle": 1
-          },
-          {
-            "StartMs": 1000,
-            "EndMs": 2500,
-            "Step": "Paketleme",
-            "Classification": "",
-            "Excluded": true,
-            "Cycle": 2
-          }
-        ],
-        "Frequency": {
-          "Toplama": 2
-        }
-      }
+      "Accept": false,
+      "Expected": null
     },
     {
       "Name": "StartMs ondalık",

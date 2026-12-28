@@ -397,6 +397,20 @@ internal static class SelfTest
         Pump(300);
         Check("v2.2.1 tek ölçümde yeterlilik kartı: karar verilemiyor", window.TestSufficiencyCard() == L.T("summary.undecided"), window.TestSufficiencyCard());
 
+        // Eski kuralla kaydedilmiş etüt: yarım kalan son çevrim tekrarı düşürüyordu; açılınca eski ve yeni sonuç yazar, yalnız fark varsa
+        var cut = new Study { Name = "Eski", Code = "E-1", Video = sampling.Video };
+        long at = 0;
+        void Do(string step, int cycle, int seconds) => cut.Observations.Add(new Observation { Step = step, Cycle = cycle, StartMs = at, EndMs = at += seconds * 1000L });
+        for (int c = 1; c <= 2; c++) { Do("Koli al", c, 1); Do("Etiketle", c, 2); Do("Etiketle", c, 2); Do("Etiketle", c, 2); Do("Kapat", c, 3); }
+        Do("Koli al", 3, 1); Do("Etiketle", 3, 2);
+        window.TestOpenStudy(cut);
+        Pump(200);
+        Check("eski etüdün sonucu değiştiyse tek satır bilgi", window.TestResultNote.Contains(L.Num3(1 + 14 / 3d + 3)) && window.TestResultNote.Contains(L.Num3(10)), window.TestResultNote);
+        Shot(Full(window.TestTab(2)), Path.Combine(outDirectory, $"{lang}-sonuc-degisti.png"));
+        window.TestOpenStudy(new Study { Name = "Farksız", Code = "E-2", Video = sampling.Video, Observations = { new Observation { StartMs = 0, EndMs = 2000, Step = "A", Cycle = 1 } } });
+        Pump(200);
+        Check("sonucu değişmeyen etütte bilgi yok", window.TestResultNote == "", window.TestResultNote);
+
         FirstUse(window, lang, outDirectory);
 
         window.TestSelectTab(0);

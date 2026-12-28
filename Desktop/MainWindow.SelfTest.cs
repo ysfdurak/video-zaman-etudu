@@ -20,6 +20,7 @@ public partial class MainWindow
     internal static UpdateState TestUpdates { get => Updates; set => Updates = value; }
     internal static bool TestUpdatesOff => UpdatesOff();
 
+    internal string TestResultNote => resultNote.Visibility == Visibility.Visible ? resultNote.Text : "";
     internal void TestGuard(Action action) => Guard(action);
     internal void TestOpenDemo() => Guard(OpenDemo);
     internal void TestSelectTab(int index) => tabs.SelectedIndex = index;
