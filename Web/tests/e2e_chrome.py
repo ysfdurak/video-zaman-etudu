@@ -643,7 +643,15 @@ async def main():
             check(f"onaylı eski etüt {dil}: listede", bekle[0] in satir and bekle[2] in satir, satir)
             metin = await ice_al("#dialog-no")
             check(f"eski sürümden dönen dosya {dil}: makine payının kaybolacağı söylenir", ("eski bir sürümde" if dil == "tr" else "older version") in metin, metin)
-            await octx.close()
+            # Az görülen iş: hangi hesabın uygulandığı ve "Kaç çevrimde bir?" kutusu; yazılınca o sayı, silinince yine kayıtlardan
+            hz = {**eski, "Code": "HAZIRLIK-1", "Status": "", "Steps": [], "Settings": {**eski["Settings"], "Pace": 100, "Allowance": 0}, "Observations": [{"StartMs": 200000 * i + b, "EndMs": 200000 * i + e, "Step": ad, "Classification": "", "Excluded": False, "Cycle": i + 1}
+                  for i in range(5) for ad, b, e in ((("Hazırlık", 0, 120000),) if i == 0 else ()) + (("Topla", 120000, 130000),)]}
+            open(yol, "w", encoding="utf-8").write(json.dumps(hz, ensure_ascii=False)); await ice_al("#dialog-yes"); await op.click("#tab-3"); await op.wait_for_timeout(200)
+            for yaz, sure, soz in ((None, "34", ("5 çevrime bölünerek", "dividing over 5 cycles")), ("50", "12", ("sizin yazdığınız: 50 çevrimde bir", "entered by you: once every 50 cycles")), ("1", "130", ("sıklıkta 1 yazılı", "the frequency says 1")), ("", "34", ("5 çevrime bölünerek", "dividing over 5 cycles"))):
+                if yaz is not None: await op.fill("#seen-box input", yaz); await op.press("#seen-box input", "Tab"); await op.wait_for_timeout(300)
+                metin = await op.inner_text("#seen-box"); ozet = await op.inner_text("#summary")
+                check(f"kaç çevrimde bir {dil}: '{yaz}'", (sure + (",400" if dil == "tr" and yaz == "50" else ".400" if yaz == "50" else ",000" if dil == "tr" else ".000")) in ozet and soz[dil == "en"] in metin, metin)
+            open(yol, "w", encoding="utf-8").write(json.dumps(eski, ensure_ascii=False)); await octx.close()
         await browser.close()
     failed = [r for r in results if not r[0]]
     print(f"\n{len(results) - len(failed)}/{len(results)} geçti")
