@@ -12,7 +12,7 @@ import {
   clipOf, localMs, clipBase, clipName, clipOperator, videoCount, videoSpread, measureScope, cleanExtraVideos, MAX_VIDEOS,
   recommendedCycles, suggestAllowance, machineAllowance, machineRate, STEP_TIMES_MAX, WEIGHT_TABLE, LB_KG, ALLOWANCE_FACTORS, cleanAllowanceAnswers, repeatedRule, cleanRepeatedRule, paceWarnings, PACE_MAX, paceValid, allowanceHigh
 } from "./core.js";
-import { outliers, outlierMarks, histogram, lineBalance, autoBalance, taktCheck, standardWork, improvements, analyzeSampling, sampleGoal, samplesLeft, measureCount, SAMPLE_ROUGH, randomMoment, stepFrame } from "./advanced.js";
+import { outliers, outlierMarks, histogram, lineBalance, autoBalance, taktCheck, standardWork, improvements, analyzeSampling, sampleGoal, samplesLeft, measureCount, SAMPLE_ROUGH, SAMPLE_MIN, randomMoment, stepFrame } from "./advanced.js";
 import { stepChart, cycleChart, CLASS_COLORS, histogramChart, yamazumiChart, workChart, samplingChart } from "./charts.js";
 import { reportBytes, allowanceLineLabel, calcNote } from "./report.js";
 import { makeBackup, readBackup, isZip } from "./backup.js";
@@ -2755,7 +2755,7 @@ function refreshSampling() {
   $("analysis-status").textContent = r.N ? "" : t("s.empty.analysis");
   if (r.N) {
     const share = (x) => `${x.Category} ${pct(x.Share, 1).replace(/^[+]/, "")}${x.Half ? ` ± ${pointText(x.Half)}` : ""}`, seen = r.Rows.filter((x) => x.Count > 0).sort((a, b) => b.Count - a.Count);
-    card(t("w.s.answer"), seen.map(share).join(" · "), [t(r.N < SAMPLE_ROUGH ? (seen.some((x) => x.Half) ? "w.s.few" : "w.s.fewSame") : r.N >= sampleGoal(r) ? "w.s.sure" : "w.s.rough", { min: SAMPLE_ROUGH, goal: sampleGoal(r), e: Math.round(Math.max(...seen.map((x) => x.Half))) })]);
+    card(t("w.s.answer"), seen.map(share).join(" · "), [t(r.N < SAMPLE_ROUGH ? (seen.some((x) => x.Half) ? "w.s.few" : "w.s.fewSame") : r.N >= sampleGoal(r) ? "w.s.sure" : "w.s.rough", { min: SAMPLE_ROUGH, goal: r.N < SAMPLE_ROUGH ? SAMPLE_MIN : sampleGoal(r), e: Math.round(Math.max(...seen.map((x) => x.Half))) })]);
   }
   card(t("s.card.n"), String(r.N), r.N ? scopeNotes(study) : []);
   if (r.N) {

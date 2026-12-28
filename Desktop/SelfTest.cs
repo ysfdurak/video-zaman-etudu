@@ -219,6 +219,7 @@ internal static class SelfTest
             string.Join(",", study.Info.Keys));
         Check("standart süre kartında tolerans dökümü", cards.Count > 0 && cards[0].Details.Any(d => d.Contains(PrintReport.PartName("Personal") + " 5")), string.Join(" | ", cards.FirstOrDefault().Details ?? Array.Empty<string>()));
         // v2.2: durum ve onay; C11: Onaylayan adı olmadan onaylanmaz, alanın altında ileti çıkar
+        window.TestStepField(2, "Type", "Wait"); // bekleme türü sonucu değiştirir (tempo uygulanmaz): onaydan önce
         window.TestStatus_(2, "");
         Pump(200);
         Check("C11 adsız onay reddedilir, alan iletisi", study.Status != "approved" && window.TestApprovalError == L.T("approval.needName"),
@@ -238,7 +239,6 @@ internal static class SelfTest
         window.TestStepField(1, "Type", "Walk");
         window.TestStepField(1, "Waste", "Motion");
         window.TestStepField(1, "Idea", lang == "tr" ? "rafı yaklaştır" : "move the shelf closer");
-        window.TestStepField(2, "Type", "Wait");
         Check("v2.1 tür, israf, fikir kaydedilir", study.Steps[1] is { Type: "Walk", Waste: "Motion", Idea: not null } && study.Steps[2].Type == "Wait");
         window.TestSelectTab(4);
         Pump(300);

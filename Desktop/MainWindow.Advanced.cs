@@ -422,7 +422,7 @@ public partial class MainWindow
         var seen = r.Rows.Where(x => x.Count > 0).OrderByDescending(x => x.Count).ToList();
         if (seen.Count > 0)
             cards.Add((L.T("w.s.answer"), string.Join(" · ", seen.Select(x => $"{x.Category} {Pct0(x.Share)}" + (x.Half > 0 ? $" ± {x.Half.Value.ToString("0.0", L.Culture)}" : ""))),
-                new[] { L.T(r.N < SamplingResult.Rough ? seen.Any(x => x.Half > 0) ? "w.s.few" : "w.s.fewSame" : r.N >= r.Goal ? "w.s.sure" : "w.s.rough", ("min", SamplingResult.Rough), ("goal", r.Goal), ("e", Math.Round(seen.Max(x => x.Half ?? 0), MidpointRounding.AwayFromZero))) }));
+                new[] { L.T(r.N < SamplingResult.Rough ? seen.Any(x => x.Half > 0) ? "w.s.few" : "w.s.fewSame" : r.N >= r.Goal ? "w.s.sure" : "w.s.rough", ("min", SamplingResult.Rough), ("goal", r.N < SamplingResult.Rough ? SamplingResult.Minimum : r.Goal), ("e", Math.Round(seen.Max(x => x.Half ?? 0), MidpointRounding.AwayFromZero))) }));
         cards.Add((L.T("s.card.n"), r.N.ToString(), r.N > 0 ? ScopeNotes(study) : Array.Empty<string>()));
         if (r.N > 0 && r.Goal is int req && r.ByClass != null)
         {
