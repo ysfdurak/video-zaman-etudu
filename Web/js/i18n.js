@@ -899,7 +899,7 @@ const DICT = {
     "relink.differsOnly": "Seçilen dosyanın adı ({name}) beklenenden ({expected}) farklı. Devam edilsin mi?",
     // v2.3: eşzamanlı (iç iş) adım ve pay yöntemi
     "field.concurrent": "Eşzamanlı (iç iş)",
-    "concurrent.hint": "Başka bir adımın içinde yapılan iş (ör. toplarken tarama). Süresi ölçülür ve ayrı gösterilir; çevrim başına standart süreye, kapasiteye, hat dengelemeye ve standart iş operatör süresine eklenmez. Kayıtları başka kayıtların içinde olabilir.",
+    "concurrent.hint": "Başka bir adımın içinde yapılan iş (ör. toplarken tarama). Süresi ölçülür ve ayrı gösterilir; çevrim başına standart süreye, kapasiteye, hat dengelemeye ve standart iş operatör süresine eklenmez. Makine adımının içindeki iş makineden uzun sürerse aşan süre standart süreye eklenir. Kayıtları başka kayıtların içinde olabilir.",
     "concurrent.short": "eşzamanlı",
     "summary.concurrent": "Eşzamanlı iş: {s}, diğer adımların içinde, eklenmedi",
     "summary.overrun": "Makine adımının içindeki iş makineden uzun: {s} toplama eklendi ({steps})",
@@ -1834,7 +1834,7 @@ const DICT = {
     "relink.differsOnly": "The selected file name ({name}) differs from the expected one ({expected}). Continue?",
     // v2.3: concurrent (internal) steps and allowance method
     "field.concurrent": "Concurrent (internal work)",
-    "concurrent.hint": "Work done inside another step (e.g. scanning while picking). Its time is measured and shown separately; it is not added to the standard time per cycle, capacity, line balancing or the standard work operator time. Its records may lie inside other records.",
+    "concurrent.hint": "Work done inside another step (e.g. scanning while picking). Its time is measured and shown separately; it is not added to the standard time per cycle, capacity, line balancing or the standard work operator time. If work inside a machine step takes longer than the machine, the extra time is added to the standard time. Its records may lie inside other records.",
     "concurrent.short": "concurrent",
     "summary.concurrent": "Concurrent work: {s}, inside other steps, not added",
     "summary.overrun": "Work inside the machine step takes longer than the machine: {s} added to the total ({steps})",
