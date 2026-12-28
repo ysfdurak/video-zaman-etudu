@@ -299,9 +299,9 @@ public static class StudyRules
 
     /// <summary>
     /// Hesap kuralının sürümü (Study.Rule). 0: çevrimde birden çok kez yapılan adım bir kez girerdi (v2.7.4 ve öncesi). 1: yarım kalan son çevrim
-    /// tekrar ortalamasına girerdi (v2.9.0'a kadar). 2: bugünkü. Hesap her etütte bugünkü kuralla yapılır. Web: RULE.
+    /// tekrar ortalamasına girerdi (v2.9.0'a kadar). 2: makineden uzun süren eşzamanlı iş çevrime hiç girmezdi. 3: bugünkü. Hesap her etütte bugünkü kuralla yapılır. Web: RULE.
     /// </summary>
-    public const int CurrentRule = 2;
+    public const int CurrentRule = 3;
     /// <summary>Paketten gelen ve kuralı yazılmamış etüt; içe alınınca kayıtta kalır. Web: RULE_UNKNOWN.</summary>
     public const int UnknownRule = -1;
     private static readonly DateTime Rule1From = new(2026, 12, 24, 0, 0, 0, DateTimeKind.Utc); // v2.7.5'in günü
@@ -312,7 +312,7 @@ public static class StudyRules
     /// Sınır: 1. kural çıktıktan sonra da eski programla kaydedilmiş etütte 0. kural ayırt edilemez. Web: resultChange.
     /// </summary>
     public static (double? Before, double After, int? Rule)? ResultChange(Study study) =>
-        study.Rule >= CurrentRule ? null : ResultChange(study, study.Rule == UnknownRule ? null : study.Updated.ToUniversalTime() < Rule1From ? 0 : 1);
+        study.Rule >= CurrentRule ? null : ResultChange(study, study.Rule == UnknownRule ? null : study.Rule == 2 ? 2 : study.Updated.ToUniversalTime() < Rule1From ? 0 : 1);
 
     /// <summary>rule null: hangi eski kuralla kaydedildiği bilinmiyor.</summary>
     public static (double? Before, double After, int? Rule)? ResultChange(Study study, int? rule)
@@ -322,7 +322,7 @@ public static class StudyRules
         {
             if (TotalStandard(Analysis.Steps(study)).Total is not double after) return null;
             double? Old(int k) => TotalStandard(Analysis.Steps(study, k)).Total is double v && Math.Round(v, 3) != Math.Round(after, 3) ? v : null; // aynıysa null
-            if (rule is not int known) return Old(0) is null && Old(1) is null ? null : (null, after, null);
+            if (rule is not int known) return Old(0) is null && Old(1) is null && Old(2) is null ? null : (null, after, null);
             return Old(known) is double before ? (before, after, known) : null;
         }
         catch (ArgumentException) { return null; } // geçersiz ayar: Analiz ekranı nedeni kendisi söyler
@@ -350,13 +350,13 @@ public static class StudyRules
 
     /// <summary>
     /// Çevrim başına standart süre (katkıların toplamı) ve standardı hesaplanamayan ölçülmüş adım var mı.
-    /// v2.3: eşzamanlı (iç iş) adımlar toplama girmez (ayrı toplam: ConcurrentStandard). Web: totalStandard.
+    /// v2.3: eşzamanlı (iç iş) adımlar toplama girmez (ayrı toplam: ConcurrentStandard); makineden uzun sürerse aşan süre girer (Overrun). Web: totalStandard.
     /// </summary>
     public static (double? Total, bool Incomplete) TotalStandard(IEnumerable<StepResult> rows)
     {
         var list = rows.Where(r => !r.Concurrent).ToList();
         var with = list.Where(r => r.Contribution is not null).ToList();
-        return (with.Count > 0 ? with.Sum(r => r.Contribution!.Value) : null, list.Any(r => r.Contribution is null && r.Count > 0));
+        return (with.Count > 0 ? with.Sum(r => r.Contribution!.Value + r.Overrun) : null, list.Any(r => r.Contribution is null && r.Count > 0));
     }
 
     /// <summary>v2.3: eşzamanlı (iç iş) adımların katkı toplamı (sn/çevrim); eşzamanlı adım yoksa null. Web: totalStandard().Concurrent.</summary>

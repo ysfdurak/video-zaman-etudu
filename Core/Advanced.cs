@@ -260,7 +260,7 @@ public static class Advanced
     {
         var rows = Rows(study);
         // v2.3: pay operatörün çevrim standardına göredir; eşzamanlı adım bu toplama girmez, payı boş kalır.
-        double total = rows.Aggregate(0d, (s, r) => s + (r.Concurrent ? 0 : r.Contribution ?? 0));
+        double total = StudyRules.TotalStandard(rows).Total ?? 0;
         var defs = StudyRules.DeriveSteps(study).GroupBy(x => x.Name).ToDictionary(g => g.Key, g => g.First());
         return rows.Where(r => defs.TryGetValue(r.Step, out var d) && (d.Waste != null || d.Idea != null || d.Classification == "NVA" || StudyRules.StepLossSeconds(study, r.Step) is not null))
             .Select(r =>

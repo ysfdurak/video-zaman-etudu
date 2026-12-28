@@ -274,7 +274,7 @@ public record StepResult(string Step, int Count, int Excluded, double? Mean, dou
     double? Min, double? Max, double? Deviation, double? CriticalT, double? ErrorPercent,
     string Sufficiency, double? Base, double? Normal, double? Standard, int Every,
     double? Contribution, string Method, IReadOnlyList<DurationGroup> Groups, double Pace = 100, int Rated = 0, bool Concurrent = false, bool Machine = false,
-    double Times = 1, IReadOnlyList<int>? UnsureCycles = null)
+    double Times = 1, IReadOnlyList<int>? UnsureCycles = null, double Overrun = 0)
 {
     /// <summary>Çevrimdeki tekrarı kesin olmayan adım ve çevrimleri: "Koli al (çevrim 3, 10)"; kesinse boş. Web: unsureSteps.</summary>
     public string UnsureText(string cycleWord) => UnsureCycles is { Count: > 0 } u ? $"{Step} ({cycleWord} {string.Join(", ", u)})" : "";
@@ -297,7 +297,7 @@ public static class Analysis
         int cycleCount = study.Observations.Where(x => !x.Excluded && x.EndMs > x.StartMs).Select(x => x.Cycle).Distinct().Count();
         IReadOnlySet<int> cut = rule < 2 ? new HashSet<int>() : StudyRules.CutCycles(study);
         var open = new Lazy<HashSet<int>>(() => OpenCycles(study.Observations)); // yalnız güvenilmez kaydı olan adım isterse hesaplanır
-        return study.Observations.GroupBy(x => x.Step).OrderBy(g => g.Key).Select(group =>
+        var rows = study.Observations.GroupBy(x => x.Step).OrderBy(g => g.Key).Select(group =>
         {
             var values = group.Where(x => !x.Excluded && x.EndMs > x.StartMs)
                 .Select(x => x.EndMs - x.StartMs).Order().ToArray();
@@ -348,6 +348,20 @@ public static class Analysis
                 settings.RepeatedLow ? repeated is null ? "Tekrar yok; ortalamayı seçebilirsiniz" : lowestRule ? "En düşük tekrar eden süre" : "Tekrarlanan düşük süre" : "Ortalama", groups, pace, rated,
                 inner.Contains(group.Key), machine.Contains(group.Key), times, unsure);
         }).ToList();
+        return rule < 3 || inner.Count == 0 ? rows : MarkOverrun(study, rows);
+    }
+
+    /// <summary>
+    /// 28 Aralık 2026 (3. kural): makine adımının içinde yapılan işlerin (eşzamanlı) katkı toplamı makine adımının katkısını aşarsa çevrimi operatörün işi belirler;
+    /// aşan süre Overrun'a yazılır ve toplama girer. Kaynak: Groover (2007), soru 13.8, 13.12, 13.16. El işi adımının içindeki iş eklenmez. Web: markOverrun.
+    /// </summary>
+    private static List<StepResult> MarkOverrun(Study study, List<StepResult> rows)
+    {
+        var load = new Dictionary<string, double>();
+        foreach (var r in rows.Where(r => r.Concurrent && !r.Machine && r.Contribution is not null))
+            if (Advanced.ConcurrentHost(study, r.Step)?.Host is string host)
+                load[host] = load.GetValueOrDefault(host) + r.Contribution!.Value;
+        return rows.Select(r => r.Machine && !r.Concurrent && r.Contribution is double c && load.TryGetValue(r.Step, out var sum) && sum - c > 1e-9 ? r with { Overrun = sum - c } : r).ToList();
     }
 
     /// <summary>Adım, geçtiği çevrimde ortalama kaç kez yapılıyor; Unsure: kesin olmadığı çevrimler. Kuralın açıklaması ve aynısı web'de: timesPerCycle.</summary>

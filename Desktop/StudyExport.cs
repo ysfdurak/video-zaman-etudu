@@ -39,6 +39,7 @@ internal static class StudyExport
         summary.Add(new object?[] { Tx(!pending ? "x.o.total" : StudyRules.PlainAverage(study) ? "w.x.average" : "w.x.provisional"), total });
         // v2.3: eşzamanlı (iç iş) adımların katkısı ayrı satırda (toplama girmez)
         if (StudyRules.ConcurrentStandard(rows) is double concurrentTotal) summary.Add(new object?[] { Tx("x.o.concurrent"), concurrentTotal });
+        if (rows.Sum(r => r.Overrun) is > 0 and var overrun) summary.Add(new object?[] { Tx("x.o.overrun"), overrun });
         if (!pending) summary.Add(new object?[] { Tx("x.o.rate"), total > 0 ? 3600 / total : null });
         if (study.Takt is double takt && !pending)
         {

@@ -90,14 +90,15 @@ export function paceWarnings(study) {
 
 /**
  * Hesap kuralının sürümü (kayıttaki ve paketteki isteğe bağlı Rule alanı). 0: v1.15.3 ve öncesi, çevrimde birden çok kez yapılan adım bir kez
- * girerdi. 1: v1.15.4-1.15.5, yarım kalan son çevrim tekrar ortalamasına girerdi. 2: bugünkü. Yalnız "sonuç değişti" bilgisi için (resultChange);
+ * girerdi. 1: v1.15.4-1.15.5, yarım kalan son çevrim tekrar ortalamasına girerdi. 2: v1.15.6, makineden uzun süren
+ * eşzamanlı iş çevrime hiç girmezdi. 3: bugünkü. Yalnız "sonuç değişti" bilgisi için (resultChange);
  * hesap her etütte bugünkü kuralla yapılır. C#: StudyRules.CurrentRule.
  */
-export const RULE = 2;
+export const RULE = 3;
 const RULE_1_FROM = "2026-12-23T20:35:44Z"; // 1. kural bu an yayımlandı (tarayıcı sürümü birleşince yayına çıkar)
 /** Paketten gelen ve kuralı yazılmamış etüt: paket tarih taşımaz, hangi kuralla kaydedildiği bilinemez. İçe alınınca kayıtta kalır (kayıt tarihi içe alma günüdür). */
 export const RULE_UNKNOWN = -1;
-const cleanRule = (v) => (Number.isInteger(v) && (v >= RULE || v === RULE_UNKNOWN) ? v : null);
+const cleanRule = (v) => (Number.isInteger(v) && (v >= 2 || v === RULE_UNKNOWN) ? v : null);
 const currentRule = (v) => cleanRule(v) >= RULE;
 
 export function newObservation(fields = {}) {
@@ -743,7 +744,9 @@ export function totalStandard(rows) {
   const withStd = own.filter((r) => r.Contribution !== null);
   const inner = rows.filter((r) => r.Concurrent && r.Contribution !== null);
   return {
-    Total: withStd.length ? withStd.reduce((s, r) => s + r.Contribution, 0) : null,
+    // 3. kural: makine adımının içindeki iş makineden uzunsa aşan süre çevrime eklenir (markOverrun)
+    Total: withStd.length ? withStd.reduce((s, r) => s + r.Contribution + (r.Overrun ?? 0), 0) : null,
+    Overrun: withStd.reduce((s, r) => s + (r.Overrun ?? 0), 0),
     Incomplete: own.some((r) => r.Contribution === null && r.Count > 0),
     Concurrent: inner.length ? inner.reduce((s, r) => s + r.Contribution, 0) : null
   };
@@ -983,6 +986,54 @@ export const unsureSteps = (rows, cycleWord) => rows.filter((r) => r.UnsureCycle
 /** "Her N çevrim" hücresi: 1, 5 ya da çevrimde birden çoksa "1 (×3)". */
 export const everyText = (r, lang = "tr") => (r.Times > 1 ? `${r.Every} (×${r.Times.toLocaleString(lang === "en" ? "en-GB" : "tr-TR", { maximumFractionDigits: 2 })})` : String(r.Every));
 
+/**
+ * v2.3: eşzamanlı adımın yeri. Her geçerli kaydı için aynı çevrimde en çok örtüştüğü eşzamanlı olmayan kayıt bulunur;
+ * en sık örtüşülen adım "ev sahibi"dir (eşitlikte süreç sırasında önce gelen). Offset: kaydın ev sahibi kaydı içindeki
+ * göreli başlangıcının ortalaması (0–1). Örtüşen kayıt yoksa null. Core/Advanced.cs › ConcurrentHost ile aynı kural.
+ */
+export function concurrentHost(study, step) {
+  const inner = concurrentSteps(study);
+  const rows = study.Observations.filter((x) => !x.Excluded && x.EndMs > x.StartMs).sort((a, b) => a.StartMs - b.StartMs || a.EndMs - b.EndMs);
+  const pairs = new Map();
+  for (const o of rows.filter((x) => x.Step === step)) {
+    let best = null, bestOverlap = 0;
+    for (const h of rows) {
+      if (h.Cycle !== o.Cycle || inner.has(h.Step)) continue;
+      const overlap = Math.min(o.EndMs, h.EndMs) - Math.max(o.StartMs, h.StartMs);
+      if (overlap > bestOverlap) { best = h; bestOverlap = overlap; }
+    }
+    if (!best) continue;
+    const ratio = Math.min(1, Math.max(0, (o.StartMs - best.StartMs) / (best.EndMs - best.StartMs)));
+    if (!pairs.has(best.Step)) pairs.set(best.Step, []);
+    pairs.get(best.Step).push(ratio);
+  }
+  if (!pairs.size) return null;
+  const order = stepOrder(study).filter((x) => pairs.has(x));
+  const host = order.reduce((a, b) => (pairs.get(b).length > pairs.get(a).length ? b : a));
+  const list = pairs.get(host);
+  return { Host: host, Offset: list.reduce((s, v) => s + v, 0) / list.length };
+}
+
+/**
+ * 28 Aralık 2026 (3. kural): makine adımının içinde yapılan işlerin (eşzamanlı) katkı toplamı makine adımının katkısını aşarsa çevrimi
+ * operatörün işi belirler; aşan süre (sn/çevrim) makine adımının Overrun alanına yazılır ve toplama girer. Aynı makine adımındaki işler toplanır
+ * (operatör tektir). Kaynak: Groover, Work Systems and the Methods, Measurement, and Management of Work (2007), soru 13.8, 13.12 ve 13.16.
+ * El işi adımının içindeki eşzamanlı iş için kural yoktur: eskisi gibi eklenmez. C#: Analysis.MarkOverrun.
+ */
+function markOverrun(study, rows) {
+  const load = new Map();
+  for (const r of rows) {
+    if (!r.Concurrent || r.Machine || r.Contribution === null) continue;
+    const host = concurrentHost(study, r.Step)?.Host;
+    if (host !== undefined) load.set(host, (load.get(host) ?? 0) + r.Contribution);
+  }
+  for (const r of rows) {
+    const over = r.Machine && !r.Concurrent && r.Contribution !== null && load.has(r.Step) ? load.get(r.Step) - r.Contribution : 0;
+    if (over > 1e-9) r.Overrun = over;
+  }
+  return rows;
+}
+
 /** rule: yalnız eski sonucu göstermek için (resultChange); hesap her yerde bugünkü kuralla yapılır. */
 export function analyzeSteps(study, rule = RULE) {
   const settings = study.Settings;
@@ -1000,7 +1051,7 @@ export function analyzeSteps(study, rule = RULE) {
   const open = () => (openSet ??= openCycles(study.Observations)); // yalnız güvenilmez kaydı olan adım isterse hesaplanır
   const cut = rule < 2 ? new Set() : cutCycles(study), full = (list) => list.filter((x) => !cut.has(x.Cycle));
   const keys = [...byStep.keys()].sort(collator.compare);
-  return keys.map((key) => {
+  const rows = keys.map((key) => {
     const group = byStep.get(key);
     const values = group.filter((x) => !x.Excluded && x.EndMs > x.StartMs).map((x) => x.EndMs - x.StartMs).sort((a, b) => a - b);
     const n = values.length;
@@ -1051,9 +1102,10 @@ export function analyzeSteps(study, rule = RULE) {
       Contribution: standard === null ? null : standard * times / every,
       // "Tekrarlanan düşük süre" anahtarı v1.13'ten kalır (eşdeğerlik dosyası); ekranda "En sık görülen süre (mod)" diye çevrilir.
       Method: settings.RepeatedLow ? (repeated === null ? "Tekrar yok; ortalamayı seçebilirsiniz" : lowestRule ? "En düşük tekrar eden süre" : "Tekrarlanan düşük süre") : "Ortalama",
-      Groups: groups, Concurrent: inner.has(key), Machine: machine.has(key)
+      Groups: groups, Concurrent: inner.has(key), Machine: machine.has(key), Overrun: 0
     };
   });
+  return rule < 3 || inner.size === 0 ? rows : markOverrun(study, rows);
 }
 
 /**
@@ -1063,11 +1115,11 @@ export function analyzeSteps(study, rule = RULE) {
  */
 export function resultChange(study) {
   if (study.StudyType === "sampling" || currentRule(study.Rule)) return null;
-  const rule = Date.parse(study.Updated) < Date.parse(RULE_1_FROM) ? 0 : 1;
+  const rule = study.Rule === 2 ? 2 : Date.parse(study.Updated) < Date.parse(RULE_1_FROM) ? 0 : 1;
   try {
     const total = (k) => totalStandard(analyzeSteps(study, k)).Total, after = total(RULE), differs = (v) => v !== null && v.toFixed(3) !== after.toFixed(3);
     if (after === null) return null;
-    if (study.Rule === RULE_UNKNOWN) return differs(total(0)) || differs(total(1)) ? { Before: null, After: after, Rule: null } : null;
+    if (study.Rule === RULE_UNKNOWN) return differs(total(0)) || differs(total(1)) || differs(total(2)) ? { Before: null, After: after, Rule: null } : null;
     const before = total(rule);
     return differs(before) ? { Before: before, After: after, Rule: rule } : null;
   } catch { return null; } // geçersiz ayar: Analiz ekranı nedeni kendisi söyler
@@ -1277,7 +1329,7 @@ export function importPackage(bytes) {
     AllowanceParts: matchingParts(data.AllowanceParts, data.Settings.Allowance), AllowanceAnswers: cleanAllowanceAnswers(data.AllowanceAnswers),
     StudyType: cleanStudyType(data.StudyType), Categories: cleanCategories(data.Categories),
     Samples: cleanSamples(data.Samples), SampleError: cleanSampleError(data.SampleError),
-    ...approval(data), OriginalVideoName: cleanOriginalVideoName(data.OriginalVideoName, fileName(data.VideoName)), Basis: cleanBasis(data.Basis), ExtraVideos: cleanExtraVideos(data.ExtraVideos), Rule: currentRule(data.Rule) ? data.Rule : RULE_UNKNOWN
+    ...approval(data), OriginalVideoName: cleanOriginalVideoName(data.OriginalVideoName, fileName(data.VideoName)), Basis: cleanBasis(data.Basis), ExtraVideos: cleanExtraVideos(data.ExtraVideos), Rule: cleanRule(data.Rule) ?? RULE_UNKNOWN
   });
 }
 

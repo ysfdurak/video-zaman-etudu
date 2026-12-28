@@ -200,7 +200,7 @@ public static class StudyTransfer
             OriginalVideoName = StudyRules.CleanOriginalVideoName(OptionalString(root, "OriginalVideoName"), FileName(data.VideoName)),
             Basis = StudyRules.CleanBasis(OptionalString(root, "Basis")),
             ExtraVideos = StudyRules.CleanExtraVideos(Optional<List<ExtraVideo?>>(root, "ExtraVideos")),
-            Rule = root.TryGetProperty("Rule", out var rule) && rule.ValueKind == JsonValueKind.Number && rule.TryGetInt32(out var saved) && saved >= StudyRules.CurrentRule ? saved : StudyRules.UnknownRule
+            Rule = root.TryGetProperty("Rule", out var rule) && rule.ValueKind == JsonValueKind.Number && rule.TryGetInt32(out var saved) && saved >= 2 ? saved : StudyRules.UnknownRule
         };
         StudyRules.CleanApproval(imported);
         return imported;
