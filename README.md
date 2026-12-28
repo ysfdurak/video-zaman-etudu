@@ -1,5 +1,7 @@
 # Video İş Etüdü
 
+*English: [README.en.md](README.en.md)*
+
 Video üzerinden iş adımlarını ölçen, standart süreyi hesaplayan ve sonuçları Excel'e aktaran Türkçe iş etüdü aracı (zaman etüdü, iş örneklemesi, hat dengeleme). Eski adı: Video Zaman Etüdü; adres ve dosya biçimi değişmedi. **İki sürümü vardır**; ikisi aynı hesap kurallarını ve aynı `.vzetud` paket biçimini kullanır, bir sürümde açılan etüt diğerinde açılır.
 
 | | Windows masaüstü (`Desktop/`) | Tarayıcı (`Web/`) |
