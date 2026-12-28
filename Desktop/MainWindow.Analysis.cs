@@ -670,15 +670,15 @@ public partial class MainWindow
 
     /// <summary>Az çevrimde görülen adımlar, sonra sıklığı elle yazılanlar (tarayıcı: renderSeen).</summary>
     private static List<StepResult> SeenList(IReadOnlyList<StepResult> rows) =>
-        rows.Where(r => r.SeenAs is "split" or "two" or "one").Concat(rows.Where(r => r.SeenAs == "manual")).ToList();
-    private static string SeenLine(StepResult r) => $"{r.Step}: {StudyExport.SeenText(r, L.Lang)}." + (r.SeenAs == "manual" ? "" : " " + L.T("seen.write"));
+        rows.Where(r => r.SeenAs is "split" or "two" or "one" or "cut").Concat(rows.Where(r => r.SeenAs == "manual")).ToList();
+    private static string SeenLine(StepResult r, bool print) => $"{r.Step}: {StudyExport.SeenText(r, L.Lang)}." + (print || r.SeenAs == "manual" ? "" : " " + L.T("seen.write"));
 
-    /// <summary>Sonucun üstündeki bilgi satırları: yazdırmada da aynı metin.</summary>
-    internal static List<string> SeenLines(IReadOnlyList<StepResult> rows)
+    /// <summary>Sonucun üstündeki bilgi satırları: yazdırmada "yazın" çağrısı olmadan.</summary>
+    internal static List<string> SeenLines(IReadOnlyList<StepResult> rows, bool print = false)
     {
         var list = SeenList(rows);
-        var lines = list.Take(ShownSteps).Select(SeenLine).ToList();
-        if (list.Count > ShownSteps) lines.Add(L.T("seen.moreWhere", ("n", list.Count - ShownSteps)));
+        var lines = list.Take(ShownSteps).Select(r => SeenLine(r, print)).ToList();
+        if (list.Count > ShownSteps) lines.Add(L.T(print ? "seen.more" : "seen.moreWhere", ("n", list.Count - ShownSteps)));
         if (MissingNote(rows) is { Length: > 0 } missing) lines.Add(missing);
         return lines;
     }
@@ -771,7 +771,8 @@ public partial class MainWindow
         }
         var bad = rows.Where(r => r.Sufficiency == "Yetersiz").ToList();
         int na = rows.Count(r => r.Sufficiency == "Hesaplanamıyor" && r.Count > 0);
-        var details = bad.Select(r => L.T("summary.needDetail", ("step", r.Step), ("c", r.Count), ("n", StudyRules.RequiredObservations(r, s)))).ToList();
+        var details = bad.Take(ShownSteps).Select(r => NeedLine(r, s)).ToList();
+        if (bad.Count > ShownSteps) details.Add(L.T("seen.more", ("n", bad.Count - ShownSteps)));
         if (na > 0) details.Add(L.T("summary.na", ("k", na)));
         var spread = StudyRules.StudyCycleSpread(study);
         if (StudyRules.RecommendedCycles(study).Table is int table && table > spread.Count) details.Add(L.T("w.table.detail", ("n", table), ("c", spread.Count)));
@@ -812,6 +813,8 @@ public partial class MainWindow
         return cards;
     }
 
+    private static string NeedLine(StepResult r, Settings s) => L.T("summary.needDetail", ("step", r.Step), ("c", r.Count), ("n", StudyRules.RequiredObservations(r, s)));
+
     private void RenderSummary(Study study, IReadOnlyList<StepResult> rows)
     {
         summary.Children.Clear();
@@ -822,8 +825,17 @@ public partial class MainWindow
             // Yeterlilik kartının ilk satırları yetersiz adımlardır (SummaryCards ile aynı sıra): basınca gözlemleri açılır.
             var need = label == L.T("summary.sufficiency") ? rows.Where(r => r.Sufficiency == "Yetersiz").ToList() : new List<StepResult>();
             for (int i = 0; i < details.Count; i++)
-                stack.Children.Add(i < need.Count ? NeedStepButton(details[i], need[i])
+            {
+                int at = i, place = stack.Children.Count;
+                stack.Children.Add(i < Math.Min(need.Count, ShownSteps) ? NeedStepButton(details[i], () => ShowStepDetail(need[at]))
+                    : i == ShownSteps && need.Count > ShownSteps ? NeedStepButton(details[i], () =>
+                    {
+                        // "ve N adım daha": kalan adımlar düğmenin yerine açılır (tarayıcı: need-more)
+                        stack.Children.RemoveAt(place);
+                        for (int k = ShownSteps; k < need.Count; k++) { var row = need[k]; stack.Children.Insert(place + k - ShownSteps, NeedStepButton(NeedLine(row, study.Settings), () => ShowStepDetail(row))); }
+                    })
                     : new TextBlock { Text = details[i], FontSize = 12, Foreground = Ui.Ink, TextWrapping = TextWrapping.Wrap });
+            }
             var card = Ui.Box(stack);
             card.Width = 250;
             card.Margin = new Thickness(0, 0, 8, 8);

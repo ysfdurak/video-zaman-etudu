@@ -591,7 +591,7 @@ internal static class SelfTest
         Pump(300);
         var study = window.TestCurrent!;
         int bad = Analysis.Steps(study).Count(r => r.Sufficiency == "Yetersiz");
-        Check("v2.8.0 yetersiz her adım kartta düğme", bad > 0 && window.TestNeedStepButtons == bad, $"{window.TestNeedStepButtons}/{bad}");
+        Check("v2.8.0 yetersiz adımlar kartta düğme: ilk üçü ve gerisi", bad > 0 && window.TestNeedStepButtons == Math.Min(bad, 4), $"{window.TestNeedStepButtons}/{bad}");
         Shot(Full(window.TestTab(3)), Path.Combine(outDirectory, $"{lang}-20-yetersiz-adim.png"));
         string step = Analysis.Steps(study).First(r => r.Sufficiency == "Yetersiz").Step;
         var detail = window.TestStepDetail(step);

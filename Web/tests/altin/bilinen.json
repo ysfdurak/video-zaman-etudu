@@ -1,5 +1,11 @@
 {
  "acik": [],
  "kabul": [],
- "eskiKayit": []
+ "eskiKayit": [],
+ "hakem": [
+  {
+   "ad": "herTR",
+   "neden": "Excel'de \"Her N çevrimde\" 2,5 artık sayı hücresi (önceden \"2,5\" metni); eski uyarlayıcı hücreyi 2.5 diye okur. Değer aynı (bağımsız denetim, 28 Aralık 2026)."
+  }
+ ]
 }

@@ -57,7 +57,7 @@ public partial class MainWindow : Window
     // Her değişiklik kendiliğinden kaydedilir; son kayıt saati başlıkta görünür.
     private readonly TextBlock savedHint = Ui.Hint("");
     private readonly TextBlock resultNote = Ui.Text("", 13, true);
-    private (double? Before, double After, int? Rule, IReadOnlyList<int> Why)? resultChange;
+    private (double? Before, double After, int? Rule, IReadOnlyList<int> Why, IReadOnlyList<double> Parts)? resultChange;
     private Button openButton = null!, exportButton = null!, deleteButton = null!, compareButton = null!;
     private readonly Button resumeLast = new() { Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(0, 0, 0, 10), HorizontalAlignment = HorizontalAlignment.Left, Background = Ui.Accent, Foreground = Brushes.White, FontWeight = FontWeights.SemiBold, Visibility = Visibility.Collapsed };
 
@@ -152,9 +152,9 @@ public partial class MainWindow : Window
             ? $"{L.T("header.brand")}   /   {L.T("header.studies")}"
             : $"{L.T("header.brand")}   /   {current.Code} · {current.Name}";
         // Eski kuralla kaydedilmiş etütte sonuç değiştiyse tek satır; fark yoksa görünmez (tarayıcı: result-note)
-        resultNote.Text = resultChange is not var (before, after, _, why) ? ""
+        resultNote.Text = resultChange is not var (before, after, _, why, parts) ? ""
             : before is null ? L.T("result.maybe", ("after", L.Num3(after)))
-            : L.T("result.changed", ("before", L.Num3(before)), ("after", L.Num3(after)), ("why", string.Join(", ", why.Select(k => L.T("result.why." + k)))));
+            : L.T("result.changed", ("before", L.Num3(before)), ("after", L.Num3(after)), ("why", string.Join(", ", why.Select((k, i) => L.T("result.part", ("why", L.T("result.why." + k)), ("d", (parts[i] > 0 ? "+" : "−") + L.Num3(Math.Abs(parts[i]))))))));
         resultNote.Visibility = resultNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 

@@ -812,21 +812,22 @@ export function parseTime(text, name) {
   return Math.round((units.reduce((acc, v) => acc * 60 + v, 0) * 60 + sec) * 1000);
 }
 
-/**
- * Çevrim başına standart süre (katkıların toplamı) ve eksik adım var mı.
- * Eşzamanlı (iç iş) adımlar toplama girmez; katkıları Concurrent olarak ayrıca döner (yoksa null).
- */
+/** Ekranda yazılan üç basamaklı sayı. Önce 15 anlamlı basamağa indirilir: 13,8395 kayan noktada 13,839499999999999 kalınca web 13,839, Windows 13,840 yazıyordu. C#: StudyRules.Shown. */
+export const shown = (v) => Number(Number(v.toPrecision(15)).toLocaleString("en-US", { useGrouping: false, maximumFractionDigits: 3 }));
 /**
  * Toplamın iş ve bekleme kısmı, ekranda yazıldığı gibi üç basamakla: Work + Waiting = ekrandaki toplam (bekleme ve toplam yuvarlanır, iş farktır).
  * Türü "Bekleme" olan adım yoksa null. Eşzamanlı iş toplamda olmadığı için burada da yoktur. C#: StudyRules.SplitTotal.
  */
 export function splitTotal(rows) {
-  const round = (v) => Number(v.toLocaleString("en-US", { useGrouping: false, maximumFractionDigits: 3 }));
   const total = totalStandard(rows).Total, waiting = rows.filter((r) => r.Waiting && !r.Concurrent && r.Contribution !== null);
   if (total === null || !waiting.length) return null;
-  const w = round(waiting.reduce((s, r) => s + r.Contribution, 0));
-  return { Work: round(round(total) - w), Waiting: w };
+  const w = shown(waiting.reduce((s, r) => s + r.Contribution, 0));
+  return { Work: shown(shown(total) - w), Waiting: w };
 }
+/**
+ * Çevrim başına standart süre (katkıların toplamı) ve eksik adım var mı.
+ * Eşzamanlı (iç iş) adımlar toplama girmez; katkıları Concurrent olarak ayrıca döner (yoksa null).
+ */
 export function totalStandard(rows) {
   const own = rows.filter((r) => !r.Concurrent);
   const withStd = own.filter((r) => r.Contribution !== null);
@@ -1080,13 +1081,21 @@ export const everyText = (r, lang = "tr") => {
  * fazlasında) görüldü, kaydı unutulmuş sayılır, bölünmez; "two" en çok iki çevrim var, sıklık anlaşılamaz, bölünmez; "split" süresi görüldüğü çevrim oranına
  * bölünür. Elle yazıldıysa o geçerlidir: "manual"; 1 yazılı ama çevrimlerin en çok yarısında görülüyorsa "one" (eski sürüm 1'i kendiliğinden yazardı).
  * Süresi güvenilmez kayıtta iş yapılmıştır, görülmüş sayılır. Adımın yalnız "ölçüm hatası" ya da "kayıp" kaydı olan çevrimde yapılıp yapılmadığı
- * bilinmez: orana hiç girmez. full: yarıda kesilenler dışındaki çevrimler. C#: Analysis.SeenIn.
+ * bilinmez: orana hiç girmez. full: yarıda kesilenler dışındaki çevrimler, cut: yarıda kesilenler. Karşılaştıracak tam çevrim kalmadığında da ne
+ * yapıldığı söylenir, hesap değişmez: iki çevrimden ikincisi yarım sayıldıysa "two"; adım yalnız yarım çevrimde görüldüyse "cut". C#: Analysis.SeenIn.
  */
-function seenIn(group, full, written) {
-  const done = new Set(), unknown = new Set();
-  for (const x of group) if (x.EndMs > x.StartMs && full.has(x.Cycle)) (["", "unreliable"].includes(recordMark(x)) ? done : unknown).add(x.Cycle);
+function seenIn(group, full, cut, written) {
+  const done = new Set(), unknown = new Set(), inCut = new Set();
+  for (const x of group) {
+    if (x.EndMs <= x.StartMs) continue;
+    const did = ["", "unreliable"].includes(recordMark(x));
+    if (full.has(x.Cycle)) (did ? done : unknown).add(x.Cycle);
+    else if (did && cut.has(x.Cycle)) inCut.add(x.Cycle);
+  }
   for (const c of done) unknown.delete(c);
-  const Seen = done.size, OutOf = full.size - unknown.size, most = Seen * 2 > OutOf;
+  const Seen = done.size, OutOf = full.size - unknown.size, most = Seen * 2 > OutOf, total = full.size + cut.size;
+  if (!Seen && inCut.size && OutOf) return { Seen: inCut.size, OutOf: total, As: written > 1 ? "manual" : written ? "one" : "cut" };
+  if (Seen === 1 && total === 2 && cut.size === 1 && !inCut.size && !(written > 1)) return { Seen, OutOf: total, As: written ? "one" : "two" };
   if (!Seen || Seen >= OutOf) return null;
   const As = written > 1 ? "manual" : written ? (most ? null : "one") : most ? "assumed" : OutOf < 3 ? "two" : "split";
   return As && { Seen, OutOf, As };
@@ -1157,7 +1166,7 @@ export function analyzeSteps(study, rule = RULE) {
       : rule >= 5 ? withAllowance(normal, { ...settings, Allowance: machineRate(settings) }) : machineAllowance(settings) ? withAllowance(normal, settings) : normal;
     const whole = cut.size ? full(valid) : valid; // tam çevrimlerdeki geçerli kayıtlar
     const { Times: times, Unsure: unsure } = rule < 1 ? { Times: 1, Unsure: [] } : manual.has(key) ? { Times: manual.get(key), Unsure: [] } : whole.length ? timesPerCycle(cut.size ? full(group) : group, whole, single, open) : timesPerCycle(group, valid, single, open);
-    const seen = rule < 6 ? null : seenIn(group, fullSet, study.Frequency.get(key));
+    const seen = rule < 6 ? null : seenIn(group, fullSet, cutNow, study.Frequency.get(key));
     const every = seen?.As === "split" ? seen.OutOf / seen.Seen : Math.max(1, study.Frequency.has(key) ? study.Frequency.get(key) : 1);
     return {
       Step: key, Count: n, Excluded: group.length - n, Mean: mean, Median: median, Pace: pace, Rated: rated,
@@ -1176,8 +1185,9 @@ export function analyzeSteps(study, rule = RULE) {
 }
 
 /**
- * Eski kuralla kaydedilmiş etüt bugün başka sonuç veriyorsa { Before, After, Rule, Why }; fark yoksa ya da etüt bugünkü kuralla kaydedildiyse
- * null. Why: sonucu değiştiren kurallar (k: k. kuraldan k+1.'ye geçiş). Hangi kuralla kaydedildiği Rule'dan, yoksa kayıt tarihinden anlaşılır.
+ * Eski kuralla kaydedilmiş etüt bugün başka sonuç veriyorsa { Before, After, Rule, Why, Parts }; fark yoksa ya da etüt bugünkü kuralla kaydedildiyse
+ * null. Why: sonucu değiştiren kurallar (k: k. kuraldan k+1.'ye geçiş), Parts: her
+ * birinin kaç saniye değiştirdiği (ekrandaki sayılarla: toplamları şimdiki − önceki). Hangi kuralla kaydedildiği Rule'dan, yoksa kayıt tarihinden anlaşılır.
  * Bilinmiyorsa (RULE_UNKNOWN) eski kuralların hepsi aynı sonucu veriyorsa önceki sayı bellidir; vermiyorsa Before null döner: ekran "değişmiş
  * olabilir" der, sayı uydurmaz. C#: StudyRules.ResultChange.
  */
@@ -1187,10 +1197,11 @@ export function resultChange(study) {
   try {
     const totals = Array.from({ length: RULE + 1 }, (_, k) => totalStandard(analyzeSteps(study, k)).Total), after = totals[RULE];
     if (after === null) return null;
-    const text = totals.map((v) => v?.toFixed(3)), known = saved !== RULE_UNKNOWN || (text[0] === text[1] && text[1] === text[2]) ? (saved === RULE_UNKNOWN ? 2 : rule) : null;
+    const text = totals.map((v) => (v === null ? null : shown(v))), known = saved !== RULE_UNKNOWN || (text[0] === text[1] && text[1] === text[2]) ? (saved === RULE_UNKNOWN ? 2 : rule) : null;
     if (known === null) return text.slice(0, 3).some((v) => v !== text[RULE]) ? { Before: null, After: after, Rule: null, Why: [] } : null;
     if (totals[known] === null || text[known] === text[RULE]) return null;
-    return { Before: totals[known], After: after, Rule: known, Why: text.slice(known, RULE).flatMap((v, i) => (v !== text[known + i + 1] ? [known + i] : [])) };
+    const Why = text.slice(known, RULE).flatMap((v, i) => (v !== text[known + i + 1] ? [known + i] : []));
+    return { Before: totals[known], After: after, Rule: known, Why, Parts: Why.map((k) => shown(text[k + 1] - text[k])) };
   } catch { return null; } // geçersiz ayar: Analiz ekranı nedeni kendisi söyler
 }
 

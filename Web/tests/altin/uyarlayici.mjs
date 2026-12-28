@@ -142,10 +142,11 @@ async function excelden(surum, study, lang, g) {
   const cevrim = tablo(bul("x.sheet.cycles"), "cevrim", lang);
   Object.assign(genel.cevrim, { gecen: cevrim.reduce((s, r) => s + r.gecen, 0), isyuku: cevrim.reduce((s, r) => s + r.isyuku, 0) });
   const adim = {}, her = lang === "tr" ? "herTR" : "herEN";
-  for (const r of tablo(ozet.slice(ayrac), "ozet", lang)) adim[r.ad] = { n: r.n, std: r.std, katki: r.katki, katkiPayi: r.pay, gereken: r.gereken, [her]: String(r.her) };
+  const herYaz = (v) => (typeof v === "number" ? v.toLocaleString(lang === "tr" ? "tr-TR" : "en-GB", { maximumFractionDigits: 2, useGrouping: false }) : String(v)); // 3,5 artık sayı hücresi
+  for (const r of tablo(ozet.slice(ayrac), "ozet", lang)) adim[r.ad] = { n: r.n, std: r.std, katki: r.katki, katkiPayi: r.pay, gereken: r.gereken, [her]: herYaz(r.her) };
   for (const { ad, n, std, katki, her: hucre, yeter, yontem, ...r } of tablo(bul("x.sheet.steps"), "adim", lang)) {
     if (!adim[ad]) { adim[ad] = { n: "Özet sayfasında yok" }; continue; }
-    if (std !== adim[ad].std || katki !== adim[ad].katki || n !== adim[ad].n || String(hucre) !== adim[ad][her]) adim[ad].std = "Özet ve Adım analizi sayfaları farklı";
+    if (std !== adim[ad].std || katki !== adim[ad].katki || n !== adim[ad].n || herYaz(hucre) !== adim[ad][her]) adim[ad].std = "Özet ve Adım analizi sayfaları farklı";
     Object.assign(adim[ad], r);
   }
   // Hesap sayfası (yayındaki sürümde yoksa sorulmaz): ara değerler öteki sayfalarla aynı, son satır toplam

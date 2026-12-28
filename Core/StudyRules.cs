@@ -357,11 +357,11 @@ public static class StudyRules
 
     /// <summary>
     /// Eski kuralla kaydedilmiş etüt bugün başka sonuç veriyorsa önceki ve şimdiki toplam; fark yoksa ya da etüt bugünkü kuralla kaydedildiyse null.
-    /// Why: sonucu değiştiren kurallar (k: k. kuraldan k+1.'ye geçiş). Kural bilinmiyorsa (UnknownRule: paket tarih taşımaz) eski kuralların hepsi aynı
+    /// Why: sonucu değiştiren kurallar (k: k. kuraldan k+1.'ye geçiş), Parts: her birinin kaç saniye değiştirdiği (toplamları şimdiki − önceki). Kural bilinmiyorsa (UnknownRule: paket tarih taşımaz) eski kuralların hepsi aynı
     /// sonucu veriyorsa önceki sayı bellidir; vermiyorsa Before null: ekran "değişmiş olabilir" der.
     /// Sınır: 1. kural çıktıktan sonra da eski programla kaydedilmiş etütte 0. kural ayırt edilemez. Web: resultChange.
     /// </summary>
-    public static (double? Before, double After, int? Rule, IReadOnlyList<int> Why)? ResultChange(Study study) =>
+    public static (double? Before, double After, int? Rule, IReadOnlyList<int> Why, IReadOnlyList<double> Parts)? ResultChange(Study study) =>
         study.Rule >= CurrentRule ? null : ResultChange(study, study.Rule == UnknownRule ? null : SavedRule(study));
 
     /// <summary>Etüdün kaydedildiği kural: Rule'dan, yoksa kayıt tarihinden (UnknownRule burada ele alınmaz). Web: savedRule.</summary>
@@ -405,19 +405,20 @@ public static class StudyRules
         ((CleanStepTimes(stored.StepTimes).Count > 0 && CleanStepTimes(incoming.StepTimes).Count == 0) || (stored.Settings.MachineRate is not null && incoming.Settings.MachineRate is null));
 
     /// <summary>rule null: hangi eski kuralla kaydedildiği bilinmiyor.</summary>
-    public static (double? Before, double After, int? Rule, IReadOnlyList<int> Why)? ResultChange(Study study, int? rule)
+    public static (double? Before, double After, int? Rule, IReadOnlyList<int> Why, IReadOnlyList<double> Parts)? ResultChange(Study study, int? rule)
     {
         if (study.IsSampling) return null;
         try
         {
             var totals = Enumerable.Range(0, CurrentRule + 1).Select(k => TotalStandard(Analysis.Steps(study, k)).Total).ToArray();
             if (totals[CurrentRule] is not double after) return null;
-            double?[] shown = totals.Select(v => v is double x ? Math.Round(x, 3) : (double?)null).ToArray();
+            double?[] shown = totals.Select(v => v is double x ? Shown(x) : (double?)null).ToArray();
             if (rule is null && shown[0] == shown[1] && shown[1] == shown[2]) rule = 2;
             if (rule is not int known)
-                return shown.Take(3).Any(v => v != shown[CurrentRule]) ? (null, after, null, Array.Empty<int>()) : null;
+                return shown.Take(3).Any(v => v != shown[CurrentRule]) ? (null, after, null, Array.Empty<int>(), Array.Empty<double>()) : null;
             if (totals[known] is not double before || shown[known] == shown[CurrentRule]) return null;
-            return (before, after, known, Enumerable.Range(known, CurrentRule - known).Where(k => shown[k] != shown[k + 1]).ToArray());
+            var why = Enumerable.Range(known, CurrentRule - known).Where(k => shown[k] != shown[k + 1]).ToArray();
+            return (before, after, known, why, why.Select(k => Shown(shown[k + 1]!.Value - shown[k]!.Value)).ToArray());
         }
         catch (ArgumentException) { return null; } // geçersiz ayar: Analiz ekranı nedeni kendisi söyler
     }
@@ -453,12 +454,14 @@ public static class StudyRules
         return (with.Count > 0 ? with.Sum(r => r.Contribution!.Value) : null, list.Any(r => r.Contribution is null && r.Count > 0));
     }
 
+    /// <summary>Ekranda yazılan üç basamaklı sayı. Web: shown.</summary>
+    public static double Shown(double v) => double.Parse(v.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture), System.Globalization.CultureInfo.InvariantCulture);
+
     /// <summary>
     /// Toplamın iş ve bekleme kısmı, ekranda yazıldığı gibi üç basamakla: Work + Waiting = ekrandaki toplam. Türü "Bekleme" olan adım yoksa null. Web: splitTotal.
     /// </summary>
     public static (double Work, double Waiting)? SplitTotal(IReadOnlyList<StepResult> rows)
     {
-        static double Shown(double v) => double.Parse(v.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture), System.Globalization.CultureInfo.InvariantCulture);
         var waiting = rows.Where(r => r.Waiting && !r.Concurrent && r.Contribution is not null).ToList();
         if (TotalStandard(rows).Total is not double total || waiting.Count == 0) return null;
         double w = Shown(waiting.Sum(r => r.Contribution!.Value));

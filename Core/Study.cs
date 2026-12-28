@@ -377,7 +377,7 @@ public static class Analysis
                 : manual.TryGetValue(group.Key, out int written) ? ((double)written, (IReadOnlyList<int>)Array.Empty<int>())
                 : whole.Count > 0 ? TimesPerCycle(cut.Count == 0 ? group : group.Where(x => !cut.Contains(x.Cycle)), whole, single, open)
                 : TimesPerCycle(group, valid, single, open);
-            var (seen, outOf, seenAs) = rule < 6 ? (0, 0, "") : SeenIn(group, full, study.Frequency.TryGetValue(group.Key, out int typed) ? typed : null);
+            var (seen, outOf, seenAs) = rule < 6 ? (0, 0, "") : SeenIn(group, full, cutNow, study.Frequency.TryGetValue(group.Key, out int typed) ? typed : null);
             double every = seenAs == "split" ? (double)outOf / seen : Math.Max(1, study.Frequency.GetValueOrDefault(group.Key, 1));
             return new StepResult(group.Key, n, group.Count() - n, mean, median,
                 n == 0 ? null : values[0] / 1000d, n == 0 ? null : values[^1] / 1000d,
@@ -415,13 +415,17 @@ public static class Analysis
 
     /// <summary>
     /// Adım tam çevrimlerin kaçında görüldü; hepsindeyse (0, 0, ""). As: "assumed" çoğunda görüldü, bölünmez; "two" iki çevrimden sıklık anlaşılamaz,
-    /// bölünmez; "split" görüldüğü çevrim oranına bölünür; "manual" sıklık elle yazıldı; "one" sıklıkta 1 yazılı ama az görüldü. Kural web'de: seenIn.
+    /// bölünmez; "cut" yalnız yarım çevrimde görüldü, bölünmez; "split" görüldüğü çevrim oranına bölünür; "manual" sıklık elle yazıldı; "one" sıklıkta 1 yazılı ama az görüldü. Kural web'de: seenIn.
     /// </summary>
-    private static (int Seen, int OutOf, string As) SeenIn(IEnumerable<Observation> group, HashSet<int> full, int? written)
+    private static (int Seen, int OutOf, string As) SeenIn(IEnumerable<Observation> group, HashSet<int> full, IReadOnlySet<int> cut, int? written)
     {
         var rows = group.Where(x => x.EndMs > x.StartMs && full.Contains(x.Cycle)).ToList();
         var done = rows.Where(x => x.Mark is "" or "unreliable").Select(x => x.Cycle).ToHashSet();
         int seen = done.Count, outOf = full.Count - rows.Select(x => x.Cycle).Where(c => !done.Contains(c)).Distinct().Count();
+        int inCut = group.Where(x => x.EndMs > x.StartMs && x.Mark is "" or "unreliable" && cut.Contains(x.Cycle)).Select(x => x.Cycle).Distinct().Count(), total = full.Count + cut.Count;
+        // Karşılaştıracak tam çevrim kalmadığında da ne yapıldığı söylenir, hesap değişmez
+        if (seen == 0 && inCut > 0 && outOf > 0) return (inCut, total, written > 1 ? "manual" : written is not null ? "one" : "cut");
+        if (seen == 1 && total == 2 && cut.Count == 1 && inCut == 0 && !(written > 1)) return (seen, total, written is not null ? "one" : "two");
         if (seen == 0 || seen >= outOf) return (0, 0, "");
         bool most = seen * 2 > outOf;
         string kind = written > 1 ? "manual" : written is not null ? (most ? "" : "one") : most ? "assumed" : outOf < 3 ? "two" : "split";

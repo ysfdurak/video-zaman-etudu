@@ -219,7 +219,7 @@ public partial class MainWindow
     }
 
     /// <summary>Özet kartında yetersiz adım satırı: basınca gözlemleri açılır.</summary>
-    private Button NeedStepButton(string text, StepResult row)
+    private Button NeedStepButton(string text, Action run)
     {
         var button = new Button
         {
@@ -228,7 +228,7 @@ public partial class MainWindow
             Cursor = System.Windows.Input.Cursors.Hand, MinHeight = 24
         };
         System.Windows.Automation.AutomationProperties.SetName(button, text);
-        button.Click += (_, _) => Guard(() => ShowStepDetail(row));
+        button.Click += (_, _) => Guard(run);
         return button;
     }
 

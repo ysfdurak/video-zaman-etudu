@@ -2,7 +2,7 @@
 import {
   newStudy, newObservation, seconds, videoLabel, everyText, analyzeSteps, analyzeCycles, studentInv, validateSettings,
   exportPackage, importPackage, suggestedFileName, parseNumber, parsePositiveInt, EXTENSION,
-  INFO_FIELDS, cleanInfo, cleanSteps, deriveSteps, inProcessOrder, studyCycleSpread, fullCycles, totalStandard, splitTotal, compareStudies, cleanTakt, stepOrder, VERSION, resultChange, RULE, requiredObservations,
+  INFO_FIELDS, cleanInfo, cleanSteps, deriveSteps, inProcessOrder, studyCycleSpread, fullCycles, totalStandard, splitTotal, shown, compareStudies, cleanTakt, stepOrder, VERSION, resultChange, RULE, requiredObservations,
   ALLOWANCE_PARTS, cleanAllowanceParts, allowanceSum,
   cleanRating, cleanCategories, cleanSampleError, WORK_TYPES, WASTES,
   MODULES, hasModule, cleanModules, copySteps, observerAgreement, toRecord, fromRecord,
@@ -62,7 +62,7 @@ const timeline = $("timeline");
 
 // ------------------------------------------------------------ biçimlendirme
 
-const fmt3 = (v) => (v === null || v === undefined ? "" : v.toLocaleString(locale(), { minimumFractionDigits: 3, maximumFractionDigits: 3 }));
+const fmt3 = (v) => (v === null || v === undefined ? "" : shown(v).toLocaleString(locale(), { minimumFractionDigits: 3, maximumFractionDigits: 3 }));
 const fmtNum = (v) => v.toLocaleString(locale(), { useGrouping: false, maximumFractionDigits: 10 });
 const pad = (n, w = 2) => String(n).padStart(w, "0");
 const fmtDate = (iso) => {
@@ -286,7 +286,7 @@ function updateHeader() {
   h.append(sep, state.current ? `${state.current.Code} · ${state.current.Name}` : t("header.studies"));
   document.title = state.current ? `${state.current.Code} · ${t("app.title")}` : t("app.docTitle");
   const c = state.resultChange; // eski kuralla kaydedilmiş etütte sonuç değiştiyse tek satır; fark yoksa görünmez
-  setStatusText("result-note", !c ? "" : c.Before === null ? t("result.maybe", { after: fmt3(c.After) }) : t("result.changed", { before: fmt3(c.Before), after: fmt3(c.After), why: c.Why.map((k) => t("result.why." + k)).join(", ") }));
+  setStatusText("result-note", !c ? "" : c.Before === null ? t("result.maybe", { after: fmt3(c.After) }) : t("result.changed", { before: fmt3(c.Before), after: fmt3(c.After), why: c.Why.map((k, i) => t("result.part", { why: t("result.why." + k), d: (c.Parts[i] > 0 ? "+" : "−") + fmt3(Math.abs(c.Parts[i])) })).join(", ") }));
   document.querySelector('meta[name="description"]')?.setAttribute("content", t("app.docDesc"));
 }
 
@@ -2054,20 +2054,22 @@ function missingNote(rows) {
 }
 /** Az çevrimde görülen adımlar: her biri için uygulanan hesap ve "Kaç çevrimde bir?" kutusu. Elle yazılanlar sonda. */
 function renderSeen(rows) {
-  const box = $("seen-box"), list = [...rows.filter((r) => ["split", "two", "one"].includes(r.SeenAs)), ...rows.filter((r) => r.SeenAs === "manual")], more = list.length - SHOWN_STEPS;
+  const box = $("seen-box"), list = [...rows.filter((r) => ["split", "two", "one", "cut"].includes(r.SeenAs)), ...rows.filter((r) => r.SeenAs === "manual")], more = list.length - SHOWN_STEPS;
   const focused = document.activeElement?.closest("#seen-box") ? document.activeElement.dataset.step : null;
   const lines = list.slice(0, SHOWN_STEPS).map((r) => {
     const p = document.createElement("p"), label = document.createElement("label"), input = Object.assign(document.createElement("input"), { type: "text", size: 5, maxLength: 6, inputMode: "numeric", autocomplete: "off" });
-    p.append(`${r.Step}: ${seenText(r, getLang())}.${r.SeenAs === "manual" ? "" : " " + t("seen.write")} `);
+    p.append(`${r.Step}: ${seenText(r, getLang())}. `);
+    if (r.SeenAs !== "manual") p.append(Object.assign(document.createElement("span"), { className: "no-print", textContent: t("seen.write") + " " }));
     input.value = state.current.Frequency.get(r.Step) ?? "";
     input.dataset.step = r.Step;
     input.setAttribute("aria-label", `${t("seen.every")} ${r.Step}`);
     input.addEventListener("change", () => guard(() => saveEvery(r.Step, input)));
+    label.className = "no-print"; // kâğıtta boş kutunun anlamı yok
     label.append(t("seen.every") + " ", input);
     p.append(label);
     return p;
   });
-  for (const text of [more > 0 ? t("seen.moreWhere", { n: more }) : "", missingNote(rows)]) if (text) lines.push(Object.assign(document.createElement("p"), { textContent: text }));
+  for (const [text, className] of [[more > 0 ? t("seen.moreWhere", { n: more }) : "", "no-print"], [more > 0 ? t("seen.more", { n: more }) : "", "print-only"], [missingNote(rows), ""]]) if (text) lines.push(Object.assign(document.createElement("p"), { textContent: text, className }));
   box.replaceChildren(...lines);
   box.hidden = !lines.length;
   if (focused !== null) [...box.querySelectorAll("input")].find((x) => x.dataset.step === focused)?.focus();
@@ -2144,10 +2146,9 @@ function renderSummary(study, rows) {
   const settings = study.Settings;
   const bad = rows.filter((r) => r.Sufficiency === "Yetersiz");
   const na = rows.filter((r) => r.Sufficiency === "Hesaplanamıyor" && r.Count > 0);
-  const details = bad.map((r) => t("summary.needDetail", {
-    step: r.Step, c: r.Count,
-    n: requiredObservations(r, settings)
-  }));
+  const needLine = (r) => t("summary.needDetail", { step: r.Step, c: r.Count, n: requiredObservations(r, settings) });
+  const details = bad.slice(0, SHOWN_STEPS).map(needLine), moreBad = bad.slice(SHOWN_STEPS);
+  if (moreBad.length) details.push(t("seen.more", { n: moreBad.length }));
   if (na.length) details.push(t("summary.na", { k: na.length }));
   // İlk satırlar yetersiz adımlarındır (aşağıda düğmeye çevrilir); kapsam ve tablo satırları onların ardından gelir.
   const rec = recommendedCycles(study), measured = studyCycleSpread(study).Count;
@@ -2161,12 +2162,13 @@ function renderSummary(study, rows) {
   // Yetersiz adım satırları tıklanabilir: gözlemler, hedef sayı ve videoda o ana gitme (stepDetail)
   if (bad.length) {
     const smalls = box.lastElementChild.querySelectorAll("small");
-    bad.forEach((r, i) => {
-      const b = document.createElement("button");
-      b.type = "button"; b.className = "link need-step"; b.textContent = smalls[i].textContent + " ›";
-      b.addEventListener("click", () => stepDetail(r, requiredObservations(r, settings)));
-      smalls[i].replaceWith(b);
-    });
+    const link = (text, className, run) => { const b = Object.assign(document.createElement("button"), { type: "button", className, textContent: text + " ›" }); b.addEventListener("click", run); return b; };
+    const needLink = (r) => link(needLine(r), "link need-step", () => stepDetail(r, requiredObservations(r, settings)));
+    bad.slice(0, SHOWN_STEPS).forEach((r, i) => smalls[i].replaceWith(needLink(r)));
+    if (moreBad.length) {
+      const all = link(smalls[SHOWN_STEPS].textContent, "link need-more", () => { const rest = moreBad.map(needLink); all.replaceWith(...rest); rest[0].focus(); });
+      smalls[SHOWN_STEPS].replaceWith(all);
+    }
   }
   const spread = studyCycleSpread(study);
   if (spread.Rows.length > 1)

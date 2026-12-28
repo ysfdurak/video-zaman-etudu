@@ -1,6 +1,6 @@
 # Sıradaki sürüm (yayımlanmadı)
 
-**Saha kararları: bazı kayıtlı etütlerin sonucu değişir (iki sürüm).** Değişen etüt açılınca üstte tek satır: önceki süre, şimdiki süre, nedeni. Dosyalar olduğu gibi açılır, hiçbir kayıt silinmez.
+**Saha kararları: bazı kayıtlı etütlerin sonucu değişir (iki sürüm).** Değişen etüt açılınca üstte tek satır: önceki süre, şimdiki süre ve her nedenin kaç saniye değiştirdiği. Dosyalar olduğu gibi açılır, hiçbir kayıt silinmez.
 
 - **Tek çevrimlik etüt:** üç etiket kaydı üç kez yapılmış sayılır (4 sn alma + 3 × 2 sn: 6 yerine 10 sn). "Çevrimde kaç kez" elle yazılabilir.
 - **Beklemeye tempo ve dinlenme payı uygulanmaz**, işin payı aynı kalır; bekleme sonuçta ayrı yazılır: "40 sn: 30 iş, 10 bekleme". Tempo %110, pay %10 ile 10 sn bekleme 12,1 yerine 10 sn.
@@ -11,6 +11,7 @@
 - **Yük payı isteğe bağlı:** kg kutusu yerine kaynağı yazılı tablo; varsayılan kapalı. Eski etütteki cevap ve oran korunur.
 - Tempo kutusunun altında sabit açıklama. İş örneklemesinde 30 gözlem "kaba bakış", ilk hedef 100; ± payı oranın yanında.
 - **Onaylı etüdün sayısı değiştiyse "Onaylandı" kalmaz:** durum "Yeniden onay gerekir" olur. Önceki onaylayan, tarih ve onaylı süre ekranda ve Excel'de durur, etüt değişse de silinmez. Sayısı değişmeyen onaylı etüt aynen kalır.
+- **Kısa ekran ve kâğıt:** "Yetersiz" kartı ilk üç adımı yazar, gerisi düğmeyle açılır. Kâğıtta boş sıklık kutusu çıkmaz. Excel'de "Her N çevrimde" 3,5 artık sayıdır.
 - **Bir kaydı unutulmuş etütte yarım son çevrim yine tanınıyor.**
 - Paket: isteğe bağlı `StepTimes`, `Settings.MachineRate`, `Settings.AllowanceEntered` ve `PriorApproval`.
 - **Paylaşan herkes yeni sürümü kullansın.** Eski sürüm yeni paketi açar ama eski kuralla başka sayı gösterir; orada kaydedilen dosyada elle yazılan "Çevrimde kaç kez", makine payı ve önceki onay kaydı **kaybolur**, eski sürüm bunu söyleyemez. Aynı kodlu etüdünüz kayıtlıysa yeni sürüm içe alırken uyarır; kayıtlı değilse anlayamaz.

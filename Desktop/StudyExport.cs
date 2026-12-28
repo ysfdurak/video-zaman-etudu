@@ -107,7 +107,7 @@ internal static class StudyExport
         foreach (var r in rows)
         {
             var def = defs.GetValueOrDefault(r.Step);
-            Row(sumSheet, index++, r.Step, def?.Classification ?? "", r.Count, r.Pace, r.Standard, r.Times > 1 || r.Every % 1 != 0 ? r.EveryText(System.Globalization.CultureInfo.GetCultureInfo(lang == "en" ? "en-GB" : "tr-TR")) : (object)(int)r.Every, r.Contribution,
+            Row(sumSheet, index++, r.Step, def?.Classification ?? "", r.Count, r.Pace, r.Standard, r.Times > 1 ? r.EveryText(System.Globalization.CultureInfo.GetCultureInfo(lang == "en" ? "en-GB" : "tr-TR")) : r.Every % 1 != 0 ? (object)r.Every : (int)r.Every, r.Contribution,
                 total > 0 && r.Contribution is double c && !r.Concurrent ? c / total * 100 : null, Suff(r),
                 r.Sufficiency == "Yetersiz" ? StudyRules.RequiredObservations(r, s) : null,
                 // v2.3: eşzamanlı adımın payı boş; açıklama sütununda "Eşzamanlı (iç iş), eklenmedi"
@@ -149,7 +149,7 @@ internal static class StudyExport
         {
             Row(steps, index++, row.Step, row.Count, row.Excluded, row.Mean, row.Median, row.Min, row.Max,
                 row.Deviation, row.CriticalT, row.ErrorPercent, Suff(row), row.Base, row.Normal, row.Standard,
-                row.Times > 1 || row.Every % 1 != 0 ? row.EveryText(System.Globalization.CultureInfo.GetCultureInfo(lang == "en" ? "en-GB" : "tr-TR")) : (object)(int)row.Every, row.Contribution, L.Result(row.Method, lang));
+                row.Times > 1 ? row.EveryText(System.Globalization.CultureInfo.GetCultureInfo(lang == "en" ? "en-GB" : "tr-TR")) : row.Every % 1 != 0 ? (object)row.Every : (int)row.Every, row.Contribution, L.Result(row.Method, lang));
             foreach (var group in row.Groups) Row(groups, groupIndex++, row.Step, group.Seconds, group.Count);
         }
 
@@ -245,7 +245,7 @@ internal static class StudyExport
     {
         "" => "",
         // Anahtarlar tam yazılır: metin denetimi kaynakta arar
-        "split" => Seen(r, lang, "seen.split"), "two" => Seen(r, lang, "seen.two"), "one" => Seen(r, lang, "seen.one"),
+        "split" => Seen(r, lang, "seen.split"), "two" => Seen(r, lang, "seen.two"), "one" => Seen(r, lang, "seen.one"), "cut" => Seen(r, lang, "seen.cut"),
         "manual" => Seen(r, lang, "seen.manual"), _ => Seen(r, lang, "seen.assumed")
     };
     private static string Seen(StepResult r, string lang, string key) => L.TIn(lang, key, ("n", r.OutOf), ("k", r.Seen), ("m", r.OutOf - r.Seen),

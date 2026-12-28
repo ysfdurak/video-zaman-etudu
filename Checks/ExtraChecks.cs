@@ -259,13 +259,13 @@ internal static class ExtraChecks
         {
             var e = Cekim(tam, tam, kesik);
             e.Updated = new DateTime(2026, 12, 26, 10, 0, 0);
-            if (StudyRules.ResultChange(e) is not var (before, after, rule, why) || !Near(before, 1 + 14 / 3d + 3) || !Near(after, 10) || rule != 1 || !why.SequenceEqual(new[] { 1 })) return false;
+            if (StudyRules.ResultChange(e) is not var (before, after, rule, why, parts) || !Near(before, 1 + 14 / 3d + 3) || !Near(after, 10) || rule != 1 || !why.SequenceEqual(new[] { 1 }) || !Near(parts.Sum(), 1.333)) return false;
             e.Updated = new DateTime(2026, 12, 20, 10, 0, 0);
-            if (StudyRules.ResultChange(e) is not var (once, _, _, _) || !Near(once, 6)) return false;
+            if (StudyRules.ResultChange(e) is not var (once, _, _, _, _) || !Near(once, 6)) return false;
             var eski = StudyTransfer.ImportBytes(StudyTransfer.ExportBytes(e));
             e.Rule = StudyRules.CurrentRule;
             var yeni = StudyTransfer.ImportBytes(StudyTransfer.ExportBytes(e));
-            return StudyRules.ResultChange(e) is null && StudyRules.ResultChange(eski) is var (bilinmeyen, simdi, _, _) && bilinmeyen is null && Near(simdi, 10) && StudyRules.ResultChange(yeni) is null && StudyRules.ResultChange(Cekim(tam, tam)) is null &&
+            return StudyRules.ResultChange(e) is null && StudyRules.ResultChange(eski) is var (bilinmeyen, simdi, _, _, _) && bilinmeyen is null && Near(simdi, 10) && StudyRules.ResultChange(yeni) is null && StudyRules.ResultChange(Cekim(tam, tam)) is null &&
                 StudyTransfer.ExportBytes(e, withRule: false).SequenceEqual(StudyTransfer.ExportBytes(eski));
         });
         Check("tek çevrimde de kayıt sayısı kadar yapılmıştır: 3 × 2 = 6", () => Near(Analysis.Steps(S(R(0, 2000), R(2000, 4000), R(4000, 6000))).Single().Contribution, 6));
@@ -280,7 +280,7 @@ internal static class ExtraChecks
         }
         Study Paket(Study e) => StudyTransfer.ImportBytes(StudyTransfer.ExportBytes(e));
         bool Degisti(Study e, double once, double simdi, params int[] neden) => new[] { e, Paket(e) }.All(x =>
-            StudyRules.ResultChange(x) is var (b, a, _, w) && Near(b, once) && Near(a, simdi) && w.SequenceEqual(neden));
+            StudyRules.ResultChange(x) is var (b, a, _, w, p) && Math.Abs(p.Sum() - (simdi - once)) < 0.0005 && p.Count == w.Count && Near(b, once) && Near(a, simdi) && w.SequenceEqual(neden));
         Study Koli() => Saha(1, new[] { ("Koli al", 4), ("Etiketle", 2), ("Etiketle", 2), ("Etiketle", 2) }, "", null, 100, 0);
         Study Bekle() => Saha(2, new[] { ("Topla", 30), ("Bekle", 10) }, "Bekle", "Wait");
         Study Pres() => Saha(2, new[] { ("Yükle", 10), ("Pres", 40), ("Boşalt", 10) }, "Pres", "Machine");
@@ -350,6 +350,24 @@ internal static class ExtraChecks
             return StudyRules.AllowanceBreakdown(E(8)).Sum(x => x.Value) == 15 && StudyRules.AllowanceBreakdown(E(6)).Sum(x => x.Value) == 13 && StudyRules.AllowanceBreakdown(E(7)).Count == 0 &&
                 StudyRules.SuggestAllowance(new Dictionary<string, double> { ["Personal"] = 5.5 }, false).Total == 9.5;
         });
+        Check("iki çevrimde ve yalnız yarım çevrimde görülen işte satır hep çıkar; hesap değişmez", () =>
+        {
+            var i = ("İş", 10); var k = ("Kontrol", 20); var kapat = ("Kapat", 5);
+            StepResult R(Study e) => Analysis.Steps(e).Single(x => x.Step == "Kontrol");
+            foreach (var kur in new Func<Study>[] { () => Cekim(new[] { i, k }, new[] { i }), () => Cekim(new[] { i }, new[] { i, k }), () => Cekim(new[] { k, i }, new[] { i }), () => Cekim(new[] { i }, new[] { k, i }) })
+            {
+                var e = kur();
+                if (!Near(Toplam(e), 30) || R(e) is not { SeenAs: "two", Seen: 1, OutOf: 2 }) return false;
+                e.Frequency["Kontrol"] = 1; if (!Near(Toplam(e), 30) || R(e).SeenAs != "one") return false;
+                e.Frequency["Kontrol"] = 5; if (!Near(Toplam(e), 14) || R(e).SeenAs != "manual") return false;
+            }
+            var son = Cekim(new[] { i, kapat }, new[] { i, kapat }, new[] { i, kapat }, new[] { i, k });
+            if (!Near(Toplam(son), 35) || R(son).SeenAs != "cut") return false;
+            son.Frequency["Kontrol"] = 4;
+            return Near(Toplam(son), 20) && R(son).SeenAs == "manual";
+        });
+        Check("sonucu değiştiren her nedenin payı: −1,1 ve −1; üç basamak yuvarlaması web ile aynı", () =>
+            StudyRules.ResultChange(Bekle()) is var (_, _, _, _, p) && p.SequenceEqual(new[] { -1.1, -1 }) && StudyRules.Shown(13.839499999999999) == 13.84);
         Check("eski sürümde kaydedilmiş dosya: elle tekrar ya da makine payı düşmüşse söylenir", () =>
         {
             var e = Koli(); e.StepTimes["Etiketle"] = 1; var gelen = Paket(Koli());

@@ -65,7 +65,7 @@ export function reportSheets(study, now = new Date(), lang = "tr") {
   // Süreç sırası (Özet sayfası ve ekranla aynı).
   for (const r of inProcessOrder(study, analyzeSteps(study))) {
     steps.push([r.Step, int(r.Count), int(r.Excluded), r.Mean, r.Median, r.Min, r.Max, r.Deviation, r.CriticalT, r.ErrorPercent,
-      suff(r), r.Base, r.Normal, r.Standard, r.Times > 1 || !Number.isInteger(r.Every) ? everyText(r, lang) : int(r.Every), r.Contribution, result(r.Method, lang)]);
+      suff(r), r.Base, r.Normal, r.Standard, r.Times > 1 ? everyText(r, lang) : Number.isInteger(r.Every) ? int(r.Every) : r.Every, r.Contribution, result(r.Method, lang)]);
     for (const g of r.Groups) groups.push([r.Step, g.Seconds, int(g.Count)]);
   }
   // v2.3: eşzamanlı adım varsa Çevrimler sayfasına "Eşzamanlı iş (sn)" sütunu eklenir (yoksa sayfa eskisiyle aynı).
@@ -129,7 +129,7 @@ export function reportSheets(study, now = new Date(), lang = "tr") {
     [],
     head("x.o.steps")];
   for (const r of rows)
-    summary.push([r.Step, defs.get(r.Step)?.Classification ?? "", int(r.Count), r.Pace, r.Standard, r.Times > 1 || !Number.isInteger(r.Every) ? everyText(r, lang) : int(r.Every), r.Contribution,
+    summary.push([r.Step, defs.get(r.Step)?.Classification ?? "", int(r.Count), r.Pace, r.Standard, r.Times > 1 ? everyText(r, lang) : Number.isInteger(r.Every) ? int(r.Every) : r.Every, r.Contribution,
       total && r.Contribution !== null && !r.Concurrent ? (r.Contribution / total) * 100 : null, suff(r),
       r.Sufficiency === "Yetersiz" ? int(requiredObservations(r, s)) : null,
       // v2.3: eşzamanlı adımın payı boş; açıklama sütununda "Eşzamanlı (iç iş), eklenmedi"

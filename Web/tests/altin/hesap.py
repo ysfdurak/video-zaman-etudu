@@ -221,7 +221,7 @@ def etut(ayar, adimlar, kayitlar, takt=None, dayanak="confirmed", yarim=()):
 
     bekle = [r["katki"] for ad, r in kendi.items() if tanim[ad]["tur"] == "Wait"]
     if bekle:  # "40 sn: 30 iş, 10 bekleme": iki parça ekrandaki üç basamaklı toplamı tam tutar
-        uc = lambda x: Decimal(repr(x)).quantize(Decimal("0.001"), ROUND_HALF_UP)
+        uc = lambda x: Decimal(f"{x:.15g}").quantize(Decimal("0.001"), ROUND_HALF_UP)
         g["bekleme"] = {"is": float(uc(toplam) - uc(sum(bekle))), "bekle": float(uc(sum(bekle)))}
 
     degersiz = ayar["tempo"] == 100 and ayar["pay"] == 0 and ayar["makineOrani"] == 0 and not any(a["tempo"] for a in adimlar) and not any(k["puan"] for k in kayitlar)

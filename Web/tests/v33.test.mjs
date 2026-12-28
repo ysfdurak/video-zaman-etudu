@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { newStudy, analyzeSteps, totalStandard, exportPackage, importPackage, toRecord, fromRecord, resultChange, RULE, everyText, cleanStepTimes, standardPending, setRecordMark, suggestAllowance, splitTotal, allowanceMissing, allowanceBreakdown, losesNewFields, incompleteCycles, WEIGHT_TABLE, LB_KG } from "../js/core.js";
+import { newStudy, analyzeSteps, totalStandard, exportPackage, importPackage, toRecord, fromRecord, resultChange, RULE, everyText, cleanStepTimes, standardPending, setRecordMark, suggestAllowance, splitTotal, allowanceMissing, allowanceBreakdown, losesNewFields, incompleteCycles, WEIGHT_TABLE, LB_KG, shown } from "../js/core.js";
 import { taktCheck, lineBalance, analyzeSampling, sampleGoal, samplesLeft } from "../js/advanced.js";
 import { reportSheets, calcNote, seenText } from "../js/report.js";
 import { t } from "../js/i18n.js";
@@ -198,6 +198,31 @@ test("iki çevrimden sıklık anlaşılamaz: hangi çevrimde görülürse görü
   yakin(top(kur([tam, ara], tur)), 33); yakin(top(kur([ara, tam], tur)), 33); assert.equal(bul(kur([ara, tam], tur), "Kontrol").SeenAs, "two");
   yakin(top(kur([[["Al", 10], ["Kontrol", 18]], [["Al", 10]]], tur)), 28);
   yakin(top(kur([[["Al", 10]], [["Al", 10], ["Kontrol", 18]]], tur)), 28);
+});
+test("iki çevrimde ve yalnız yarım çevrimde görülen işte satır hep çıkar; hesap değişmez", () => {
+  const I = ["İş", 10], K = ["Kontrol", 20], tur = { İş: "", Kontrol: "" }, as = (s) => bul(s, "Kontrol").SeenAs;
+  for (const [cev, beklenen, tek, k] of [[[[I, K], [I]], 30, "two", "1/2"], [[[I], [I, K]], 30, "two", "1/2"], [[[K, I], [I]], 30, "two", "1/2"], [[[I], [K, I]], 30, "two", "1/2"]]) {
+    const s = kur(cev, tur); yakin(top(s), beklenen); assert.equal(as(s), tek); assert.equal(`${bul(s, "Kontrol").Seen}/${bul(s, "Kontrol").OutOf}`, k);
+    s.Frequency.set("Kontrol", 1); yakin(top(s), beklenen); assert.equal(as(s), "one"); s.Frequency.set("Kontrol", 5); yakin(top(s), 14); assert.equal(as(s), "manual");
+  }
+  // Son çevrim yarım (Kapat'tan önce kesildi), kontrol yalnız orada görüldü
+  const son = (n) => { const s = kur([[I, ["Kapat", 5]], [I, ["Kapat", 5]], [I, ["Kapat", 5]], [I, K]], { ...tur, Kapat: "" }); if (n) s.Frequency.set("Kontrol", n); return s; };
+  yakin(top(son()), 35); assert.equal(as(son()), "cut"); assert.equal(as(son(1)), "one"); yakin(top(son(4)), 20); assert.equal(as(son(4)), "manual");
+  assert.equal(as(kur([[I, K], [I, K]], tur)), null); assert.equal(as(kur([[I, K]], tur)), null);
+  for (const lang of ["tr", "en"]) assert.notEqual(t("seen.cut", {}, lang), "seen.cut");
+});
+test("sonucu değiştiren her nedenin payı yazılır, toplamı farkı tutar", () => {
+  const eski = { Rule: null, Updated: "2026-12-25T10:00:00Z" };
+  assert.deepEqual(resultChange(bekle({ Pace: 110, Allowance: 10 }, eski)).Parts, [-1.1, -1]);
+  // Tek çevrim: üç etiket (+4 × 1,21) ve pres (−4): iki ters yönlü neden
+  const s = kur([[["Etiketle", 2], ["Etiketle", 2], ["Etiketle", 2], ["Pres", 40]]], { Etiketle: "", Pres: "Machine" }, { Pace: 110, Allowance: 10 }, eski), c = resultChange(s);
+  assert.deepEqual([c.Why, c.Parts], [[2, 4], [4.84, -4]]);
+  yakin(c.Parts.reduce((a, b) => a + b, 0), shown(shown(c.After) - shown(c.Before)));
+});
+test("üç basamağa yuvarlama Windows ile aynı: 13,839499999999999 → 13,84; Özet'te 3,5 sayı hücresidir", () => {
+  assert.equal(shown(13.839499999999999), 13.84); assert.equal(shown(2.1312), 2.131);
+  const s = kur(Array.from({ length: 7 }, (_, i) => [["İş", 10], ...(i === 1 || i === 4 ? [["Kontrol", 20]] : []), ["Koy", 5]]), { İş: "", Kontrol: "", Koy: "" });
+  for (const lang of ["tr", "en"]) assert.ok(satir(s, lang, "x.sheet.summary", "Kontrol").includes(3.5) && satir(s, lang, "x.sheet.steps", "Kontrol").includes(3.5), lang);
 });
 test("eski sürümde kaydedilmiş dosya elle yazılan tekrarı ya da makine payını düşürmüşse söylenir", () => {
   const s = koli(); s.StepTimes.set("Etiketle", 1);

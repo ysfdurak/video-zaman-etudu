@@ -651,6 +651,25 @@ async def main():
                 if yaz is not None: await op.fill("#seen-box input", yaz); await op.press("#seen-box input", "Tab"); await op.wait_for_timeout(300)
                 metin = await op.inner_text("#seen-box"); ozet = await op.inner_text("#summary")
                 check(f"kaç çevrimde bir {dil}: '{yaz}'", (sure + (",400" if dil == "tr" and yaz == "50" else ".400" if yaz == "50" else ",000" if dil == "tr" else ".000")) in ozet and soz[dil == "en"] in metin, metin)
+            await op.emulate_media(media="print"); kagit = await op.inner_text("#seen-box"); await op.emulate_media(media="screen")
+            check(f"kâğıtta boş sıklık kutusu yok {dil}", ("5 çevrime bölünerek", "dividing over 5 cycles")[dil == "en"] in kagit and not await op.locator("#seen-box input").first.is_hidden() and ("Kaç çevrimde bir?", "Once every how many")[dil == "en"] not in kagit and ("Farklıysa", "If this is different")[dil == "en"] not in kagit, kagit)
+            # Karşılaştıracak tam çevrim yokken de satır ve kutu çıkar: iki çevrim, kontrol birincinin sonunda (ikincisi yarım sayılır)
+            async def kontrol_ac(kod, n, kacta):
+                kayit = [{"StartMs": 100000 * i + b, "EndMs": 100000 * i + e, "Step": ad, "Classification": "", "Excluded": False, "Cycle": i + 1} for i in range(n) for ad, b, e in (("İş", 0, 10000),) + ((("Kontrol", 10000, 30000),) if i in kacta else ())]
+                open(yol, "w", encoding="utf-8").write(json.dumps({**hz, "Code": kod, "Observations": kayit}, ensure_ascii=False)); await ice_al("#dialog-yes"); await op.click("#tab-3"); await op.wait_for_timeout(200)
+                return await op.inner_text("#seen-box"), await op.inner_text("#summary")
+            metin, ozet = await kontrol_ac("IKI-1", 2, (0,))
+            check(f"iki çevrim: satır ve kutu çıkar {dil}", ("iki çevrimden sıklık anlaşılamaz", "two cycles do not show a frequency")[dil == "en"] in metin and re.search(r"\b30[.,]000", ozet) is not None and await op.is_visible("#seen-box input"), metin)
+            await op.fill("#seen-box input", "5"); await op.press("#seen-box input", "Tab"); await op.wait_for_timeout(300)
+            check(f"iki çevrim: kutuya 5 yazılınca 14 sn {dil}", re.search(r"\b14[.,]000", await op.inner_text("#summary")) is not None, await op.inner_text("#summary"))
+            # Çok yetersiz adım: ilk üçü ve "ve N adım daha" (basınca gerisi); eski etütte her nedenin kaç saniye değiştirdiği
+            cok = {**hz, "Code": "COK-1", "Basis": "confirmed", "Settings": {**hz["Settings"], "Pace": 110, "Allowance": 10, "AllowanceMethod": "normal"}, "Steps": [{"Name": "Adım 5", "Classification": "", "Type": "Wait"}, {"Name": "Adım 6", "Classification": "", "Type": "Machine"}],
+                   "Observations": [{"StartMs": 100000 * i + 10000 * j, "EndMs": 100000 * i + 10000 * j + 4000 + 3000 * i, "Step": f"Adım {j}", "Classification": "", "Excluded": False, "Cycle": i + 1} for i in range(2) for j in range(1, 8)]}
+            cok.pop("Rule", None); open(yol, "w", encoding="utf-8").write(json.dumps(cok, ensure_ascii=False)); await ice_al("#dialog-yes"); await op.click("#tab-3"); await op.wait_for_timeout(200)
+            ilk, daha = await op.locator("#summary .need-step").count(), await op.inner_text("#summary .need-more"); await op.click("#summary .need-more")
+            check(f"yetersiz kartı ilk üç ve gerisi {dil}", ilk == 3 and ("ve 4 adım daha", "and 4 more steps")[dil == "en"] in daha and await op.locator("#summary .need-step").count() == 7 and await op.locator("#summary .need-more").count() == 0, f"{ilk} {daha}")
+            neden = await op.inner_text("#result-note"); paylar = [float(x.replace("−", "-").replace(",", ".")) for x in re.findall(r"\(([+−][\d.,]+) sn?\)", neden)]; sayi = [float(x.replace(",", ".")) for x in re.findall(r"(\d+[.,]\d{3}) sn?\b(?!\))", neden)][:2]
+            check(f"eski etüt: nedenlerin payı farkı tutar {dil}", len(paylar) == 3 and len(sayi) == 2 and abs(sum(paylar) - (sayi[1] - sayi[0])) < 0.0005, f"{paylar} {sayi} {neden}")
             open(yol, "w", encoding="utf-8").write(json.dumps(eski, ensure_ascii=False)); await octx.close()
         await browser.close()
     failed = [r for r in results if not r[0]]
