@@ -14,11 +14,11 @@ internal static class PrintReport
     /// <summary>v2.2: "Etüt durumu: Onaylandı · onaylayan · tarih" (taslakta yok).</summary>
     public static string? StatusLine(Study study)
     {
-        if (study.Status.Length == 0) return null;
+        if (study.Status.Length == 0) return study.PriorApproval is null ? null : MainWindow.PriorText(study);
         var detail = study.Status == "approved"
             ? new[] { study.ApprovedBy, study.ApprovedAt.Length >= 10 ? (L.Lang == "tr" ? $"{study.ApprovedAt[8..10]}.{study.ApprovedAt[5..7]}.{study.ApprovedAt[..4]}" : study.ApprovedAt[..10]) : "" }.Where(x => x.Length > 0).ToList()
             : new List<string>();
-        return L.T("print.status", ("status", L.T("status." + study.Status)), ("detail", detail.Count > 0 ? " · " + string.Join(" · ", detail) : ""));
+        return L.T("print.status", ("status", L.T("status." + study.Status)), ("detail", detail.Count > 0 ? " · " + string.Join(" · ", detail) : "")) + (study.PriorApproval is null ? "" : " · " + MainWindow.PriorText(study));
     }
 
     public static void Print(Window owner, Study study, IReadOnlyList<(string Label, string Value, IReadOnlyList<string> Details)> cards,

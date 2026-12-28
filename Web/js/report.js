@@ -28,11 +28,13 @@ export const formatDate = (d, lang = "tr") => {
 
 /** v1.9: etüt durumu satırları (taslakta yok; eski çıktılar aynı kalır). */
 export function statusRows(study, lang = "tr") {
-  if (!study.Status) return [];
+  const p = study.PriorApproval;
+  if (!study.Status && !p) return [];
   const tx = (key) => t(key, {}, lang);
-  return [[tx("x.s.status"), tx("status." + study.Status)],
+  return [...(study.Status ? [[tx("x.s.status"), tx("status." + study.Status)]] : []),
     ...(study.ApprovedBy ? [[tx("x.s.approvedBy"), study.ApprovedBy]] : []),
-    ...(study.ApprovedAt ? [[tx("x.s.approvedAt"), study.ApprovedAt]] : [])];
+    ...(study.ApprovedAt ? [[tx("x.s.approvedAt"), study.ApprovedAt]] : []),
+    ...(p ? [...(p.By ? [[tx("x.s.priorBy"), p.By]] : []), ...(p.At ? [[tx("x.s.priorAt"), p.At]] : []), [tx("x.s.priorTotal"), p.Total ?? tx("prior.unknown")]] : [])];
 }
 
 /** v1.13: ek videolar (ad ve operatör); yoksa satır yok. */

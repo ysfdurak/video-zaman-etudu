@@ -90,6 +90,7 @@ Otomatik uçtan uca test Chrome'da 48 adımı kapsadı. Kendi bilgisayarında ş
 - [ ] Tanım: "Sınıf, tür… sütunlarını göster" → bir adımın türünü Makine yap. Tempo 110, tolerans 10 ile onayla: o adımın Tempo % sütunu 100, kartta "Makine adımı (…): tempo uygulanmadı".
 - [ ] Aynı kartta "Makine adımına tolerans eklenmedi". Makine payı % kutusuna 5 yaz: yalnız makine adımının standardı artıyor, "Hesabı göster" tablosunda "%5 makine payı".
 - [ ] Bir adımın türünü Bekleme yap: Tempo % sütunu 100, kartta "… sn: … iş, … bekleme" ve iki parça toplamı tutuyor.
+- [ ] v2.9.0 ile onaylanmış, makine adımlı bir etüdü aç: listede ve Analiz'de "Yeniden onay gerekir · Önceki onay: …"; tempoyu değiştir, Excel al: önceki onay satırları duruyor.
 - [ ] Bir çevrimde adımı atla: tablonun altında "Her çevrimde görülmeyen adım" satırı. "Her N çevrimde" alanına 1 yaz: satır kalkıyor.
 - [ ] Ölçüm → **+ Başka video ekle** → başka bir operatörün videosu: çevrim numarası kaldığı yerden artıyor, operatör adı isteniyor. İki çevrim ölç.
 - [ ] Kayıtlar'da ilk videonun kaydına tıkla: oynatıcı ilk videoya geçip o ana gidiyor. Programı kapat, etüdü yeniden aç: iki video da sorulmadan açılıyor.

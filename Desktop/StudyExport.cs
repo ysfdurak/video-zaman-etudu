@@ -260,10 +260,14 @@ internal static class StudyExport
 
     public static IEnumerable<object?[]> StatusRows(Study study, Func<string, string> tx)
     {
-        if (study.Status.Length == 0) yield break;
-        yield return new object?[] { tx("x.s.status"), tx("status." + study.Status) };
+        if (study.Status.Length > 0) yield return new object?[] { tx("x.s.status"), tx("status." + study.Status) };
         if (study.ApprovedBy.Length > 0) yield return new object?[] { tx("x.s.approvedBy"), study.ApprovedBy };
         if (study.ApprovedAt.Length > 0) yield return new object?[] { tx("x.s.approvedAt"), study.ApprovedAt };
+        // Sayısı kural değişikliğiyle değişen onay (tarayıcı: statusRows)
+        if (study.PriorApproval is not { } prior) yield break;
+        if (prior.By.Length > 0) yield return new object?[] { tx("x.s.priorBy"), prior.By };
+        if (prior.At.Length > 0) yield return new object?[] { tx("x.s.priorAt"), prior.At };
+        yield return new object?[] { tx("x.s.priorTotal"), prior.Total is double v ? v : tx("prior.unknown") };
     }
 
     private static void Finish(XLWorkbook workbook, string path)

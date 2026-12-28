@@ -39,7 +39,7 @@ public static class StudyRules
     public static List<string>? CleanModules(IEnumerable<string?>? value) =>
         value is null ? null : ModuleNames.Where(m => value.Contains(m)).ToList();
 
-    public static string CleanStatus(string? value) => value is "done" or "approved" ? value : "";
+    public static string CleanStatus(string? value) => value is "done" or "approved" or "reapprove" ? value : "";
 
     public static string CleanBasis(string? value) => value is "pending" or "confirmed" ? value : "";
 
@@ -51,7 +51,7 @@ public static class StudyRules
     {
         if (study.IsSampling) return false;
         string basis = CleanBasis(study.Basis);
-        return basis.Length > 0 ? basis == "pending" : study.Status != "approved" && NothingApplied(study);
+        return basis.Length > 0 ? basis == "pending" : study.Status is not ("approved" or "reapprove") && NothingApplied(study);
     }
 
     private static bool NothingApplied(Study study) =>
@@ -74,6 +74,7 @@ public static class StudyRules
         bool approved = study.Status == "approved";
         study.ApprovedBy = approved ? Clip(study.ApprovedBy, 80) ?? "" : "";
         study.ApprovedAt = approved ? CleanIsoDate(study.ApprovedAt) : "";
+        study.PriorApproval = CleanPriorApproval(study.PriorApproval);
     }
 
     /// <summary>Başka etütten adım listesi: tanımlar gelir, adım karesi (öteki videoya ait) gelmez.</summary>
@@ -286,34 +287,52 @@ public static class StudyRules
     /// Yarıda kesilen çevrimler: IncompleteCycles ile aynı kural, ama süresi güvenilmez kayıtta iş yapılmıştır, eksik sayılmaz. Bu çevrimde bir
     /// işin kaç kez yapıldığı bilinmez; tekrar ortalamasına girmez. Web: cutCycles.
     /// </summary>
-    public static IReadOnlySet<int> CutCycles(Study study)
+    public static IReadOnlySet<int> CutCycles(Study study, bool legacy = false)
     {
         var rows = study.Observations.Where(o => o.EndMs > o.StartMs && o.Mark is "" or "unreliable").ToList();
-        return CutEnds(study, rows.Select(o => o.Cycle).Distinct().Order().ToList(), rows).ToHashSet();
+        return CutEnds(study, rows.Select(o => o.Cycle).Distinct().Order().ToList(), rows, legacy).ToHashSet();
     }
 
-    private static IReadOnlyList<int> CutEnds(Study study, IReadOnlyList<int> cycles, IReadOnlyList<Observation> rows)
+    /// <summary>
+    /// Adım önceki çevrimlerin beşte birine kadarında görülmese de (kaydı unutulmuş olabilir) düzenli sayılır, ama yalnız son çevrimde ondan sonra
+    /// gelen hiçbir adım yoksa; karşılaştırılacak tek önceki çevrim varken de aynı koşul aranır. legacy: 6. kural ve öncesi. Web: cutEnds.
+    /// </summary>
+    private static IReadOnlyList<int> CutEnds(Study study, IReadOnlyList<int> cycles, IReadOnlyList<Observation> rows, bool legacy = false)
     {
         if (cycles.Count < 2) return Array.Empty<int>();
-        var stepsOf = cycles.ToDictionary(c => c, _ => new HashSet<string>());
-        foreach (var o in rows) if (stepsOf.TryGetValue(o.Cycle, out var set)) set.Add(o.Step);
+        var firstOf = cycles.ToDictionary(c => c, _ => new Dictionary<string, long>()); // çevrim → adım → adımın o çevrimdeki ilk anı
+        foreach (var o in rows)
+            if (firstOf.TryGetValue(o.Cycle, out var m) && !(m.TryGetValue(o.Step, out long at) && at <= o.StartMs)) m[o.Step] = o.StartMs;
         // Her videonun son çevrimi yarım kalmış olabilir (tek videoda yalnız son çevrim).
         var clipOfCycle = new Dictionary<int, int>();
         foreach (var o in rows) clipOfCycle[o.Cycle] = ClipOf(o.StartMs);
         var ends = cycles.GroupBy(c => clipOfCycle[c]).Select(g => g.Last()).ToList();
-        var earlier = cycles.Where(c => !ends.Contains(c)).Select(c => stepsOf[c]).ToList();
-        if (earlier.Count == 0) return Array.Empty<int>();
-        var required = earlier[0].Where(step => Math.Max(1, study.Frequency.GetValueOrDefault(step, 1)) == 1 && earlier.All(s => s.Contains(step))).ToList();
-        return ends.Where(cycle => required.Any(step => !stepsOf[cycle].Contains(step))).Order().ToList();
+        var earlier = cycles.Where(c => !ends.Contains(c)).Select(c => firstOf[c]).ToList();
+        int n = earlier.Count;
+        if (n == 0) return Array.Empty<int>();
+        var seen = earlier.SelectMany(m => m.Keys).Where(step => Math.Max(1, study.Frequency.GetValueOrDefault(step, 1)) == 1)
+            .GroupBy(step => step).ToDictionary(g => g.Key, g => g.Count());
+        // t, s'den sonra mı başlıyor: ikisinin birlikte görüldüğü önceki çevrimlerin çoğunda
+        bool After(string t, string step)
+        {
+            var both = earlier.Where(m => m.ContainsKey(t) && m.ContainsKey(step)).ToList();
+            return both.Count(m => m[t] > m[step]) * 2 > both.Count;
+        }
+        return ends.Where(cycle => seen.Any(p =>
+        {
+            var here = firstOf[cycle];
+            if (here.ContainsKey(p.Key) || p.Value < n - (legacy ? 0 : n / 5)) return false;
+            return legacy || (p.Value == n && n > 1) || !here.Keys.Any(t => After(t, p.Key));
+        })).Order().ToList();
     }
 
     /// <summary>
     /// Hesap kuralının sürümü (Study.Rule). 0: çevrimde birden çok kez yapılan adım bir kez girerdi (v2.7.4 ve öncesi). 1: yarım kalan son çevrim
     /// tekrar ortalamasına girerdi (v2.9.0'a kadar). 2: tek çevrimde tekrar bir kez sayılır, bekleme tempoyla çarpılır, makineye dinlenme payı
-    /// eklenirdi, yalnız bazı çevrimlerde görülen adım her çevrimde varmış gibi sayılırdı. 6: bugünkü; 3-5 hiç kaydedilmedi, dört değişiklik ayrı numara taşır ki hangisinin sonucu değiştirdiği söylenebilsin
-    /// (2→3 tek çevrim, 3→4 bekleme, 4→5 makine, 5→6 seyrek adım). Hesap her etütte bugünkü kuralla yapılır. Web: RULE.
+    /// eklenirdi, yalnız bazı çevrimlerde görülen adım her çevrimde varmış gibi sayılırdı. 7: bugünkü; 3-6 hiç kaydedilmedi, beş değişiklik ayrı numara taşır ki hangisinin sonucu değiştirdiği söylenebilsin
+    /// (2→3 tek çevrim, 3→4 bekleme, 4→5 makine, 5→6 seyrek adım, 6→7 unutulan kayıt varken yarım çevrim). Hesap her etütte bugünkü kuralla yapılır. Web: RULE.
     /// </summary>
-    public const int CurrentRule = 6;
+    public const int CurrentRule = 7;
     /// <summary>Alan 2. kuralla geldi; daha küçüğü yazılmadı. Web: RULE_WRITTEN.</summary>
     public const int WrittenRule = 2;
     /// <summary>Paketten gelen ve kuralı yazılmamış etüt; içe alınınca kayıtta kalır. Web: RULE_UNKNOWN.</summary>
@@ -327,8 +346,47 @@ public static class StudyRules
     /// Sınır: 1. kural çıktıktan sonra da eski programla kaydedilmiş etütte 0. kural ayırt edilemez. Web: resultChange.
     /// </summary>
     public static (double? Before, double After, int? Rule, IReadOnlyList<int> Why)? ResultChange(Study study) =>
-        study.Rule >= CurrentRule ? null : ResultChange(study, study.Rule == UnknownRule ? null
-            : study.Rule >= WrittenRule ? study.Rule : study.Updated.ToUniversalTime() < Rule1From ? 0 : 1);
+        study.Rule >= CurrentRule ? null : ResultChange(study, study.Rule == UnknownRule ? null : SavedRule(study));
+
+    /// <summary>Etüdün kaydedildiği kural: Rule'dan, yoksa kayıt tarihinden (UnknownRule burada ele alınmaz). Web: savedRule.</summary>
+    private static int SavedRule(Study study) => study.Rule is int r && r >= WrittenRule ? r : study.Updated.ToUniversalTime() < Rule1From ? 0 : 1;
+
+    /// <summary>
+    /// Onaylı etüdün sayısı kural değişikliğiyle değiştiyse "Onaylandı" sessizce kalmaz (C12): durum "reapprove" olur, onaylayan, tarih ve onaylanan
+    /// sayı PriorApproval'a geçer ve etüt sonradan değişse de kalır. Sayısı aynı kalan onaylı etüde dokunulmaz. Etüt okunurken çağrılır; ayrıntı web'de: reviewApproval.
+    /// </summary>
+    public static Study ReviewApproval(Study study)
+    {
+        if (study.Status != "approved" || study.IsSampling || study.Rule >= CurrentRule) return study;
+        var rules = study.Rule == UnknownRule ? new List<int> { 0, 1, 2 } : new List<int> { SavedRule(study) };
+        // Onay 1. kuraldan eskiyse onaylayanın gördüğü sayı 0. kuralın sayısıdır
+        if (study.Rule != UnknownRule && study.ApprovedAt.Length >= 10 && string.CompareOrdinal(study.ApprovedAt[..10], "2026-12-23") < 0) rules.Add(0);
+        try
+        {
+            double? Shown(int rule) => TotalStandard(Analysis.Steps(study, rule)).Total is double v ? Math.Round(v, 3) : null;
+            double? now = Shown(CurrentRule);
+            var old = rules.Select(Shown).ToList();
+            if (now is null || old.All(v => v == now)) return study;
+            study.PriorApproval = new PriorApproval { By = study.ApprovedBy, At = study.ApprovedAt, Total = old.All(v => v == old[0]) ? old[0] : null };
+            study.Status = "reapprove";
+            study.ApprovedBy = study.ApprovedAt = "";
+        }
+        catch (ArgumentException) { /* geçersiz ayar: Analiz ekranı nedeni kendisi söyler */ }
+        return study;
+    }
+
+    /// <summary>Web: cleanPriorApproval.</summary>
+    public static PriorApproval? CleanPriorApproval(PriorApproval? value)
+    {
+        if (value is null) return null;
+        var clean = new PriorApproval { By = Clip(value.By, 80) ?? "", At = CleanIsoDate(value.At), Total = value.Total is double v && double.IsFinite(v) && v > 0 ? v : null };
+        return clean.By.Length > 0 || clean.At.Length > 0 || clean.Total is not null ? clean : null;
+    }
+
+    /// <summary>Aynı kodlu kayıtlı etütte olup içe alınan dosyada olmayan yeni alanlar (elle yazılan tekrar, makine payı): dosya eski bir sürümde
+    /// kaydedilmiş olabilir. Web: losesNewFields.</summary>
+    public static bool LosesNewFields(Study stored, Study incoming) => !(incoming.Rule >= CurrentRule) &&
+        ((CleanStepTimes(stored.StepTimes).Count > 0 && CleanStepTimes(incoming.StepTimes).Count == 0) || (stored.Settings.MachineRate is not null && incoming.Settings.MachineRate is null));
 
     /// <summary>rule null: hangi eski kuralla kaydedildiği bilinmiyor.</summary>
     public static (double? Before, double After, int? Rule, IReadOnlyList<int> Why)? ResultChange(Study study, int? rule)

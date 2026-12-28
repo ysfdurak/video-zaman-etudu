@@ -500,7 +500,7 @@ public partial class MainWindow : Window
         if (studyList.FirstOrDefault(s => s.Code == study.Code) is Study same)
         {
             string free = StudyRules.FreeCode(study.Code, studyList);
-            int picked = Choose(L.T("msg.importDuplicate", ("code", same.Code), ("name", same.Name)), L.T("title.import"), "importDuplicate", 0,
+            int picked = Choose(L.T("msg.importDuplicate", ("code", same.Code), ("name", same.Name)) + (StudyRules.LosesNewFields(same, study) ? "\n\n" + L.T("import.oldVersion") : ""), L.T("title.import"), "importDuplicate", 0,
                 L.T("import.keepBoth", ("code", free)), L.T("import.replace"), L.T("dialog.cancel"));
             if (picked == 2) return;
             if (picked == 0) study.Code = free;

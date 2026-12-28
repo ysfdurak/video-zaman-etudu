@@ -94,17 +94,19 @@ export function paceWarnings(study) {
 /**
  * Hesap kuralının sürümü (kayıttaki ve paketteki isteğe bağlı Rule alanı). 0: v1.15.3 ve öncesi, çevrimde birden çok kez yapılan adım bir kez
  * girerdi. 1: v1.15.4-1.15.5, yarım kalan son çevrim tekrar ortalamasına girerdi. 2: tek çevrimde tekrar bir kez sayılır, bekleme tempoyla
- * çarpılır, makineye dinlenme payı eklenirdi, yalnız bazı çevrimlerde görülen adım her çevrimde varmış gibi sayılırdı. 6: bugünkü (saha kararı, 28 Aralık 2026). 3-5 hiç kaydedilmedi: dört değişiklik ayrı numara
- * taşır ki hangisinin sonucu değiştirdiği söylenebilsin (2→3 tek çevrim, 3→4 bekleme, 4→5 makine, 5→6 seyrek adım). Yalnız "sonuç değişti" bilgisi için
+ * çarpılır, makineye dinlenme payı eklenirdi, yalnız bazı çevrimlerde görülen adım her çevrimde varmış gibi sayılırdı. 7: bugünkü (saha kararı, 28 Aralık 2026). 3-6 hiç kaydedilmedi: beş değişiklik ayrı numara
+ * taşır ki hangisinin sonucu değiştirdiği söylenebilsin (2→3 tek çevrim, 3→4 bekleme, 4→5 makine, 5→6 seyrek adım, 6→7 unutulan kayıt varken yarım çevrim). Yalnız "sonuç değişti" bilgisi için
  * (resultChange); hesap her etütte bugünkü kuralla yapılır. C#: StudyRules.CurrentRule.
  */
-export const RULE = 6;
+export const RULE = 7;
 const RULE_WRITTEN = 2; // alan 2. kuralla geldi; daha küçüğü yazılmadı
 const RULE_1_FROM = "2026-12-23T20:35:44Z"; // 1. kural bu an yayımlandı (tarayıcı sürümü birleşince yayına çıkar)
 /** Paketten gelen ve kuralı yazılmamış etüt: paket tarih taşımaz, hangi kuralla kaydedildiği bilinemez. İçe alınınca kayıtta kalır (kayıt tarihi içe alma günüdür). */
 export const RULE_UNKNOWN = -1;
 const cleanRule = (v) => (Number.isInteger(v) && (v >= RULE_WRITTEN || v === RULE_UNKNOWN) ? v : null);
 const currentRule = (v) => cleanRule(v) >= RULE;
+/** Etüdün kaydedildiği kural: Rule'dan, yoksa kayıt tarihinden (RULE_UNKNOWN burada ele alınmaz). */
+const savedRule = (study) => (cleanRule(study.Rule) > 0 ? study.Rule : Date.parse(study.Updated) < Date.parse(RULE_1_FROM) ? 0 : 1);
 
 export function newObservation(fields = {}) {
   return { StartMs: 0, EndMs: 0, Step: "Adım", Classification: "", Excluded: false, Cycle: 1, ...fields };
@@ -116,7 +118,7 @@ export function newStudy(fields = {}) {
     Updated: new Date().toISOString(), Observations: [], Settings: newSettings(), Frequency: new Map(),
     Steps: [], Info: {}, StepPace: new Map(), StepTimes: new Map(), Takt: null, AllowanceParts: {}, AllowanceAnswers: {},
     StudyType: "", Categories: [], Samples: [], SampleError: null,
-    Modules: null, Status: "", ApprovedBy: "", ApprovedAt: "", OriginalVideoName: "", Basis: "", ExtraVideos: [], Rule: RULE, ...fields
+    Modules: null, Status: "", ApprovedBy: "", ApprovedAt: "", PriorApproval: null, OriginalVideoName: "", Basis: "", ExtraVideos: [], Rule: RULE, ...fields
   };
 }
 
@@ -155,7 +157,7 @@ export function standardPending(study) {
   const basis = cleanBasis(study.Basis);
   if (basis) return basis === "pending";
   const s = study.Settings;
-  return study.Status !== "approved" && s.Pace === 100 && s.Allowance === 0 && machineRate(s) === 0 && !(study.StepPace?.size > 0)
+  return !["approved", "reapprove"].includes(study.Status) && s.Pace === 100 && s.Allowance === 0 && machineRate(s) === 0 && !(study.StepPace?.size > 0)
     && !study.Observations.some((o) => cleanRating(o.Rating) !== null);
 }
 /** Beklemedeki sonuç düz ortalama mı (hiçbir tempo ya da pay uygulanmadı)? */
@@ -324,13 +326,44 @@ export function allowanceBreakdown(study) {
   return parts.Personal === s.Personal && parts.Fatigue === s.Fatigue ? s.Lines : [];
 }
 
+/** Sayısı kural değişikliğiyle değişen onayın kaydı: { By, At, Total }. Total (sn/çevrim) bilinmiyorsa null. C#: Study.PriorApproval. */
+export function cleanPriorApproval(v) {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const By = text(v.By, 80), At = isoDate(v.At), Total = typeof v.Total === "number" && Number.isFinite(v.Total) && v.Total > 0 ? v.Total : null;
+  return By || At || Total !== null ? { By, At, Total } : null;
+}
+/**
+ * Onaylı etüdün sayısı kural değişikliğiyle değiştiyse "Onaylandı" sessizce kalmaz (C12): durum "reapprove" olur, onaylayan, tarih ve onaylanan
+ * sayı PriorApproval'a geçer ve etüt sonradan değişse de kalır. Sayısı aynı kalan onaylı etüde dokunulmaz. Etüt okunurken çağrılır.
+ * Onay 1. kuraldan eskiyse etüt sonradan yeni sürümde kaydedilmiş olabilir: onaylayanın gördüğü sayı 0. kuralın sayısıdır. Eski kurallar
+ * ayrı sayı veriyorsa hangisinin onaylandığı bilinemez, Total boş kalır. C#: StudyRules.ReviewApproval.
+ */
+export function reviewApproval(study) {
+  if (study.Status !== "approved" || study.StudyType === "sampling" || currentRule(study.Rule)) return study;
+  const saved = cleanRule(study.Rule), rules = saved === RULE_UNKNOWN ? [0, 1, 2] : [savedRule(study), ...(study.ApprovedAt && study.ApprovedAt.slice(0, 10) < RULE_1_FROM.slice(0, 10) ? [0] : [])];
+  try {
+    const now = totalStandard(analyzeSteps(study)).Total?.toFixed(3), old = rules.map((k) => totalStandard(analyzeSteps(study, k)).Total?.toFixed(3));
+    if (now === undefined || old.every((v) => v === now)) return study;
+    study.PriorApproval = { By: study.ApprovedBy, At: study.ApprovedAt, Total: old[0] !== undefined && old.every((v) => v === old[0]) ? Number(old[0]) : null };
+    study.Status = "reapprove"; study.ApprovedBy = ""; study.ApprovedAt = "";
+  } catch { /* geçersiz ayar: Analiz ekranı nedeni kendisi söyler */ }
+  return study;
+}
+/**
+ * Aynı kodlu kayıtlı etütte olup içe alınan dosyada olmayan yeni alanlar (elle yazılan tekrar, makine payı): dosya eski bir sürümde kaydedilmiş
+ * olabilir, o sürüm bu alanları tanımaz ve düşürür. C#: StudyRules.LosesNewFields.
+ */
+export const losesNewFields = (stored, incoming) => !currentRule(incoming.Rule) &&
+  ((cleanStepTimes(stored.StepTimes).size > 0 && cleanStepTimes(incoming.StepTimes).size === 0) || (machineRate(stored.Settings) > 0 && machineRate(incoming.Settings) === 0));
+
 /** Modül, durum ve onay alanları (onaylayan/tarih yalnız onaylı etütte). */
 function approval(data) {
   const status = cleanStatus(data.Status);
   return {
     Modules: cleanModules(data.Modules), Status: status,
     ApprovedBy: status === "approved" ? text(data.ApprovedBy, 80) : "",
-    ApprovedAt: status === "approved" ? isoDate(data.ApprovedAt) : ""
+    ApprovedAt: status === "approved" ? isoDate(data.ApprovedAt) : "",
+    PriorApproval: cleanPriorApproval(data.PriorApproval)
   };
 }
 
@@ -386,8 +419,8 @@ export const MODULES = ["Balance", "Work", "Ideas", "Cards"];
 export const cleanModules = (v) => (Array.isArray(v) ? MODULES.filter((m) => v.includes(m)) : null);
 export const hasModule = (study, m) => study.Modules === null || study.Modules === undefined || study.Modules.includes(m);
 
-/** v1.9: etüt durumu: "" taslak, "done" tamamlandı, "approved" onaylandı (onaylayan ve tarih ile). */
-export const STATUSES = ["done", "approved"];
+/** v1.9: etüt durumu: "" taslak, "done" tamamlandı, "approved" onaylandı (onaylayan ve tarih ile), "reapprove" onaylanan sayı yeni hesap kuralıyla değişti. */
+export const STATUSES = ["done", "approved", "reapprove"];
 export const cleanStatus = (v) => (STATUSES.includes(v) ? v : "");
 const isoDate = (v) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:\d{2})?)?$/.test(v.trim()) ? v.trim() : "");
 
@@ -507,34 +540,42 @@ export function cycleSpread(cycles, limitPercent = 20, incomplete = []) {
 /**
  * Yarım kalan son çevrim: her çevrimde yapılan (sıklığı 1) ve önceki bütün çevrimlerde ölçülmüş bir adım
  * son çevrimde yoksa son çevrim yarımdır (ör. video bitti, yalnız ilk adım ölçüldü). En az iki çevrim gerekir;
+ * 28 Aralık 2026: adım önceki çevrimlerin beşte birine kadarında görülmese de (kaydı unutulmuş olabilir) düzenli sayılır, ama yalnız son
+ * çevrimde ondan sonra gelen hiçbir adım yoksa: video ortasında biten çekimde sondaki adımlar eksik kalır. Karşılaştırılacak tek önceki çevrim
+ * varken de aynı koşul aranır; yoksa ilk çevrimde yapılan ara sıra iş, tam olan ikinci çevrimi yarım gösterirdi. legacy: 6. kural ve öncesi.
  * kapsam dışı ve süresiz kayıtlar sayılmaz. Core/StudyRules.cs › IncompleteCycles ile aynı kural.
  */
 export function incompleteCycles(study, cycles = analyzeCycles(study)) {
   return cutEnds(study, cycles.map((c) => c.Cycle), study.Observations.filter((o) => !o.Excluded && o.EndMs > o.StartMs));
 }
-function cutEnds(study, cycles, rows) {
+function cutEnds(study, cycles, rows, legacy = false) {
   if (cycles.length < 2) return [];
-  const stepsOf = new Map(cycles.map((c) => [c, new Set()]));
-  for (const o of rows) stepsOf.get(o.Cycle)?.add(o.Step);
+  const firstOf = new Map(cycles.map((c) => [c, new Map()])); // çevrim → adım → adımın o çevrimdeki ilk anı
+  for (const o of rows) { const m = firstOf.get(o.Cycle); if (m && !(m.get(o.Step) <= o.StartMs)) m.set(o.Step, o.StartMs); }
   // Her videonun son çevrimi yarım kalmış olabilir (tek videoda yalnız son çevrim).
   const lastOf = new Map(), clipOfCycle = new Map();
   for (const o of rows) clipOfCycle.set(o.Cycle, clipOf(o.StartMs));
   for (const c of cycles) lastOf.set(clipOfCycle.get(c), c);
-  const ends = [...lastOf.values()];
-  const earlier = cycles.filter((c) => !ends.includes(c)).map((c) => stepsOf.get(c));
-  const every = (step) => Math.max(1, study.Frequency?.has(step) ? study.Frequency.get(step) : 1);
-  if (!earlier.length) return [];
-  const required = [...earlier[0]].filter((step) => every(step) === 1 && earlier.every((s) => s.has(step)));
-  return ends.filter((cycle) => required.some((step) => !stepsOf.get(cycle).has(step))).sort((a, b) => a - b);
+  const ends = [...lastOf.values()], earlier = cycles.filter((c) => !ends.includes(c)).map((c) => firstOf.get(c)), n = earlier.length;
+  if (!n) return [];
+  const seen = new Map();
+  for (const m of earlier) for (const step of m.keys()) if (Math.max(1, study.Frequency?.get(step) ?? 1) === 1) seen.set(step, (seen.get(step) ?? 0) + 1);
+  // t, s'den sonra mı başlıyor: ikisinin birlikte görüldüğü önceki çevrimlerin çoğunda
+  const after = (t, step) => { const both = earlier.filter((m) => m.has(t) && m.has(step)); return both.filter((m) => m.get(t) > m.get(step)).length * 2 > both.length; };
+  return ends.filter((cycle) => [...seen].some(([step, k]) => {
+    const here = firstOf.get(cycle);
+    if (here.has(step) || k < n - (legacy ? 0 : Math.floor(n / 5))) return false;
+    return legacy || (k === n && n > 1) || ![...here.keys()].some((t) => after(t, step));
+  })).sort((x, y) => x - y);
 }
 
 /**
  * Yarıda kesilen çevrimler: incompleteCycles ile aynı kural, ama süresi güvenilmez kayıtta iş yapılmıştır, eksik sayılmaz.
  * Bu çevrimde bir işin kaç kez yapıldığı bilinmez; tekrar ortalamasına girmez (timesPerCycle). C#: StudyRules.CutCycles.
  */
-export function cutCycles(study) {
+export function cutCycles(study, legacy = false) {
   const rows = study.Observations.filter((o) => o.EndMs > o.StartMs && ["", "unreliable"].includes(recordMark(o)));
-  return new Set(cutEnds(study, [...new Set(rows.map((o) => o.Cycle))].sort((a, b) => a - b), rows));
+  return new Set(cutEnds(study, [...new Set(rows.map((o) => o.Cycle))].sort((a, b) => a - b), rows, legacy));
 }
 
 /**
@@ -1046,7 +1087,7 @@ export function analyzeSteps(study, rule = RULE) {
   const single = rule < 3 && cycleCount < 2;
   let openSet = null;
   const open = () => (openSet ??= openCycles(study.Observations)); // yalnız güvenilmez kaydı olan adım isterse hesaplanır
-  const cutNow = cutCycles(study), fullSet = new Set(study.Observations.filter((x) => x.EndMs > x.StartMs && ["", "unreliable"].includes(recordMark(x)) && !cutNow.has(x.Cycle)).map((x) => x.Cycle));
+  const cutNow = cutCycles(study, rule < 7), fullSet = new Set(study.Observations.filter((x) => x.EndMs > x.StartMs && ["", "unreliable"].includes(recordMark(x)) && !cutNow.has(x.Cycle)).map((x) => x.Cycle));
   const cut = rule < 2 ? new Set() : cutNow, full = (list) => list.filter((x) => !cut.has(x.Cycle));
   const keys = [...byStep.keys()].sort(collator.compare);
   return keys.map((key) => {
@@ -1117,7 +1158,7 @@ export function analyzeSteps(study, rule = RULE) {
  */
 export function resultChange(study) {
   if (study.StudyType === "sampling" || currentRule(study.Rule)) return null;
-  const saved = cleanRule(study.Rule), rule = saved > 0 ? saved : Date.parse(study.Updated) < Date.parse(RULE_1_FROM) ? 0 : 1;
+  const saved = cleanRule(study.Rule), rule = savedRule(study);
   try {
     const totals = Array.from({ length: RULE + 1 }, (_, k) => totalStandard(analyzeSteps(study, k)).Total), after = totals[RULE];
     if (after === null) return null;
@@ -1241,6 +1282,8 @@ export function exportPackage(study) {
     ...(cleanStatus(study.Status) ? { Status: cleanStatus(study.Status) } : {}),
     ...(cleanStatus(study.Status) === "approved" && text(study.ApprovedBy, 80) ? { ApprovedBy: text(study.ApprovedBy, 80) } : {}),
     ...(cleanStatus(study.Status) === "approved" && isoDate(study.ApprovedAt) ? { ApprovedAt: isoDate(study.ApprovedAt) } : {}),
+    // Sayısı kural değişikliğiyle değişen onay: { By, At, Total }; Total bilinmiyorsa yazılmaz
+    ...(cleanPriorApproval(study.PriorApproval) ? { PriorApproval: (({ Total, ...p }) => (Total === null ? p : { ...p, Total }))(cleanPriorApproval(study.PriorApproval)) } : {}),
     // v2.3 / v1.11: farklı adlı video bağlandıysa ilk ad (inceleme C51)
     ...(cleanOriginalVideoName(study.OriginalVideoName, data.VideoName) ? { OriginalVideoName: cleanOriginalVideoName(study.OriginalVideoName, data.VideoName) } : {}),
     // v1.12 (tarayıcı): tempo ve tolerans onayı; Windows v2.3 okurken yok sayar
@@ -1322,7 +1365,7 @@ export function importPackage(bytes) {
       StudyType: readOptional(root, "StudyType"), Categories: readOptional(root, "Categories"),
       Samples: readOptional(root, "Samples"), SampleError: readOptional(root, "SampleError"),
       Modules: readOptional(root, "Modules"), Status: readOptional(root, "Status"),
-      ApprovedBy: readOptional(root, "ApprovedBy"), ApprovedAt: readOptional(root, "ApprovedAt"),
+      ApprovedBy: readOptional(root, "ApprovedBy"), ApprovedAt: readOptional(root, "ApprovedAt"), PriorApproval: readOptional(root, "PriorApproval"),
       OriginalVideoName: readOptional(root, "OriginalVideoName"), Basis: readOptional(root, "Basis"), ExtraVideos: readOptional(root, "ExtraVideos"), Rule: readOptional(root, "Rule")
     };
   } catch (error) {
@@ -1331,7 +1374,7 @@ export function importPackage(bytes) {
     throw error;
   }
   validatePackage(data);
-  return newStudy({
+  return reviewApproval(newStudy({
     Name: data.Name, Code: data.Code, ExpectedVideoName: fileName(data.VideoName),
     Settings: data.Settings, Observations: data.Observations.map((o, i) => ({ ...o, ...(data.Notes?.[i] ? { Note: data.Notes[i] } : {}), ...(data.Ratings?.[i] != null ? { Rating: data.Ratings[i] } : {}), ...(data.Losses?.[i] && o.Excluded ? { Loss: true } : data.Unreliables?.[i] && o.Excluded ? { Unreliable: true } : {}) })), Frequency: data.Frequency,
     Steps: cleanSteps(data.Steps), Info: cleanInfo(data.Info), StepPace: cleanStepPace(data.StepPace), StepTimes: cleanStepTimes(data.StepTimes), Takt: cleanTakt(data.Takt),
@@ -1339,7 +1382,7 @@ export function importPackage(bytes) {
     StudyType: cleanStudyType(data.StudyType), Categories: cleanCategories(data.Categories),
     Samples: cleanSamples(data.Samples), SampleError: cleanSampleError(data.SampleError),
     ...approval(data), OriginalVideoName: cleanOriginalVideoName(data.OriginalVideoName, fileName(data.VideoName)), Basis: cleanBasis(data.Basis), ExtraVideos: cleanExtraVideos(data.ExtraVideos), Rule: cleanRule(data.Rule) ?? RULE_UNKNOWN
-  });
+  }));
 }
 
 /** İsteğe bağlı alanlar hoşgörüyle okunur: bozuksa yok sayılır (Windows sürümü de yok sayar). */
@@ -1430,7 +1473,7 @@ export function fromRecord(record) {
   if (!record || typeof record.Id !== "string" || typeof record.Name !== "string" || typeof record.Code !== "string" ||
       !Array.isArray(record.Observations) || !record.Settings || !Array.isArray(record.Frequency))
     throw new ValidationError("Kayıt okunamadı.");
-  return {
+  return reviewApproval({
     Id: record.Id, Name: record.Name, Code: record.Code, Video: String(record.Video ?? ""),
     ExpectedVideoName: String(record.ExpectedVideoName ?? ""), Updated: String(record.Updated ?? ""),
     Observations: record.Observations.map((o) => newObservation(o)), Settings: cleanSettingsRecord(record.Settings),
@@ -1444,7 +1487,7 @@ export function fromRecord(record) {
     ...approval(record),
     OriginalVideoName: cleanOriginalVideoName(record.OriginalVideoName, String(record.Video ?? "") ? fileName(String(record.Video)) : String(record.ExpectedVideoName ?? "")),
     Basis: cleanBasis(record.Basis), ExtraVideos: cleanExtraVideos(record.ExtraVideos), Rule: cleanRule(record.Rule)
-  };
+  });
 }
 
 /**

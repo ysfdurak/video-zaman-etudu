@@ -4,10 +4,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { newStudy, analyzeSteps, totalStandard, exportPackage, importPackage, toRecord, fromRecord, resultChange, everyText, cleanStepTimes, standardPending, setRecordMark, suggestAllowance, splitTotal, WEIGHT_TABLE, LB_KG } from "../js/core.js";
+import { newStudy, analyzeSteps, totalStandard, exportPackage, importPackage, toRecord, fromRecord, resultChange, RULE, everyText, cleanStepTimes, standardPending, setRecordMark, suggestAllowance, splitTotal, losesNewFields, incompleteCycles, WEIGHT_TABLE, LB_KG } from "../js/core.js";
 import { taktCheck, lineBalance, analyzeSampling, sampleGoal, samplesLeft } from "../js/advanced.js";
 import { reportSheets, calcNote } from "../js/report.js";
 import { t } from "../js/i18n.js";
+import { makeBackup, readBackup } from "../js/backup.js";
 
 const kur = (cevrimler, turler, ayar = {}, ek = {}) => {
   const Observations = []; let at = 0;
@@ -70,7 +71,7 @@ test("7. eski etüt: önceki sayı, şimdiki sayı ve yalnız sonucu değiştire
   assert.equal(resultChange(pres({ MachineAllowance: false }, eski)), null, "eski anahtarla pay zaten eklenmiyordu: sonuç aynı, satır yok");
   assert.equal(resultChange({ ...pres(), Rule: 2 }).Before.toFixed(1), "68.2", "2. kuralla kaydedilmiş etüt");
   const yeni = pres(); assert.equal(resultChange(yeni), null); assert.equal(resultChange(paket(yeni)), null, "bugün yazılan paket");
-  for (const lang of ["tr", "en"]) for (const k of [2, 3, 4, 5]) assert.notEqual(t("result.why." + k, {}, lang), "result.why." + k);
+  for (const lang of ["tr", "en"]) for (const k of [2, 3, 4, 5, 6]) assert.notEqual(t("result.why." + k, {}, lang), "result.why." + k);
 });
 test("A. seyrek adım: 4 çevrimin 1'inde 18 sn → 10 + 18 ÷ 4 = 14,5; elle yazılan sıklık üstün", () => {
   const s = seyrek([2]), r = bul(s, "Bekle"); yakin(top(s), 14.5); assert.deepEqual([r.Seen, r.OutOf, r.Every], [1, 4, 4]);
@@ -129,6 +130,51 @@ test("F. iş örneklemesi: ilk hedef 100 gözlem, hesaplanan daha büyükse o; m
   assert.equal(sampleGoal(analyzeSampling(orn(40, 2))), 100, "p = %5: formül 73 verir"); assert.equal(samplesLeft(orn(40, 2)), 60);
   assert.equal(sampleGoal(analyzeSampling(orn(40, 20))), 385, "p = %50: 1,96² × 0,25 ÷ 0,05² = 384,1");
   for (const k of ["w.s.few", "w.s.fewSame"]) assert.match(t(k, { min: 30, goal: 100, e: 9 }, "tr"), /30 gözlem yalnız kaba bir bakış.*100/);
+});
+const onayli = (s, at = "2026-12-24") => Object.assign(s, { Status: "approved", ApprovedBy: "M. Yıldız", ApprovedAt: at });
+test("onaylı eski etüt: sayısı değiştiyse yeniden onay gerekir; kim, ne zaman, hangi sayı kaybolmaz", async () => {
+  const eski = { Rule: null, Updated: "2026-12-25T10:00:00Z" }, once = { By: "M. Yıldız", At: "2026-12-24", Total: 68.2 };
+  for (const x of [kayit(onayli(pres({}, eski))), paket(onayli(pres({}, eski)))]) {
+    assert.deepEqual([x.Status, x.ApprovedBy, x.ApprovedAt, x.PriorApproval], ["reapprove", "", "", once]);
+    x.Rule = RULE; x.Settings.Pace = 100; x.Status = ""; // etüt değişir, durum da değişir: önceki onay kalır
+    for (const y of [kayit(x), paket(x)]) assert.deepEqual(y.PriorApproval, once);
+    for (const lang of ["tr", "en"]) assert.deepEqual(["x.s.priorBy", "x.s.priorAt", "x.s.priorTotal"].map((k) => satir(x, lang, "x.sheet.summary", t(k, {}, lang))[1]), ["M. Yıldız", "2026-12-24", 68.2]);
+  }
+  const ayni = onayli(kur([[["Topla", 10]], [["Topla", 10]]], { Topla: "" }, {}, eski));
+  assert.deepEqual([kayit(ayni).Status, kayit(ayni).ApprovedBy, kayit(ayni).PriorApproval, paket(ayni).Status], ["approved", "M. Yıldız", null, "approved"]);
+  assert.equal(kayit(onayli(pres())).Status, "approved", "bugünkü kuralla onaylanmış");
+  assert.equal(kayit(onayli(pres({}, { Rule: 2 }))).PriorApproval.Total, 68.2);
+  const r = await readBackup(makeBackup([onayli(pres({}, eski))]).bytes, [kayit(onayli(pres({}, eski)))]); assert.deepEqual([r.add.length, r.same], [0, 1]);
+});
+test("onaylı eski etüt: onaylanan sayı bilinemiyorsa uydurulmaz", () => {
+  // 3 çevrimde üçer etiket + pres: 0. kural 1 kez, 1-2. kural 3 kez sayar. Onay 20 Aralık'ta, etüt sonra 2. kuralla kaydedilmiş.
+  const s = kur(Array(3).fill([["Etiketle", 2], ["Etiketle", 2], ["Etiketle", 2], ["Pres", 40]]), { Etiketle: "", Pres: "Machine" }, { Allowance: 10 });
+  assert.equal(kayit(onayli({ ...s, Rule: 2 }, "2026-12-20")).PriorApproval.Total, null);
+  assert.equal(kayit(onayli({ ...s, Rule: 2 }, "2026-12-25")).PriorApproval.Total, 50.6);
+  const x = kayit(onayli({ ...s, Rule: null, Updated: "2026-12-20T10:00:00Z" }, "2026-12-20")); assert.equal(x.PriorApproval.Total, 46.2);
+  assert.equal(satir(kayit(onayli({ ...s, Rule: 2 }, "2026-12-20")), "tr", "x.sheet.summary", t("x.s.priorTotal", {}, "tr"))[1], t("prior.unknown", {}, "tr"));
+  for (const v of ["x", [], { By: 5 }, { Total: -1 }]) assert.equal(kayit({ ...s, PriorApproval: v }).PriorApproval, null);
+});
+test("unutulan kayıt ve yarım son çevrim birlikte (denetim: 23,0 yerine 24,571); yalnız biri 26 ve 24,75", () => {
+  const tam = [["Al", 10], ["Etiketle", 2], ["Etiketle", 2], ["Etiketle", 2], ["Paketle", 10]], unut = tam.slice(0, 4), yarim = tam.slice(0, 2), tur = { Al: "", Etiketle: "", Paketle: "" };
+  yakin(top(kur([tam, tam, tam, unut, tam, tam, tam, yarim], tur)), 16 + 10 * 6 / 7);
+  yakin(top(kur([...Array(7).fill(tam), yarim], tur)), 26); yakin(top(kur([tam, tam, tam, unut, ...Array(4).fill(tam)], tur)), 24.75);
+  // Ortadaki adımı son çevrimde olmayan ama sonrası yapılmış çevrim yarım sayılmaz: seyrek adım 8 çevrimin 6'sında
+  const seyrekle = (n) => [["Al", 10], ...(n % 4 ? [["Kontrol", 4]] : []), ["Paketle", 10]];
+  assert.deepEqual(incompleteCycles(kur([1, 2, 3, 4, 5, 6, 7, 8].map(seyrekle), { Al: "", Kontrol: "", Paketle: "" })), []);
+});
+test("iki çevrim: ara işin hangi çevrimde olduğu sonucu değiştirmez; sondaki iş için çekim kesilmiş sayılır", () => {
+  const tam = [["Al", 10], ["Kontrol", 18], ["Kapat", 5]], ara = [["Al", 10], ["Kapat", 5]], tur = { Al: "", Kontrol: "", Kapat: "" };
+  yakin(top(kur([tam, ara], tur)), 24); yakin(top(kur([ara, tam], tur)), 24);
+  yakin(top(kur([[["Al", 10], ["Kontrol", 18]], [["Al", 10]]], tur)), 28, "bilinen sınır: video Kontrol'den önce bitmiş olabilir");
+  yakin(top(kur([[["Al", 10]], [["Al", 10], ["Kontrol", 18]]], tur)), 19);
+});
+test("eski sürümde kaydedilmiş dosya elle yazılan tekrarı ya da makine payını düşürmüşse söylenir", () => {
+  const s = koli(); s.StepTimes.set("Etiketle", 1);
+  const eskiden = () => { const p = JSON.parse(exportPackage(s)); delete p.StepTimes; delete p.Rule; return importPackage(new TextEncoder().encode(JSON.stringify(p))); };
+  assert.equal(losesNewFields(s, eskiden()), true); assert.equal(losesNewFields(koli(), eskiden()), false); assert.equal(losesNewFields(s, paket(s)), false);
+  assert.equal(losesNewFields(pres({ MachineRate: 5 }), { ...pres(), Rule: null }), true);
+  for (const lang of ["tr", "en"]) assert.notEqual(t("import.oldVersion", {}, lang), "import.oldVersion");
 });
 test("4. tempo açıklaması: iki dilde sabit satır, sayı tutar (60 × 1,2 = 72)", () => {
   assert.equal(t("w.pace.fixed", {}, "tr"), "%100'ün üstü hızlı çalışma demektir. 60 sn ölçülen iş %120 tempoda 72 sn sayılır; normal hızdaki kişi bu sürede yapar.");

@@ -29,7 +29,7 @@ node $a/yaris.mjs --uyarlayici $a/uyarlayici.mjs --sorular $a/altin.json --bilin
 - **Eşzamanlı iş** toplama girmez; payda başka işin içinde kalan kısmı bir kez sayılır.
 - **Birden çok video:** n. videonun konumu (n − 1) × 10⁹ ms ile başlar.
 - **Güven:** Student t (tam sayı serbestlik derecesinde kapalı seri), örneklem sapması. Gereken gözlem: bağıl hatayı hedefe indiren en küçük n (±1 kabul, ekranda "yaklaşık").
-- **Yarım çevrim (çevrim süresi için):** ekrandaki kural kayıtlardan karar verir: her videonun son çevriminde, öteki çevrimlerin hepsinde geçerli ölçümü olan çevrimlik bir iş eksikse o çevrim ortalamaya girmez. Ara çevrimde bir işin ölçümü dışarıdaysa çevrim o süre kadar kısa görünür. Bu bir karardır; soru uygulamanın kararı uyguladığını gösterir, kararın iyi olduğunu göstermez.
+- **Yarım çevrim (çevrim süresi için):** ekrandaki kural kayıtlardan karar verir: her videonun son çevriminde düzenli bir iş eksikse o çevrim ortalamaya girmez. Düzenli: ara çevrimlerin en az beşte dördünde geçerli ölçümü olan çevrimlik iş; hepsinde yoksa ya da tek ara çevrim varsa ayrıca son çevrimde ondan sonra gelen iş olmamalı (çekim ondan önce bitmiş). Ara çevrimde bir işin ölçümü dışarıdaysa çevrim o süre kadar kısa görünür. Bu bir karardır; soru uygulamanın kararı uyguladığını gösterir, kararın iyi olduğunu göstermez.
 - **Tek çevrimde 3 kayıt 3 kez yapılmış sayılır** (28 Aralık 2026 saha kararı; öncesinde 1). Aynı iş yalnız örnek olsun diye 3 kez ölçülmüş de olabilir, kayıttan ayırt edilemez.
 - **Seyrek adım:** sıklığı yazılmamış adım tam çevrimlerin yalnız bir kısmında yapıldıysa süresi o orana bölünür. Güvenilmez kayıtta iş yapılmıştır; adımın yalnız yanlış basılmış ya da kayıp kaydı olan çevrim orana girmez. Kaydı unutulan adım seyrek adımdan ayırt edilemez.
 - **Bekleme kısmı:** bekleme ve toplam üç basamağa yuvarlanır, iş kısmı aradaki farktır; iki parça ekrandaki toplamı tam tutar.
@@ -50,7 +50,7 @@ Bağımsız hesap bu sayıları uygulamayla ortak kullanır: tablo yanlışsa ik
 
 | Sayı | Uygulamanın gösterdiği kaynak | Durum |
 |---|---|---|
-| Pay tablosu (temel 5 + 4, ayakta 2, duruş, ışık, gürültü, dikkat, tekdüzelik) | Niebel ve Freivalds (2009), Tablo 11.9, s. 456 | 5 + 4, ayakta 2, duruş 0/2/7 ve ışık 0/2/5 aynı (28 Aralık 2026). Gürültü, dikkat ve tekdüzelik satırları bu karşılaştırmada yoktu: **doğrulanmadı**. İkinci sütun (%7) bu kitapta yok: **doğrulanmadı** |
+| Pay tablosu (temel 5 + 4, ayakta 2, duruş, ışık, gürültü, dikkat, tekdüzelik) | Niebel ve Freivalds (2009), Tablo 11.9, s. 456 | 5 + 4, ayakta 2, duruş 0/2/7 ve ışık 0/2/5 aynı (28 Aralık 2026). Dikkat 0/2/5, gürültü 0/2/5 ve tekdüzelik 0/1/4 de aynı sayfada görüldü, aynı. İkinci sütun (%7) bu kitapta yok: **doğrulanmadı** |
 | Ağırlık payı (libre) | Aynı tablo | 12 satır aynı (28 Aralık 2026). Kg karşılığı ve üst satıra yuvarlama ürün kararı |
 | Çevrim sayısı tablosu (200 … 3) | General Electric (Erie Works); Niebel ve Freivalds (2009), Tablo 10.2, s. 423 | 11 satır aynı (28 Aralık 2026) |
 | İş örneklemesinde 30 gözlem "kaba bakış", ilk hedef 100 | Kaynak yok | Ürün kararı |

@@ -304,6 +304,34 @@ internal static class ExtraChecks
             e.Observations.Add(new Observation { Step = "Bekle", Cycle = 3, StartMs = 900000, EndMs = 905000, Mark = x.Item1 });
             return Near(Toplam(e), x.Item2);
         }));
+        Check("onaylı eski etüt: sayısı değiştiyse yeniden onay, önceki sayı kalır; değişmediyse aynen", () =>
+        {
+            Study Onayli(Study e) { e.Status = "approved"; e.ApprovedBy = "M. Yıldız"; e.ApprovedAt = "2026-12-24"; return e; }
+            foreach (var e in new[] { StudyRules.ReviewApproval(Onayli(Pres())), Paket(Onayli(Pres())) })
+            {
+                if (e is not { Status: "reapprove", ApprovedBy: "", PriorApproval: { By: "M. Yıldız", At: "2026-12-24", Total: 68.2 } }) return false;
+                e.Rule = StudyRules.CurrentRule; e.Settings.Pace = 100; // etüt değişince de kalır
+                if (Paket(e) is not { Status: "reapprove", PriorApproval.Total: 68.2 }) return false;
+            }
+            var ayni = Saha(2, new[] { ("Topla", 10) }, "", null);
+            return StudyRules.ReviewApproval(Onayli(ayni)) is { Status: "approved", ApprovedBy: "M. Yıldız", PriorApproval: null } && Paket(ayni).Status == "approved";
+        });
+        Check("denetim: unutulan kayıt ve yarım son çevrim birlikte: 26 → 24,571 (yalnız yarım 26, yalnız unutma 24,75)", () =>
+        {
+            var t = new[] { ("Al", 10), ("Etiketle", 2), ("Etiketle", 2), ("Etiketle", 2), ("Paketle", 10) };
+            var u = t[..4]; var y = t[..2];
+            return Near(Toplam(Cekim(t, t, t, u, t, t, t, y)), 16 + 10 * 6 / 7d) && Near(Toplam(Cekim(t, t, t, t, t, t, t, y)), 26) && Near(Toplam(Cekim(t, t, t, u, t, t, t, t)), 24.75);
+        });
+        Check("denetim: iki çevrimde ara iş hangi çevrimde olursa olsun 15 + 18 ÷ 2 = 24", () =>
+        {
+            var tam = new[] { ("Al", 10), ("Kontrol", 18), ("Kapat", 5) }; var ara = new[] { ("Al", 10), ("Kapat", 5) };
+            return Near(Toplam(Cekim(tam, ara)), 24) && Near(Toplam(Cekim(ara, tam)), 24);
+        });
+        Check("eski sürümde kaydedilmiş dosya: elle tekrar ya da makine payı düşmüşse söylenir", () =>
+        {
+            var e = Koli(); e.StepTimes["Etiketle"] = 1; var gelen = Paket(Koli());
+            return StudyRules.LosesNewFields(e, gelen) && !StudyRules.LosesNewFields(Koli(), gelen) && !StudyRules.LosesNewFields(e, Paket(e));
+        });
         Check("saha: hesap satırı kendi ara değerlerini taşır (10 × 1,1 × 1,1 = 12,1)", () =>
         {
             var r = Analysis.Steps(Pres()).Single(x => x.Step == "Yükle");

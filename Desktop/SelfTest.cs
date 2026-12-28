@@ -233,6 +233,13 @@ internal static class SelfTest
             string.Join(", ", issues.Select(x => x.Step)));
         Check("v2.2 listede durum etiketi", window.TestStudyStatusLabel(study).StartsWith(L.T("status.approved") + " · M. Yıldız"), window.TestStudyStatusLabel(study));
         Shot(Full(window.TestTab(3)), Path.Combine(outDirectory, $"{lang}-2-analiz.png"));
+        // Kural değişikliğiyle sayısı değişen onaylı etüt: listede ve Excel'de önceki onay
+        var oldApproved = StudyRules.ReviewApproval(new Study { Name = "E", Code = "K", Status = "approved", ApprovedBy = "M. Yıldız", ApprovedAt = "2026-12-24", Updated = new DateTime(2026, 12, 26),
+            Steps = new() { new StepDef { Name = "Pres", Type = "Machine" } }, Settings = new Settings { Allowance = 10, AllowanceMethod = "normal" },
+            Observations = new() { new Observation { Step = "Pres", StartMs = 0, EndMs = 40000 } } });
+        string priorText = window.TestStudyStatusLabel(oldApproved);
+        Check("onaylı eski etüt: yeniden onay gerekir, önceki onay ve süre listede", priorText.StartsWith(L.T("status.reapprove")) && priorText.Contains("M. Yıldız") && priorText.Contains(L.Num3(44)), priorText);
+        Check("onaylı eski etüt: Excel'de önceki onay", string.Join("|", StudyExport.StatusRows(oldApproved, k => L.TIn(lang, k)).Select(r => r[1])) == $"{L.TIn(lang, "status.reapprove")}|M. Yıldız|2026-12-24|44");
 
         // v2.1: kayıt temposu, tür/israf/fikir, otomatik dengeleme, standart iş, adım kartları
         window.TestRateRow(1, 105);

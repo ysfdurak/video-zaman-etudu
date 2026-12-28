@@ -9,7 +9,10 @@
 - **"Hesabı göster":** her adımın ölçülen süresi, temposu, payı, tekrarı ve katkısı tek tabloda; Excel'de "Hesap" sayfası.
 - **Yük payı isteğe bağlı:** kg kutusu yerine kaynağı yazılı tablo; varsayılan kapalı. Eski etütteki cevap ve oran korunur.
 - Tempo kutusunun altında sabit açıklama. İş örneklemesinde 30 gözlem "kaba bakış", ilk hedef 100; ± payı oranın yanında.
-- Paket: isteğe bağlı `StepTimes` ve `Settings.MachineRate`. Eski sürüm yeni paketi açar, bu alanları görmez ve eski kuralla hesaplar.
+- **Onaylı etüdün sayısı değiştiyse "Onaylandı" kalmaz:** durum "Yeniden onay gerekir" olur. Önceki onaylayan, tarih ve onaylı süre ekranda ve Excel'de durur, etüt değişse de silinmez. Sayısı değişmeyen onaylı etüt aynen kalır.
+- **Bir kaydı unutulmuş etütte yarım son çevrim yine tanınıyor.** İki çevrimlik etütte ara işin hangi çevrimde olduğu sonucu değiştirmez.
+- Paket: isteğe bağlı `StepTimes`, `Settings.MachineRate` ve `PriorApproval`.
+- **Paylaşan herkes yeni sürümü kullansın.** Eski sürüm yeni paketi açar ama eski kuralla başka sayı gösterir; orada kaydedilen dosyada elle yazılan "Çevrimde kaç kez", makine payı ve önceki onay kaydı **kaybolur**, eski sürüm bunu söyleyemez. Aynı kodlu etüdünüz kayıtlıysa yeni sürüm içe alırken uyarır; kayıtlı değilse anlayamaz.
 
 Testler: `Web/tests/v33.test.mjs`, `Checks/ExtraChecks.cs` ("saha:").
 
@@ -23,7 +26,7 @@ Bu sürümdeki öteki değişiklikler:
 - **"Gereken gözlem" az ölçümde eksik yazılıyordu (iki sürüm).** Örnek: 4 yazıyordu, hedef hata için 6 gerekiyor.
 - **Eski etüdü açınca sonuç değiştiyse söylenir.** Üstte tek satır: önceki süre, şimdiki süre ve nedeni. Fark yoksa görünmez. Paket tarih taşımadığı için, eski kurallar farklı sonuç veriyorsa paketten açılan etütte yalnız "değişmiş olabilir" denir.
 - Adım adı yazılmamış ölçüm içeren paket artık reddedilir; ölçüm "Adım" adıyla hesaba giriyordu.
-- Sürekli kontrol: her PR'da 483 altın soru yayındaki sürümle yarışır, beklenen sonuç bağımsız hesaptan gelir (`Web/tests/altin/BENI-OKU.md`). Programı değiştirmez.
+- Sürekli kontrol: her PR'da 512 altın soru yayındaki sürümle yarışır, beklenen sonuç bağımsız hesaptan gelir (`Web/tests/altin/BENI-OKU.md`). Programı değiştirmez.
 
 Testler: `Web/tests/v30.test.mjs`, `Web/tests/v32.test.mjs`, `Checks/ExtraChecks.cs`; ortak örnekler (`Shared/esdeger-ornekler.json`) değişmeden geçer.
 

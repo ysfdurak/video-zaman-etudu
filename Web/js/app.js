@@ -7,7 +7,7 @@ import {
   cleanRating, cleanCategories, cleanSampleError, WORK_TYPES, WASTES,
   MODULES, hasModule, cleanModules, copySteps, observerAgreement, toRecord, fromRecord,
   sufficiencyCounts, recordAt, overlappingRecord, editableCycleMax, freeCode, settingsFieldError, parseTime,
-  approvalIssues, approverName, revokeApproval, newStudySettings, allowanceMethod, cleanAllowanceMethod, concurrentSteps,
+  approvalIssues, losesNewFields, approverName, revokeApproval, newStudySettings, allowanceMethod, cleanAllowanceMethod, concurrentSteps,
   lossTime, errorTime, unreliableTime, unsureSteps, classShares, roundShares, recordMark, setRecordMark, relinkVideoName, standardPending, plainAverage,
   clipOf, localMs, clipBase, clipName, clipOperator, videoCount, videoSpread, measureScope, cleanExtraVideos, MAX_VIDEOS,
   recommendedCycles, suggestAllowance, machineAllowance, machineRate, STEP_TIMES_MAX, WEIGHT_TABLE, LB_KG, ALLOWANCE_FACTORS, cleanAllowanceAnswers, repeatedRule, cleanRepeatedRule, paceWarnings, PACE_MAX, paceValid, allowanceHigh
@@ -339,7 +339,13 @@ on("resume-last-btn", async () => {
 /** Durum: Taslak / Tamamlandı / Onaylandı (onaylayan ve tarih ile). */
 function statusLabel(study) {
   const label = t("status." + (study.Status || "draft"));
-  return study.Status === "approved" ? [label, study.ApprovedBy, study.ApprovedAt ? fmtDay(study.ApprovedAt) : ""].filter(Boolean).join(" · ") : label;
+  return study.Status === "approved" ? [label, study.ApprovedBy, study.ApprovedAt ? fmtDay(study.ApprovedAt) : ""].filter(Boolean).join(" · ")
+    : study.Status === "reapprove" ? `${label} · ${priorText(study)}` : label;
+}
+/** "Önceki onay: M. Yıldız · 20.12.2026 · 153,900 sn"; böyle bir onay yoksa boş. */
+function priorText(study) {
+  const p = study.PriorApproval;
+  return p ? t("prior.approval", { detail: [p.By, p.At ? fmtDay(p.At) : "", p.Total === null ? t("prior.unknown") : t("prior.total", { s: fmt3(p.Total) })].filter(Boolean).join(" · ") }) : "";
 }
 const fmtDay = (iso) => { const [y, m, d] = iso.slice(0, 10).split("-"); return getLang() === "tr" ? `${d}.${m}.${y}` : `${y}-${m}-${d}`; };
 /** Adım kaynağı olabilecek zaman etütleri (adım listesi ya da ölçümü olan). */
@@ -515,7 +521,7 @@ on("import", async () => {
   // Aynı kodlu etüt varsa: değiştir / ikisini de tut (kod sonuna sıra no eklenir) / vazgeç.
   const same = state.studies.find((s) => s.Code === study.Code);
   if (same) {
-    const choice = await openDialog(t("msg.importDuplicate", { code: same.Code, name: same.Name }), { title: t("title.import"),
+    const choice = await openDialog(t("msg.importDuplicate", { code: same.Code, name: same.Name }) + (losesNewFields(same, study) ? "\n\n" + t("import.oldVersion") : ""), { title: t("title.import"),
       yes: t("import.keepBoth", { code: freeCode(study.Code, state.studies) }), alt: t("import.replace"), no: t("dialog.cancel"), focus: "yes" });
     if (choice === "alt") {
       study.Id = same.Id; // aynı kayıt: bağlı video ve liste yeri korunur
@@ -2060,7 +2066,7 @@ function renderCalc(study, rows) {
   const split = splitTotal(rows), sums = [["calc.total", totalStandard(rows).Total], ...(split ? [["calc.work", split.Work], ["calc.wait", split.Waiting]] : [])];
   renderTable("calc", rows.length ? [...rows, ...sums] : [], (r) => (Array.isArray(r)
     ? [txt(t(r[0])), blank, blank, blank, blank, blank, blank, blank, num(fmt3(r[1])), blank]
-    : [txt(r.Step), num(fmt3(r.Base)), num(fmtNum(r.Pace)), num(fmt3(r.Normal)), txt(t(r.Machine ? "calc.machine" : "calc.human", { p: fmtNum(r.Rate) })), num(fmt3(r.Standard)),
+    : [txt(r.Step), num(fmt3(r.Base)), num(fmtNum(Math.round(r.Pace * 100) / 100)), num(fmt3(r.Normal)), txt(t(r.Machine ? "calc.machine" : "calc.human", { p: fmtNum(r.Rate) })), num(fmt3(r.Standard)),
       num(fmtNum(r.Times)), num(everyText({ ...r, Times: 1 }, getLang())), num(fmt3(r.Contribution)), txt(calcNote(r, getLang()))]));
   $("calc-note").textContent = t("calc.method." + allowanceMethod(study.Settings));
 }
@@ -2222,7 +2228,11 @@ function loadStatus() {
   const s = state.current;
   if (!s) return;
   approvalError(null);
+  $("study-status").querySelector("[value=reapprove]").hidden = s.Status !== "reapprove";
   $("study-status").value = s.Status || "";
+  $("prior-approval").textContent = [priorText(s), s.Status === "reapprove" ? t("prior.again") : ""].filter(Boolean).join(". ");
+  $("prior-approval").hidden = !s.PriorApproval;
+  $("prior-approval").classList.toggle("warn", s.Status === "reapprove");
   $("approved-by").value = s.ApprovedBy || "";
   $("approved-at").value = s.ApprovedAt ? s.ApprovedAt.slice(0, 10) : "";
   const approved = s.Status === "approved";
@@ -2511,6 +2521,7 @@ function fillPrintHead() {
     (s.Takt ? " · " + t("print.takt", { takt: fmtNum(s.Takt) }) : "") + (s.StepPace.size ? " · " + t("print.stepPace") : ""));
   if (standardPending(s)) line(t("w.x.pending"));
   if (s.Status) line(t("print.status", { status: t("status." + s.Status), detail: s.Status === "approved" && (s.ApprovedBy || s.ApprovedAt) ? " · " + [s.ApprovedBy, s.ApprovedAt ? fmtDay(s.ApprovedAt) : ""].filter(Boolean).join(" · ") : "" }));
+  if (s.PriorApproval) line(priorText(s));
   $("print-foot").textContent = t("print.foot", { code: s.Code, name: s.Name, date: fmtDate(new Date().toISOString()) }) + ` · ${t("app.title")} ${VERSION}`;
 }
 window.addEventListener("beforeprint", fillPrintHead);

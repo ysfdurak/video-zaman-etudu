@@ -60,5 +60,30 @@
    "defterden-008",
    "defterden-009"
   ]
+ },
+ {
+  "tur": "yarım son çevrim: önceki çevrimde bir kaydı unutulmuş olsa da tanınıyor",
+  "sayi": 2,
+  "ozet": "denetim örneği, 8 çevrim: 25,5 sn yerine 24,571 sn (unutulan kaydın oranı kalır, yarım çevrim girmez); gundelik-047 ve -087'de yalnız ortalama çevrim süresi değişti, gerçekten yarım olan son çevrim artık girmiyor",
+  "neden": "Bağımsız denetim (28 Aralık 2026): bir unutulan kayıt, yarım çevrimin tanınmasını bozuyordu.",
+  "sorular": [
+   "gundelik-047",
+   "gundelik-087"
+  ]
+ },
+ {
+  "tur": "makine süresi takta eşit ve komşuları: girdi değişti",
+  "sayi": 7,
+  "ozet": "payın makineye eklendiği eski sınır örnekleri artık makine payıyla kuruluyor; soru türü \"saha\"",
+  "neden": "Dinlenme payı makineye eklenmediği için sınırdaki kılpayı durum yalnız makine payıyla oluşur.",
+  "sorular": [
+   "zor-219",
+   "zor-221",
+   "zor-223",
+   "zor-224",
+   "zor-225",
+   "zor-226",
+   "zor-227"
+  ]
  }
 ]

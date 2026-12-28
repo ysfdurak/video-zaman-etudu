@@ -106,14 +106,25 @@ def her_hucresi(her, tekrar, ayrac):
 
 
 def yarim_gorunen(gecerli, adimlar):
-    """Kayıtlardan yarım görünen çevrimler: her videonun son çevriminde, öteki çevrimlerin hepsinde geçerli ölçümü olan çevrimlik bir işin ölçümü yok."""
-    var, video = {(k["cevrim"], k["adim"]) for k in gecerli}, {}
+    """Kayıtlardan yarım görünen çevrimler: her videonun son çevriminde düzenli (her çevrimlik) bir işin geçerli ölçümü yok. Düzenli: ara
+    çevrimlerin en az beşte dördünde var. Hepsinde olmayan ya da tek ara çevrime dayanan işte ayrıca çekim ondan önce bitmiş olmalı: son
+    çevrimde listede ondan sonra gelen iş yok. Sıra kayıtlardan değil üretecin adım listesinden bilinir."""
+    sira = {a["ad"]: i for i, a in enumerate(adimlar)}
+    var, video = {}, {}
     for k in gecerli:
+        var.setdefault(k["cevrim"], set()).add(k["adim"])
         video[k["cevrim"]] = k["bas"] // DILIM
     sonlar = {max(c for c in video if video[c] == v) for v in video.values()}
-    ara = set(video) - sonlar
-    duzenli = [a["ad"] for a in adimlar if a["her"] == 1 and ara and all((c, a["ad"]) in var for c in ara)]
-    return {c for c in sonlar if any((c, ad) not in var for ad in duzenli)}
+    ara = [var[c] for c in video if c not in sonlar]
+    cikti = set()
+    for c in sonlar if ara else ():
+        for a in adimlar:
+            kac = sum(a["ad"] in x for x in ara)
+            if a["her"] != 1 or a["ad"] in var[c] or not kac or 5 * (len(ara) - kac) > len(ara):
+                continue
+            if (kac == len(ara) and len(ara) > 1) or max(sira[x] for x in var[c]) < sira[a["ad"]]:
+                cikti.add(c)
+    return cikti
 
 
 def gruplar(ms, grup_ms):

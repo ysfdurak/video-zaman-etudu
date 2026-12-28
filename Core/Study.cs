@@ -203,11 +203,13 @@ public sealed class Study
 
     // v2.2: etüdün amacına göre modüller (null = eski etüt, hepsi açık; boş liste = yalın araç yok), durum ve onay.
     public List<string>? Modules { get; set; }
-    /// <summary>"" taslak, "done" tamamlandı, "approved" onaylandı.</summary>
+    /// <summary>"" taslak, "done" tamamlandı, "approved" onaylandı, "reapprove" onaylanan sayı yeni hesap kuralıyla değişti.</summary>
     public string Status { get; set; } = "";
     public string ApprovedBy { get; set; } = "";
     /// <summary>Onay tarihi (yyyy-MM-dd).</summary>
     public string ApprovedAt { get; set; } = "";
+    /// <summary>Sayısı hesap kuralı değişince değişen onayın kaydı; Status "reapprove" iken ve sonrasında durur. Web: Study.PriorApproval.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public PriorApproval? PriorApproval { get; set; }
     /// <summary>v2.3: farklı adlı video bağlandıysa ilk video adı (inceleme C51); yoksa boş.</summary>
     public string OriginalVideoName { get; set; } = "";
     /// <summary>v2.4: tempo ve tolerans onayı: "pending", "confirmed"; boş = alan yok (eski etüt). Tarayıcı: Study.Basis.</summary>
@@ -217,6 +219,14 @@ public sealed class Study
     /// <summary>Etüdün en son kaydedildiği hesap kuralı (Web: Rule). Yoksa eski sürüm; yalnız "sonuç değişti" bilgisi için, hesabı değiştirmez.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? Rule { get; set; }
     public bool HasModule(string module) => Modules is null || Modules.Contains(module);
+}
+
+/// <summary>Önceki onay: onaylayan, tarih ve onaylanan süre (sn/çevrim; bilinmiyorsa null).</summary>
+public sealed class PriorApproval
+{
+    [JsonConverter(typeof(LenientStringConverter))] public string By { get; set; } = "";
+    [JsonConverter(typeof(LenientStringConverter))] public string At { get; set; } = "";
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull), JsonConverter(typeof(LenientNumberConverter))] public double? Total { get; set; }
 }
 
 public sealed class Settings
@@ -312,7 +322,7 @@ public static class Analysis
         var waiting = rule < 4 ? new HashSet<string>() : Typed("Wait");
         var manual = rule < 3 ? new Dictionary<string, int>() : StudyRules.CleanStepTimes(study.StepTimes);
         bool single = rule < 3 && study.Observations.Where(x => !x.Excluded && x.EndMs > x.StartMs).Select(x => x.Cycle).Distinct().Count() < 2;
-        var cutNow = StudyRules.CutCycles(study);
+        var cutNow = StudyRules.CutCycles(study, rule < 7);
         IReadOnlySet<int> cut = rule < 2 ? new HashSet<int>() : cutNow;
         var full = study.Observations.Where(x => x.EndMs > x.StartMs && x.Mark is "" or "unreliable" && !cutNow.Contains(x.Cycle)).Select(x => x.Cycle).ToHashSet();
         var open = new Lazy<HashSet<int>>(() => OpenCycles(study.Observations)); // yalnız güvenilmez kaydı olan adım isterse hesaplanır

@@ -472,6 +472,32 @@ def saha(s):
     sor("Groover: beş çevrimde bir yapılan iş", ayar(pay=15), elle(seyrek, [[(0, 193.8)]] * 4 + [[(0, 193.8), (1, 75)]]), 4.002 * 60)
 
 
+def unutma(s, r):
+    """Kaydı unutulan adımlar ile yarım son çevrim birlikte (bağımsız denetim, 28 Aralık 2026): son çevrim yine yarım tanınmalı."""
+    for i in range(24):
+        adimlar = rastgele_adimlar(r, r.randint(3, 5))
+        r.choice(adimlar[:-1])["kez"] = r.randint(2, 3)
+        cevrim, video = r.randint(6, 16), 1
+        c = Cekim(r, adimlar, cevrim, video=video, kes=r.randint(1, len(adimlar) - 1) if i % 4 != 3 else None)
+        silinen = []
+        if i % 4:  # yalnız yarım / birlikte / birlikte / yalnız unutma
+            for a in r.sample(adimlar, r.randint(1, 2)):
+                for no in r.sample(range(1, cevrim), max(1, (cevrim - 1) // 5) if i % 8 > 4 else 1):
+                    if (no, "x") not in silinen:
+                        c.kayit = [k for k in c.kayit if (k["cevrim"], k["adim"]) != (no, a["ad"])]
+                        silinen.append((no, "x"))
+        s.etut("zor", ["yalnız yarım son çevrim", "unutulan kayıt ve yarım son çevrim", "unutulan kayıt ve yarım son çevrim", "yalnız unutulan kayıt"][i % 4], ayar(tempo=r.choice([95, 105, 110]), pay=r.choice([0, 10, 12])), c)
+    al = lambda: [adim("Al", "SVA"), adim("Etiketle"), adim("Paketle")]
+    tam, unutulan = [(0, 10), (1, 2), (1, 2), (1, 2), (2, 10)], [(0, 10), (1, 2), (1, 2), (1, 2)]
+    for konu, cevrimler, yarim, toplam in [("denetim örneği, ikisi birden", [tam] * 3 + [unutulan] + [tam] * 3 + [[(0, 10), (1, 2)]], {8}, 16 + 10 * 6 / 7), ("denetim örneği, yalnız yarım", [tam] * 7 + [[(0, 10), (1, 2)]], {8}, 26),
+                                            ("denetim örneği, yalnız unutma", [tam] * 3 + [unutulan] + [tam] * 4, set(), 16 + 10 * 7 / 8),
+                                            ("iki çevrim, ara iş 1. çevrimde", [[(0, 10), (1, 18), (2, 5)], [(0, 10), (2, 5)]], set(), 15 + 9), ("iki çevrim, ara iş 2. çevrimde", [[(0, 10), (2, 5)], [(0, 10), (1, 18), (2, 5)]], set(), 15 + 9)]:
+        c = elle(al(), cevrimler)
+        c.yarim = yarim
+        s.etut("zor", konu, ayar(), c)
+        assert abs(s.sorular[-1]["beklenen"]["genel"]["toplam"] - toplam) < 1e-6, konu
+
+
 def ornek_sor(s, kume, konu, kategori, gozlem, guven, hedef, defter=None):
     s.ekle(kume, konu, "ornekleme", dict(guven=guven, hedef=hedef, kategori=[list(k) for k in kategori], gozlem=[[k for k, _ in kategori].index(g) for g in gozlem]),
            hesap.ornekleme(kategori, gozlem, guven, hedef), defter)
@@ -629,6 +655,7 @@ def soru_seti(tohum):
     aileler(s, random.Random(f"aileler-{tohum}"))
     kardesler(s)
     saha(s)
+    unutma(s, random.Random(f"unutma-{tohum}"))
     bozuk(s)
     defterden(s)
     return s.sorular

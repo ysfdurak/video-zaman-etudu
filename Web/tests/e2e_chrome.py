@@ -617,6 +617,30 @@ async def main():
             yedek = pathlib.Path(await (await d.value).path()).read_bytes()
             check(f"depo dolu ({lang}): yedekte kaydedilemeyen son hâl var", "Son hâl".encode() in yedek or "Son h\\u00E2l".encode() in yedek)
             await c3.close()
+        # Onaylı eski etüt (kural değişikliğiyle sayısı değişmiş): ekranda ve Excel'de önceki onay, etüt değişince de kalır; eski sürümden dönen dosyada uyarı
+        eski = {"Kind": "video-zaman-etudu", "Version": 1, "Name": "Pres", "Code": "ONAY-1", "VideoName": "v.mp4", "Frequency": {}, "Status": "approved", "ApprovedBy": "M. Yıldız", "ApprovedAt": "2026-12-24", "Basis": "confirmed",
+                "Settings": {"Confidence": 95, "TargetError": 5, "Pace": 110, "Allowance": 10, "RepeatedLow": False, "GroupMs": 100, "Stable": False, "AllowanceMethod": "normal"}, "Steps": [{"Name": "Pres", "Classification": "VA", "Type": "Machine"}],
+                "Observations": [{"StartMs": 100000 * i + b, "EndMs": 100000 * i + e, "Step": ad, "Classification": "", "Excluded": False, "Cycle": i + 1} for i in range(2) for ad, b, e in (("Yükle", 0, 10000), ("Pres", 10000, 50000), ("Boşalt", 50000, 60000))]}
+        yol = os.path.join(OUT, "onayli-eski.vzetud"); open(yol, "w", encoding="utf-8").write(json.dumps(eski, ensure_ascii=False))
+        for dil, bekle in (("tr", ("Yeniden onay gerekir", "24.12.2026", "68,200 sn")), ("en", ("Needs approval again", "2026-12-24", "68.200 s"))):
+            octx = await browser.new_context(viewport={"width": 1366, "height": 900}, bypass_csp=True); await octx.add_init_script("window.showOpenFilePicker = undefined;"); op = await octx.new_page()
+            op.on("pageerror", lambda e: errors.append(str(e)))
+            async def ice_al(evet):
+                async with op.expect_file_chooser() as fc: await op.evaluate("document.getElementById('import').click()")
+                await (await fc.value).set_files(yol); await op.wait_for_selector("#dialog[open]"); metin = await op.inner_text("#dialog-text")
+                await op.click(evet); await op.wait_for_timeout(500)
+                return metin
+            await op.goto(URL + ("&" if "?" in URL else "?") + "lang=" + dil + "&" + FIXTURE); await op.wait_for_selector("#start-choice:not([hidden])")
+            await ice_al("#dialog-yes"); await op.click("#tab-3"); await op.wait_for_timeout(200)
+            metin = await op.inner_text("#prior-approval")
+            check(f"onaylı eski etüt {dil}: yeniden onay gerekir, önceki onay ve süre", await op.input_value("#study-status") == "reapprove" and "M. Yıldız" in metin and bekle[1] in metin and bekle[2] in metin, metin)
+            await op.click("#basis-box summary"); await op.fill("#machine-rate", "5"); await op.press("#machine-rate", "Tab"); await op.wait_for_timeout(300)
+            check(f"onaylı eski etüt {dil}: etüt değişince önceki onay kalır", await op.is_visible("#prior-approval") and bekle[2] in await op.inner_text("#prior-approval"))
+            await op.click("#tab-0"); satir = await op.locator("#studies tbody tr", has_text="ONAY-1").inner_text()
+            check(f"onaylı eski etüt {dil}: listede", bekle[0] in satir and bekle[2] in satir, satir)
+            metin = await ice_al("#dialog-no")
+            check(f"eski sürümden dönen dosya {dil}: makine payının kaybolacağı söylenir", ("eski bir sürümde" if dil == "tr" else "older version") in metin, metin)
+            await octx.close()
         await browser.close()
     failed = [r for r in results if not r[0]]
     print(f"\n{len(results) - len(failed)}/{len(results)} geçti")
