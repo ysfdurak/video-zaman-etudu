@@ -17,7 +17,7 @@ export function etutKur({ core }, g) {
   const s = g.ayar, adim = g.adim.map((a) => ({ sinif: "", her: 1, ...a }));
   const Settings = { ...core.newSettings(), Confidence: s.guven ?? 95, TargetError: s.hedef ?? 5, Pace: s.tempo, Allowance: s.pay, AllowanceMethod: s.yontem,
     RepeatedLow: Boolean(s.tekrar), GroupMs: s.grup ?? 100, Stable: s.kararli === true,
-    ...(s.tekrar === "lowest" ? { RepeatedRule: "lowest" } : {}), ...(s.makinePayi === false ? { MachineAllowance: false } : {}), ...(s.makineOrani ? { MachineRate: s.makineOrani } : {}) };
+    ...(s.tekrar === "lowest" ? { RepeatedRule: "lowest" } : {}), ...(s.makinePayi === false ? { MachineAllowance: false } : {}), ...(s.makineOrani ? { MachineRate: s.makineOrani } : {}), ...(typeof s.payGirildi === "boolean" ? { AllowanceEntered: s.payGirildi } : {}) };
   return core.newStudy({
     Name: "Altın soru", Code: "ALTIN", ExpectedVideoName: "video.mp4", Settings, Takt: g.takt ?? null, Basis: g.dayanak ?? "confirmed",
     ExtraVideos: Array.from({ length: (g.video ?? 1) - 1 }, (_, i) => ({ Name: `video${i + 2}.mp4` })),
@@ -83,6 +83,7 @@ function hesap({ core, adv }, study) {
     cevrim: { n: spread.Count, ort: spread.Mean, cv: spread.Variation, yarim: spread.Rows.filter((c) => c.Incomplete).map((c) => c.Cycle).join(" "),
       isyuku: cycles.reduce((t, c) => t + c.Workload, 0), gecen: cycles.reduce((t, c) => t + c.Elapsed, 0), tablo: rec.Table, taban: rec.Floor }
   };
+  if (core.allowanceMissing) genel.payEksik = core.allowanceMissing(study);
   if (bolum) genel.bekleme = { is: bolum.Work, bekle: bolum.Waiting };
   if (shares.AllMs) genel.pay = paylar(Object.fromEntries(Object.entries(shares.ByClass).map(([k, v]) => [k, (v / shares.AllMs) * 100])));
   const sirali = [...study.Observations].sort((a, b) => a.StartMs - b.StartMs || a.EndMs - b.EndMs), dizi = (alan) => sirali.map((o) => o[alan] || "-").join(" | ");
@@ -129,6 +130,7 @@ async function excelden(surum, study, lang, g) {
   const ad = Object.keys(etiket).find((k) => ozet.some((r) => r[0] === etiket[k])) ?? null;
   const genel = { etiket: ad, toplam: hucre(etiket[ad]) ?? null, eszamanli: deger("x.o.concurrent"), kapasite: deger("x.o.rate"), yetersiz: deger("x.o.insufficient"), hesaplanamayan: deger("x.o.notComputable"),
     kayip: deger("x.o.loss") ?? 0, yanlisBasma: deger("x.o.error") ?? 0, guvenilmez: deger("x.o.unreliable") ?? 0, aykiri: deger("x.o.outliers") ?? 0, cevrim: { n: deger("x.o.cycles"), cv: deger("x.o.cv") } };
+  genel.payEksik = ozet.slice(0, ayrac).some((r) => [tx("al.missing"), tx("al.missingPending")].includes(r[1]));
   if (deger("x.o.wait") !== null) genel.bekleme = { is: deger("x.o.work"), bekle: deger("x.o.wait") };
   const pay = ozet.filter((r) => String(r[0]).startsWith(tx("x.o.share") + " ")).map((r) => [String(r[0]).slice(tx("x.o.share").length + 1), r[1]]);
   if (pay.length) genel.pay = Object.fromEntries(pay.filter(([k]) => ["VA", "SVA", "NVA"].includes(k)));

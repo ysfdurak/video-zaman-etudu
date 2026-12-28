@@ -260,6 +260,11 @@ public sealed class Settings
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonConverter(typeof(LenientNumberConverter))]
     public double? MachineRate { get => machineRate; set => machineRate = value is > 0 and < 100 ? value : null; }
+    private bool? allowanceEntered;
+    /// <summary>Pay 0 iken: true bilerek yazıldı, false boş bırakıldı; yoksa (null) eski etüt. Pay 0 değilse anlamsızdır, yazılmaz. Web: Settings.AllowanceEntered.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonConverter(typeof(LenientBoolConverter))]
+    public bool? AllowanceEntered { get => Allowance == 0 ? allowanceEntered : null; set => allowanceEntered = value; }
     private string? repeatedRule;
     /// <summary>
     /// v2.5.3 (tarayıcı v1.13.4: Settings.RepeatedRule): "tekrar eden süre" yönteminin kuralı. "lowest" = en az iki kez görülen
@@ -456,7 +461,7 @@ public static class Analysis
 }
 
 /// <summary>ILO önerisinin bir kalemi: Key (Personal, Basic, Weight ya da soru), seçilen dizin, kg ve pay. Web: suggestAllowance().Lines.</summary>
-public sealed record AllowanceLine(string Key, int? Index, double? Kg, int Value);
+public sealed record AllowanceLine(string Key, int? Index, double? Kg, double Value);
 
 /// <summary>ILO önerisi: toplam, kalemler; ikinci sütunda yük payı birinci sütundan alındıysa WeightFirstColumn. Web: suggestAllowance.</summary>
-public sealed record AllowanceSuggestion(int Personal, int Fatigue, int Total, bool OverWeight, IReadOnlyList<AllowanceLine> Lines, bool WeightFirstColumn);
+public sealed record AllowanceSuggestion(double Personal, int Fatigue, double Total, bool OverWeight, IReadOnlyList<AllowanceLine> Lines, bool WeightFirstColumn);

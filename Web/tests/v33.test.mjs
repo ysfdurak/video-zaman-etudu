@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { newStudy, analyzeSteps, totalStandard, exportPackage, importPackage, toRecord, fromRecord, resultChange, RULE, everyText, cleanStepTimes, standardPending, setRecordMark, suggestAllowance, splitTotal, losesNewFields, incompleteCycles, WEIGHT_TABLE, LB_KG } from "../js/core.js";
+import { newStudy, analyzeSteps, totalStandard, exportPackage, importPackage, toRecord, fromRecord, resultChange, RULE, everyText, cleanStepTimes, standardPending, setRecordMark, suggestAllowance, splitTotal, allowanceMissing, allowanceBreakdown, losesNewFields, incompleteCycles, WEIGHT_TABLE, LB_KG } from "../js/core.js";
 import { taktCheck, lineBalance, analyzeSampling, sampleGoal, samplesLeft } from "../js/advanced.js";
 import { reportSheets, calcNote, seenText } from "../js/report.js";
 import { t } from "../js/i18n.js";
@@ -117,7 +117,25 @@ test("C. yük tablosu: her satırın kg karşılığı kendi payını verir; var
   assert.equal(suggestAllowance().Total, 9);
   const s = pres({ Allowance: 16 }, { AllowanceParts: { Personal: 5, Fatigue: 11 }, AllowanceAnswers: { Personal: 5, Weight: 15 } });
   for (const x of [paket(s), kayit(s)]) { assert.deepEqual(x.AllowanceAnswers, { Personal: 5, Weight: 15 }); assert.equal(x.Settings.Allowance, 16); }
-  assert.match(t("w.al.wt.source", {}, "tr"), /Tablo 11\.9, s\. 456/); assert.match(t("w.al.weight2", {}, "tr"), /doğrulanmadı/);
+  assert.match(t("w.al.wt.source", {}, "tr"), /Tablo 11\.9, s\. 456/);
+});
+test("pay oranı girilmedi: boş ile bilerek 0 ayrılır, eski etütte onay belirler; ekran, paket, kayıt ve Excel", () => {
+  const e = (Basis, entered, Allowance = 0) => koli({ Allowance, ...(entered === null ? {} : { AllowanceEntered: entered }) }, { Basis });
+  for (const [basis, entered, pay, eksik] of [["pending", null, 0, true], ["", null, 0, true], ["confirmed", null, 0, false], ["confirmed", false, 0, true], ["pending", true, 0, false], ["pending", false, 12, false]])
+    for (const s of [e(basis, entered, pay), paket(e(basis, entered, pay)), kayit(e(basis, entered, pay))]) {
+      assert.equal(allowanceMissing(s), eksik, `${basis}/${entered}/${pay}`); yakin(top(s), pay ? 11.2 : 10, "hesap değişmez");
+    }
+  for (const lang of ["tr", "en"]) {
+    assert.equal(satir(e("confirmed", false), lang, "x.sheet.summary", t("x.s.note", {}, lang))[1], t("al.missing", {}, lang));
+    const bekleyen = reportSheets(e("pending", null), new Date(0), lang)[0].rows.filter((r) => [t("al.missingPending", {}, lang), t("al.missing", {}, lang), t("w.x.pending", {}, lang)].includes(r[1]));
+    assert.deepEqual(bekleyen.map((r) => r[1]), [t("al.missingPending", {}, lang)], "iki satır değil, tek satır");
+    assert.equal(satir(e("confirmed", true), lang, "x.sheet.summary", t("x.s.note", {}, lang)), undefined);
+  }
+});
+test("kişisel ihtiyaç oranını kullanıcı yazar: %7 yazılınca kitaptaki tek sütun; eski etüdün ikinci sütunu okunur", () => {
+  assert.equal(suggestAllowance({ Personal: 7, Posture: 1 }, false).Total, 13); assert.equal(suggestAllowance({ Personal: 5.5 }, false).Total, 9.5);
+  const e = (Fatigue) => allowanceBreakdown(pres({ Allowance: 7 + Fatigue }, { AllowanceParts: { Personal: 7, Fatigue }, AllowanceAnswers: { Personal: 7, Posture: 1 } }));
+  assert.deepEqual([e(6), e(8), e(7)].map((l) => l.reduce((s, x) => s + x.Value, 0)), [13, 15, 0]);
 });
 test("D. bekleme ayrı görünür: 40 = 30 + 10; parçalar ekrandaki üç basamaklı toplamı tutar; bekleme yoksa satır yok", () => {
   assert.deepEqual(splitTotal(analyzeSteps(bekle())), { Work: 30, Waiting: 10 });

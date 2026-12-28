@@ -36,7 +36,8 @@ internal static class StudyExport
             summary.Add(new object?[] { Tx("info." + k), study.Info[k] });
         // v2.4: tempo ve tolerans onaylanmadıysa toplam "standart" diye yazılmaz; kapasite ve takt satırları da yazılmaz (tarayıcıyla aynı).
         bool pending = StudyRules.StandardPending(study);
-        if (pending) summary.Add(new object?[] { Tx("w.x.state"), Tx("w.x.pending") });
+        if (StudyRules.AllowanceMissing(study)) summary.Add(new object?[] { Tx(pending ? "w.x.state" : "x.s.note"), Tx(pending ? "al.missingPending" : "al.missing") });
+        else if (pending) summary.Add(new object?[] { Tx("w.x.state"), Tx("w.x.pending") });
         summary.Add(new object?[] { Tx(!pending ? "x.o.total" : StudyRules.PlainAverage(study) ? "w.x.average" : "w.x.provisional"), total });
         // v2.3: eşzamanlı (iç iş) adımların katkısı ayrı satırda (toplama girmez)
         if (StudyRules.ConcurrentStandard(rows) is double concurrentTotal) summary.Add(new object?[] { Tx("x.o.concurrent"), concurrentTotal });
@@ -94,7 +95,7 @@ internal static class StudyExport
             summary.Add(new object?[] { Tx("x.o.al") + " " + Tx("al." + k), parts[k] });
         // v2.6: "Bu oranı yaz" ile gelen ILO önerisinin kalemleri, her biri ayrı satırda (kalemler değiştiyse yazılmaz; tarayıcıyla aynı)
         foreach (var line in StudyRules.AllowanceBreakdown(study))
-            summary.Add(new object?[] { Tx("x.o.alIlo") + " · " + AllowanceLineLabel(line, lang), line.Value });
+            summary.Add(new object?[] { Tx("x.o.alIlo") + " · " + AllowanceLineLabel(line, lang), line.Value % 1 == 0 ? (object)(int)line.Value : line.Value });
         var sumSheet = Sheet(workbook, Tx("x.sheet.summary"), Head("x.summary"));
         int index = 2;
         foreach (var r in summary) Row(sumSheet, index++, r);

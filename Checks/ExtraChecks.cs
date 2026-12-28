@@ -337,6 +337,19 @@ internal static class ExtraChecks
             return Near(Toplam(On(1)), 25) && P(On(1)).SeenAs == "assumed" && Near(Toplam(On(4)), 25) && Near(Toplam(On(5)), 20) && P(On(5)).SeenAs == "split" &&
                 Near(Toplam(bir), 25) && P(bir).SeenAs == "one" && Near(Toplam(elle), 15.2) && P(elle).SeenAs == "manual" && P(bilerek).SeenAs == "";
         });
+        Check("pay girilmedi: boş ile bilerek 0 ayrılır; eski etütte onay belirler; paket taşır", () =>
+        {
+            Study E(string basis, bool? entered, double pay = 0) => new() { Name = "E", Code = "K", Basis = basis, Settings = new Settings { Allowance = pay, AllowanceEntered = entered } };
+            return StudyRules.AllowanceMissing(E("pending", null)) && StudyRules.AllowanceMissing(E("", null)) && !StudyRules.AllowanceMissing(E("confirmed", null)) &&
+                StudyRules.AllowanceMissing(E("confirmed", false)) && !StudyRules.AllowanceMissing(E("pending", true)) && !StudyRules.AllowanceMissing(E("pending", false, 12)) &&
+                StudyRules.AllowanceMissing(Paket(E("confirmed", false))) && !StudyRules.AllowanceMissing(Paket(E("pending", true))) && Paket(E("", true, 12)).Settings.AllowanceEntered is null;
+        });
+        Check("kişisel ihtiyaç oranını kullanıcı yazar: %7 tek sütun; eski etüdün ikinci sütunu okunur", () =>
+        {
+            Study E(double fatigue) => new() { Name = "E", Code = "K", Settings = new Settings { Allowance = 7 + fatigue }, AllowanceParts = new() { ["Personal"] = 7, ["Fatigue"] = fatigue }, AllowanceAnswers = new() { ["Personal"] = 7, ["Posture"] = 1 } };
+            return StudyRules.AllowanceBreakdown(E(8)).Sum(x => x.Value) == 15 && StudyRules.AllowanceBreakdown(E(6)).Sum(x => x.Value) == 13 && StudyRules.AllowanceBreakdown(E(7)).Count == 0 &&
+                StudyRules.SuggestAllowance(new Dictionary<string, double> { ["Personal"] = 5.5 }, false).Total == 9.5;
+        });
         Check("eski sürümde kaydedilmiş dosya: elle tekrar ya da makine payı düşmüşse söylenir", () =>
         {
             var e = Koli(); e.StepTimes["Etiketle"] = 1; var gelen = Paket(Koli());

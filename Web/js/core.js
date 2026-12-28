@@ -48,6 +48,13 @@ export const machineAllowance = (settings) => settings?.MachineAllowance !== fal
 /** Makine payı (%): malzeme bekleme, bozulma, hız kaybı. Kullanıcı yazar; yoksa 0. Yalnız makine adımına, dinlenme payıyla aynı yöntemle eklenir. C#: Settings.MachineRate. */
 export const cleanMachineRate = (v) => (typeof v === "number" && Number.isFinite(v) && v > 0 && v < 100 ? v : null);
 export const machineRate = (settings) => cleanMachineRate(settings?.MachineRate) ?? 0;
+/**
+ * Pay oranı girilmedi mi? Oranı kullanıcı yazar, program koymaz; girilmemişse hesap paysızdır ve sonuç bunu söyler. Bilerek yazılan 0 ayrıdır:
+ * Settings.AllowanceEntered (yalnız pay 0 iken anlamlı). Alan yoksa (eski etüt): tempo ve tolerans onaylanmışsa 0 bilerek yazılmıştır, çünkü o
+ * sürümlerde boş pay onaylanamıyordu; onay alanı da yoksa ayırt edilemez, girilmemiş sayılır. C#: StudyRules.AllowanceMissing.
+ */
+export const allowanceMissing = (study) => study.StudyType !== "sampling" && study.Settings.Allowance === 0 &&
+  !(typeof study.Settings.AllowanceEntered === "boolean" ? study.Settings.AllowanceEntered : cleanBasis(study.Basis) === "confirmed");
 /** Yeni açılan etüdün ayarları: pay normal sürenin yüzdesi. */
 export const newStudySettings = () => ({ ...newSettings(), AllowanceMethod: "normal" });
 
@@ -144,6 +151,7 @@ export function cleanInfo(info) {
 /** v1.8: adım türü (standart iş tablosu) ve israf türü (7 israf). Boş = belirtilmedi. */
 export const WORK_TYPES = ["Manual", "Machine", "Walk", "Wait"];
 export const WASTES = ["Transport", "Inventory", "Motion", "Waiting", "Overproduction", "Overprocessing", "Defects"];
+export const personalValid = (v) => Number.isFinite(v) && v >= 0 && v < 100;
 const text = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
 /**
@@ -260,7 +268,7 @@ export const ALLOWANCE_FACTORS = {
  * biter (aynı kaynak, Tablo 4), daha ağır yükte OverWeight.
  */
 export const ALLOWANCE_FACTORS_SECOND = { Posture: [0, 4, 7, 11] };
-/** Kişisel ihtiyaç payı seçenekleri: tablonun birinci ve ikinci sütunu. Etütte cinsiyet saklanmaz, yalnız bu oran. */
+/** v2.9.0 ve öncesinin kişisel ihtiyaç seçenekleri: tablonun birinci ve ikinci sütunu. 28 Aralık 2026'dan beri oranı kullanıcı yazar; ikinci sütun yalnız eski etüdün dökümünü okumak içindir. */
 export const PERSONAL_OPTIONS = [5, 7];
 /** Öneri kutusundaki başlıklar ve sorular (ekranda bu sırayla); "Weight" kg kutusudur. */
 export const ALLOWANCE_GROUPS = [["Body", ["Posture", "Weight"]], ["Environment", ["Light", "Noise"]], ["Mental", ["Attention", "Monotony"]]];
@@ -272,15 +280,15 @@ export const LB_KG = 0.45359237;
 /**
  * Kişisel ihtiyaç (5 ya da 7) + temel yorgunluk 4 + koşullar. Kg tablonun bir üst satırına yuvarlanır; 70 libreden ağırsa son satır
  * ve OverWeight. Lines: sonucun kalemleri (sıfır olan koşul yazılmaz): Personal, Basic, sonra soruların sırasıyla.
+ * second: eski etütte %7 seçilince ikinci sütun kullanılırdı; ekrandaki öneri hep kitaptaki tek sütundandır (false).
  * WeightFirstColumn: ikinci sütun seçiliyken yük payı birinci sütundan alındı.
  */
-export function suggestAllowance({ Weight = 0, Personal = 5, ...answers } = {}) {
-  const personal = PERSONAL_OPTIONS.includes(Number(Personal)) ? Number(Personal) : 5;
-  const second = personal === PERSONAL_OPTIONS[1];
+export function suggestAllowance({ Weight = 0, Personal = 5, ...answers } = {}, second = Number(Personal) === PERSONAL_OPTIONS[1]) {
+  const personal = personalValid(Number(Personal)) ? Number(Personal) : 5;
   const kg = Math.max(0, Number(Weight) || 0);
   const row = WEIGHT_TABLE.find(([lb]) => kg / LB_KG <= lb + 1e-9);
   const weight = (row ?? WEIGHT_TABLE.at(-1))[1];
-  const lines = [{ Key: "Personal", Value: personal }, { Key: "Basic", Value: 4 }];
+  const lines = [...(personal > 0 ? [{ Key: "Personal", Value: personal }] : []), { Key: "Basic", Value: 4 }];
   let fatigue = 4;
   for (const [, keys] of ALLOWANCE_GROUPS)
     for (const k of keys) {
@@ -296,14 +304,14 @@ export function suggestAllowance({ Weight = 0, Personal = 5, ...answers } = {}) 
   };
 }
 /**
- * "Bu oranı yaz" ile etüde yazılan öneri cevapları (v1.14 / Windows v2.6, isteğe bağlı). Personal 5 ya da 7 zorunlu; soru cevabı
+ * "Bu oranı yaz" ile etüde yazılan öneri cevapları (v1.14 / Windows v2.6, isteğe bağlı). Personal (kullanıcının yazdığı oran, 0 ile 100 arası) zorunlu; soru cevabı
  * 1..n−1 tamsayı (0 yazılmaz), Weight 0 < kg (1000 ile sınırlı; tablonun son satırı zaten 32 kg). Bilinmeyen anahtar ve geçersiz değer atılır; Personal geçersizse hepsi atılır.
  */
 export function cleanAllowanceAnswers(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
   // Yalnız sayı kabul edilir (metin "7" Windows'ta da okunmaz).
   const personal = value.Personal;
-  if (typeof personal !== "number" || !PERSONAL_OPTIONS.includes(personal)) return {};
+  if (typeof personal !== "number" || !personalValid(personal)) return {};
   const out = { Personal: personal };
   for (const [, keys] of ALLOWANCE_GROUPS)
     for (const k of keys) {
@@ -321,9 +329,13 @@ export function cleanAllowanceAnswers(value) {
 export function allowanceBreakdown(study) {
   const answers = cleanAllowanceAnswers(study.AllowanceAnswers);
   if (!Object.keys(answers).length) return [];
-  const s = suggestAllowance(answers);
   const parts = matchingParts(study.AllowanceParts, study.Settings.Allowance);
-  return parts.Personal === s.Personal && parts.Fatigue === s.Fatigue ? s.Lines : [];
+  // Önce kitaptaki tek sütun, tutmazsa eski etüdün ikinci sütunu (%7)
+  for (const second of answers.Personal === PERSONAL_OPTIONS[1] ? [false, true] : [false]) {
+    const s = suggestAllowance(answers, second);
+    if ((parts.Personal ?? 0) === s.Personal && parts.Fatigue === s.Fatigue) return s.Lines;
+  }
+  return [];
 }
 
 /** Sayısı kural değişikliğiyle değişen onayın kaydı: { By, At, Total }. Total (sn/çevrim) bilinmiyorsa null. C#: Study.PriorApproval. */
@@ -1263,6 +1275,7 @@ export function exportPackage(study) {
       ...(cleanAllowanceMethod(data.Settings.AllowanceMethod) ? { AllowanceMethod: cleanAllowanceMethod(data.Settings.AllowanceMethod) } : {}),
       ...(machineAllowance(data.Settings) ? {} : { MachineAllowance: false }),
       ...(machineRate(data.Settings) ? { MachineRate: machineRate(data.Settings) } : {}),
+      ...(data.Settings.Allowance === 0 && typeof data.Settings.AllowanceEntered === "boolean" ? { AllowanceEntered: data.Settings.AllowanceEntered } : {}),
       // v1.13.4: tekrar kuralı yalnız "lowest" seçildiyse yazılır (yoksa v1.13 kuralı: en kalabalık grup)
       ...(cleanRepeatedRule(data.Settings.RepeatedRule) ? { RepeatedRule: "lowest" } : {})
     },
@@ -1320,6 +1333,7 @@ function readSettings(node) {
     if (typeof m === "string" && cleanAllowanceMethod(m)) s.AllowanceMethod = m;
   }
   if (obj.get("MachineAllowance") === false) s.MachineAllowance = false;
+  if (typeof obj.get("AllowanceEntered") === "boolean") s.AllowanceEntered = obj.get("AllowanceEntered");
   if (obj.has("MachineRate")) {
     const rate = cleanMachineRate(plain(obj.get("MachineRate")));
     if (rate !== null) s.MachineRate = rate;
@@ -1474,9 +1488,9 @@ export function toRecord(study) {
 
 /** Kayıttaki ayarlar: eksik alanlar varsayılandan; geçersiz pay yöntemi atılır (yoksa eski kural). */
 function cleanSettingsRecord(value) {
-  const { AllowanceMethod, MachineAllowance, MachineRate, RepeatedRule, ...rest } = { ...newSettings(), ...value };
+  const { AllowanceMethod, MachineAllowance, MachineRate, AllowanceEntered, RepeatedRule, ...rest } = { ...newSettings(), ...value };
   return { ...rest, ...(cleanAllowanceMethod(AllowanceMethod) ? { AllowanceMethod } : {}), ...(MachineAllowance === false ? { MachineAllowance } : {}),
-    ...(cleanMachineRate(MachineRate) !== null ? { MachineRate } : {}),
+    ...(cleanMachineRate(MachineRate) !== null ? { MachineRate } : {}), ...(typeof AllowanceEntered === "boolean" ? { AllowanceEntered } : {}),
     ...(cleanRepeatedRule(RepeatedRule) ? { RepeatedRule } : {}) };
 }
 

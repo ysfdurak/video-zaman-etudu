@@ -86,7 +86,8 @@ internal static class GoldenChecks
             {
                 Confidence = Num("guven", 95), TargetError = Num("hedef", 5), Pace = Num("tempo", 100), Allowance = Num("pay", 0), GroupMs = (int)Num("grup", 100),
                 AllowanceMethod = Text(s, "yontem"), RepeatedLow = repeat is not null, RepeatedRule = repeat, Stable = s.TryGetProperty("kararli", out _),
-                MachineAllowance = s.TryGetProperty("makinePayi", out _) ? false : null, MachineRate = Num("makineOrani", 0)
+                MachineAllowance = s.TryGetProperty("makinePayi", out _) ? false : null, MachineRate = Num("makineOrani", 0),
+                AllowanceEntered = s.TryGetProperty("payGirildi", out var typed) && typed.ValueKind is JsonValueKind.True or JsonValueKind.False ? typed.GetBoolean() : null
             },
             Steps = g.TryGetProperty("listesiz", out _) ? new() : steps.Select(x => x.Def).ToList(),
             ExtraVideos = Enumerable.Range(2, g.GetProperty("video").GetInt32() - 1).Select(i => new ExtraVideo { Name = $"video{i}.mp4" }).ToList()
@@ -153,6 +154,7 @@ internal static class GoldenChecks
         d[g + "cevrim › tablo"] = guide.Table; d[g + "cevrim › taban"] = guide.Floor;
         if (shares.AllMs > 0) foreach (var (k, v) in shares.ByClass) d[g + "pay › " + k] = v * 100d / shares.AllMs;
         foreach (var v in StudyRules.VideoSpread(study).Where(v => v.Cycles > 0)) d[g + $"video › v{v.Clip + 1}"] = v.Mean;
+        d[g + "payEksik"] = StudyRules.AllowanceMissing(study);
         if (StudyRules.SplitTotal(rows) is var (workPart, waitPart)) { d[g + "bekleme › is"] = workPart; d[g + "bekleme › bekle"] = waitPart; }
         var balance = Advanced.LineBalance(study);
         var takt = Advanced.TaktCheck(rows, study.Takt);

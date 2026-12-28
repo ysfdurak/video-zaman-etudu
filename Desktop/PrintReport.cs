@@ -37,7 +37,8 @@ internal static class PrintReport
         var info = StudyRules.InfoFields.Where(study.Info.ContainsKey).Select(k => $"{L.T("info." + k)}: {study.Info[k]}").ToList();
         if (info.Count > 0) doc.Blocks.Add(new Paragraph(new Run(string.Join(" · ", info))) { Margin = new Thickness(0, 0, 0, 2) });
         if (StatusLine(study) is string status) doc.Blocks.Add(new Paragraph(new Run(status)) { Margin = new Thickness(0, 0, 0, 2) });
-        if (StudyRules.StandardPending(study)) doc.Blocks.Add(new Paragraph(new Bold(new Run(L.T("w.x.pending")))) { Margin = new Thickness(0, 0, 0, 2) });
+        bool waiting = StudyRules.StandardPending(study), missing = StudyRules.AllowanceMissing(study);
+        if (waiting || missing) doc.Blocks.Add(new Paragraph(new Bold(new Run(L.T(missing ? waiting ? "al.missingPending" : "al.missing" : "w.x.pending")))) { Margin = new Thickness(0, 0, 0, 2) });
         doc.Blocks.Add(new Paragraph(new Run(SettingsLine(study))) { Margin = new Thickness(0, 0, 0, 10), Foreground = Ui.Soft });
 
         doc.Blocks.Add(Heading(L.T("h.results")));

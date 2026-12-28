@@ -37,7 +37,8 @@ public partial class MainWindow
     private readonly Border basisFrame = Ui.Box(new TextBlock());
     private readonly TextBlock basisSummary = new() { Foreground = Ui.Soft };
     private readonly TextBlock basisLead = Ui.Text("");
-    private readonly TextBlock allowanceWarn = Ui.Text("", 12.5, false, Ui.Brush("#7A4B00"));
+    private readonly TextBlock allowanceMissing = new() { TextWrapping = TextWrapping.Wrap };
+    private Border allowanceMissingFrame = null!;
     // v2.5.3: tempo kaynak ölçeğin (50–150) dışındaysa uyarı (H2-3); ILO önerisi ÷ (1 − p) etütte uyarısı (H3-1)
     private readonly TextBlock paceWarn = Ui.Text("", 12.5, false, Ui.Brush("#7A4B00"));
     private readonly TextBlock allowanceShiftWarn = Ui.Text("", 12.5, false, Ui.Brush("#7A4B00"));
@@ -53,7 +54,7 @@ public partial class MainWindow
     private readonly TextBlock allowanceResult = new() { TextWrapping = TextWrapping.Wrap, Foreground = Ui.Ink, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock allowanceLines = new() { TextWrapping = TextWrapping.Wrap, Foreground = Ui.Ink, FontSize = 13, Margin = new Thickness(0, 0, 0, 4) };
     private readonly TextBlock allowanceNote = Ui.Text("", 12.5, false, Ui.Brush("#7A4B00"));
-    private readonly ComboBox allowancePersonal = new() { MinWidth = 220, MinHeight = 28 };
+    private readonly TextBox allowancePersonal = Ui.Input(80);
     private readonly StackPanel analysisBody = new();
     private readonly WrapPanel summary = new();
     private readonly WrapPanel charts = new();
@@ -148,6 +149,7 @@ public partial class MainWindow
             new Expander { Header = L.T("w.advanced"), Margin = new Thickness(0, 0, 0, 6), Content = Ui.Field(L.T("field.stepPace"), Ui.WithPlaceholder(stepPace, L.T("placeholder.stepPace"))) },
             Ui.Hint(L.T("sel.hint"))));
         cycles.MaxHeight = 520;
+        allowanceMissingFrame = Ui.Box(Ui.Stack(allowanceMissing, Ui.Row(Btn("al.write", () => { basisBox.IsExpanded = true; allowance.Focus(); }))), Ui.NoteBack, Ui.NoteLine);
         seenFrame = Ui.Box(seenPanel, Ui.NoteBack, Ui.NoteLine);
         var calcHead = L.T("calc.head").Split('|');
         var calcFields = new[] { "Step", "Base", "Pace", "Normal", "Rate", "Standard", "Times", "Every", "Contribution", "Note" };
@@ -159,7 +161,7 @@ public partial class MainWindow
         var help = Ui.Help(L.T("help.analysis.title"), L.T("help.analysis.body"));
         ((StackPanel)help.Content).Children.Insert(0, analysisGuide);
         groupsBox = Ui.Stack(Ui.Text(L.T("h.groups"), 14, true), groups);
-        Sub("sub.sum", Ui.Stack(Ui.Title(L.T("h.results")), seenFrame, summary, new Expander { Header = L.T("calc.title"), Margin = new Thickness(0, 2, 0, 8), Content = Ui.Stack(calc, calcNote) }, charts, help));
+        Sub("sub.sum", Ui.Stack(Ui.Title(L.T("h.results")), allowanceMissingFrame, seenFrame, summary, new Expander { Header = L.T("calc.title"), Margin = new Thickness(0, 2, 0, 8), Content = Ui.Stack(calc, calcNote) }, charts, help));
         Sub("sub.steps", Ui.Stack(Ui.Title(L.T("h.stepTable")), stepSettings, results, timesNote, groupsBox));
         Sub("sub.cycles", Ui.Stack(Ui.Title(L.T("h.cycles")), Ui.Hint(L.T("cycles.hint")), cycles, cyclesNote));
         Sub("sub.dist", BuildDistSection());
@@ -198,7 +200,6 @@ public partial class MainWindow
         basisHead.Children.Add(basisSummary);
         basisBox.Header = basisHead;
         basisLead.Text = L.T("w.basis.lead");
-        allowanceWarn.Text = L.T("guide.noAllowance");
         StackPanel Value(string label, FrameworkElement input, string hint)
         {
             var field = Ui.Field(L.T(label), input);
@@ -216,7 +217,7 @@ public partial class MainWindow
         values.Children.Add(Value("field.allowance", Ui.WithPlaceholder(allowance, L.T("w.basis.allowancePh")), "w.basis.allowance"));
         allowance.Width = 110;
         machineRateBox = Value("w.machine.rate", Ui.WithPlaceholder(machineRate, "0"), "w.machine.rateHint");
-        basisBox.Content = Ui.Stack(basisLead, values, paceWarn, allowanceBox, BuildAllowanceHelp(), machineRateBox, allowanceWarn, basisButtons);
+        basisBox.Content = Ui.Stack(basisLead, values, paceWarn, allowanceBox, BuildAllowanceHelp(), machineRateBox, basisButtons);
         basisFrame.Child = basisBox;
         basisFrame.Visibility = Visibility.Collapsed;
         var page = Ui.Stack(
@@ -261,7 +262,7 @@ public partial class MainWindow
         pace.Text = L.Num(s.Pace, 6);
         // Onay beklerken girilmemiş tolerans boş görünür: %0 bir karar gibi durmasın.
         bool pending = StudyRules.StandardPending(current);
-        allowance.Text = s.Allowance == 0 && pending ? "" : L.Num(s.Allowance, 6);
+        allowance.Text = StudyRules.AllowanceMissing(current) ? "" : L.Num(s.Allowance, 6);
         basisBox.IsExpanded = pending;
         groupMs.Text = s.GroupMs.ToString();
         method.SelectedIndex = !s.RepeatedLow ? 0 : s.Rule == "lowest" ? 1 : 2;
@@ -286,7 +287,7 @@ public partial class MainWindow
         if (current == null) return;
         settingsError.Visibility = Visibility.Collapsed;
         bool wasPending = StudyRules.StandardPending(current);
-        bool blankAllowance = wasPending && allowance.Text.Trim().Length == 0;
+        bool blankAllowance = allowance.Text.Trim().Length == 0;
         var settings = new Settings
         {
             Confidence = Number(confidence.Text, "name.confidence"), TargetError = Number(target.Text, "name.target"),
@@ -311,6 +312,7 @@ public partial class MainWindow
             if (v > 0) parts[name] = v;
         }
         if (parts.Count > 0) settings.Allowance = StudyRules.AllowanceSum(parts);
+        settings.AllowanceEntered = !blankAllowance; // bilerek yazılan 0 ile boş ayrılır; pay 0 değilse saklanmaz
         settings.Validate();
         string taktText = takt.Text.Trim();
         double? taktValue = taktText.Length == 0 ? null : StudyRules.CleanTakt(Number(taktText, "name.takt"));
@@ -367,10 +369,7 @@ public partial class MainWindow
             System.Windows.Automation.AutomationProperties.SetHelpText(input, example.Text);
             return field;
         }
-        allowancePersonal.Items.Clear();
-        foreach (var p in StudyRules.PersonalOptions) allowancePersonal.Items.Add(L.T($"w.al.Personal.{p}"));
-        allowancePersonal.SelectedIndex = 0;
-        allowancePersonal.SelectionChanged += (_, _) => RenderAllowanceHelp();
+        allowancePersonal.TextChanged += (_, _) => RenderAllowanceHelp();
         var personalRow = new WrapPanel();
         personalRow.Children.Add(Question("Personal", allowancePersonal));
         ((FrameworkElement)personalRow.Children[0]).Width = 520;
@@ -418,27 +417,35 @@ public partial class MainWindow
 
     private Dictionary<string, double> AllowanceAnswers()
     {
-        var answers = new Dictionary<string, double> { ["Personal"] = StudyRules.PersonalOptions[Math.Max(0, allowancePersonal.SelectedIndex)] };
+        var answers = new Dictionary<string, double> { ["Personal"] = PersonalAnswer() ?? 0 };
         foreach (var (key, combo) in allowanceQuestions) answers[key] = combo.SelectedIndex;
         answers["Weight"] = allowanceWeight.SelectedIndex > 0 ? StudyRules.WeightTable[allowanceWeight.SelectedIndex - 1].Pounds * StudyRules.PoundKg : 0;
         return answers;
     }
 
-    private AllowanceSuggestion SuggestedAllowance() => StudyRules.SuggestAllowance(AllowanceAnswers());
+    /// <summary>Kullanıcının yazdığı kişisel ihtiyaç oranı; boş ya da geçersizse null.</summary>
+    private double? PersonalAnswer() => double.TryParse(allowancePersonal.Text.Trim().Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v)
+        && StudyRules.PersonalValid(v) ? v : null;
+
+    private AllowanceSuggestion SuggestedAllowance() => StudyRules.SuggestAllowance(AllowanceAnswers(), column2: false);
 
     private void RenderAllowanceHelp()
     {
         var s = SuggestedAllowance();
-        allowanceLines.Text = string.Join("\n", s.Lines.Select(line => "• " + L.T("w.al.lineValue", ("label", StudyExport.AllowanceLineLabel(line, L.Lang)), ("v", line.Value))));
-        allowanceResult.Text = L.T("w.al.result", ("total", s.Total), ("p", s.Personal), ("f", s.Fatigue));
-        var notes = new List<string>();
-        if (s.WeightFirstColumn) notes.Add(L.T("w.al.weight2"));
-        allowanceNote.Text = string.Join(" ", notes);
-        allowanceNote.Visibility = notes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        allowanceLines.Text = string.Join("\n", s.Lines.Select(line => "• " + L.T("w.al.lineValue", ("label", StudyExport.AllowanceLineLabel(line, L.Lang)), ("v", L.Num(line.Value)))));
+        allowanceResult.Text = PersonalAnswer() is null ? L.T("w.al.resultBlank", ("f", s.Fatigue)) : L.T("w.al.result", ("total", L.Num(s.Total)), ("p", L.Num(s.Personal)), ("f", s.Fatigue));
+        allowanceNote.Visibility = Visibility.Collapsed;
     }
 
     private void ApplyAllowanceHelp()
     {
+        if (PersonalAnswer() is null)
+        {
+            allowanceNote.Text = L.T("w.al.needPersonal");
+            allowanceNote.Visibility = Visibility.Visible;
+            allowancePersonal.Focus();
+            return;
+        }
         var s = SuggestedAllowance();
         // H3-1: ILO oranları normal sürenin yüzdesidir (Niebel & Freivalds 2009, s. 367 ve 371; Kanawaty 1992: ST = NT × (1 + Σpay)).
         // Etüt ÷ (1 − p) ile hesaplıyorsa önce pay yöntemini × (1 + p) yapmak sorulur; hayırda hiçbir şey değişmez (tarayıcıyla aynı).
@@ -446,19 +453,19 @@ public partial class MainWindow
         if (switching)
         {
             double diff = (1 / (1 - s.Total / 100d) / (1 + s.Total / 100d) - 1) * 100;
-            if (!Ask(L.T("w.al.switchAsk", ("total", s.Total), ("diff", L.Num(Math.Round(diff, 2, MidpointRounding.AwayFromZero), 2))), L.T("w.al.switchTitle"), kind: "alMethod")) return;
+            if (!Ask(L.T("w.al.switchAsk", ("total", L.Num(s.Total)), ("diff", L.Num(Math.Round(diff, 2, MidpointRounding.AwayFromZero), 2))), L.T("w.al.switchTitle"), kind: "alMethod")) return;
             loadingSettings = true;
             allowanceMethod.SelectedIndex = 0;
             loadingSettings = false;
         }
-        allowanceParts["Personal"].Text = s.Personal.ToString();
+        allowanceParts["Personal"].Text = L.Num(s.Personal, 6);
         allowanceParts["Fatigue"].Text = s.Fatigue.ToString();
         // v2.6: cevaplar etütte saklanır (Excel'de kalem kalem); yalnız kalemler öneriyle aynı kaldıkça kullanılır.
         if (current != null) current.AllowanceAnswers = StudyRules.CleanAllowanceAnswers(AllowanceAnswers());
         allowanceBox.IsExpanded = true;
         allowance.Text = allowanceParts.Values.Sum(b => double.TryParse(b.Text.Trim().Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : 0).ToString("0.######", L.Culture);
         ApplySettingsInline();
-        if (switching && current?.Settings.Method == "normal") analysisStatus.Text = L.T("w.al.switched", ("total", s.Total));
+        if (switching && current?.Settings.Method == "normal") analysisStatus.Text = L.T("w.al.switched", ("total", L.Num(s.Total)));
     }
 
     /// <summary>v2.5.3 (H2-3): kaynak ölçeğin (50–150; Niebel &amp; Freivalds 2009, s. 362) dışındaki tempolar için uyarı satırları. Web: paceLines.</summary>
@@ -486,9 +493,11 @@ public partial class MainWindow
         basisFrame.Background = pending ? Ui.NoteBack : Ui.Paper;
         basisFrame.BorderBrush = pending ? Ui.Brush("#E0A526") : Ui.Line;
         basisLead.Visibility = basisButtons.Visibility = pending ? Visibility.Visible : Visibility.Collapsed;
-        basisSummary.Text = pending ? L.T("w.basis.pending") : L.T("w.basis.summary", ("pace", L.Num(study.Settings.Pace)), ("al", L.Num(study.Settings.Allowance)));
+        basisSummary.Text = pending ? L.T("w.basis.pending") : StudyRules.AllowanceMissing(study) ? L.T("al.notEntered", ("pace", L.Num(study.Settings.Pace))) : L.T("w.basis.summary", ("pace", L.Num(study.Settings.Pace)), ("al", L.Num(study.Settings.Allowance)));
         machineRateBox.Visibility = study.Steps.Any(x => x.Type == "Machine") ? Visibility.Visible : Visibility.Collapsed;
-        allowanceWarn.Visibility = !pending && study.Settings.Allowance == 0 ? Visibility.Visible : Visibility.Collapsed;
+        // Tek hatırlatma sonucun üstünde: pay girilmediyse; tempo ve tolerans da onaylanmadıysa aynı satırda
+        allowanceMissing.Text = L.T(pending ? "al.missingPending" : "al.missing");
+        allowanceMissingFrame.Visibility = any && StudyRules.AllowanceMissing(study) ? Visibility.Visible : Visibility.Collapsed;
         var paceLines = PaceLines(study);
         paceWarn.Text = string.Join(" ", paceLines);
         paceWarn.Visibility = paceLines.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -499,14 +508,6 @@ public partial class MainWindow
     private void ConfirmBasis()
     {
         if (current is not Study study) return;
-        // Pay bilerek girilir: boşsa onaylanmaz ("yoksa 0 yazın" ya da "Bilmiyorum").
-        if (allowance.Text.Trim().Length == 0 && !allowanceParts.Values.Any(b => b.Text.Trim().Length > 0))
-        {
-            settingsError.Text = L.T("w.basis.needAllowance");
-            settingsError.Visibility = Visibility.Visible;
-            allowance.Focus();
-            return;
-        }
         ApplySettingsInline();
         if (settingsError.Visibility == Visibility.Visible || current != study) return;
         study.Basis = "confirmed";
@@ -750,7 +751,7 @@ public partial class MainWindow
         if (TimesNote(rows) is { Length: > 0 } unsure) totalDetails.Add(unsure);
         // v2.4: tempo ve tolerans onaylanmadan sayı "standart süre" diye gösterilmez; kapasite ve takt da hesaplanmaz.
         bool pending = StudyRules.StandardPending(study), plain = StudyRules.PlainAverage(study);
-        if (pending) totalDetails.Add(L.T("w.summary.pending"));
+        if (pending) { if (!StudyRules.AllowanceMissing(study)) totalDetails.Add(L.T("w.summary.pending")); }
         else if (StudyRules.StudyCycleSpread(study).Count < StudyRules.RecommendedCycles(study).Floor || rows.Any(r => !r.Concurrent && r.Count > 0 && r.Sufficiency != "Yeterli")) totalDetails.Add(L.T("w.summary.few"));
         if (!pending || !plain) totalDetails.Add(basis);
         // v2.3: kullanılan pay formülü ve eşzamanlı (iç iş) süre

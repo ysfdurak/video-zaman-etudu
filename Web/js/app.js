@@ -10,7 +10,7 @@ import {
   approvalIssues, losesNewFields, approverName, revokeApproval, newStudySettings, allowanceMethod, cleanAllowanceMethod, concurrentSteps,
   lossTime, errorTime, unreliableTime, unsureSteps, classShares, roundShares, recordMark, setRecordMark, relinkVideoName, standardPending, plainAverage,
   clipOf, localMs, clipBase, clipName, clipOperator, videoCount, videoSpread, measureScope, cleanExtraVideos, MAX_VIDEOS,
-  recommendedCycles, suggestAllowance, machineAllowance, machineRate, STEP_TIMES_MAX, WEIGHT_TABLE, LB_KG, ALLOWANCE_FACTORS, cleanAllowanceAnswers, repeatedRule, cleanRepeatedRule, paceWarnings, PACE_MAX, paceValid, allowanceHigh
+  recommendedCycles, suggestAllowance, machineAllowance, machineRate, allowanceMissing, personalValid, STEP_TIMES_MAX, WEIGHT_TABLE, LB_KG, ALLOWANCE_FACTORS, cleanAllowanceAnswers, repeatedRule, cleanRepeatedRule, paceWarnings, PACE_MAX, paceValid, allowanceHigh
 } from "./core.js";
 import { outliers, outlierMarks, histogram, lineBalance, autoBalance, taktCheck, standardWork, improvements, analyzeSampling, sampleGoal, samplesLeft, measureCount, SAMPLE_ROUGH, SAMPLE_MIN, randomMoment, stepFrame } from "./advanced.js";
 import { stepChart, cycleChart, CLASS_COLORS, histogramChart, yamazumiChart, workChart, samplingChart } from "./charts.js";
@@ -1724,7 +1724,7 @@ function loadSettings() {
   $("target").value = fmtNum(s.TargetError);
   $("pace").value = fmtNum(s.Pace);
   // Onay beklerken girilmemiş tolerans boş görünür: %0 bir karar gibi durmasın.
-  $("allowance").value = s.Allowance === 0 && standardPending(state.current) ? "" : fmtNum(s.Allowance);
+  $("allowance").value = allowanceMissing(state.current) ? "" : fmtNum(s.Allowance);
   const parts = state.current.AllowanceParts ?? {};
   for (const k of ALLOWANCE_PARTS) $("al-" + k).value = parts[k] === undefined ? "" : fmtNum(parts[k]);
   $("allowance-parts").open = Object.keys(parts).length > 0;
@@ -1746,10 +1746,12 @@ function syncBasis() {
   $("basis-box").hidden = isSampling() || st.Observations.length === 0;
   $("basis-box").classList.toggle("pending", pending);
   $("basis-lead").hidden = $("basis-ok").parentElement.hidden = !pending;
-  $("basis-summary").textContent = t(pending ? "w.basis.pending" : "w.basis.summary", { pace: fmtNum(s.Pace), al: fmtNum(s.Allowance) });
+  $("basis-summary").textContent = t(pending ? "w.basis.pending" : allowanceMissing(st) ? "al.notEntered" : "w.basis.summary", { pace: fmtNum(s.Pace), al: fmtNum(s.Allowance) });
   $("machine-rate-box").hidden = !st.Steps.some((x) => x.Type === "Machine");
   if (document.activeElement !== $("machine-rate")) $("machine-rate").value = machineRate(s) ? fmtNum(machineRate(s)) : "";
-  $("allowance-warn").hidden = pending || s.Allowance !== 0;
+  // Tek hatırlatma sonucun üstünde: pay girilmediyse; tempo ve tolerans da onaylanmadıysa aynı satırda
+  $("allowance-missing").hidden = st.Observations.length === 0 || !allowanceMissing(st);
+  $("allowance-missing-text").textContent = t(pending ? "al.missingPending" : "al.missing");
   // v1.13.4: tempo kaynak ölçeğin (50–150) dışındaysa uyarı; değer engellenmez (H2-3)
   const pw = paceLines(st);
   $("pace-warn").textContent = pw.join(" ");
@@ -1764,12 +1766,6 @@ function syncBasis() {
 on("basis-ok", async () => {
   const st = state.current;
   if (!st) return;
-  // Pay bilerek girilir: boşsa onaylanmaz ("yoksa 0 yazın" ya da "Bilmiyorum").
-  if ($("allowance").value.trim() === "" && !ALLOWANCE_PARTS.some((k) => $("al-" + k).value.trim() !== "")) {
-    showSettingsError(fieldError("allowance", t("w.basis.needAllowance")));
-    $("allowance").focus();
-    return;
-  }
   await applySettingsInline();
   // Alan hatalıysa ya da onay penceresinden vazgeçildiyse tempo ve tolerans onaylanmış sayılmaz.
   if (!$("settings-error").hidden || state.current !== st) return;
@@ -1779,6 +1775,7 @@ on("basis-ok", async () => {
   $("basis-box").querySelector("summary").focus();
   await save();
 });
+on("allowance-write", () => { $("basis-box").open = true; $("allowance").focus(); });
 on("basis-skip", async () => {
   await applySettingsInline();
   if (!$("settings-error").hidden) return;
@@ -1813,7 +1810,7 @@ async function applySettings() {
   try { groupMs = parsePositiveInt($("group-ms").value, t("name.group")); } catch (error) { throw fieldError("group-ms", errorText(error)); }
   const settings = {
     Confidence: settingNumber("confidence", t("name.confidence")), TargetError: settingNumber("target", t("name.target")),
-    Pace: settingNumber("pace", t("name.pace")), Allowance: $("allowance").value.trim() === "" && standardPending(state.current) ? 0 : settingNumber("allowance", t("name.allowance")),
+    Pace: settingNumber("pace", t("name.pace")), Allowance: $("allowance").value.trim() === "" ? 0 : settingNumber("allowance", t("name.allowance")),
     RepeatedLow: $("method").value !== "0", GroupMs: groupMs,
     Stable: $("stable").checked,
     // v2.3: pay yöntemi her zaman açıkça saklanır (seçim yapılınca eski etüt de seçilen yönteme geçer)
@@ -1828,6 +1825,7 @@ async function applySettings() {
   const rate = $("machine-rate").value.trim() === "" ? 0 : settingNumber("machine-rate", t("name.machineRate"));
   if (rate < 0 || rate >= 100) throw fieldError("machine-rate", t("set.err.machineRate"));
   if (rate > 0) settings.MachineRate = rate;
+  if (settings.Allowance === 0) settings.AllowanceEntered = $("allowance").value.trim() !== ""; // bilerek yazılan 0 ile boş ayrılır
   // Kalem girildiyse toplam tolerans kalemlerden gelir.
   const parts = {};
   for (const k of ALLOWANCE_PARTS) {
@@ -1837,7 +1835,7 @@ async function applySettings() {
     if (v < 0 || v >= 100) throw fieldError("al-" + k, t("msg.partInvalid", { name: t("al." + k) }));
     if (v > 0) parts[k] = v;
   }
-  if (Object.keys(parts).length) settings.Allowance = allowanceSum(parts);
+  if (Object.keys(parts).length) { settings.Allowance = allowanceSum(parts); delete settings.AllowanceEntered; }
   if (settingsFieldError(settings)?.field === "Allowance")
     throw fieldError(Object.keys(parts).length ? "al-" + Object.keys(parts)[0] : "allowance", t("set.err.allowance"));
   validateSettings(settings);
@@ -1888,7 +1886,9 @@ const ALQ = ["Personal", ...Object.keys(ALLOWANCE_FACTORS)];
 function allowanceAnswers() {
   const out = Object.fromEntries(Object.keys(ALLOWANCE_FACTORS).map((k) => [k, Number($("alq-" + k).value)]));
   const lb = Number(document.querySelector("#alw-table input:checked")?.value ?? 0);
-  return { Personal: Number($("alq-Personal").value), ...out, Weight: lb * LB_KG };
+  let personal = null; // boş ya da geçersiz: kullanıcı yazmadı
+  try { const v = parseNumber($("alq-Personal").value, "", getLang()); if (personalValid(v)) personal = v; } catch { /* yazılırken */ }
+  return { Personal: personal, ...out, Weight: lb * LB_KG };
 }
 /** Yük payı tablosu: varsayılan "ekleme"; satırlar WEIGHT_TABLE, kg libreden çevrilir. */
 function renderWeightTable() {
@@ -1907,38 +1907,36 @@ function renderWeightTable() {
 }
 function renderAllowanceHelp() {
   if (!$("alw-table").tBodies[0].rows.length || $("alw-table").lang !== getLang()) { renderWeightTable(); $("alw-table").lang = getLang(); }
-  const s = suggestAllowance(allowanceAnswers());
+  const answers = allowanceAnswers(), blank = answers.Personal === null, s = suggestAllowance({ ...answers, Personal: answers.Personal ?? 0 }, false);
   const list = $("al-lines");
   list.replaceChildren(...s.Lines.map((line) => {
     const li = document.createElement("li");
-    li.textContent = t("w.al.lineValue", { label: allowanceLineLabel(line, getLang()), v: line.Value });
+    li.textContent = t("w.al.lineValue", { label: allowanceLineLabel(line, getLang()), v: fmtNum(line.Value) });
     return li;
   }));
-  $("al-result").textContent = t("w.al.result", { total: s.Total, p: s.Personal, f: s.Fatigue });
-  const notes = [];
-  if (s.WeightFirstColumn) notes.push(t("w.al.weight2"));
-  $("al-note").textContent = notes.join(" ");
-  $("al-note").hidden = notes.length === 0;
+  $("al-result").textContent = blank ? t("w.al.resultBlank", { f: s.Fatigue }) : t("w.al.result", { total: fmtNum(s.Total), p: fmtNum(s.Personal), f: s.Fatigue });
+  $("al-note").hidden = true;
 }
-for (const k of ALQ) $("alq-" + k).addEventListener("change", renderAllowanceHelp);
+for (const k of ALQ) $("alq-" + k).addEventListener(k === "Personal" ? "input" : "change", renderAllowanceHelp);
 on("al-apply", async () => {
-  const s = suggestAllowance(allowanceAnswers());
+  if (allowanceAnswers().Personal === null) { $("al-note").textContent = t("w.al.needPersonal"); $("al-note").hidden = false; $("alq-Personal").focus(); return; }
+  const s = suggestAllowance(allowanceAnswers(), false);
   // H3-1: ILO oranları normal sürenin yüzdesidir (Niebel ve Freivalds 2009, s. 367 ve 371; Kanawaty 1992: ST = NT × (1 + Σpay)).
   // Etüt ÷ (1 − p) ile hesaplıyorsa oran o formülle yazılmaz: önce pay yöntemini × (1 + p) yapmak sorulur; hayırda hiçbir şey değişmez.
   const switching = allowanceMethod(state.current.Settings) === "shift";
   if (switching) {
     const diff = (1 / (1 - s.Total / 100) / (1 + s.Total / 100) - 1) * 100;
-    if (!(await ask(t("w.al.switchAsk", { total: s.Total, diff: fmtNum(Math.round(diff * 100) / 100) }), t("w.al.switchTitle")))) return;
+    if (!(await ask(t("w.al.switchAsk", { total: fmtNum(s.Total), diff: fmtNum(Math.round(diff * 100) / 100) }), t("w.al.switchTitle")))) return;
     $("allowance-method").value = "normal";
   }
-  $("al-Personal").value = String(s.Personal); $("al-Fatigue").value = String(s.Fatigue);
+  $("al-Personal").value = fmtNum(s.Personal); $("al-Fatigue").value = String(s.Fatigue);
   // v1.14: cevaplar etütte saklanır (Excel'de kalem kalem); yalnız kalemler öneriyle aynı kaldıkça kullanılır.
   state.current.AllowanceAnswers = cleanAllowanceAnswers(allowanceAnswers());
   $("allowance-parts").open = true;
   syncAllowanceField();
-  $("allowance").value = String(s.Total);
+  $("allowance").value = fmtNum(s.Total);
   await applySettingsInline();
-  if (switching && allowanceMethod(state.current.Settings) === "normal") setStatus(t("w.al.switched", { total: s.Total }));
+  if (switching && allowanceMethod(state.current.Settings) === "normal") setStatus(t("w.al.switched", { total: fmtNum(s.Total) }));
   $("basis-ok").focus();
 });
 
@@ -2131,7 +2129,7 @@ function renderSummary(study, rows) {
   const formula = t("formula." + allowanceMethod(study.Settings), { al: alText });
   // v1.12: tempo ve tolerans onaylanmadan sayı "standart süre" diye gösterilmez; kapasite ve takt da hesaplanmaz.
   const pending = standardPending(study);
-  card(t(!pending ? "summary.total" : plainAverage(study) ? "w.summary.average" : "w.summary.provisional"), total !== null ? `${fmt3(total)} ${unitS}` : "—", [...(splitNote(rows) ? [splitNote(rows)] : []), ...(missing ? [t("summary.incomplete")] : []), ...(timesNote(rows) ? [timesNote(rows)] : []), ...(pending ? [t("w.summary.pending"), ...(plainAverage(study) ? [] : [basis])] : [...(studyCycleSpread(study).Count < recommendedCycles(study).Floor || rows.some((r) => !r.Concurrent && r.Count > 0 && r.Sufficiency !== "Yeterli") ? [t("w.summary.few")] : []), basis, formula]),
+  card(t(!pending ? "summary.total" : plainAverage(study) ? "w.summary.average" : "w.summary.provisional"), total !== null ? `${fmt3(total)} ${unitS}` : "—", [...(splitNote(rows) ? [splitNote(rows)] : []), ...(missing ? [t("summary.incomplete")] : []), ...(timesNote(rows) ? [timesNote(rows)] : []), ...(pending ? [...(allowanceMissing(study) ? [] : [t("w.summary.pending")]), ...(plainAverage(study) ? [] : [basis])] : [...(studyCycleSpread(study).Count < recommendedCycles(study).Floor || rows.some((r) => !r.Concurrent && r.Count > 0 && r.Sufficiency !== "Yeterli") ? [t("w.summary.few")] : []), basis, formula]),
     ...(inner !== null ? [t("summary.concurrent", { s: `${fmt3(inner)} ${unitS}` })] : [])]);
   if (!pending) card(t("summary.rate"), total > 0 ? t("summary.rateUnit", { n: (3600 / total).toLocaleString(locale(), { maximumFractionDigits: 0 }) }) : "—");
   // v1.13.4 (H1-1): takt doluluğu ve gereken operatör yalnız operatörün işiyle; makine adımı taktla ayrı karşılaştırılır (Rother ve Harris 2001).
@@ -2551,7 +2549,7 @@ function fillPrintHead() {
     method: t(!set.RepeatedLow ? "method.mean" : repeatedRule(set) === "lowest" ? "method.lowest" : "method.repeated")
   }) + " · " + t("formula." + allowanceMethod(set), { al: "%" + fmtNum(set.Allowance) }) + (Object.keys(parts).length ? " (" + ALLOWANCE_PARTS.filter((k) => parts[k] !== undefined).map((k) => `${t("al." + k).replace(/ ?%$/, "")} ${fmtNum(parts[k])}`).join(" + ") + ")" : "") +
     (s.Takt ? " · " + t("print.takt", { takt: fmtNum(s.Takt) }) : "") + (s.StepPace.size ? " · " + t("print.stepPace") : ""));
-  if (standardPending(s)) line(t("w.x.pending"));
+  if (allowanceMissing(s)) line(t(standardPending(s) ? "al.missingPending" : "al.missing")); else if (standardPending(s)) line(t("w.x.pending"));
   if (s.Status) line(t("print.status", { status: t("status." + s.Status), detail: s.Status === "approved" && (s.ApprovedBy || s.ApprovedAt) ? " · " + [s.ApprovedBy, s.ApprovedAt ? fmtDay(s.ApprovedAt) : ""].filter(Boolean).join(" · ") : "" }));
   if (s.PriorApproval) line(priorText(s));
   $("print-foot").textContent = t("print.foot", { code: s.Code, name: s.Name, date: fmtDate(new Date().toISOString()) }) + ` · ${t("app.title")} ${VERSION}`;

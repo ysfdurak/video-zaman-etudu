@@ -1,6 +1,6 @@
 // Desktop/StudyExport.cs karşılığı: aynı sayfalar, sütunlar ve ayar satırları.
 // Türkçe (varsayılan) çıktı masaüstüyle birebir aynıdır; İngilizce seçildiğinde başlıklar ve metin değerleri çevrilir.
-import { analyzeSteps, everyText, analyzeCycles, seconds, videoLabel, VERSION, INFO_FIELDS, inProcessOrder, totalStandard, splitTotal, studyCycleSpread, deriveSteps, ALLOWANCE_PARTS, matchingParts, requiredObservations, hasModule, sufficiencyCounts, allowanceMethod, concurrentSteps, lossTime, errorTime, unreliableTime, classShares, recordMark, localMs, clipOf, videoCount, clipName, videoSpread, measureScope, recommendedCycles, machineRate, standardPending, plainAverage, repeatedRule, allowanceBreakdown } from "./core.js";
+import { analyzeSteps, everyText, analyzeCycles, seconds, videoLabel, VERSION, INFO_FIELDS, inProcessOrder, totalStandard, splitTotal, studyCycleSpread, deriveSteps, ALLOWANCE_PARTS, matchingParts, requiredObservations, hasModule, sufficiencyCounts, allowanceMethod, concurrentSteps, lossTime, errorTime, unreliableTime, classShares, recordMark, localMs, clipOf, videoCount, clipName, videoSpread, measureScope, recommendedCycles, machineRate, allowanceMissing, standardPending, plainAverage, repeatedRule, allowanceBreakdown } from "./core.js";
 import { workbook } from "./xlsx.js";
 import { outliers, lineBalance, taktCheck, standardWork, improvements, analyzeSampling, sampleGoal } from "./advanced.js";
 import { t, result } from "./i18n.js";
@@ -101,7 +101,7 @@ export function reportSheets(study, now = new Date(), lang = "tr") {
     [tx("x.s.name"), study.Name], [tx("x.s.code"), study.Code], ...statusRows(study, lang),
     ...INFO_FIELDS.filter((k) => study.Info?.[k]).map((k) => [tx("info." + k), study.Info[k]]),
     // v1.12: tempo ve tolerans onaylanmadıysa toplam "standart" diye yazılmaz; ondan türeyen kapasite ve takt satırları da yazılmaz
-    ...(pending ? [[tx("w.x.state"), tx("w.x.pending")]] : []),
+    ...(allowanceMissing(study) ? [[tx(pending ? "w.x.state" : "x.s.note"), tx(pending ? "al.missingPending" : "al.missing")]] : pending ? [[tx("w.x.state"), tx("w.x.pending")]] : []),
     [tx(pending ? (plainAverage(study) ? "w.x.average" : "w.x.provisional") : "x.o.total"), total], ...(concurrentTotal !== null ? [[tx("x.o.concurrent"), concurrentTotal]] : []),
     ...(split ? [[tx("x.o.work"), split.Work], [tx("x.o.wait"), split.Waiting]] : []),
     ...(pending ? [] : [[tx("x.o.rate"), total ? 3600 / total : null]]),

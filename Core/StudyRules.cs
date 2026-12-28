@@ -54,6 +54,13 @@ public static class StudyRules
         return basis.Length > 0 ? basis == "pending" : study.Status is not ("approved" or "reapprove") && NothingApplied(study);
     }
 
+    /// <summary>
+    /// Pay oranı girilmedi mi? Oranı kullanıcı yazar, program koymaz; girilmemişse hesap paysızdır ve sonuç bunu söyler. Alan yoksa (eski etüt):
+    /// tempo ve tolerans onaylanmışsa 0 bilerek yazılmıştır (o sürümlerde boş pay onaylanamıyordu), onay alanı da yoksa girilmemiş sayılır. Web: allowanceMissing.
+    /// </summary>
+    public static bool AllowanceMissing(Study study) => !study.IsSampling && study.Settings.Allowance == 0 &&
+        !(study.Settings.AllowanceEntered ?? CleanBasis(study.Basis) == "confirmed");
+
     private static bool NothingApplied(Study study) =>
         study.Settings.Pace == 100 && study.Settings.Allowance == 0 && study.Settings.MachineRate is null && study.StepPace.Count == 0 && study.Observations.All(o => o.Rating is null);
 
@@ -858,18 +865,20 @@ public static class StudyRules
         { (5, 0), (10, 1), (15, 2), (20, 3), (25, 4), (30, 5), (35, 7), (40, 9), (45, 11), (50, 13), (60, 17), (70, 22) };
 
     /// <summary>
-    /// Kişisel ihtiyaç (5 ya da 7) + temel yorgunluk 4 + koşullar; kg tablonun bir üst satırına yuvarlanır. İkinci sütunda yük payı
+    /// Kişisel ihtiyaç (kullanıcının yazdığı oran) + temel yorgunluk 4 + koşullar; second verilmezse %7 eski etüdün ikinci sütunudur; kg tablonun bir üst satırına yuvarlanır. İkinci sütunda yük payı
     /// birinci sütundan alınır (WeightFirstColumn) ve 20 kg üstü OverWeight. Web: suggestAllowance.
     /// </summary>
-    public static AllowanceSuggestion SuggestAllowance(IReadOnlyDictionary<string, int> answers, double weightKg, int personal = 5)
+    public static AllowanceSuggestion SuggestAllowance(IReadOnlyDictionary<string, int> answers, double weightKg, double personal = 5, bool? column2 = null)
     {
-        if (!PersonalOptions.Contains(personal)) personal = PersonalOptions[0];
-        bool second = personal == PersonalOptions[1];
+        if (!PersonalValid(personal)) personal = PersonalOptions[0];
+        bool second = column2 ?? personal == PersonalOptions[1];
         double kg = double.IsFinite(weightKg) ? Math.Max(0, weightKg) : (weightKg > 0 ? double.MaxValue : 0);
         double pounds = kg / PoundKg;
         int row = Array.FindIndex(WeightTable, x => pounds <= x.Pounds + 1e-9);
         int weight = (row < 0 ? WeightTable[^1] : WeightTable[row]).Percent;
-        var lines = new List<AllowanceLine> { new("Personal", null, null, personal), new("Basic", null, null, 4) };
+        var lines = new List<AllowanceLine>();
+        if (personal > 0) lines.Add(new("Personal", null, null, personal));
+        lines.Add(new("Basic", null, null, 4));
         int fatigue = 4;
         foreach (var (_, keys) in AllowanceGroups)
             foreach (var key in keys)
@@ -884,18 +893,19 @@ public static class StudyRules
     }
 
     /// <summary>Saklanan cevaplarla öneri (Personal, Weight ve soru dizinleri tek sözlükte). Web: suggestAllowance(answers).</summary>
-    public static AllowanceSuggestion SuggestAllowance(IReadOnlyDictionary<string, double> answers) =>
+    public static AllowanceSuggestion SuggestAllowance(IReadOnlyDictionary<string, double> answers, bool? column2 = null) =>
         SuggestAllowance(answers.Where(p => AllowanceFactors.ContainsKey(p.Key)).ToDictionary(p => p.Key, p => (int)p.Value),
-            answers.TryGetValue("Weight", out var kg) ? kg : 0, answers.TryGetValue("Personal", out var pe) ? (int)pe : 5);
+            answers.TryGetValue("Weight", out var kg) ? kg : 0, answers.TryGetValue("Personal", out var pe) ? pe : 5, column2);
+    public static bool PersonalValid(double value) => double.IsFinite(value) && value >= 0 && value < 100;
 
     /// <summary>
-    /// "Bu oranı yaz" ile saklanan cevaplar (v2.6, isteğe bağlı): Personal 5 ya da 7 zorunlu, soru dizini 1..n−1 tamsayı, Weight &gt; 0
+    /// "Bu oranı yaz" ile saklanan cevaplar (v2.6, isteğe bağlı): Personal (kullanıcının yazdığı oran, 0 ile 100 arası) zorunlu, soru dizini 1..n−1 tamsayı, Weight &gt; 0
     /// (1000 ile sınırlı). Sıra: Personal, sonra soruların sırası. Web: cleanAllowanceAnswers.
     /// </summary>
     public static Dictionary<string, double> CleanAllowanceAnswers(IDictionary<string, double>? value)
     {
         var result = new Dictionary<string, double>();
-        if (value is null || !value.TryGetValue("Personal", out var personal) || !PersonalOptions.Any(x => x == personal)) return result;
+        if (value is null || !value.TryGetValue("Personal", out var personal) || !PersonalValid(personal)) return result;
         result["Personal"] = personal;
         foreach (var (_, keys) in AllowanceGroups)
             foreach (var key in keys)
@@ -912,10 +922,14 @@ public static class StudyRules
     {
         var answers = CleanAllowanceAnswers(study.AllowanceAnswers);
         if (answers.Count == 0) return Array.Empty<AllowanceLine>();
-        var s = SuggestAllowance(answers);
         var parts = MatchingParts(study.AllowanceParts, study.Settings.Allowance);
-        return parts.TryGetValue("Personal", out var p) && p == s.Personal && parts.TryGetValue("Fatigue", out var f) && f == s.Fatigue
-            ? s.Lines : Array.Empty<AllowanceLine>();
+        // Önce kitaptaki tek sütun, tutmazsa eski etüdün ikinci sütunu (%7)
+        foreach (bool column2 in answers["Personal"] == PersonalOptions[1] ? new[] { false, true } : new[] { false })
+        {
+            var s = SuggestAllowance(answers, column2);
+            if (parts.GetValueOrDefault("Personal") == s.Personal && parts.TryGetValue("Fatigue", out var f) && f == s.Fatigue) return s.Lines;
+        }
+        return Array.Empty<AllowanceLine>();
     }
 
     /// <summary>İlk video adı (inceleme C51): yalnız dosya adı, en çok 260 karakter; bugünkü adla aynıysa boş (tarayıcıdaki cleanOriginalVideoName).</summary>

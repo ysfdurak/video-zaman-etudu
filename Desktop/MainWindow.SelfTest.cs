@@ -134,15 +134,17 @@ public partial class MainWindow
     internal string TestRowStart => rowStart.Text;
     internal void TestStepType(int index, string type) => Guard(() => SetStepFieldAt(index, "Type", type));
     internal void TestPace(string text) { pace.Text = text; ApplySettingsInline(); }
-    internal void TestAllowanceHelp(int posture, string kg, int personal = 0)
+    internal void TestAllowanceHelp(int posture, string kg, string personal = "5")
     {
         foreach (var combo in allowanceQuestions.Values) combo.SelectedIndex = 0;
-        allowancePersonal.SelectedIndex = personal;
+        allowancePersonal.Text = personal;
         allowanceQuestions["Posture"].SelectedIndex = posture;
         double load = double.Parse(kg, System.Globalization.CultureInfo.InvariantCulture); // yükü kapsayan tablo satırı seçilir
         allowanceWeight.SelectedIndex = load <= 0 ? 0 : 1 + Array.FindIndex(StudyRules.WeightTable, x => load <= x.Pounds * StudyRules.PoundKg);
         ApplyAllowanceHelp();
     }
+    internal string TestAllowanceNote => allowanceNote.Visibility == Visibility.Visible ? allowanceNote.Text : "";
+    internal string TestMissing => allowanceMissingFrame.Visibility == Visibility.Visible ? allowanceMissing.Text : "";
     internal string TestAllowanceLines => allowanceLines.Text;
     internal bool TestAllowanceHasMental => allowanceQuestions.ContainsKey("MentalStrain") || allowanceQuestions.ContainsKey("Tediousness");
     internal string TestAllowanceResult => allowanceResult.Text;

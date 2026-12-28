@@ -522,8 +522,7 @@ internal static class SelfTest
         var cards = window.TestCards();
         Check("v2.4 onaydan önce ortalama süre; kapasite yok; tolerans boş", cards[0].Label == L.T("w.summary.average") && cards.All(c => c.Label != L.T("summary.rate")) && window.TestAllowanceText == "" && window.TestBasisOpen, cards[0].Label);
         Shot(Full(window.TestTab(3)), Path.Combine(outDirectory, $"{lang}-11-tempo-tolerans.png"));
-        window.TestConfirm("");
-        Check("v2.4 tolerans boşken onaylanmaz", s.Basis == "pending" && window.TestSettingsError == L.T("w.basis.needAllowance"), window.TestSettingsError);
+        Check("pay girilmedi hatırlatması: onay beklerken tek satır", window.TestMissing == L.T("al.missingPending"), window.TestMissing);
         window.TestSkip();
         Check("v2.4 Bilmiyorum: kutu kapanır, sonuç ortalama kalır", !window.TestBasisOpen && s.Basis == "pending" && window.TestCards()[0].Label == L.T("w.summary.average"));
         string px = Path.Combine(outDirectory, $"{lang}-onaysiz.xlsx");
@@ -533,6 +532,10 @@ internal static class SelfTest
             var labels = book.Worksheet(1).Column(1).CellsUsed().Select(c => c.GetString()).ToList();
             Check("v2.4 Excel: onaysız sonuç standart süre diye yazılmaz", labels.Contains(L.TIn(lang, "w.x.average")) && !labels.Contains(L.TIn(lang, "x.o.total")) && !labels.Contains(L.TIn(lang, "x.o.rate")));
         }
+        window.TestConfirm("");
+        Check("pay boşken iş engellenmez: standart süre ve hatırlatma", s.Basis == "confirmed" && s.Settings.AllowanceEntered == false && window.TestMissing == L.T("al.missing") && window.TestCards()[0].Label == L.T("summary.total"), window.TestMissing);
+        window.TestConfirm("0");
+        Check("pay bilerek 0: hatırlatma yok", s.Settings.AllowanceEntered == true && window.TestMissing == "" && window.TestAllowanceText == "0", window.TestMissing);
         window.TestConfirm("12");
         Pump(200);
         cards = window.TestCards();
@@ -707,9 +710,11 @@ internal static class SelfTest
         Check("v2.5 tek videoda video satırı gizli", !window.TestClipRowVisible);
         window.TestSelectTab(3);
         window.TestPace("110");
-        // v2.6.1: ikinci sütun (tarayıcı: Web/tests/v28.test.mjs): 7 + 4 + ayakta 4 + 8 kg 3 = 18; zihinsel yük ve usandırıcılık sorusu yok
-        window.TestAllowanceHelp(1, "8", personal: 1);
-        Check("v2.6.1 tolerans önerisi kalem kalem: ikinci sütun (%18), zihinsel yük ve usandırıcılık sorusu yok", window.TestAllowanceText == "18" && s.AllowanceAnswers.Count == 3 &&
+        // v2.6.1: ikinci sütun (tarayıcı: Web/tests/v28.test.mjs): 7 + 4 + ayakta 2 + 8 kg 3 = 16; zihinsel yük ve usandırıcılık sorusu yok
+        window.TestAllowanceHelp(1, "8", personal: "");
+        Check("kişisel ihtiyaç boşken oran yazılmaz, hatırlatılır", window.TestAllowanceNote == L.T("w.al.needPersonal") && s.AllowanceAnswers.Count == 0, window.TestAllowanceNote);
+        window.TestAllowanceHelp(1, "8", personal: "7");
+        Check("tolerans önerisi kalem kalem: yazılan %7 + kitaptaki tek sütun (%16), zihinsel yük ve usandırıcılık sorusu yok", window.TestAllowanceText == "16" && s.AllowanceAnswers.Count == 3 &&
             StudyRules.AllowanceBreakdown(s).Count == 4 && window.TestAllowanceLines.Split('\n').Length == 4 && !window.TestAllowanceHasMental, window.TestAllowanceLines + " | " + window.TestAllowanceResult);
         Pump(200);
         Shot(Full(window.TestTab(3)), Path.Combine(outDirectory, $"{lang}-16b-tolerans-uc-baslik.png"));

@@ -654,7 +654,7 @@ internal static class V2Checks
             var clean = StudyRules.CleanAllowanceAnswers(Numbers(dirty.GetProperty("Input")));
             var e = dirty.GetProperty("Clean").EnumerateObject().ToList();
             return clean.Count == e.Count && clean.Zip(e).All(p => p.First.Key == p.Second.Name && Same(p.First.Value, p.Second.Value.GetDouble())) &&
-                StudyRules.CleanAllowanceAnswers(new Dictionary<string, double> { ["Personal"] = 6, ["Posture"] = 1 }).Count == 0;
+                StudyRules.CleanAllowanceAnswers(new Dictionary<string, double> { ["Personal"] = 100, ["Posture"] = 1 }).Count == 0;
         });
     }
 

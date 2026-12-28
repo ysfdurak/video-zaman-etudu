@@ -19,7 +19,7 @@ BURASI = Path(__file__).resolve().parent
 TOHUM = 20261227
 ADLAR = [("Koli al", "SVA", 4), ("Barkod okut", "SVA", 2.5), ("Rafa yürü", "NVA", 9), ("Ürünü topla", "VA", 7), ("Etiketle", "VA", 3), ("Koliyi kapat", "VA", 6),
          ("Bantla", "VA", 5), ("Kontrol et", "SVA", 4.5), ("Palete diz", "VA", 8), ("İrsaliye yaz", "SVA", 12), ("Dolgu koy", "SVA", 3.5), ("Işık bekle", "NVA", 2)]
-VARSAYILAN = dict(guven=95, hedef=5, tempo=100, pay=0, yontem="normal", tekrar=None, grup=100, makinePayi=True, kararli=False, makineOrani=0)  # makinePayi: v2.9.0 ve öncesinin anahtarı, sonucu artık değiştirmez
+VARSAYILAN = dict(guven=95, hedef=5, tempo=100, pay=0, yontem="normal", tekrar=None, grup=100, makinePayi=True, kararli=False, makineOrani=0, payGirildi=None)  # makinePayi: v2.9.0 ve öncesinin anahtarı, sonucu artık değiştirmez
 
 
 def ayar(**k):
@@ -468,6 +468,11 @@ def saha(s):
     sor("seyrek adım: yarım kalan son çevrim orana girmez, 3 çevrimin 1'i", ayar(), c, 10 + 5 + 18 / 3)
     sor("seyrek adım çevrimde iki kez, 5 çevrimin 2'si, tempo ve pay", ayar(tempo=110, pay=10), elle([adim("Topla"), adim("Kontrol", "SVA")], [[(0, 10), (1, 3), (1, 3)], [(0, 10)], [(0, 10), (1, 3), (1, 3)], [(0, 10)], [(0, 10)]]),
         (10 + 3 * 2 * 2 / 5) * 1.1 * 1.1)
+    for girildi, dayanak, eksik in ((None, "pending", True), (None, "", True), (None, "confirmed", False), (False, "confirmed", True), (True, "confirmed", False), (True, "pending", False)):
+        c = elle(koli(), [[(0, 4), (1, 2)], [(0, 4.2), (1, 2.1)]])
+        s.etut("zor", "pay oranı girilmedi mi: boş ve bilerek yazılan 0", ayar(payGirildi=girildi), c, dayanak=dayanak, tur="saha")
+        s.sorular[-1]["beklenen"]["genel"]["payEksik"] = eksik
+        assert abs(s.sorular[-1]["beklenen"]["genel"]["toplam"] - 6.15) < 1e-9
     # Groover, Work Systems, bölüm 2: insan 1,0 dk, makine 2,0 dk, insan payı %15 → 3,15 dk; makine payı %30 → 1,15 + 2,60 = 3,75 dk
     groover = lambda: elle([adim("İnsan işi", "VA"), adim("Makine işi", "VA", tur="Machine")], [[(0, 60), (1, 120)]] * 2)
     sor("Groover: insan ve makine, makine payı 0", ayar(pay=15), groover(), 3.15 * 60)
@@ -683,7 +688,7 @@ ADLAR_OZET = dict(  # PR özetinde alan adı yerine yazılan sözcükler; boş o
     aykiri="aykırı kayıt sayısı", yetersiz="yetersiz adım sayısı", hesaplanamayan="hesaplanamayan adım sayısı", takt="takt", yuk="operatör yükü (sn)", doluluk="doluluk (%)", operator="gereken operatör", enAz="en az operatör",
     makine="taktı aşan makine", dagitim="istasyon dağıtımı", denge="hat dengesi", verim="verim (%)", darbogaz="darboğaz", enb="en yüklü istasyon (sn)", operatorSuresi="operatör süresi (sn)", isSuresi="toplam iş süresi (sn)",
     disi="dışlanan sayı", medyan="ortanca (sn)", enaz="en kısa (sn)", encok="en uzun (sn)", sapma="standart sapma", t="t değeri", hata="bağıl hata (%)", yeter="yeterli mi", gereken="gereken gözlem", baz="seçilen süre (sn)",
-    normal="normal süre (sn)", std="standart süre (sn)", tekrar="çevrimde kaç kez", gorulen="görüldüğü çevrim", kaydiYok="kaydı olmayan çevrim", bekle="bekleme (sn)", bekleme="toplamın kısımları", katki="standarda katkı (sn)", katkiPayi="standarttaki payı (%)", herTR="Her N çevrimde hücresi", herEN="Her N çevrimde hücresi",
+    normal="normal süre (sn)", std="standart süre (sn)", tekrar="çevrimde kaç kez", gorulen="görüldüğü çevrim", kaydiYok="kaydı olmayan çevrim", bekle="bekleme (sn)", bekleme="toplamın kısımları", payEksik="pay girilmedi uyarısı", katki="standarda katkı (sn)", katkiPayi="standarttaki payı (%)", herTR="Her N çevrimde hücresi", herEN="Her N çevrimde hücresi",
     notlar="kayıt notları", puanlar="kayıt puanları", deger="okunan değer", hedef="hedef gözlem", kalan="kalan gözlem", listede="listedeki ölçüm sayısı", sayi="sayı", alt="alt sınır (%)", ust="üst sınır (%)",
     once="önce (sn)", sonra="sonra (sn)", fark="fark (sn)", yuzde="fark (%)", satir="satır sayısı", ortak="ortak adım", bakilacak="bakılacak adım", ortA="1. kişi ortalaması (sn)", ortB="2. kişi ortalaması (sn)",
     bas="başlangıç farkı (sn)", bit="bitiş farkı (sn)", cift="eşleşen ölçüm", essiz="eşi olmayan ölçüm", durum="durum", neden="neden", kisisel="kişisel pay", yorgunluk="yorgunluk payı", alinan="yedeklenen", acilan="geri açılan",

@@ -88,14 +88,15 @@ Otomatik uçtan uca test Chrome'da 48 adımı kapsadı. Kendi bilgisayarında ş
 
 ## v2.5: uzman incelemesi
 - [ ] Tanım: "Sınıf, tür… sütunlarını göster" → bir adımın türünü Makine yap. Tempo 110, tolerans 10 ile onayla: o adımın Tempo % sütunu 100, kartta "Makine adımı (…): tempo uygulanmadı".
-- [ ] Aynı kartta "Makine adımına tolerans eklenmedi". Makine payı % kutusuna 5 yaz: yalnız makine adımının standardı artıyor, "Hesabı göster" tablosunda "%5 makine payı".
+- [ ] "Hesabı göster" altında "Makine adımına tolerans eklenmedi". Makine payı % kutusuna 5 yaz: yalnız makine adımının standardı artıyor, "Hesabı göster" tablosunda "%5 makine payı".
 - [ ] Bir adımın türünü Bekleme yap: Tempo % sütunu 100, kartta "… sn: … iş, … bekleme" ve iki parça toplamı tutuyor.
 - [ ] v2.9.0 ile onaylanmış, makine adımlı bir etüdü aç: listede ve Analiz'de "Yeniden onay gerekir · Önceki onay: …"; tempoyu değiştir, Excel al: önceki onay satırları duruyor.
-- [ ] Bir çevrimde adımı atla: tablonun altında "Her çevrimde görülmeyen adım" satırı. "Her N çevrimde" alanına 1 yaz: satır kalkıyor.
+- [ ] Bir çevrimde adımı atla: sonucun üstünde "… tanesinde kaydı yok" satırı. Beş çevrimin birinde yapılan iş: "bölünerek hesaplandı" ve "Kaç çevrimde bir?" kutusu; 50 yaz: "sizin yazdığınız: 50 çevrimde bir".
+- [ ] Tolerans alanını boşalt: sonucun üstünde "Pay oranı girilmedi", Excel'de Not satırı. 0 yaz: satır kalkıyor.
 - [ ] Ölçüm → **+ Başka video ekle** → başka bir operatörün videosu: çevrim numarası kaldığı yerden artıyor, operatör adı isteniyor. İki çevrim ölç.
 - [ ] Kayıtlar'da ilk videonun kaydına tıkla: oynatıcı ilk videoya geçip o ana gidiyor. Programı kapat, etüdü yeniden aç: iki video da sorulmadan açılıyor.
 - [ ] Analiz: "2 video, 2 operatör" ve "Videolara göre çevrim" kartı. Excel ham ölçümlerde Video sütunu.
-- [ ] "Oranı bilmiyorum…": ayakta; "Yük payı ekle" listesini aç, 20 libre (9,07 kg) seç → %14. **Bu oranı yaz** → alanlar doluyor, sonuç hâlâ onay bekliyor.
+- [ ] "Oranı bilmiyorum…": kişisel ihtiyaca 5 yaz, ayakta; "Yük payı ekle" listesini aç, 20 libre (9,07 kg) seç → %14. **Bu oranı yaz** → alanlar doluyor, sonuç hâlâ onay bekliyor.
 - [ ] Bir kaydı "Ölçüm hatası", birini "Kayıp", birini "Süresi güvenilmez" yap: kayıp NVA payında, öteki ikisi ayrı satırda; güvenilmez kayıtlı adımın (×n) değeri düşmüyor, hatalınınki düşüyor.
 
 
