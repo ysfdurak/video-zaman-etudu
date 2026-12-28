@@ -17,7 +17,7 @@ export function etutKur({ core }, g) {
   const s = g.ayar, adim = g.adim.map((a) => ({ sinif: "", her: 1, ...a }));
   const Settings = { ...core.newSettings(), Confidence: s.guven ?? 95, TargetError: s.hedef ?? 5, Pace: s.tempo, Allowance: s.pay, AllowanceMethod: s.yontem,
     RepeatedLow: Boolean(s.tekrar), GroupMs: s.grup ?? 100, Stable: s.kararli === true,
-    ...(s.tekrar === "lowest" ? { RepeatedRule: "lowest" } : {}), ...(s.makinePayi === false ? { MachineAllowance: false } : {}) };
+    ...(s.tekrar === "lowest" ? { RepeatedRule: "lowest" } : {}), ...(s.makinePayi === false ? { MachineAllowance: false } : {}), ...(s.makineOrani ? { MachineRate: s.makineOrani } : {}) };
   return core.newStudy({
     Name: "Altın soru", Code: "ALTIN", ExpectedVideoName: "video.mp4", Settings, Takt: g.takt ?? null, Basis: g.dayanak ?? "confirmed",
     ExtraVideos: Array.from({ length: (g.video ?? 1) - 1 }, (_, i) => ({ Name: `video${i + 2}.mp4` })),
@@ -29,7 +29,8 @@ export function etutKur({ core }, g) {
     }),
     Steps: g.listesiz ? [] : adim.map((a) => ({ Name: a.ad, Classification: a.sinif, ...(a.tur ? { Type: a.tur } : {}), ...(a.es ? { Concurrent: true } : {}), ...(a.ist ? { Station: a.ist } : {}) })),
     Frequency: new Map(adim.filter((a) => a.her > 1).map((a) => [a.ad, a.her])),
-    StepPace: new Map(adim.filter((a) => a.tempo).map((a) => [a.ad, a.tempo]))
+    StepPace: new Map(adim.filter((a) => a.tempo).map((a) => [a.ad, a.tempo])),
+    StepTimes: new Map(adim.filter((a) => a.elle).map((a) => [a.ad, a.elle]))
   });
 }
 
@@ -196,7 +197,7 @@ function ayarFarki(satirlar, study, g, tx) {
   const s = g.ayar, m = new Map(satirlar.slice(1)), disi = g.dugme ? study.Observations.filter((o) => o.Excluded).length : g.kayit.filter((k) => k[4]).length;
   const bek = { "x.s.name": "Altın soru", "x.s.code": "ALTIN", "x.s.raw": g.kayit.length, "x.s.excluded": disi, "x.s.pace": s.tempo, "x.s.allowance": s.pay, "x.s.allowanceMethod": tx(`x.alm.${s.yontem}`), "x.s.confidence": s.guven ?? 95,
     "x.s.target": g.hedefEsit ? study.Settings.TargetError : s.hedef ?? 5, "x.s.method": tx(!s.tekrar ? "x.s.methodMean" : s.tekrar === "lowest" ? "x.s.methodLowest" : "x.s.methodRepeated"), "x.s.group": s.grup ?? 100, "x.s.stable": tx(s.kararli ? "yes" : "no"),
-    ...(s.makinePayi === false ? { "x.s.machineAllowance": tx("no") } : {}) };
+    ...(s.makinePayi === false ? { "x.s.machineAllowance": tx("no") } : {}), ...(s.makineOrani ? { "x.s.machineRate": s.makineOrani } : {}) };
   return Object.entries(bek).filter(([k, v]) => m.get(tx(k)) !== v).length;
 }
 
@@ -212,6 +213,11 @@ async function gorunumler(surum, study, g) {
 const NEDEN = { start: "başlangıç", end: "bitiş", duration: "süre", unmatched: "eşi olmayan ölçüm", nopair: "hiç eşleşme yok" };
 
 const TUR = {
+  // Eski sürümde alanı olmayan girdi (elle yazılan tekrar, makine payı): alanı bilmeyen sürüm soruyu koşamaz, yanlış sayıyla doğru görünemez.
+  saha(v, g) {
+    if (!v.core.machineRate) throw new Error("elle tekrar ve makine payı alanları yok");
+    return TUR.etut(v, g);
+  },
   async etut(v, g) {
     const study = etutKur(v, g);
     if (g.hedefEsit) study.Settings.TargetError = v.core.analyzeSteps(study).find((r) => r.Step === g.hedefEsit[0]).ErrorPercent * g.hedefEsit[1];

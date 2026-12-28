@@ -64,6 +64,7 @@ public static class StudyTransfer
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<StepDef>? Steps { get; init; }
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Dictionary<string, string>? Info { get; init; }
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Dictionary<string, double>? StepPace { get; init; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Dictionary<string, int>? StepTimes { get; init; }
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public double? Takt { get; init; }
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Dictionary<string, double>? AllowanceParts { get; init; }
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Dictionary<string, double>? AllowanceAnswers { get; init; }
@@ -95,13 +96,14 @@ public static class StudyTransfer
         var steps = StudyRules.CleanSteps(study.Steps);
         var info = StudyRules.CleanInfo(study.Info);
         var pace = StudyRules.CleanStepPace(study.StepPace);
+        var times = StudyRules.CleanStepTimes(study.StepTimes);
         var parts = StudyRules.MatchingParts(study.AllowanceParts, study.Settings.Allowance);
         var output = new PackageOut
         {
             Kind = data.Kind, Version = data.Version, Name = data.Name, Code = data.Code, VideoName = data.VideoName,
             Settings = data.Settings, Observations = data.Observations, Frequency = data.Frequency,
             Steps = steps.Count > 0 ? steps : null, Info = info.Count > 0 ? info : null,
-            StepPace = pace.Count > 0 ? pace : null, Takt = StudyRules.CleanTakt(study.Takt),
+            StepPace = pace.Count > 0 ? pace : null, StepTimes = times.Count > 0 ? times : null, Takt = StudyRules.CleanTakt(study.Takt),
             AllowanceParts = parts.Count > 0 ? parts : null,
             // v2.6: ILO önerisinin cevapları, yalnız kalemler hâlâ öneriyle aynıysa (tarayıcıyla aynı)
             AllowanceAnswers = StudyRules.AllowanceBreakdown(study).Count > 0 ? StudyRules.CleanAllowanceAnswers(study.AllowanceAnswers) : null,
@@ -187,6 +189,7 @@ public static class StudyTransfer
             Steps = StudyRules.CleanSteps(Optional<List<StepDef?>>(root, "Steps")),
             Info = StudyRules.CleanInfo(OptionalStrings(root, "Info")),
             StepPace = StudyRules.CleanStepPace(OptionalNumbers(root, "StepPace")),
+            StepTimes = StudyRules.CleanStepTimes(OptionalNumbers(root, "StepTimes")?.Where(p => p.Value is >= 1 and <= StudyRules.StepTimesMax && p.Value == Math.Floor(p.Value)).Select(p => KeyValuePair.Create(p.Key, (int)p.Value))),
             Takt = StudyRules.CleanTakt(root.TryGetProperty("Takt", out var takt) && takt.ValueKind == JsonValueKind.Number && takt.TryGetDouble(out var t) ? t : null),
             AllowanceParts = StudyRules.MatchingParts(OptionalNumbers(root, "AllowanceParts"), settings.Allowance),
             AllowanceAnswers = StudyRules.CleanAllowanceAnswers(OptionalNumbers(root, "AllowanceAnswers")),
@@ -200,7 +203,7 @@ public static class StudyTransfer
             OriginalVideoName = StudyRules.CleanOriginalVideoName(OptionalString(root, "OriginalVideoName"), FileName(data.VideoName)),
             Basis = StudyRules.CleanBasis(OptionalString(root, "Basis")),
             ExtraVideos = StudyRules.CleanExtraVideos(Optional<List<ExtraVideo?>>(root, "ExtraVideos")),
-            Rule = root.TryGetProperty("Rule", out var rule) && rule.ValueKind == JsonValueKind.Number && rule.TryGetInt32(out var saved) && saved >= StudyRules.CurrentRule ? saved : StudyRules.UnknownRule
+            Rule = root.TryGetProperty("Rule", out var rule) && rule.ValueKind == JsonValueKind.Number && rule.TryGetInt32(out var saved) && saved >= StudyRules.WrittenRule ? saved : StudyRules.UnknownRule
         };
         StudyRules.CleanApproval(imported);
         return imported;

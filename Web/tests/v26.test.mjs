@@ -14,11 +14,11 @@ const R = (start, end, Step, Cycle = 1, extra = {}) => newObservation({ StartMs:
 const pack = (st) => importPackage(new TextEncoder().encode(exportPackage(st)));
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≠ ${b}`);
 
-test("makine adımına genel tempo uygulanmaz; adıma özel tempo girilirse o geçerli", () => {
+test("makine adımına genel tempo uygulanmaz; adıma özel tempo girilirse o geçerli; eski anahtar sonucu değiştirmez ama korunur", () => {
   const st = newStudy({ Name: "E", Code: "K", Steps: [{ Name: "El", Classification: "" }, { Name: "Mak", Classification: "", Type: "Machine" }],
     Observations: [R(0, 1000, "El"), R(1000, 3000, "Mak")], Settings: { ...newStudySettings(), Pace: 110, Allowance: 10 } });
   const by = () => Object.fromEntries(analyzeSteps(st).map((r) => [r.Step, r]));
-  near(by().El.Standard, 1 * 1.1 * 1.1); near(by().Mak.Standard, 2 * 1.1); assert.equal(by().Mak.Pace, 100);
+  near(by().El.Standard, 1 * 1.1 * 1.1); near(by().Mak.Standard, 2); assert.equal(by().Mak.Pace, 100); // 28 Aralık 2026: dinlenme payı makineye eklenmez (öncesi 2,2)
   st.Settings.MachineAllowance = false;
   near(by().Mak.Standard, 2); near(by().El.Standard, 1.21);
   assert.equal(pack(st).Settings.MachineAllowance, false);

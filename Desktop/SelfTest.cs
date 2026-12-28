@@ -712,11 +712,20 @@ internal static class SelfTest
         Shot(Full(window.TestTab(3)), Path.Combine(outDirectory, $"{lang}-16-tolerans-oneri.png"));
         window.TestConfirm("14");
         var first = window.TestCards()[0];
-        Check("v2.5 makine adımına tempo uygulanmaz (5,939 sn)", first.Value == L.Seconds(2.1 * 1.1 * 1.14 + 2.9 * 1.14) && first.Details.Contains(L.T("w.machine.note", ("steps", press))), $"{first.Value} {string.Join(" | ", first.Details)}");
+        Check("v2.5 makine adımına tempo ve tolerans uygulanmaz (5,533 sn)", first.Value == L.Seconds(2.1 * 1.1 * 1.14 + 2.9) && first.Details.Contains(L.T("w.machine.note", ("steps", press))), $"{first.Value} {string.Join(" | ", first.Details)}");
         string All() => string.Join(" | ", window.TestCards().SelectMany(c => c.Details));
         Check("v2.5 yeterlilik kapsamını söyler", All().Contains(L.T("w.scope", ("v", 1), ("o", 1))) && All().Contains(L.T("w.scope.more")), All());
-        window.TestMachineAllowance(false);
-        Check("v2.5 makine adımına tolerans isteğe bağlı (5,533 sn)", window.TestCards()[0].Value == L.Seconds(2.1 * 1.1 * 1.14 + 2.9) && s.Settings.MachineAllowance == false, window.TestCards()[0].Value);
+        Check("tempo kutusunun altında sabit açıklama", window.TestPaceNote);
+        window.TestMachineRate("5");
+        Check("makine payı %5 yalnız makineye eklenir (5,678 sn)", window.TestCards()[0].Value == L.Seconds(2.1 * 1.1 * 1.14 + 2.9 * 1.05) && s.Settings.MachineRate == 5 && All().Contains(L.T("w.machine.withRate", ("m", "5"))), window.TestCards()[0].Value + " | " + All());
+        Pump(200);
+        Shot(Full(window.TestTab(3)), Path.Combine(outDirectory, $"{lang}-16c-makine-payi.png"));
+        window.TestMachineRate("");
+        Check("makine payı boşaltılınca 0 (5,533 sn)", window.TestCards()[0].Value == L.Seconds(2.1 * 1.1 * 1.14 + 2.9) && s.Settings.MachineRate is null, window.TestCards()[0].Value);
+        window.TestStepTimes(load, "3");
+        Check("çevrimde kaç kez elle yazılır (10,8 sn)", window.TestCards()[0].Value == L.Seconds(3 * 2.1 * 1.1 * 1.14 + 2.9) && s.StepTimes[load] == 3, window.TestCards()[0].Value);
+        window.TestStepTimes(load, "");
+        Check("boşaltılınca kayıtlardan sayılır", window.TestCards()[0].Value == L.Seconds(2.1 * 1.1 * 1.14 + 2.9) && s.StepTimes.Count == 0, window.TestCards()[0].Value);
 
         window.TestSelectTab(2);
         window.TestAddClip(b);

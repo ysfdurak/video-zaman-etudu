@@ -24,7 +24,7 @@ internal static class GoldenChecks
         foreach (var q in set.RootElement.GetProperty("sorular").EnumerateArray())
         {
             string id = q.GetProperty("id").GetString()!, kind = q.GetProperty("tur").GetString()!;
-            if (kind is not ("etut" or "paket" or "ornekleme" or "pay" or "karsilastirma" or "gozlemci" or "konum")) { skipped++; continue; }
+            if (kind is not ("etut" or "saha" or "paket" or "ornekleme" or "pay" or "karsilastirma" or "gozlemci" or "konum")) { skipped++; continue; }
             total++;
             string? wrong = Answer(kind, q.GetProperty("girdi"), q.GetProperty("beklenen"));
             if (q.TryGetProperty("bilinemez", out _)) { unknowable++; continue; } // doğru sayı girdiden çıkmaz
@@ -44,7 +44,7 @@ internal static class GoldenChecks
         bool refuse = expected.TryGetProperty("hata", out _);
         try
         {
-            if (kind == "etut")
+            if (kind is "etut" or "saha")
             {
                 var study = Build(g);
                 if (g.TryGetProperty("hedefEsit", out var equal))
@@ -86,7 +86,7 @@ internal static class GoldenChecks
             {
                 Confidence = Num("guven", 95), TargetError = Num("hedef", 5), Pace = Num("tempo", 100), Allowance = Num("pay", 0), GroupMs = (int)Num("grup", 100),
                 AllowanceMethod = Text(s, "yontem"), RepeatedLow = repeat is not null, RepeatedRule = repeat, Stable = s.TryGetProperty("kararli", out _),
-                MachineAllowance = s.TryGetProperty("makinePayi", out _) ? false : null
+                MachineAllowance = s.TryGetProperty("makinePayi", out _) ? false : null, MachineRate = Num("makineOrani", 0)
             },
             Steps = g.TryGetProperty("listesiz", out _) ? new() : steps.Select(x => x.Def).ToList(),
             ExtraVideos = Enumerable.Range(2, g.GetProperty("video").GetInt32() - 1).Select(i => new ExtraVideo { Name = $"video{i}.mp4" }).ToList()
@@ -95,6 +95,7 @@ internal static class GoldenChecks
         {
             if (row.TryGetProperty("her", out var every)) study.Frequency[def.Name] = every.GetInt32();
             if (row.TryGetProperty("tempo", out var pace)) study.StepPace[def.Name] = pace.GetDouble();
+            if (row.TryGetProperty("elle", out var written)) study.StepTimes[def.Name] = written.GetInt32();
         }
         foreach (var r in g.GetProperty("kayit").EnumerateArray())
         {

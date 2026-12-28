@@ -270,7 +270,7 @@ public partial class MainWindow
             case "Type":
                 if (st.Type == v) return;
                 // Makine adımında tempo uygulanmaz: türün makineye ya da makineden değişmesi standart süreyi değiştirir.
-                if ((st.Type == "Machine") != (v == "Machine") && StepUsed(st.Name) && !AllowChange("step")) { RenderStepTable(); return; }
+                if (((st.Type == "Machine") != (v == "Machine") || (st.Type == "Wait") != (v == "Wait")) && StepUsed(st.Name) && !AllowChange("step")) { RenderStepTable(); return; }
                 st.Type = v;
                 SaveSteps(table: false);
                 RefreshAnalysis();
@@ -327,6 +327,7 @@ public partial class MainWindow
         foreach (var o in current.Observations.Where(o => o.Step == old)) o.Step = next;
         if (current.Frequency.Remove(old, out int every)) current.Frequency[next] = every;
         if (current.StepPace.Remove(old, out double pace)) current.StepPace[next] = pace;
+        if (current.StepTimes.Remove(old, out int times)) current.StepTimes[next] = times;
         RefreshObservations();
         SaveSteps();
     }

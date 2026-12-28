@@ -144,7 +144,9 @@ public partial class MainWindow
     internal string TestAllowanceLines => allowanceLines.Text;
     internal bool TestAllowanceHasMental => allowanceQuestions.ContainsKey("MentalStrain") || allowanceQuestions.ContainsKey("Tediousness");
     internal string TestAllowanceResult => allowanceResult.Text;
-    internal void TestMachineAllowance(bool on) { machineAllowanceBox.IsChecked = on; ApplySettingsInline(); }
+    internal void TestMachineRate(string text) { machineRate.Text = text; ApplySettingsInline(); }
+    internal void TestStepTimes(string step, string text) { selectedResult = step; stepTimes.Text = text; Guard(ApplyStep); }
+    internal bool TestPaceNote => ((basisBox.Content as StackPanel)?.Children.OfType<WrapPanel>().First().Children[0] as StackPanel)?.Children.OfType<TextBlock>().Any(x => x.Text == L.T("w.pace.fixed")) == true;
     internal int TestSegments => segments.Children.Count;
 
     // v2.4

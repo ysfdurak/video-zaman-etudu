@@ -33,8 +33,8 @@
     "Step": "Tarama",
     "Pace": 100,
     "Normal": 2,
-    "Standard": 2.25,
-    "Contribution": 2.25,
+    "Standard": 2,
+    "Contribution": 2,
     "Sufficiency": "Yeterli",
     "Required": null
    },
@@ -49,7 +49,7 @@
    },
    {
     "Step": "Bekleme",
-    "Pace": 110,
+    "Pace": 100,
     "Normal": null,
     "Standard": null,
     "Contribution": null,
@@ -66,7 +66,7 @@
     "Required": null
    }
   ],
-  "Total": 16.944374999999997,
+  "Total": 16.694374999999997,
   "Incomplete": false,
   "Spread": {
    "Mean": 9.533333333333333,
@@ -81,9 +81,9 @@
   },
   "Compare": {
    "Before": 13.915,
-   "After": 16.944375,
-   "Diff": 3.0293750000000017,
-   "DiffPercent": 21.77057132590731,
+   "After": 16.694375,
+   "Diff": 2.7793750000000017,
+   "DiffPercent": 19.973948975925275,
    "Rows": [
     {
      "Step": "Hazırlık",
@@ -98,7 +98,7 @@
     {
      "Step": "Tarama",
      "Before": 2.53,
-     "After": 2.25
+     "After": 2
     },
     {
      "Step": "Paketleme",
@@ -211,7 +211,7 @@
   ],
   "Balance": {
    "Total": 14.694374999999997,
-   "MachineTotal": 2.25,
+   "MachineTotal": 2,
    "Max": 9.819374999999999,
    "Bottleneck": "1",
    "Efficiency": 49.88224810642225,
@@ -276,8 +276,8 @@
      "Step": "Tarama",
      "Type": "Machine",
      "Start": 9.819374999999999,
-     "End": 12.069374999999999,
-     "Seconds": 2.25,
+     "End": 11.819374999999999,
+     "Seconds": 2,
      "Concurrent": false
     },
     {
@@ -307,7 +307,7 @@
     "Waste": "Motion",
     "Idea": "rafı tezgâha yaklaştır",
     "Contribution": 7.344374999999999,
-    "Share": 43.34403009848401,
+    "Share": 43.993111452210705,
     "Loss": null
    },
    {
@@ -1008,8 +1008,8 @@
     }
    },
    {
-    "A": "{\"Kind\":\"video-zaman-etudu\",\"Version\":1,\"Name\":\"Hat\",\"Code\":\"C\",\"VideoName\":\"hat.mp4\",\"Settings\":{\"Confidence\":95,\"TargetError\":5,\"Pace\":100,\"Allowance\":0,\"RepeatedLow\":false,\"GroupMs\":100,\"Stable\":false},\"Observations\":[{\"StartMs\":4000,\"EndMs\":5000,\"Seconds\":1,\"Step\":\"Koy\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":0,\"EndMs\":1000,\"Seconds\":1,\"Step\":\"Al\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":1000,\"EndMs\":2000,\"Seconds\":1,\"Step\":\"Koy\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":2000,\"EndMs\":4000,\"Seconds\":2,\"Step\":\"Al\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":1}],\"Frequency\":{}}",
-    "B": "{\"Kind\":\"video-zaman-etudu\",\"Version\":1,\"Name\":\"Hat\",\"Code\":\"D\",\"VideoName\":\"hat.mp4\",\"Settings\":{\"Confidence\":95,\"TargetError\":5,\"Pace\":100,\"Allowance\":0,\"RepeatedLow\":false,\"GroupMs\":100,\"Stable\":false},\"Observations\":[{\"StartMs\":0,\"EndMs\":1500,\"Seconds\":1.5,\"Step\":\"Al\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":1500,\"EndMs\":2000,\"Seconds\":0.5,\"Step\":\"Koy\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":2000,\"EndMs\":4000,\"Seconds\":2,\"Step\":\"Al\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":4000,\"EndMs\":5000,\"Seconds\":1,\"Step\":\"Koy\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":1}],\"Frequency\":{}}",
+    "A": "{\"Kind\":\"video-zaman-etudu\",\"Version\":1,\"Name\":\"Hat\",\"Code\":\"C\",\"VideoName\":\"hat.mp4\",\"Settings\":{\"Confidence\":95,\"TargetError\":5,\"Pace\":100,\"Allowance\":0,\"RepeatedLow\":false,\"GroupMs\":100,\"Stable\":false},\"Observations\":[{\"StartMs\":4000,\"EndMs\":5000,\"Seconds\":1,\"Step\":\"Koy\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":0,\"EndMs\":1000,\"Seconds\":1,\"Step\":\"Al\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":1000,\"EndMs\":2000,\"Seconds\":1,\"Step\":\"Koy\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":2000,\"EndMs\":4000,\"Seconds\":2,\"Step\":\"Al\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":1}],\"Frequency\":{},\"Rule\":5}",
+    "B": "{\"Kind\":\"video-zaman-etudu\",\"Version\":1,\"Name\":\"Hat\",\"Code\":\"D\",\"VideoName\":\"hat.mp4\",\"Settings\":{\"Confidence\":95,\"TargetError\":5,\"Pace\":100,\"Allowance\":0,\"RepeatedLow\":false,\"GroupMs\":100,\"Stable\":false},\"Observations\":[{\"StartMs\":0,\"EndMs\":1500,\"Seconds\":1.5,\"Step\":\"Al\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":1500,\"EndMs\":2000,\"Seconds\":0.5,\"Step\":\"Koy\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":2000,\"EndMs\":4000,\"Seconds\":2,\"Step\":\"Al\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":4000,\"EndMs\":5000,\"Seconds\":1,\"Step\":\"Koy\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":1}],\"Frequency\":{},\"Rule\":5}",
     "TolMs": 500,
     "TolPct": 5,
     "Expected": {
@@ -2077,10 +2077,10 @@
    }
   },
   "Machine": {
-   "Package": "{\"Kind\":\"video-zaman-etudu\",\"Version\":1,\"Name\":\"Pres\",\"Code\":\"H1-1\",\"VideoName\":\"b.mp4\",\"Settings\":{\"Confidence\":95,\"TargetError\":5,\"Pace\":100,\"Allowance\":15,\"RepeatedLow\":false,\"GroupMs\":100,\"Stable\":false,\"AllowanceMethod\":\"normal\"},\"Observations\":[{\"StartMs\":0,\"EndMs\":10000,\"Seconds\":10,\"Step\":\"Yükle\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":10000,\"EndMs\":50000,\"Seconds\":40,\"Step\":\"Pres\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":50000,\"EndMs\":60000,\"Seconds\":10,\"Step\":\"Boşalt\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":60000,\"EndMs\":70000,\"Seconds\":10,\"Step\":\"Yükle\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":70000,\"EndMs\":110000,\"Seconds\":40,\"Step\":\"Pres\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":110000,\"EndMs\":120000,\"Seconds\":10,\"Step\":\"Boşalt\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":120000,\"EndMs\":130000,\"Seconds\":10,\"Step\":\"Yükle\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":130000,\"EndMs\":170000,\"Seconds\":40,\"Step\":\"Pres\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":170000,\"EndMs\":180000,\"Seconds\":10,\"Step\":\"Boşalt\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":180000,\"EndMs\":190000,\"Seconds\":10,\"Step\":\"Yükle\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":4},{\"StartMs\":190000,\"EndMs\":230000,\"Seconds\":40,\"Step\":\"Pres\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":4},{\"StartMs\":230000,\"EndMs\":240000,\"Seconds\":10,\"Step\":\"Boşalt\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":4},{\"StartMs\":240000,\"EndMs\":250000,\"Seconds\":10,\"Step\":\"Yükle\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":5},{\"StartMs\":250000,\"EndMs\":290000,\"Seconds\":40,\"Step\":\"Pres\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":5},{\"StartMs\":290000,\"EndMs\":300000,\"Seconds\":10,\"Step\":\"Boşalt\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":5},{\"StartMs\":300000,\"EndMs\":310000,\"Seconds\":10,\"Step\":\"Yükle\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":6},{\"StartMs\":310000,\"EndMs\":350000,\"Seconds\":40,\"Step\":\"Pres\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":6},{\"StartMs\":350000,\"EndMs\":360000,\"Seconds\":10,\"Step\":\"Boşalt\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":6},{\"StartMs\":360000,\"EndMs\":370000,\"Seconds\":10,\"Step\":\"Yükle\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":7},{\"StartMs\":370000,\"EndMs\":410000,\"Seconds\":40,\"Step\":\"Pres\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":7},{\"StartMs\":410000,\"EndMs\":420000,\"Seconds\":10,\"Step\":\"Boşalt\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":7},{\"StartMs\":420000,\"EndMs\":430000,\"Seconds\":10,\"Step\":\"Yükle\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":8},{\"StartMs\":430000,\"EndMs\":470000,\"Seconds\":40,\"Step\":\"Pres\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":8},{\"StartMs\":470000,\"EndMs\":480000,\"Seconds\":10,\"Step\":\"Boşalt\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":8},{\"StartMs\":480000,\"EndMs\":490000,\"Seconds\":10,\"Step\":\"Yükle\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":9},{\"StartMs\":490000,\"EndMs\":530000,\"Seconds\":40,\"Step\":\"Pres\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":9},{\"StartMs\":530000,\"EndMs\":540000,\"Seconds\":10,\"Step\":\"Boşalt\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":9},{\"StartMs\":540000,\"EndMs\":550000,\"Seconds\":10,\"Step\":\"Yükle\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":10},{\"StartMs\":550000,\"EndMs\":590000,\"Seconds\":40,\"Step\":\"Pres\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":10},{\"StartMs\":590000,\"EndMs\":600000,\"Seconds\":10,\"Step\":\"Boşalt\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":10}],\"Frequency\":{},\"Steps\":[{\"Name\":\"Yükle\",\"Classification\":\"VA\",\"Station\":\"1\"},{\"Name\":\"Pres\",\"Classification\":\"VA\",\"Type\":\"Machine\",\"Station\":\"1\"},{\"Name\":\"Boşalt\",\"Classification\":\"SVA\",\"Station\":\"1\"}],\"Takt\":30}",
+   "Package": "{\"Kind\":\"video-zaman-etudu\",\"Version\":1,\"Name\":\"Pres\",\"Code\":\"H1-1\",\"VideoName\":\"b.mp4\",\"Settings\":{\"Confidence\":95,\"TargetError\":5,\"Pace\":100,\"Allowance\":15,\"RepeatedLow\":false,\"GroupMs\":100,\"Stable\":false,\"AllowanceMethod\":\"normal\"},\"Observations\":[{\"StartMs\":0,\"EndMs\":10000,\"Seconds\":10,\"Step\":\"Yükle\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":10000,\"EndMs\":50000,\"Seconds\":40,\"Step\":\"Pres\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":50000,\"EndMs\":60000,\"Seconds\":10,\"Step\":\"Boşalt\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":1},{\"StartMs\":60000,\"EndMs\":70000,\"Seconds\":10,\"Step\":\"Yükle\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":70000,\"EndMs\":110000,\"Seconds\":40,\"Step\":\"Pres\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":110000,\"EndMs\":120000,\"Seconds\":10,\"Step\":\"Boşalt\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":2},{\"StartMs\":120000,\"EndMs\":130000,\"Seconds\":10,\"Step\":\"Yükle\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":130000,\"EndMs\":170000,\"Seconds\":40,\"Step\":\"Pres\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":170000,\"EndMs\":180000,\"Seconds\":10,\"Step\":\"Boşalt\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":3},{\"StartMs\":180000,\"EndMs\":190000,\"Seconds\":10,\"Step\":\"Yükle\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":4},{\"StartMs\":190000,\"EndMs\":230000,\"Seconds\":40,\"Step\":\"Pres\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":4},{\"StartMs\":230000,\"EndMs\":240000,\"Seconds\":10,\"Step\":\"Boşalt\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":4},{\"StartMs\":240000,\"EndMs\":250000,\"Seconds\":10,\"Step\":\"Yükle\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":5},{\"StartMs\":250000,\"EndMs\":290000,\"Seconds\":40,\"Step\":\"Pres\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":5},{\"StartMs\":290000,\"EndMs\":300000,\"Seconds\":10,\"Step\":\"Boşalt\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":5},{\"StartMs\":300000,\"EndMs\":310000,\"Seconds\":10,\"Step\":\"Yükle\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":6},{\"StartMs\":310000,\"EndMs\":350000,\"Seconds\":40,\"Step\":\"Pres\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":6},{\"StartMs\":350000,\"EndMs\":360000,\"Seconds\":10,\"Step\":\"Boşalt\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":6},{\"StartMs\":360000,\"EndMs\":370000,\"Seconds\":10,\"Step\":\"Yükle\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":7},{\"StartMs\":370000,\"EndMs\":410000,\"Seconds\":40,\"Step\":\"Pres\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":7},{\"StartMs\":410000,\"EndMs\":420000,\"Seconds\":10,\"Step\":\"Boşalt\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":7},{\"StartMs\":420000,\"EndMs\":430000,\"Seconds\":10,\"Step\":\"Yükle\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":8},{\"StartMs\":430000,\"EndMs\":470000,\"Seconds\":40,\"Step\":\"Pres\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":8},{\"StartMs\":470000,\"EndMs\":480000,\"Seconds\":10,\"Step\":\"Boşalt\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":8},{\"StartMs\":480000,\"EndMs\":490000,\"Seconds\":10,\"Step\":\"Yükle\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":9},{\"StartMs\":490000,\"EndMs\":530000,\"Seconds\":40,\"Step\":\"Pres\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":9},{\"StartMs\":530000,\"EndMs\":540000,\"Seconds\":10,\"Step\":\"Boşalt\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":9},{\"StartMs\":540000,\"EndMs\":550000,\"Seconds\":10,\"Step\":\"Yükle\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":10},{\"StartMs\":550000,\"EndMs\":590000,\"Seconds\":40,\"Step\":\"Pres\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":10},{\"StartMs\":590000,\"EndMs\":600000,\"Seconds\":10,\"Step\":\"Boşalt\",\"Classification\":\"\",\"Excluded\":false,\"Cycle\":10}],\"Frequency\":{},\"Steps\":[{\"Name\":\"Yükle\",\"Classification\":\"VA\",\"Station\":\"1\"},{\"Name\":\"Pres\",\"Classification\":\"VA\",\"Type\":\"Machine\",\"Station\":\"1\"},{\"Name\":\"Boşalt\",\"Classification\":\"SVA\",\"Station\":\"1\"}],\"Takt\":30,\"Rule\":5}",
    "Balance": {
     "Total": 23,
-    "MachineTotal": 46,
+    "MachineTotal": 40,
     "MinOperators": 1,
     "OverTakt": [],
     "MachineOverTakt": [
@@ -2090,7 +2090,7 @@
      {
       "Station": "1",
       "Load": 23,
-      "MachineLoad": 46,
+      "MachineLoad": 40,
       "Machine": [
        "Pres"
       ]

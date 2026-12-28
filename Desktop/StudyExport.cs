@@ -167,7 +167,7 @@ internal static class StudyExport
             (Tx("x.s.pace"), s.Pace),
             (Tx("x.s.allowance"), s.Allowance),
             (Tx("x.s.allowanceMethod"), Tx("x.alm." + s.Method)),
-        }).Concat(s.MachineAllowance == false ? new (string Name, object? Value)[] { (Tx("x.s.machineAllowance"), YesNo(false)) } : Array.Empty<(string Name, object? Value)>())
+        }).Concat(study.Steps.Any(x => x.Type == "Machine") ? new (string Name, object? Value)[] { (Tx("x.s.machineAllowance"), YesNo(false)), (Tx("x.s.machineRate"), s.MachineRate ?? 0) } : Array.Empty<(string Name, object? Value)>())
         .Concat(new (string Name, object? Value)[]
         {
             (Tx("x.s.confidence"), s.Confidence),

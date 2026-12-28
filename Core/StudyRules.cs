@@ -55,7 +55,7 @@ public static class StudyRules
     }
 
     private static bool NothingApplied(Study study) =>
-        study.Settings.Pace == 100 && study.Settings.Allowance == 0 && study.StepPace.Count == 0 && study.Observations.All(o => o.Rating is null);
+        study.Settings.Pace == 100 && study.Settings.Allowance == 0 && study.Settings.MachineRate is null && study.StepPace.Count == 0 && study.Observations.All(o => o.Rating is null);
 
     /// <summary>Beklemedeki sonuç düz ortalama mı (tempo ya da pay uygulanmadı)? Tarayıcı: plainAverage.</summary>
     public static bool PlainAverage(Study study) => NothingApplied(study) && !study.Settings.RepeatedLow;
@@ -182,6 +182,16 @@ public static class StudyRules
         return result;
     }
 
+    /// <summary>Elle yazılan "çevrimde kaç kez" sayıları: 1 ile StepTimesMax arasında; geçersizler atılır. Web: cleanStepTimes.</summary>
+    public const int StepTimesMax = 999;
+    public static Dictionary<string, int> CleanStepTimes(IEnumerable<KeyValuePair<string, int>>? value)
+    {
+        var result = new Dictionary<string, int>();
+        foreach (var (key, times) in value ?? Array.Empty<KeyValuePair<string, int>>())
+            if ((key ?? "").Trim() is { Length: > 0 } name && times is >= 1 and <= StepTimesMax) result[name] = times;
+        return result;
+    }
+
     public static double? CleanTakt(double? value) =>
         value is double v && double.IsFinite(v) && v > 0 && v < 1e7 ? v : null;
 
@@ -299,31 +309,41 @@ public static class StudyRules
 
     /// <summary>
     /// Hesap kuralının sürümü (Study.Rule). 0: çevrimde birden çok kez yapılan adım bir kez girerdi (v2.7.4 ve öncesi). 1: yarım kalan son çevrim
-    /// tekrar ortalamasına girerdi (v2.9.0'a kadar). 2: bugünkü. Hesap her etütte bugünkü kuralla yapılır. Web: RULE.
+    /// tekrar ortalamasına girerdi (v2.9.0'a kadar). 2: tek çevrimde tekrar bir kez sayılır, bekleme tempoyla çarpılır, makineye dinlenme payı
+    /// eklenirdi. 5: bugünkü; 3 ve 4 hiç kaydedilmedi, üç değişiklik ayrı numara taşır ki hangisinin sonucu değiştirdiği söylenebilsin
+    /// (2→3 tek çevrim, 3→4 bekleme, 4→5 makine). Hesap her etütte bugünkü kuralla yapılır. Web: RULE.
     /// </summary>
-    public const int CurrentRule = 2;
+    public const int CurrentRule = 5;
+    /// <summary>Alan 2. kuralla geldi; daha küçüğü yazılmadı. Web: RULE_WRITTEN.</summary>
+    public const int WrittenRule = 2;
     /// <summary>Paketten gelen ve kuralı yazılmamış etüt; içe alınınca kayıtta kalır. Web: RULE_UNKNOWN.</summary>
     public const int UnknownRule = -1;
     private static readonly DateTime Rule1From = new(2026, 12, 24, 0, 0, 0, DateTimeKind.Utc); // v2.7.5'in günü
 
     /// <summary>
     /// Eski kuralla kaydedilmiş etüt bugün başka sonuç veriyorsa önceki ve şimdiki toplam; fark yoksa ya da etüt bugünkü kuralla kaydedildiyse null.
-    /// Kural bilinmiyorsa (UnknownRule: paket tarih taşımaz) ve eski kurallardan biri bile başka sonuç veriyorsa Before null: ekran "değişmiş olabilir" der.
+    /// Why: sonucu değiştiren kurallar (k: k. kuraldan k+1.'ye geçiş). Kural bilinmiyorsa (UnknownRule: paket tarih taşımaz) eski kuralların hepsi aynı
+    /// sonucu veriyorsa önceki sayı bellidir; vermiyorsa Before null: ekran "değişmiş olabilir" der.
     /// Sınır: 1. kural çıktıktan sonra da eski programla kaydedilmiş etütte 0. kural ayırt edilemez. Web: resultChange.
     /// </summary>
-    public static (double? Before, double After, int? Rule)? ResultChange(Study study) =>
-        study.Rule >= CurrentRule ? null : ResultChange(study, study.Rule == UnknownRule ? null : study.Updated.ToUniversalTime() < Rule1From ? 0 : 1);
+    public static (double? Before, double After, int? Rule, IReadOnlyList<int> Why)? ResultChange(Study study) =>
+        study.Rule >= CurrentRule ? null : ResultChange(study, study.Rule == UnknownRule ? null
+            : study.Rule >= WrittenRule ? study.Rule : study.Updated.ToUniversalTime() < Rule1From ? 0 : 1);
 
     /// <summary>rule null: hangi eski kuralla kaydedildiği bilinmiyor.</summary>
-    public static (double? Before, double After, int? Rule)? ResultChange(Study study, int? rule)
+    public static (double? Before, double After, int? Rule, IReadOnlyList<int> Why)? ResultChange(Study study, int? rule)
     {
         if (study.IsSampling) return null;
         try
         {
-            if (TotalStandard(Analysis.Steps(study)).Total is not double after) return null;
-            double? Old(int k) => TotalStandard(Analysis.Steps(study, k)).Total is double v && Math.Round(v, 3) != Math.Round(after, 3) ? v : null; // aynıysa null
-            if (rule is not int known) return Old(0) is null && Old(1) is null ? null : (null, after, null);
-            return Old(known) is double before ? (before, after, known) : null;
+            var totals = Enumerable.Range(0, CurrentRule + 1).Select(k => TotalStandard(Analysis.Steps(study, k)).Total).ToArray();
+            if (totals[CurrentRule] is not double after) return null;
+            double?[] shown = totals.Select(v => v is double x ? Math.Round(x, 3) : (double?)null).ToArray();
+            if (rule is null && shown[0] == shown[1] && shown[1] == shown[2]) rule = 2;
+            if (rule is not int known)
+                return shown.Take(3).Any(v => v != shown[CurrentRule]) ? (null, after, null, Array.Empty<int>()) : null;
+            if (totals[known] is not double before || shown[known] == shown[CurrentRule]) return null;
+            return (before, after, known, Enumerable.Range(known, CurrentRule - known).Where(k => shown[k] != shown[k + 1]).ToArray());
         }
         catch (ArgumentException) { return null; } // geçersiz ayar: Analiz ekranı nedeni kendisi söyler
     }

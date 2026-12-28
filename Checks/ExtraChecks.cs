@@ -206,7 +206,7 @@ internal static class ExtraChecks
         Elle("belirsiz, tekrar 3, 2, 1 (son çevrim hatalı): eski değer 2×1 + 1×4 = 6", 6, 3, c => Tekrar(4 - c, 1000, k => c == 3 || (c == 1 && k == 0)), null, "T");
         Elle("belirsiz, tekrar 3, 4, 1 (son çevrim hatalı): 8÷3×3 + 1×4 = 12", 12, 3, c => Tekrar(new[] { 3, 4, 1 }[c - 1], 3000, k => k == 0), null, "T");
         Elle("belirsiz, 2. çevrimde hata ve kayıp birlikte, tekrar 3, 1, 2, 1: 1,75×4 + 1×4 = 11", 11, 4, c => c == 2 ? new[] { ("T", 4000, "unreliable"), ("T", 9000, "loss"), ("K", 4000, "") } : Tekrar(c == 1 ? 3 : c == 3 ? 2 : 1, 4000, k => c == 1 && k == 0), null, "T");
-        Elle("belirsiz, tek geçerli çevrimde 5 kayıt, ikincide 1 hata: 1×2 = 2", 2, 2, c => c == 1 ? Enumerable.Repeat(("İş", 2000, ""), 5).ToArray() : new[] { ("İş", 2000, "unreliable") }, null, "İş");
+        Elle("belirsiz, tek geçerli çevrimde 5 kayıt, ikincide 1 hata: 5×2 = 10", 10, 2, c => c == 1 ? Enumerable.Repeat(("İş", 2000, ""), 5).ToArray() : new[] { ("İş", 2000, "unreliable") }, null, "İş");
         // Yarış (27 Aralık 2026): "ölçüm hatası" yayımlanmış anlamını korur, yanlış basılan kayıt hiç sayılmaz (Web/tests/v30.test.mjs ile aynı).
         Elle("yanlış basılan kayıt sayılmaz: 2×2 + 1×4 = 8", 8, 3, c => c == 2 ? new[] { ("Etiket", 2000, ""), ("Etiket", 2000, ""), ("Etiket", 300, "error"), ("Kapat", 4000, "") } : new[] { ("Etiket", 2000, ""), ("Etiket", 2000, ""), ("Kapat", 4000, "") });
         var kesinDegil = new Study();
@@ -259,16 +259,61 @@ internal static class ExtraChecks
         {
             var e = Cekim(tam, tam, kesik);
             e.Updated = new DateTime(2026, 12, 26, 10, 0, 0);
-            if (StudyRules.ResultChange(e) is not var (before, after, rule) || !Near(before, 1 + 14 / 3d + 3) || !Near(after, 10) || rule != 1) return false;
+            if (StudyRules.ResultChange(e) is not var (before, after, rule, why) || !Near(before, 1 + 14 / 3d + 3) || !Near(after, 10) || rule != 1 || !why.SequenceEqual(new[] { 1 })) return false;
             e.Updated = new DateTime(2026, 12, 20, 10, 0, 0);
-            if (StudyRules.ResultChange(e) is not var (once, _, _) || !Near(once, 6)) return false;
+            if (StudyRules.ResultChange(e) is not var (once, _, _, _) || !Near(once, 6)) return false;
             var eski = StudyTransfer.ImportBytes(StudyTransfer.ExportBytes(e));
             e.Rule = StudyRules.CurrentRule;
             var yeni = StudyTransfer.ImportBytes(StudyTransfer.ExportBytes(e));
-            return StudyRules.ResultChange(e) is null && StudyRules.ResultChange(eski) is var (bilinmeyen, simdi, _) && bilinmeyen is null && Near(simdi, 10) && StudyRules.ResultChange(yeni) is null && StudyRules.ResultChange(Cekim(tam, tam)) is null &&
+            return StudyRules.ResultChange(e) is null && StudyRules.ResultChange(eski) is var (bilinmeyen, simdi, _, _) && bilinmeyen is null && Near(simdi, 10) && StudyRules.ResultChange(yeni) is null && StudyRules.ResultChange(Cekim(tam, tam)) is null &&
                 StudyTransfer.ExportBytes(e, withRule: false).SequenceEqual(StudyTransfer.ExportBytes(eski));
         });
-        Check("tek çevrimde beş ölçüm örneklemedir, çarpılmaz", () => Near(Analysis.Steps(S(R(0, 2000), R(2000, 4000), R(4000, 6000))).Single().Contribution, 2));
+        Check("tek çevrimde de kayıt sayısı kadar yapılmıştır: 3 × 2 = 6", () => Near(Analysis.Steps(S(R(0, 2000), R(2000, 4000), R(4000, 6000))).Single().Contribution, 6));
+        // Saha kararları (28 Aralık 2026): sayılar elle, aynıları Web/tests/v33.test.mjs'te.
+        Study Saha(int cevrim, (string Adim, int Sn)[] isler, string adim, string? tur, double tempo = 110, double pay = 10)
+        {
+            var e = Cekim(Enumerable.Repeat(isler, cevrim).ToArray());
+            e.Steps = isler.Select(x => x.Adim).Distinct().Select(x => new StepDef { Name = x, Type = x == adim ? tur : null }).ToList();
+            e.Settings = new Settings { Pace = tempo, Allowance = pay, AllowanceMethod = "normal" };
+            e.Basis = "confirmed"; e.Updated = new DateTime(2026, 12, 26, 10, 0, 0);
+            return e;
+        }
+        Study Paket(Study e) => StudyTransfer.ImportBytes(StudyTransfer.ExportBytes(e));
+        bool Degisti(Study e, double once, double simdi, int neden) => new[] { e, Paket(e) }.All(x =>
+            StudyRules.ResultChange(x) is var (b, a, _, w) && Near(b, once) && Near(a, simdi) && w.SequenceEqual(new[] { neden }));
+        Study Koli() => Saha(1, new[] { ("Koli al", 4), ("Etiketle", 2), ("Etiketle", 2), ("Etiketle", 2) }, "", null, 100, 0);
+        Study Bekle() => Saha(2, new[] { ("Topla", 30), ("Bekle", 10) }, "Bekle", "Wait");
+        Study Pres() => Saha(2, new[] { ("Yükle", 10), ("Pres", 40), ("Boşalt", 10) }, "Pres", "Machine");
+        Check("saha: tek çevrim 4 + 3 × 2 = 10 sn, elle 1 yazılınca 6 sn; paket taşır", () =>
+        {
+            var e = Koli();
+            if (!Near(Toplam(e), 10)) return false;
+            e.StepTimes["Etiketle"] = 1;
+            return Near(Toplam(e), 6) && Near(Toplam(Paket(e)), 6) && Paket(e).StepTimes["Etiketle"] == 1 &&
+                StudyRules.CleanStepTimes(new Dictionary<string, int> { ["A"] = 0, [" E "] = 999, ["D"] = 1000 }) is { Count: 1 } t && t["E"] == 999;
+        });
+        Check("saha: bekleme tempoyla çarpılmaz, 30 × 1,1 × 1,1 + 10 × 1,1 = 47,3 sn; adım temposu ve puan da uygulanmaz", () =>
+        {
+            var e = Bekle();
+            if (!Near(Toplam(e), 47.3)) return false;
+            e.StepPace["Bekle"] = 130;
+            foreach (var o in e.Observations.Where(o => o.Step == "Bekle")) o.Rating = 80;
+            return Near(Toplam(e), 47.3) && Paket(e).StepPace["Bekle"] == 130;
+        });
+        Check("saha: makineye dinlenme payı eklenmez (64,2 sn), takt 42 aşılmaz; makine payı %5 → 42, %6 → 42,4 sn aşar", () =>
+        {
+            var e = Pres();
+            e.Takt = 42;
+            int Asan(double? oran) { e.Settings.MachineRate = oran; return Advanced.TaktCheck(Analysis.Steps(e), e.Takt).MachineOver.Count; }
+            return Asan(null) == 0 && Near(Toplam(e), 64.2) && Asan(5) == 0 && Near(Toplam(e), 66.2) && Asan(6) == 1 && Near(Toplam(e), 66.6) &&
+                Paket(e).Settings.MachineRate == 6 && new Settings { MachineRate = 100 }.MachineRate is null && new Settings { MachineRate = -1 }.MachineRate is null;
+        });
+        Check("saha: eski etütte önceki sayı, şimdiki sayı ve yalnız sonucu değiştiren kural", () =>
+        {
+            var eskiAnahtar = Pres();
+            eskiAnahtar.Settings.MachineAllowance = false;
+            return Degisti(Koli(), 6, 10, 2) && Degisti(Bekle(), 48.4, 47.3, 3) && Degisti(Pres(), 68.2, 64.2, 4) && StudyRules.ResultChange(eskiAnahtar) is null;
+        });
         Check("A09 seyrek katkı 2 sn/çevrim", () => Near(Analysis.Steps(rare).Single().Contribution, 2));
     }
 

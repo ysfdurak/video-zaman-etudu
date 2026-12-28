@@ -10,7 +10,7 @@ import {
   approvalIssues, approverName, revokeApproval, newStudySettings, allowanceMethod, cleanAllowanceMethod, concurrentSteps,
   lossTime, errorTime, unreliableTime, unsureSteps, classShares, roundShares, recordMark, setRecordMark, relinkVideoName, standardPending, plainAverage,
   clipOf, localMs, clipBase, clipName, clipOperator, videoCount, videoSpread, measureScope, cleanExtraVideos, MAX_VIDEOS,
-  recommendedCycles, suggestAllowance, machineAllowance, ALLOWANCE_FACTORS, cleanAllowanceAnswers, SECOND_COLUMN_MAX_KG, repeatedRule, cleanRepeatedRule, paceWarnings, PACE_MAX, paceValid, allowanceHigh
+  recommendedCycles, suggestAllowance, machineAllowance, machineRate, STEP_TIMES_MAX, ALLOWANCE_FACTORS, cleanAllowanceAnswers, SECOND_COLUMN_MAX_KG, repeatedRule, cleanRepeatedRule, paceWarnings, PACE_MAX, paceValid, allowanceHigh
 } from "./core.js";
 import { outliers, outlierMarks, histogram, lineBalance, autoBalance, taktCheck, standardWork, improvements, analyzeSampling, sampleGoal, samplesLeft, measureCount, SAMPLE_MIN, randomMoment, stepFrame } from "./advanced.js";
 import { stepChart, cycleChart, CLASS_COLORS, histogramChart, yamazumiChart, workChart, samplingChart } from "./charts.js";
@@ -286,7 +286,7 @@ function updateHeader() {
   h.append(sep, state.current ? `${state.current.Code} · ${state.current.Name}` : t("header.studies"));
   document.title = state.current ? `${state.current.Code} · ${t("app.title")}` : t("app.docTitle");
   const c = state.resultChange; // eski kuralla kaydedilmiş etütte sonuç değiştiyse tek satır; fark yoksa görünmez
-  setStatusText("result-note", !c ? "" : c.Before === null ? t("result.maybe", { after: fmt3(c.After) }) : t("result.changed", { before: fmt3(c.Before), after: fmt3(c.After), why: t("result.why." + c.Rule) }));
+  setStatusText("result-note", !c ? "" : c.Before === null ? t("result.maybe", { after: fmt3(c.After) }) : t("result.changed", { before: fmt3(c.Before), after: fmt3(c.After), why: c.Why.map((k) => t("result.why." + k)).join(" ") }));
   document.querySelector('meta[name="description"]')?.setAttribute("content", t("app.docDesc"));
 }
 
@@ -1132,13 +1132,13 @@ function renderStepTable() {
       el.setAttribute("aria-label", `${label} · ${st.Name}`);
       el.addEventListener("change", () => guard(async () => {
         const v = clean(el.value), target = cur();
-        // Makine adımında tempo uygulanmaz: türün makineye ya da makineden değişmesi standart süreyi değiştirir.
-        if (affects && (v === affects) !== (target[key] === affects) && stepUsed(target.Name) && !(await allowChange("step"))) { el.value = target[key] ?? ""; return; }
+        // Makineye ve beklemeye tempo uygulanmaz: türün bunlara ya da bunlardan değişmesi standart süreyi değiştirir.
+        if (affects?.some((x) => (v === x) !== (target[key] === x)) && stepUsed(target.Name) && !(await allowChange("step"))) { el.value = target[key] ?? ""; return; }
         if (v) target[key] = v; else delete target[key];
         await saveSteps({ table: false });
       }));
     };
-    field(selectOf(WORK_TYPES, st.Type, (v) => t("type." + v)), "Type", (v) => (WORK_TYPES.includes(v) ? v : ""), "step-type", t("field.workType"), "Machine");
+    field(selectOf(WORK_TYPES, st.Type, (v) => t("type." + v)), "Type", (v) => (WORK_TYPES.includes(v) ? v : ""), "step-type", t("field.workType"), ["Machine", "Wait"]);
     // v2.3: eşzamanlı (iç iş) — başka adımın içinde yapılır, operatör süresine eklenmez
     const conc = cell(Object.assign(document.createElement("input"), { type: "checkbox", checked: st.Concurrent === true, title: t("concurrent.hint") }), "center step-adv");
     conc.setAttribute("aria-label", `${t("field.concurrent")} · ${st.Name}`);
@@ -1182,7 +1182,7 @@ async function renameStep(st, input) {
   if (stepUsed(old) && !(await allowChange("step"))) { input.value = old; return; }
   st.Name = next;
   for (const o of state.current.Observations) if (o.Step === old) o.Step = next;
-  for (const map of [state.current.Frequency, state.current.StepPace])
+  for (const map of [state.current.Frequency, state.current.StepPace, state.current.StepTimes])
     if (map.has(old)) { map.set(next, map.get(old)); map.delete(old); }
   refreshObservations();
   await saveSteps();
@@ -1741,8 +1741,8 @@ function syncBasis() {
   $("basis-box").classList.toggle("pending", pending);
   $("basis-lead").hidden = $("basis-ok").parentElement.hidden = !pending;
   $("basis-summary").textContent = t(pending ? "w.basis.pending" : "w.basis.summary", { pace: fmtNum(s.Pace), al: fmtNum(s.Allowance) });
-  $("machine-allowance-box").hidden = !st.Steps.some((x) => x.Type === "Machine");
-  $("machine-allowance").checked = machineAllowance(s);
+  $("machine-rate-box").hidden = !st.Steps.some((x) => x.Type === "Machine");
+  if (document.activeElement !== $("machine-rate")) $("machine-rate").value = machineRate(s) ? fmtNum(machineRate(s)) : "";
   $("allowance-warn").hidden = pending || s.Allowance !== 0;
   // v1.13.4: tempo kaynak ölçeğin (50–150) dışındaysa uyarı; değer engellenmez (H2-3)
   const pw = paceLines(st);
@@ -1792,7 +1792,7 @@ function updateSettingsSummary() {
 }
 
 /** Ayar alanı hatası: hangi alanın yanlış olduğu işaretlenir (aria-invalid) ve ileti alanın adını söyler. */
-const SETTING_FIELDS = ["confidence", "target", "pace", "allowance", "group-ms", "takt", "sample-error", ...ALLOWANCE_PARTS.map((k) => "al-" + k)];
+const SETTING_FIELDS = ["confidence", "target", "pace", "allowance", "machine-rate", "group-ms", "takt", "sample-error", ...ALLOWANCE_PARTS.map((k) => "al-" + k)];
 function fieldError(id, message) { const e = new Error(message); e.field = id; return e; }
 function settingNumber(id, name) {
   try { return parseNumber($(id).value, name, getLang()); } catch (error) { throw fieldError(id, errorText(error)); }
@@ -1812,13 +1812,16 @@ async function applySettings() {
     Stable: $("stable").checked,
     // v2.3: pay yöntemi her zaman açıkça saklanır (seçim yapılınca eski etüt de seçilen yönteme geçer)
     AllowanceMethod: cleanAllowanceMethod($("allowance-method").value) ?? allowanceMethod(state.current.Settings),
-    ...($("machine-allowance").checked ? {} : { MachineAllowance: false }),
+    ...(machineAllowance(state.current.Settings) ? {} : { MachineAllowance: false }), // yalnız eski sonucu göstermek için saklanır
     // v1.13.4: tekrar kuralı; ortalama seçiliyken önceki kural korunur
     ...(($("method").value === "1" || ($("method").value === "0" && cleanRepeatedRule(state.current.Settings.RepeatedRule))) ? { RepeatedRule: "lowest" } : {})
   };
   const FIELD_ID = { Confidence: "confidence", TargetError: "target", Pace: "pace", Allowance: "allowance", GroupMs: "group-ms" };
   const before = settingsFieldError(settings);
   if (before && before.field !== "Allowance") throw fieldError(FIELD_ID[before.field], t(before.key, { name: t("name.group") }));
+  const rate = $("machine-rate").value.trim() === "" ? 0 : settingNumber("machine-rate", t("name.machineRate"));
+  if (rate < 0 || rate >= 100) throw fieldError("machine-rate", t("set.err.machineRate"));
+  if (rate > 0) settings.MachineRate = rate;
   // Kalem girildiyse toplam tolerans kalemlerden gelir.
   const parts = {};
   for (const k of ALLOWANCE_PARTS) {
@@ -1841,7 +1844,7 @@ async function applySettings() {
   // C12: standart süreyi etkileyen ayar ya da pay değiştiyse onaylı etütte önce sorulur; vazgeçilirse alanlar geri yüklenir.
   const old = state.current.Settings;
   const settingsChanged = ["Confidence", "TargetError", "Pace", "RepeatedLow", "GroupMs", "Stable"].some((k) => old[k] !== settings[k]) || repeatedRule(old) !== repeatedRule(settings);
-  const allowanceChanged = old.Allowance !== settings.Allowance || allowanceMethod(old) !== settings.AllowanceMethod || machineAllowance(old) !== machineAllowance(settings)
+  const allowanceChanged = old.Allowance !== settings.Allowance || allowanceMethod(old) !== settings.AllowanceMethod || machineRate(old) !== machineRate(settings)
     || JSON.stringify(cleanAllowanceParts(parts)) !== JSON.stringify(cleanAllowanceParts(state.current.AllowanceParts));
   if ((settingsChanged || allowanceChanged) && !(await allowChange(settingsChanged ? "settings" : "allowance"))) { loadSettings(); return; }
   // Beklemedeki etütte değer girmek onay sayılmaz; "Onayla" düğmesi gerekir.
@@ -1870,7 +1873,7 @@ function showSettingsError(error, tail = "") {
     for (let d = at?.closest("details"); d; d = d.parentElement.closest("details")) d.open = true;
   }
 }
-for (const id of ["confidence", "target", "pace", "allowance", "allowance-method", "group-ms", "method", "stable", "takt", "sample-error", "machine-allowance", ...ALLOWANCE_PARTS.map((k) => "al-" + k)])
+for (const id of ["confidence", "target", "pace", "allowance", "allowance-method", "group-ms", "method", "stable", "takt", "sample-error", "machine-rate", ...ALLOWANCE_PARTS.map((k) => "al-" + k)])
   $(id).addEventListener("change", applySettingsInline);
 
 // ---- v1.13: tolerans önerisi (ILO payları); yalnız alanları doldurur, onayı kullanıcı verir
@@ -1950,7 +1953,7 @@ function refreshAnalysis() {
   renderTable("results", rows,
     (r) => [txt(r.Step), num(r.Count), num(r.Excluded), num(fmt3(r.Mean)), num(fmt3(r.Median)), num(fmt3(r.Min)), num(fmt3(r.Max)),
       num(fmt3(r.Deviation)), num(fmt3(r.CriticalT)), num(fmt3(r.ErrorPercent)), txt(sufficiencyText(r, study.Settings)), num(fmt3(r.Base)),
-      num(fmtNum(r.Pace) + (study.StepPace.has(r.Step) ? " *" : "")), num(fmt3(r.Normal)), num(fmt3(r.Standard)), num(everyText(r, getLang())), num(fmt3(r.Contribution) + (r.Concurrent ? ` (${t("concurrent.short")})` : "")), txt(result(r.Method))],
+      num(fmtNum(r.Pace) + (study.StepPace.has(r.Step) && !r.Waiting ? " *" : "")), num(fmt3(r.Normal)), num(fmt3(r.Standard)), num(everyText(r, getLang())), num(fmt3(r.Contribution) + (r.Concurrent ? ` (${t("concurrent.short")})` : "")), txt(result(r.Method))],
     {
       isSelected: (r) => r.Step === state.selectedResult,
       onSelect: (r) => { state.selectedResult = r.Step; fillStepSettings(r); refreshAnalysis(); },
@@ -1990,6 +1993,8 @@ function renderCycleNote(study, cycles) {
 
 function fillStepSettings(r) {
   $("every").value = String(r.Every);
+  $("step-times").value = state.current.StepTimes.get(r.Step) ?? "";
+  $("step-pace").disabled = r.Waiting; // beklemeye tempo uygulanmaz; önceden yazılmış değer saklanır
   $("step-pace").value = state.current.StepPace.has(r.Step) ? fmtNum(state.current.StepPace.get(r.Step)) : "";
 }
 
@@ -2010,7 +2015,8 @@ const sufficiencyText = (r, settings) => (settings.RepeatedLow && r.Sufficiency 
 function machineNotes(study, rows, pending) {
   const plain = rows.filter((r) => r.Machine && r.Count > 0 && !study.StepPace.has(r.Step) && !r.Rated).map((r) => r.Step);
   return [...(plain.length && study.Settings.Pace !== 100 ? [t("w.machine.note", { steps: plain.join(", ") })] : []),
-    ...(!pending && study.Settings.Allowance > 0 && !machineAllowance(study.Settings) && rows.some((r) => r.Machine && r.Count > 0) ? [t("w.machine.noAllowance")] : [])];
+    ...(!pending && study.Settings.Allowance > 0 && rows.some((r) => r.Machine && r.Count > 0) && !machineRate(study.Settings) ? [t("w.machine.noAllowance")] : []),
+    ...(!pending && machineRate(study.Settings) && rows.some((r) => r.Machine && r.Count > 0) ? [t("w.machine.withRate", { m: fmtNum(machineRate(study.Settings)) })] : [])];
 }
 /** Sonucun neyi kapsadığı: kaç video, kaç operatör. Tek operatörde ekip standardı için ne yapılacağı da yazar. */
 function scopeNotes(study) {
@@ -2412,10 +2418,13 @@ on("apply-step", async () => {
     pace = parseNumber(paceText, t("name.stepPace"), getLang());
     if (!paceValid(pace)) throw new Error(t("msg.stepPaceInvalid"));
   }
+  const timesText = $("step-times").value.trim(), times = timesText === "" ? null : /^\d+$/.test(timesText) ? Number(timesText) : 0;
+  if (times !== null && (times < 1 || times > STEP_TIMES_MAX)) throw new Error(t("msg.stepTimesInvalid"));
   const s = state.current;
-  if (((s.Frequency.get(step) ?? 1) !== every || (s.StepPace.get(step) ?? null) !== pace) && !(await allowChange("settings"))) { refreshAnalysis(); return; }
+  if (((s.Frequency.get(step) ?? 1) !== every || (s.StepPace.get(step) ?? null) !== pace || (s.StepTimes.get(step) ?? null) !== times) && !(await allowChange("settings"))) { refreshAnalysis(); return; }
   s.Frequency.set(step, every);
   if (pace === null) s.StepPace.delete(step); else s.StepPace.set(step, pace);
+  if (times === null) s.StepTimes.delete(step); else s.StepTimes.set(step, times);
   await save();
   refreshAnalysis();
 });

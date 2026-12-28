@@ -184,6 +184,8 @@ public sealed class Study
     public Dictionary<string, string> Info { get; set; } = new();
     /// <summary>Adıma özel tempo (%). Yoksa genel tempo.</summary>
     public Dictionary<string, double> StepPace { get; set; } = new();
+    /// <summary>Çevrimde kaç kez: kullanıcının elle yazdığı tekrar sayısı (1-999). Yoksa kayıtlardan sayılır. Web: Study.StepTimes.</summary>
+    public Dictionary<string, int> StepTimes { get; set; } = new();
     /// <summary>Takt süresi (sn).</summary>
     public double? Takt { get; set; }
     /// <summary>Tolerans kalemleri (Personal, Fatigue, Delay, Other); toplamları Settings.Allowance'a eşittir.</summary>
@@ -239,10 +241,15 @@ public sealed class Settings
     /// <summary>Kullanılan yöntem: "normal" ya da "shift".</summary>
     [JsonIgnore] public string Method => AllowanceMethod ?? "shift";
     private bool? machineAllowance;
-    /// <summary>v2.5: false ise makine adımlarına pay eklenmez; varsayılan (null) eklenir. Web: Settings.MachineAllowance.</summary>
+    /// <summary>v2.5-v2.9 anahtarı: false ise makine adımına dinlenme payı eklenmezdi. 5. kuraldan beri hiç eklenmez; alan yalnız eski sonucu göstermek için saklanır (ResultChange). Web: Settings.MachineAllowance.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonConverter(typeof(LenientBoolConverter))]
     public bool? MachineAllowance { get => machineAllowance; set => machineAllowance = value == false ? false : null; }
+    private double? machineRate;
+    /// <summary>Makine payı (%): malzeme bekleme, bozulma, hız kaybı. Kullanıcı yazar; yoksa (null) 0. Yalnız makine adımına, dinlenme payıyla aynı yöntemle eklenir. 0 ile 100 dışındaki değer null okunur. Web: Settings.MachineRate.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonConverter(typeof(LenientNumberConverter))]
+    public double? MachineRate { get => machineRate; set => machineRate = value is > 0 and < 100 ? value : null; }
     private string? repeatedRule;
     /// <summary>
     /// v2.5.3 (tarayıcı v1.13.4: Settings.RepeatedRule): "tekrar eden süre" yönteminin kuralı. "lowest" = en az iki kez görülen
@@ -256,7 +263,10 @@ public sealed class Settings
     /// <summary>Kullanılan tekrar kuralı: "lowest" ya da "mode".</summary>
     [JsonIgnore] public string Rule => RepeatedRule ?? "mode";
     /// <summary>Normal süreye payı uygular.</summary>
-    public double WithAllowance(double normal) => Method == "normal" ? normal * (1 + Allowance / 100) : normal / (1 - Allowance / 100);
+    public double WithAllowance(double normal) => WithRate(normal, Allowance);
+    /// <summary>Normal süreye makine payını uygular.</summary>
+    public double WithMachineRate(double normal) => WithRate(normal, MachineRate ?? 0);
+    private double WithRate(double normal, double rate) => Method == "normal" ? normal * (1 + rate / 100) : normal / (1 - rate / 100);
     /// <summary>Yeni açılan etüdün ayarları: pay normal sürenin yüzdesi.</summary>
     public static Settings ForNewStudy() => new() { AllowanceMethod = "normal" };
 
@@ -274,7 +284,7 @@ public record StepResult(string Step, int Count, int Excluded, double? Mean, dou
     double? Min, double? Max, double? Deviation, double? CriticalT, double? ErrorPercent,
     string Sufficiency, double? Base, double? Normal, double? Standard, int Every,
     double? Contribution, string Method, IReadOnlyList<DurationGroup> Groups, double Pace = 100, int Rated = 0, bool Concurrent = false, bool Machine = false,
-    double Times = 1, IReadOnlyList<int>? UnsureCycles = null)
+    double Times = 1, IReadOnlyList<int>? UnsureCycles = null, bool Waiting = false)
 {
     /// <summary>Çevrimdeki tekrarı kesin olmayan adım ve çevrimleri: "Koli al (çevrim 3, 10)"; kesinse boş. Web: unsureSteps.</summary>
     public string UnsureText(string cycleWord) => UnsureCycles is { Count: > 0 } u ? $"{Step} ({cycleWord} {string.Join(", ", u)})" : "";
@@ -293,8 +303,12 @@ public static class Analysis
         settings.Validate();
         var inner = StudyRules.ConcurrentSteps(study);
         // Makinenin hızı operatörün temposuna bağlı değildir: makine adımında (adıma özel tempo yoksa) tempo 100.
-        var machine = study.Steps.Where(x => x.Type == "Machine").Select(x => x.Name).ToHashSet();
-        int cycleCount = study.Observations.Where(x => !x.Excluded && x.EndMs > x.StartMs).Select(x => x.Cycle).Distinct().Count();
+        // Beklemede tempo yoktur, bekleyen kişi hızlı bekleyemez: genel tempo da, adıma ya da kayda yazılan tempo da uygulanmaz.
+        HashSet<string> Typed(string type) => study.Steps.Where(x => x.Type == type).Select(x => x.Name).ToHashSet();
+        var machine = Typed("Machine");
+        var waiting = rule < 4 ? new HashSet<string>() : Typed("Wait");
+        var manual = rule < 3 ? new Dictionary<string, int>() : StudyRules.CleanStepTimes(study.StepTimes);
+        bool single = rule < 3 && study.Observations.Where(x => !x.Excluded && x.EndMs > x.StartMs).Select(x => x.Cycle).Distinct().Count() < 2;
         IReadOnlySet<int> cut = rule < 2 ? new HashSet<int>() : StudyRules.CutCycles(study);
         var open = new Lazy<HashSet<int>>(() => OpenCycles(study.Observations)); // yalnız güvenilmez kaydı olan adım isterse hesaplanır
         return study.Observations.GroupBy(x => x.Step).OrderBy(g => g.Key).Select(group =>
@@ -317,10 +331,10 @@ public static class Analysis
             var repeated = lowestRule ? twice.OrderBy(g => g.Seconds).FirstOrDefault() : twice.FirstOrDefault();
             double? basis = settings.RepeatedLow ? repeated?.Seconds : mean;
             // Adıma özel tempo (v2) yoksa genel tempo.
-            double basePace = study.StepPace != null && study.StepPace.TryGetValue(group.Key, out var stepPace) ? stepPace : machine.Contains(group.Key) ? 100 : settings.Pace;
+            double basePace = waiting.Contains(group.Key) ? 100 : study.StepPace != null && study.StepPace.TryGetValue(group.Key, out var stepPace) ? stepPace : machine.Contains(group.Key) ? 100 : settings.Pace;
             // Kayıt başına tempo (v2.1): ortalama yönteminde süreyle ağırlıklı, tekrar yönteminde düz ortalama; puansız kayıt adım/genel tempoyu alır.
             var valid = group.Where(x => !x.Excluded && x.EndMs > x.StartMs).ToList();
-            int rated = valid.Count(x => x.Rating is not null);
+            int rated = waiting.Contains(group.Key) ? 0 : valid.Count(x => x.Rating is not null);
             double pace = basePace;
             if (rated > 0)
             {
@@ -330,15 +344,17 @@ public static class Analysis
                     : valid.Aggregate(0d, (sum, x) => sum + (x.EndMs - x.StartMs) * R(x)) / valid.Aggregate(0d, (sum, x) => sum + (x.EndMs - x.StartMs));
             }
             double? normal = basis * pace / 100;
-            double? standard = normal is double nv ? machine.Contains(group.Key) && settings.MachineAllowance == false ? nv : settings.WithAllowance(nv) : null;
-            // Adımın geçtiği çevrimde ortalama kaç kez yapıldığı (web: timesPerCycle); katkı bununla çarpılır. Tek çevrimlik etütte tekrar
-            // örnekleme de olabilir, bir kez sayılır.
+            double? standard = normal is not double nv ? null : !machine.Contains(group.Key) ? settings.WithAllowance(nv)
+                : rule >= 5 ? settings.WithMachineRate(nv) : settings.MachineAllowance == false ? nv : settings.WithAllowance(nv);
+            // Adımın geçtiği çevrimde ortalama kaç kez yapıldığı (web: timesPerCycle); katkı bununla çarpılır. Kullanıcı
+            // sayıyı elle yazdıysa (StepTimes) o geçerlidir.
             // Süresi güvenilmez kayıt ortalamaya girmez, sayıya girer; ölçüm hatası (yanlış basıldı) ve kayıp ikisine de girmez (web: timesPerCycle).
             // Yarıda kesilen son çevrim sayıya girmez, süresi ortalamaya girer; adım yalnız orada ölçüldüyse eldeki tek sayı odur.
             var whole = cut.Count == 0 ? valid : valid.Where(x => !cut.Contains(x.Cycle)).ToList();
             var (times, unsure) = rule < 1 ? (1d, (IReadOnlyList<int>)Array.Empty<int>())
-                : whole.Count > 0 ? TimesPerCycle(cut.Count == 0 ? group : group.Where(x => !cut.Contains(x.Cycle)), whole, cycleCount, open)
-                : TimesPerCycle(group, valid, cycleCount, open);
+                : manual.TryGetValue(group.Key, out int written) ? ((double)written, (IReadOnlyList<int>)Array.Empty<int>())
+                : whole.Count > 0 ? TimesPerCycle(cut.Count == 0 ? group : group.Where(x => !cut.Contains(x.Cycle)), whole, single, open)
+                : TimesPerCycle(group, valid, single, open);
             int every = Math.Max(1, study.Frequency.GetValueOrDefault(group.Key, 1));
             return new StepResult(group.Key, n, group.Count() - n, mean, median,
                 n == 0 ? null : values[0] / 1000d, n == 0 ? null : values[^1] / 1000d,
@@ -346,23 +362,23 @@ public static class Analysis
                 basis, normal, standard, every, standard * times / every,
                 // "Tekrarlanan düşük süre" anahtarı v2.5.2'den kalır (eşdeğerlik dosyası); ekranda "En sık görülen süre (mod)" diye çevrilir.
                 settings.RepeatedLow ? repeated is null ? "Tekrar yok; ortalamayı seçebilirsiniz" : lowestRule ? "En düşük tekrar eden süre" : "Tekrarlanan düşük süre" : "Ortalama", groups, pace, rated,
-                inner.Contains(group.Key), machine.Contains(group.Key), times, unsure);
+                inner.Contains(group.Key), machine.Contains(group.Key), times, unsure, waiting.Contains(group.Key));
         }).ToList();
     }
 
     /// <summary>Adım, geçtiği çevrimde ortalama kaç kez yapılıyor; Unsure: kesin olmadığı çevrimler. Kuralın açıklaması ve aynısı web'de: timesPerCycle.</summary>
-    private static (double Times, IReadOnlyList<int> Unsure) TimesPerCycle(IEnumerable<Observation> group, List<Observation> valid, int cycleCount, Lazy<HashSet<int>> open)
+    private static (double Times, IReadOnlyList<int> Unsure) TimesPerCycle(IEnumerable<Observation> group, List<Observation> valid, bool single, Lazy<HashSet<int>> open)
     {
         var none = Array.Empty<int>();
         if (valid.Count == 0) return (1, none);
         if (!group.Any(x => x.Mark == "unreliable" && x.EndMs > x.StartMs))
-            return (cycleCount < 2 ? 1 : (double)valid.Count / valid.Select(x => x.Cycle).Distinct().Count(), none);
+            return (single ? 1 : (double)valid.Count / valid.Select(x => x.Cycle).Distinct().Count(), none);
         var seen = group.Where(x => x.EndMs > x.StartMs && x.Mark != "error").GroupBy(x => x.Cycle).Select(g => (
                 Id: g.Key, Valid: g.Count(x => !x.Excluded), All: g.Count(x => x.Mark != "loss"), Loss: g.Any(x => x.Mark == "loss")))
             .Where(c => c.All > 0).ToList();
         var used = seen.Where(c => c.Valid > 0).ToList();
         int[] Ids(IEnumerable<(int Id, int Valid, int All, bool Loss)> list) => list.Select(c => c.Id).OrderBy(x => x).ToArray();
-        if (cycleCount < 2) return seen.Count < 2 ? (1, none) : seen.All(c => c.All == seen[0].All) ? (seen[0].All, none) : (1, Ids(seen.Where(c => c.Valid == 0)));
+        if (single) return seen.Count < 2 ? (1, none) : seen.All(c => c.All == seen[0].All) ? (seen[0].All, none) : (1, Ids(seen.Where(c => c.Valid == 0)));
         var unknown = seen.Where(c => c.Valid == 0 && (c.Loss || open.Value.Contains(c.Id))).ToList();
         var known = seen.Except(unknown).ToList();
         long knownSum = known.Sum(c => (long)c.All), allSum = seen.Sum(c => (long)c.All);

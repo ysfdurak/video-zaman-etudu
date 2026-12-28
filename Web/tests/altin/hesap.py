@@ -136,7 +136,7 @@ def birlesim(araliklar):
 
 
 def etut(ayar, adimlar, kayitlar, takt=None, dayanak="confirmed", yarim=()):
-    """adimlar: [{ad, sinif, tur, es, her, tempo, ist}]; kayitlar: [{cevrim, adim, bas, bit, isaret, puan, is}].
+    """adimlar: [{ad, sinif, tur, es, her, tempo, ist, elle}] (elle: kullanıcının yazdığı "çevrimde kaç kez"); kayitlar: [{cevrim, adim, bas, bit, isaret, puan, is}].
     yarim: üretecin yarıda kestiği çevrimler. isaret: "" girer, "g" süresi güvenilmez, "k" kayıp, "h" yanlış basıldı."""
     gecerli = [k for k in kayitlar if not k["isaret"]]
     cevrimler = sorted({k["cevrim"] for k in gecerli})
@@ -156,23 +156,22 @@ def etut(ayar, adimlar, kayitlar, takt=None, dayanak="confirmed", yarim=()):
             baz = tekrar_eden(ms, ayar["grup"], ayar["tekrar"]) if ayar["tekrar"] else fmean(ms)
             r["baz"] = baz and baz / 1000
             genel = a["tempo"] or (100 if a["tur"] == "Machine" else ayar["tempo"])
-            puan = [k["puan"] or genel for k in olcum]
+            # Bekleyen kişi hızlı bekleyemez: beklemede hiçbir tempo yok
+            puan = [100 if a["tur"] == "Wait" else k["puan"] or genel for k in olcum]
             r["tempo"] = fmean(puan) if ayar["tekrar"] else sum(m * q for m, q in zip(ms, puan)) / sum(ms)
             # Ortalama yönteminde her kaydın kendi normal süresi bulunur, sonra ortalanır; tekrar yönteminde puanların düz ortalaması
             if r["baz"] is not None:
                 r["normal"] = r["baz"] * fmean(puan) / 100 if ayar["tekrar"] else fmean(m * q / 100 for m, q in zip(ms, puan)) / 1000
-                paysiz = a["tur"] == "Machine" and not ayar["makinePayi"]
-                r["std"] = r["normal"] if paysiz else r["normal"] * (1 + p) if ayar["yontem"] == "normal" else r["normal"] / (1 - p)
+                # Dinlenme payı insanındır; makineye yalnız kullanıcının yazdığı makine payı eklenir
+                q = ayar["makineOrani"] / 100 if a["tur"] == "Machine" else p
+                r["std"] = r["normal"] * (1 + q) if ayar["yontem"] == "normal" else r["normal"] / (1 - q)
             # Tekrar: adımın yapıldığı tam çevrimlerde kaç kez yapıldığı (üretecin bildiği gerçek)
-            if len(cevrimler) > 1:
-                yapilan = defaultdict(int)
-                for k in hepsi:
-                    if k["is"]:
-                        yapilan[k["cevrim"]] += 1
-                tam = [v for c, v in yapilan.items() if c not in yarim] or list(yapilan.values())
-                r["tekrar"] = sum(tam) / len(tam)
-            else:
-                r["tekrar"] = 1
+            yapilan = defaultdict(int)
+            for k in hepsi:
+                if k["is"]:
+                    yapilan[k["cevrim"]] += 1
+            tam = [v for c, v in yapilan.items() if c not in yarim] or list(yapilan.values())
+            r["tekrar"] = a.get("elle") or sum(tam) / len(tam)
             if r["tekrar"] != 1 or a["her"] != 1:
                 r["herTR"], r["herEN"] = her_hucresi(a["her"], r["tekrar"], ","), her_hucresi(a["her"], r["tekrar"], ".")
             if r["std"] is not None:
@@ -194,7 +193,7 @@ def etut(ayar, adimlar, kayitlar, takt=None, dayanak="confirmed", yarim=()):
     g = dict(toplam=toplam, eszamanli=sum(ic) if ic else None,
              eksik=any(r["n"] > 0 and r["katki"] is None and not tanim[ad]["es"] for ad, r in satir.items()))
 
-    degersiz = ayar["tempo"] == 100 and ayar["pay"] == 0 and not any(a["tempo"] for a in adimlar) and not any(k["puan"] for k in kayitlar)
+    degersiz = ayar["tempo"] == 100 and ayar["pay"] == 0 and ayar["makineOrani"] == 0 and not any(a["tempo"] for a in adimlar) and not any(k["puan"] for k in kayitlar)
     bekler = dayanak == "pending" or (dayanak == "" and degersiz)
     g["etiket"] = "standart" if not bekler else "ortalama" if degersiz and not ayar["tekrar"] else "gecici"
     g["kapasite"] = None if bekler or not toplam else 3600 / toplam

@@ -45,7 +45,8 @@ public partial class MainWindow
     private WrapPanel basisButtons = null!;
     private FrameworkElement taktField = null!;
     private StackPanel groupsBox = null!;
-    private readonly CheckBox machineAllowanceBox = new() { Margin = new Thickness(0, 4, 0, 6) };
+    private readonly TextBox machineRate = Ui.Input(110);
+    private UIElement machineRateBox = null!;
     // v2.5: tolerans önerisi (ILO payları); yalnız alanları doldurur, onayı kullanıcı verir
     private readonly Dictionary<string, ComboBox> allowanceQuestions = new();
     private readonly TextBox allowanceWeight = Ui.Input(70);
@@ -61,6 +62,7 @@ public partial class MainWindow
     private readonly DataGrid groups = Ui.Table();
     private readonly TextBlock selStep = new() { FontWeight = FontWeights.SemiBold, FontSize = 15, Foreground = Ui.Ink, Margin = new Thickness(0, 2, 16, 8) };
     private readonly TextBox every = Ui.Input(60, "1");
+    private readonly TextBox stepTimes = Ui.Input(90);
     private readonly TextBox stepPace = Ui.Input(80);
     private Button applyStep = null!;
     private string? selectedResult;
@@ -76,7 +78,7 @@ public partial class MainWindow
         allowanceMethod.Items.Add(L.T("alm.shift"));
         stable.Content = L.T("check.stable");
 
-        foreach (var box in new[] { confidence, target, pace, allowance, groupMs, takt, sampleError }) box.LostFocus += (_, _) => ApplySettingsInline();
+        foreach (var box in new[] { confidence, target, pace, allowance, machineRate, groupMs, takt, sampleError }) box.LostFocus += (_, _) => ApplySettingsInline();
         method.SelectionChanged += (_, _) => { if (!loadingSettings) ApplySettingsInline(); };
         allowanceMethod.SelectionChanged += (_, _) => { if (!loadingSettings) ApplySettingsInline(); };
         stable.Checked += (_, _) => { if (!loadingSettings) ApplySettingsInline(); };
@@ -138,7 +140,7 @@ public partial class MainWindow
         });
         applyStep = Btn("btn.applyStep", ApplyStep);
         var stepSettings = Ui.Box(Ui.Stack(
-            Ui.Row(Ui.Field(L.T("sel.label"), selStep), Ui.Field(L.T("field.every"), every), applyStep),
+            Ui.Row(Ui.Field(L.T("sel.label"), selStep), Ui.Field(L.T("field.every"), every), Ui.Field(L.T("field.stepTimes"), Ui.WithPlaceholder(stepTimes, L.T("placeholder.stepTimes"))), applyStep),
             new Expander { Header = L.T("w.advanced"), Margin = new Thickness(0, 0, 0, 6), Content = Ui.Field(L.T("field.stepPace"), Ui.WithPlaceholder(stepPace, L.T("placeholder.stepPace"))) },
             Ui.Hint(L.T("sel.hint"))));
         cycles.MaxHeight = 520;
@@ -189,7 +191,7 @@ public partial class MainWindow
         basisBox.Header = basisHead;
         basisLead.Text = L.T("w.basis.lead");
         allowanceWarn.Text = L.T("guide.noAllowance");
-        FrameworkElement Value(string label, FrameworkElement input, string hint)
+        StackPanel Value(string label, FrameworkElement input, string hint)
         {
             var field = Ui.Field(L.T(label), input);
             input.HorizontalAlignment = field.HorizontalAlignment = HorizontalAlignment.Left;
@@ -200,12 +202,13 @@ public partial class MainWindow
         }
         basisButtons = Ui.Row(Btn("w.basis.ok", ConfirmBasis, primary: true), Btn("w.basis.skip", SkipBasis));
         var values = new WrapPanel();
-        values.Children.Add(Value("field.pace", pace, "w.basis.pace"));
+        var paceValue = Value("field.pace", pace, "w.basis.pace");
+        paceValue.Children.Add(Ui.Hint(L.T("w.pace.fixed")));
+        values.Children.Add(paceValue);
         values.Children.Add(Value("field.allowance", Ui.WithPlaceholder(allowance, L.T("w.basis.allowancePh")), "w.basis.allowance"));
         allowance.Width = 110;
-        machineAllowanceBox.Content = L.T("w.machine.allowance");
-        machineAllowanceBox.Click += (_, _) => ApplySettingsInline();
-        basisBox.Content = Ui.Stack(basisLead, values, paceWarn, allowanceBox, BuildAllowanceHelp(), machineAllowanceBox, allowanceWarn, basisButtons);
+        machineRateBox = Value("w.machine.rate", Ui.WithPlaceholder(machineRate, "0"), "w.machine.rateHint");
+        basisBox.Content = Ui.Stack(basisLead, values, paceWarn, allowanceBox, BuildAllowanceHelp(), machineRateBox, allowanceWarn, basisButtons);
         basisFrame.Child = basisBox;
         basisFrame.Visibility = Visibility.Collapsed;
         var page = Ui.Stack(
@@ -256,7 +259,7 @@ public partial class MainWindow
         method.SelectedIndex = !s.RepeatedLow ? 0 : s.Rule == "lowest" ? 1 : 2;
         allowanceMethod.SelectedIndex = s.Method == "normal" ? 0 : 1;
         stable.IsChecked = s.Stable;
-        machineAllowanceBox.IsChecked = s.MachineAllowance != false;
+        machineRate.Text = s.MachineRate is double mr ? L.Num(mr, 6) : "";
         takt.Text = current.Takt is double t ? L.Num(t, 6) : "";
         balanceTakt.Text = takt.Text;
         sampleError.Text = current.SampleError is double se ? L.Num(se, 6) : "";
@@ -285,8 +288,11 @@ public partial class MainWindow
             RepeatedRule = method.SelectedIndex == 1 || (method.SelectedIndex == 0 && current.Settings.RepeatedRule == "lowest") ? "lowest" : null,
             // v2.3: pay yöntemi açıkça saklanır (seçim yapılınca eski etüt de seçilen yönteme geçer)
             AllowanceMethod = allowanceMethod.SelectedIndex switch { 0 => "normal", 1 => "shift", _ => current.Settings.AllowanceMethod },
-            MachineAllowance = machineAllowanceBox.IsChecked == false ? false : null
+            MachineAllowance = current.Settings.MachineAllowance // yalnız eski sonucu göstermek için saklanır
         };
+        double rate = machineRate.Text.Trim().Length == 0 ? 0 : Number(machineRate.Text, "name.machineRate");
+        if (rate is < 0 or >= 100) throw Error("set.err.machineRate");
+        settings.MachineRate = rate;
         // Kalem girildiyse toplam tolerans kalemlerden gelir.
         var parts = new Dictionary<string, double>();
         foreach (var (name, box) in allowanceParts)
@@ -310,7 +316,7 @@ public partial class MainWindow
             || old.RepeatedLow != settings.RepeatedLow || old.Rule != settings.Rule || old.GroupMs != settings.GroupMs || old.Stable != settings.Stable;
         var newParts = StudyRules.CleanAllowanceParts(parts);
         var oldParts = StudyRules.CleanAllowanceParts(current.AllowanceParts);
-        bool allowanceChanged = old.Allowance != settings.Allowance || old.Method != settings.Method || old.MachineAllowance != settings.MachineAllowance
+        bool allowanceChanged = old.Allowance != settings.Allowance || old.Method != settings.Method || old.MachineRate != settings.MachineRate
             || newParts.Count != oldParts.Count || newParts.Any(p => !oldParts.TryGetValue(p.Key, out var ov) || ov != p.Value);
         if ((settingsChanged || allowanceChanged) && !AllowChange(settingsChanged ? "settings" : "allowance")) { LoadSettings(); return; }
         // Beklemedeki etütte değer girmek onay sayılmaz; "Onayla" düğmesi gerekir.
@@ -465,8 +471,7 @@ public partial class MainWindow
         basisFrame.BorderBrush = pending ? Ui.Brush("#E0A526") : Ui.Line;
         basisLead.Visibility = basisButtons.Visibility = pending ? Visibility.Visible : Visibility.Collapsed;
         basisSummary.Text = pending ? L.T("w.basis.pending") : L.T("w.basis.summary", ("pace", L.Num(study.Settings.Pace)), ("al", L.Num(study.Settings.Allowance)));
-        machineAllowanceBox.Visibility = study.Steps.Any(x => x.Type == "Machine") ? Visibility.Visible : Visibility.Collapsed;
-        machineAllowanceBox.IsChecked = study.Settings.MachineAllowance != false;
+        machineRateBox.Visibility = study.Steps.Any(x => x.Type == "Machine") ? Visibility.Visible : Visibility.Collapsed;
         allowanceWarn.Visibility = !pending && study.Settings.Allowance == 0 ? Visibility.Visible : Visibility.Collapsed;
         var paceLines = PaceLines(study);
         paceWarn.Text = string.Join(" ", paceLines);
@@ -515,6 +520,8 @@ public partial class MainWindow
     private void FillStepSettings(StepResult r)
     {
         every.Text = r.Every.ToString();
+        stepTimes.Text = current != null && current.StepTimes.TryGetValue(r.Step, out int n) ? n.ToString() : "";
+        stepPace.IsEnabled = !r.Waiting; // beklemeye tempo uygulanmaz; önceden yazılmış değer saklanır
         stepPace.Text = current != null && current.StepPace.TryGetValue(r.Step, out var p) ? L.Num(p, 6) : "";
     }
 
@@ -530,11 +537,16 @@ public partial class MainWindow
             if (!StudyRules.PaceValid(value)) throw Error("msg.stepPaceInvalid");
             paceValue = value;
         }
+        string timesText = stepTimes.Text.Trim();
+        int? timesValue = timesText.Length == 0 ? null : int.TryParse(timesText, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int typed) ? typed : 0;
+        if (timesValue is < 1 or > StudyRules.StepTimesMax) throw Error("msg.stepTimesInvalid");
         bool changed = current.Frequency.GetValueOrDefault(step, 1) != everyValue
-            || (current.StepPace.TryGetValue(step, out var oldPace) ? (double?)oldPace : null) != paceValue;
+            || (current.StepPace.TryGetValue(step, out var oldPace) ? (double?)oldPace : null) != paceValue
+            || (current.StepTimes.TryGetValue(step, out int oldTimes) ? (int?)oldTimes : null) != timesValue;
         if (changed && !AllowChange("settings")) { RefreshAnalysis(); return; }
         current.Frequency[step] = everyValue;
         if (paceValue is double p) current.StepPace[step] = p; else current.StepPace.Remove(step);
+        if (timesValue is int k) current.StepTimes[step] = k; else current.StepTimes.Remove(step);
         Save();
         RefreshAnalysis();
     }
@@ -567,7 +579,7 @@ public partial class MainWindow
         applyStep.IsEnabled = selected != null;
         var view = rows.Select(r => new ResultRow(r, r.Step, r.Count.ToString(), r.Excluded.ToString(), L.Num3(r.Mean), L.Num3(r.Median), L.Num3(r.Min), L.Num3(r.Max),
             L.Num3(r.Deviation), L.Num3(r.CriticalT), L.Num3(r.ErrorPercent), SufficiencyText(r, study.Settings), L.Num3(r.Base),
-            L.Num(r.Pace) + (study.StepPace.ContainsKey(r.Step) ? " *" : ""), L.Num3(r.Normal), L.Num3(r.Standard), r.EveryText(L.Culture),
+            L.Num(r.Pace) + (study.StepPace.ContainsKey(r.Step) && !r.Waiting ? " *" : ""), L.Num3(r.Normal), L.Num3(r.Standard), r.EveryText(L.Culture),
             L.Num3(r.Contribution) + (r.Concurrent ? $" ({L.T("concurrent.short")})" : ""), L.Result(r.Method))).ToList();
         suppressSelection = true;
         results.ItemsSource = view;
@@ -647,7 +659,8 @@ public partial class MainWindow
         var machines = rows.Where(r => r.Machine && r.Count > 0).ToList();
         var plainMachines = machines.Where(r => !study.StepPace.ContainsKey(r.Step) && r.Rated == 0).Select(r => r.Step).ToList();
         if (plainMachines.Count > 0 && s.Pace != 100) totalDetails.Add(L.T("w.machine.note", ("steps", string.Join(", ", plainMachines))));
-        if (!pending && s.Allowance > 0 && s.MachineAllowance == false && machines.Count > 0) totalDetails.Add(L.T("w.machine.noAllowance"));
+        if (!pending && s.Allowance > 0 && machines.Count > 0 && s.MachineRate is null) totalDetails.Add(L.T("w.machine.noAllowance"));
+        if (!pending && machines.Count > 0 && s.MachineRate is double machinePart) totalDetails.Add(L.T("w.machine.withRate", ("m", L.Num(machinePart))));
         cards.Add((L.T(!pending ? "summary.total" : plain ? "w.summary.average" : "w.summary.provisional"), L.Seconds(total), totalDetails));
         if (!pending) cards.Add((L.T("summary.rate"), total > 0 ? L.T("summary.rateUnit", ("n", L.Num(3600 / total.Value, 0))) : "—", Array.Empty<string>()));
         // v2.5.3 (H1-1): takt doluluğu ve gereken operatör yalnız operatörün işiyle; makine adımı taktla ayrı (Rother & Harris 2001).

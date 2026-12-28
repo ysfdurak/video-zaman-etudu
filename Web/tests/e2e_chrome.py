@@ -439,12 +439,24 @@ async def main():
         check("v1.13 öneri alanı doldurur ama onaylamaz", await page.input_value("#allowance") == "14" and "onay bekliyor" in await page.inner_text("#basis-summary"))
         await page.click("#basis-ok"); await page.wait_for_timeout(250)
         uz = await page.inner_text("#summary")
-        # Yükle: ort. 2,1 × 1,10 × 1,14 = 2,633; Presle: ort. 2,9 × 1,14 = 3,306 → 5,939
-        check("v1.13 makine adımına tempo uygulanmaz", "5,939 sn" in uz and "Makine adımı (Presle)" in uz, uz)
+        # Yükle: ort. 2,1 × 1,10 × 1,14 = 2,633; Presle: ort. 2,9, tempo ve tolerans yok → 5,533
+        check("makine adımına tempo ve tolerans uygulanmaz", "5,533 sn" in uz and "Makine adımı (Presle)" in uz and "Makine adımına tolerans eklenmedi" in uz, uz)
         check("v1.13 yeterlilik kapsamını söyler", "1 video, 1 operatör" in uz and "başka operatörde de ölçün" in uz, uz)
-        await page.click("#basis-box summary"); await page.uncheck("#machine-allowance"); await page.wait_for_timeout(200)
+        await page.click("#basis-box summary"); await page.fill("#machine-rate", "5"); await page.press("#machine-rate", "Tab"); await page.wait_for_timeout(200)
         uz = await page.inner_text("#summary")
-        check("v1.13 makine adımına tolerans isteğe bağlı", "5,533 sn" in uz and "Makine adımına tolerans eklenmedi" in uz, uz)
+        check("makine payı %5 yalnız makineye: 2,633 + 3,045 = 5,678", "5,678 sn" in uz and "makine payı %5" in uz, uz)
+        await page.fill("#machine-rate", "100"); await page.press("#machine-rate", "Tab"); await page.wait_for_timeout(200)
+        err = await page.inner_text("#settings-error") if await page.is_visible("#settings-error") else ""
+        check("makine payı 100 reddedilir", "Makine payı" in err, err)
+        await page.fill("#machine-rate", "5"); await page.press("#machine-rate", "Tab"); await page.wait_for_timeout(200)
+        note = await page.inner_text("#pace-fixed")
+        check("tempo kutusunun altında sabit açıklama", "60 sn" in note and "72 sn" in note, note)
+        # Çevrimde kaç kez elle: 3 × 2,633 + 3,045 = 10,945; boşaltınca kayıtlardan
+        for deger, beklenen in (("3", "10,945 sn"), ("", "5,678 sn")):
+            await page.click("#st-steps"); await page.locator("#results tbody tr", has_text="Yükle").click()
+            await page.fill("#step-times", deger); await page.click("#apply-step"); await page.wait_for_timeout(200)
+            await page.click("#st-sum"); uz = await page.inner_text("#summary")
+            check(f"çevrimde kaç kez elle: '{deger}'", beklenen in uz, uz)
         # v1.13.4 (H2-3): tempo 50–150 dışı kabul edilir ama uyarılır. Karar 19 Aralık 2026: %10–%300 dışı reddedilir.
         await page.fill("#pace", "1000"); await page.press("#pace", "Tab"); await page.wait_for_timeout(200)
         err = await page.inner_text("#settings-error") if await page.is_visible("#settings-error") else ""
@@ -468,11 +480,11 @@ async def main():
         uz = await page.inner_text("#summary")
         check("H3-1 evet: × (1 + p) ve %14 yazılır", await page.input_value("#allowance-method") == "normal" and await page.input_value("#allowance") == "14"
               and "× (1 + %14" in uz and "Pay yöntemi “Normal sürenin yüzdesi" in await status(), await status())
-        # v1.13.4 (H1-1): takt 2,7 sn: operatör işi Yükle 2,633 sn (makine hariç) taktın içinde; Presle 2,900 sn makine taktı aşar
+        # v1.13.4 (H1-1): takt 2,7 sn: operatör işi Yükle 2,633 sn (makine hariç) taktın içinde; Presle 2,900 × 1,05 = 3,045 sn, makine taktı aşar
         await page.evaluate("(()=>{const t=document.getElementById('takt'); t.value='2,7'; t.dispatchEvent(new Event('change'))})()"); await page.wait_for_timeout(250)
         uz = await page.inner_text("#summary")
         check("H1-1 takt uyumu operatör işiyle, makine ayrı", "Operatör işi 2,633 sn (makine adımları hariç)" in uz and "Gereken operatör: 0,98" in uz
-              and "Makine Presle: 2,900 sn, taktı aşıyor" in uz and "Takt aşılıyor" not in uz, uz)
+              and "Makine Presle: 3,045 sn, taktı aşıyor" in uz and "Takt aşılıyor" not in uz, uz)
         await page.click("#tab-2"); await page.wait_for_timeout(100)
         async with page.expect_file_chooser() as fc: await page.click("#clip-add")
         await (await fc.value).set_files(other); await page.wait_for_function("document.getElementById('status').textContent.includes('2. video eklendi')")
@@ -501,7 +513,7 @@ async def main():
         async with page.expect_download() as d:
             await page.click("#tab-0"); await page.locator("#studies tbody tr", has_text="UZ-1").click(); await page.click("#export")
         pk = await d.value; up = os.path.join(OUT, pk.suggested_filename); await pk.save_as(up); data = json.load(open(up, encoding="utf-8"))
-        check("v1.13 pakette ek video ve makine toleransı", data.get("ExtraVideos") == [{"Name": "farkli-ad.mp4", "Operator": "Veli"}] and data["Settings"].get("MachineAllowance") is False, str(data.get("ExtraVideos")))
+        check("pakette ek video ve makine payı", data.get("ExtraVideos") == [{"Name": "farkli-ad.mp4", "Operator": "Veli"}] and data["Settings"].get("MachineRate") == 5, str(data.get("ExtraVideos")))
         # 12 Toplu yedek ve geri yükleme
         await page.click("#tab-0"); await page.wait_for_timeout(200)
         total = await page.locator("#studies tbody tr").count()

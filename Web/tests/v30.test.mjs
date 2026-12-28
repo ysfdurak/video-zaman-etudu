@@ -24,8 +24,8 @@ test("seyrek adım: yalnız geçtiği çevrimde sayılır, N yine kullanıcıdan
   const s = etut(4, (c) => (c === 1 ? [["Al", 1000], ["Palet değiştir", 8000]] : [["Al", 1000]]), { "Palet değiştir": 4 });
   assert.equal(bul(s, "Palet değiştir").Contribution, 2);
 });
-test("tek çevrimde aynı adımın beş ölçümü örneklemedir, çarpılmaz", () => {
-  assert.equal(bul(etut(1, () => Array(5).fill(["İş", 2000])), "İş").Contribution, 2);
+test("tek çevrimde de kayıt sayısı kadar yapılmıştır (28 Aralık 2026; öncesi 2 sn)", () => {
+  assert.equal(bul(etut(1, () => Array(5).fill(["İş", 2000])), "İş").Contribution, 10);
 });
 test("değişen tekrar sayısı ortalanır ve dile göre yazılır", () => {
   const r = bul(etut(2, (c) => Array(c === 1 ? 2 : 3).fill(["Etiketle", 1000])), "Etiketle");
@@ -77,7 +77,7 @@ const ELLE = [
   ["belirsiz, son çevrim tümüyle hatalı, tekrar 3, 2, 1: sayılırsa 2, sayılmazsa 2,5, eski değer (2 + 2) ÷ 2 = 2: 2 × 1 + K 1 × 4 = 6", 6, 3, (c) => [...Array.from({ length: 4 - c }, (_, k) => ["T", 1000, c === 3 || (c === 1 && k === 0) ? "unreliable" : ""]), ["K", 4000]], {}, {}, ["T"]],
   ["belirsiz, tekrar 3, 4, 1 (son çevrim hatalı): eski değer (2 + 3) ÷ 2 = 2,5, sayılırsa 8 ÷ 3 = 2,667, sayılmazsa 3,5: 2,667 × 3 + K 1 × 4 = 12", 12, 3, (c) => [...Array.from({ length: [3, 4, 1][c - 1] }, (_, k) => ["T", 3000, k === 0 ? "unreliable" : ""]), ["K", 4000]], {}, {}, ["T"]],
   ["belirsiz, 2. çevrimde hata ve kayıp birlikte (kayıp uzamış tekrar olabilir), tekrar 3, 1, 2, 1: sayılırsa 1,75, sayılmazsa 2, eski değer 5 ÷ 3: 1,75 × 4 + K 1 × 4 = 11", 11, 4, (c) => [...(c === 1 ? [["T", 4000, "unreliable"], ["T", 4000], ["T", 4000]] : c === 2 ? [["T", 4000, "unreliable"], ["T", 9000, "loss"]] : c === 3 ? [["T", 4000], ["T", 4000]] : [["T", 4000]]), ["K", 4000]], {}, {}, ["T"]],
-  ["belirsiz, tek geçerli çevrimde 5 kayıt, ikinci çevrimde 1 hata: örnekleme olabilir, 1 × 2 = 2", 2, 2, (c) => (c === 1 ? Array(5).fill(["İş", 2000]) : [["İş", 2000, "unreliable"]]), {}, {}, ["İş"]],
+  ["belirsiz, tek geçerli çevrimde 5 kayıt, ikinci çevrimde 1 hata: eski değer 5 × 2 = 10", 10, 2, (c) => (c === 1 ? Array(5).fill(["İş", 2000]) : [["İş", 2000, "unreliable"]]), {}, {}, ["İş"]],
 ];
 for (const [ad, beklenen, cevrim, adimlar, frekans = {}, ayar = {}, belirsiz = []] of ELLE) test(`elle hesap · ${ad}`, () => {
   const s = etut(cevrim, adimlar, frekans); Object.assign(s.Settings, ayar);

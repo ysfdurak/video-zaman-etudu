@@ -1,0 +1,47 @@
+[
+ {
+  "tur": "makine adımı: dinlenme payı eklenmiyor",
+  "sayi": 19,
+  "ozet": "tempo %100, pay %10 (vardiya yüzdesi) defterden-012: 70,59 sn yerine 63,53 sn",
+  "neden": "Kullanıcının saha kararı (28 Aralık 2026): makineye insan gibi pay verilmez; ayrı makine payı kullanıcının yazdığı orandır, varsayılan 0.",
+  "sorular": [
+   "gundelik-002",
+   "gundelik-008",
+   "gundelik-014",
+   "gundelik-020",
+   "gundelik-032",
+   "gundelik-038",
+   "gundelik-044",
+   "gundelik-050",
+   "gundelik-056",
+   "gundelik-068",
+   "gundelik-074",
+   "gundelik-080",
+   "gundelik-086",
+   "gundelik-092",
+   "gundelik-104",
+   "gundelik-110",
+   "gundelik-122",
+   "gundelik-128",
+   "defterden-012"
+  ]
+ },
+ {
+  "tur": "tek çevrim: aynı işin kayıtları o kadar kez sayılıyor",
+  "sayi": 3,
+  "ozet": "defterden-028: 1 sn alma ve üç etiket (2; 2,2; 2 sn): 3,07 sn yerine 7,2 sn",
+  "neden": "Kullanıcının saha kararı (28 Aralık 2026): tek çevrimde üç etiket kaydı üç kez yapılmış iştir; örnek için ölçüldüyse kullanıcı sayıyı elle yazar.",
+  "sorular": [
+   "gundelik-052",
+   "gundelik-118",
+   "defterden-028"
+  ]
+ },
+ {
+  "tur": "bekleme: tempoyla çarpılmıyor",
+  "sayi": 0,
+  "ozet": "tempo %110, pay %10: 10 sn bekleme 12,1 sn yerine 11 sn; ana daldaki sorularda bekleme adımı yoktu, yeni sorular zor-228 ve sonrası",
+  "neden": "Kullanıcının saha kararı (28 Aralık 2026): bekleyen kişi hızlı bekleyemez.",
+  "sorular": []
+ }
+]

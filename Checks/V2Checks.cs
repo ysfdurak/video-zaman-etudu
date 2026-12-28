@@ -740,12 +740,12 @@ internal static class V2Checks
             es.GetProperty("ByClass").EnumerateObject().All(p => Same(r.ByClass![p.Name], p.Value.GetDouble())));
 
         // v2.5: uzman incelemesi (tarayıcı karşılığı: Web/tests/v26.test.mjs, aynı sayılar)
-        Check("v2.5: makine adımına genel tempo uygulanmaz, tolerans isteğe bağlı, adım temposu geçerli", () =>
+        Check("v2.5: makine adımına genel tempo uygulanmaz, tolerans eklenmez, adım temposu geçerli; eski anahtar korunur", () =>
         {
             var m = new Study { Name = "E", Code = "K", Steps = new() { new StepDef { Name = "El" }, new StepDef { Name = "Mak", Type = "Machine" } },
                 Observations = new() { R(0, 1000, "El"), R(1000, 3000, "Mak") }, Settings = new Settings { AllowanceMethod = "normal", Pace = 110, Allowance = 10 } };
             StepResult By(string n) => Analysis.Steps(m).First(x => x.Step == n);
-            bool ok = Same(By("El").Standard, 1.21) && Same(By("Mak").Standard, 2.2) && By("Mak").Pace == 100;
+            bool ok = Same(By("El").Standard, 1.21) && Same(By("Mak").Standard, 2) && By("Mak").Pace == 100; // 28 Aralık 2026: dinlenme payı makineye eklenmez
             m.Settings.MachineAllowance = false;
             ok &= Same(By("Mak").Standard, 2) && StudyTransfer.ImportBytes(StudyTransfer.ExportBytes(m)).Settings.MachineAllowance == false;
             m.StepPace["Mak"] = 90;

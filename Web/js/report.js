@@ -1,6 +1,6 @@
 // Desktop/StudyExport.cs karşılığı: aynı sayfalar, sütunlar ve ayar satırları.
 // Türkçe (varsayılan) çıktı masaüstüyle birebir aynıdır; İngilizce seçildiğinde başlıklar ve metin değerleri çevrilir.
-import { analyzeSteps, everyText, analyzeCycles, seconds, videoLabel, VERSION, INFO_FIELDS, inProcessOrder, totalStandard, studyCycleSpread, deriveSteps, ALLOWANCE_PARTS, matchingParts, requiredObservations, hasModule, sufficiencyCounts, allowanceMethod, concurrentSteps, lossTime, errorTime, unreliableTime, classShares, recordMark, localMs, clipOf, videoCount, clipName, videoSpread, measureScope, recommendedCycles, machineAllowance, standardPending, plainAverage, repeatedRule, allowanceBreakdown } from "./core.js";
+import { analyzeSteps, everyText, analyzeCycles, seconds, videoLabel, VERSION, INFO_FIELDS, inProcessOrder, totalStandard, studyCycleSpread, deriveSteps, ALLOWANCE_PARTS, matchingParts, requiredObservations, hasModule, sufficiencyCounts, allowanceMethod, concurrentSteps, lossTime, errorTime, unreliableTime, classShares, recordMark, localMs, clipOf, videoCount, clipName, videoSpread, measureScope, recommendedCycles, machineRate, standardPending, plainAverage, repeatedRule, allowanceBreakdown } from "./core.js";
 import { workbook } from "./xlsx.js";
 import { outliers, lineBalance, taktCheck, standardWork, improvements, analyzeSampling, sampleGoal } from "./advanced.js";
 import { t, result } from "./i18n.js";
@@ -67,7 +67,7 @@ export function reportSheets(study, now = new Date(), lang = "tr") {
     ...(study.OriginalVideoName ? [[tx("x.s.originalVideo"), study.OriginalVideoName]] : []), ...extraVideoRows(study, lang),
     [tx("x.s.raw"), int(study.Observations.length)], [tx("x.s.excluded"), int(study.Observations.filter((x) => x.Excluded).length)],
     [tx("x.s.pace"), s.Pace], [tx("x.s.allowance"), s.Allowance], [tx("x.s.allowanceMethod"), tx("x.alm." + allowanceMethod(s))],
-    ...(machineAllowance(s) ? [] : [[tx("x.s.machineAllowance"), yesNo(false)]]),
+    ...(study.Steps?.some((x) => x.Type === "Machine") ? [[tx("x.s.machineAllowance"), yesNo(false)], [tx("x.s.machineRate"), machineRate(s)]] : []),
     [tx("x.s.confidence"), s.Confidence], [tx("x.s.target"), s.TargetError],
     [tx("x.s.method"), tx(!s.RepeatedLow ? "x.s.methodMean" : repeatedRule(s) === "lowest" ? "x.s.methodLowest" : "x.s.methodRepeated")], [tx("x.s.group"), int(s.GroupMs)],
     [tx("x.s.stable"), yesNo(s.Stable)], [tx("x.s.guide"), int(rec.Floor)], ...(rec.Table ? [[tx("x.s.table"), int(rec.Table)]] : []),
