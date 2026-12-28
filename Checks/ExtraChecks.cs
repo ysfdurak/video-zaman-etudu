@@ -268,6 +268,31 @@ internal static class ExtraChecks
             return StudyRules.ResultChange(e) is null && StudyRules.ResultChange(eski) is var (bilinmeyen, simdi, _) && bilinmeyen is null && Near(simdi, 10) && StudyRules.ResultChange(yeni) is null && StudyRules.ResultChange(Cekim(tam, tam)) is null &&
                 StudyTransfer.ExportBytes(e, withRule: false).SequenceEqual(StudyTransfer.ExportBytes(eski));
         });
+        // Makine adımının içindeki iş (28 Aralık 2026): Groover (2007) soru 13.8, 13.12, 13.16; aynıları Web/tests/v33.test.mjs'te. Süreler dakika.
+        Study Makine(double pay, bool makinePayi, params (string Ad, double Dk, double Tempo, bool M, string? Ic, int Her)[] el)
+        {
+            var e = new Study { Name = "G", Code = "G", Settings = new() { Allowance = pay, AllowanceMethod = "normal", MachineAllowance = makinePayi ? null : false } };
+            long at = 0;
+            var bas = new Dictionary<string, long>();
+            foreach (var x in el)
+            {
+                long ms = (long)Math.Round(x.Dk * 60000), b = x.Ic is null ? at : bas[x.Ic];
+                if (x.Ic is null) at += ms;
+                bas[x.Ad] = b;
+                e.Observations.Add(new Observation { Step = x.Ad, Cycle = 1, StartMs = b, EndMs = b + ms });
+                e.Steps.Add(new StepDef { Name = x.Ad, Type = x.M ? "Machine" : "Manual", Concurrent = x.Ic is null ? null : true });
+                e.StepPace[x.Ad] = x.Tempo;
+                if (x.Her > 0) e.Frequency[x.Ad] = x.Her;
+            }
+            return e;
+        }
+        bool Dk(Study e, double dk) => Toplam(e) is double t && Math.Abs(t / 60 - dk) < 6e-4;
+        var s12 = Makine(12, true, ("a", 1.25, 100, false, null, 0), ("c", .8, 100, true, null, 0), ("b", .9, 100, false, "c", 0));
+        Check("makineden kısa süren iç iş eklenmez: Groover 13.8", () => Dk(Makine(14, false, ("a", .24, 80, false, null, 0), ("b", .3, 80, false, null, 0), ("c", .17, 80, false, null, 0), ("d", .76, 100, true, null, 0), ("e", .26, 80, false, "d", 0), ("f", .14, 80, false, "d", 0)), 1.4075));
+        Check("makineden uzun süren iç iş çevrimi belirler: Groover 13.12 ve 13.16", () => Dk(s12, 2.408) &&
+            Dk(Makine(15, false, ("a", .65, 90, false, null, 0), ("b", .5, 100, false, null, 0), ("d", .55, 100, true, null, 0), ("c", .5, 120, false, "d", 0), ("e", 1.14, 80, false, null, 6)), 2.1126));
+        Check("el işi adımının içindeki iş eklenmez", () => Dk(Makine(0, false, ("d", 1, 100, false, null, 0), ("e", 1.2, 100, false, "d", 0)), 1));
+        Check("2. kuralla kaydedilmiş etütte önceki ve şimdiki sonuç", () => { s12.Rule = 2; return StudyRules.ResultChange(s12) is var (once, simdi, kural) && Math.Abs(once!.Value / 60 - 2.296) < 6e-4 && Math.Abs(simdi / 60 - 2.408) < 6e-4 && kural == 2; });
         Check("tek çevrimde beş ölçüm örneklemedir, çarpılmaz", () => Near(Analysis.Steps(S(R(0, 2000), R(2000, 4000), R(4000, 6000))).Single().Contribution, 2));
         Check("A09 seyrek katkı 2 sn/çevrim", () => Near(Analysis.Steps(rare).Single().Contribution, 2));
     }

@@ -643,6 +643,7 @@ public partial class MainWindow
         // v2.3: kullanılan pay formülü ve eşzamanlı (iç iş) süre
         if (!pending) totalDetails.Add(L.T("formula." + s.Method, ("al", L.Pct(s.Allowance, 1))));
         if (StudyRules.ConcurrentStandard(rows) is double inner) totalDetails.Add(L.T("summary.concurrent", ("s", L.Seconds(inner))));
+        if (rows.Sum(r => r.Overrun) is > 0 and var over) totalDetails.Add(L.T("summary.overrun", ("s", L.Seconds(over)), ("steps", string.Join(", ", rows.Where(r => r.Overrun > 0).Select(r => r.Step)))));
         // v2.5: makine adımına tempo uygulanmaz; tolerans eklenmediyse o da yazılır (tarayıcı: machineNotes)
         var machines = rows.Where(r => r.Machine && r.Count > 0).ToList();
         var plainMachines = machines.Where(r => !study.StepPace.ContainsKey(r.Step) && r.Rated == 0).Select(r => r.Step).ToList();

@@ -8,9 +8,10 @@
 - **"Gereken gözlem" az ölçümde eksik yazılıyordu (iki sürüm).** Örnek: 4 yazıyordu, hedef hata için 6 gerekiyor.
 - **Eski etüdü açınca sonuç değiştiyse söylenir.** Üstte tek satır: önceki süre, şimdiki süre ve nedeni. Fark yoksa görünmez. Paket tarih taşımadığı için paketten açılan eski etütte sayı yazılmaz, yalnız "değişmiş olabilir" denir.
 - Adım adı yazılmamış ölçüm içeren paket artık reddedilir; ölçüm "Adım" adıyla hesaba giriyordu.
+- **Makine çalışırken yapılan iş makineden uzun sürerse çevrime giriyor (iki sürüm).** Eşzamanlı iş hiç eklenmiyordu; operatörün işi makineden uzunsa standart süre kısa çıkıyordu (iki kitap sorusunda %4,7 ve %6,6). Artık makine adımının payı ile içindeki işlerin toplam payından büyük olanı sayılır, aşan süre Özet'te ve Excel'de ayrı satırda yazar. İçteki iş makineden kısaysa sonuç aynıdır. Eski etütte sonuç değiştiyse açılışta söylenir.
 - Sürekli kontrol: her PR'da 458 altın soru yayındaki sürümle yarışır, beklenen sonuç bağımsız hesaptan gelir (`Web/tests/altin/BENI-OKU.md`). Programı değiştirmez.
 
-Testler: `Web/tests/v30.test.mjs`, `Web/tests/v32.test.mjs`, `Checks/ExtraChecks.cs`; ortak örnekler (`Shared/esdeger-ornekler.json`) değişmeden geçer.
+Testler: `Web/tests/v30.test.mjs`, `Web/tests/v32.test.mjs`, `Web/tests/v33.test.mjs`, `Checks/ExtraChecks.cs`; ortak örnekler (`Shared/esdeger-ornekler.json`) değişmeden geçer.
 
 # v1.15.5 (tarayıcı) · v2.9.0 (Windows) · Video İş Etüdü — yeni sürüm haberi
 

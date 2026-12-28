@@ -2038,7 +2038,7 @@ function renderSummary(study, rows) {
     for (const d of detail) { const p = document.createElement("small"); p.textContent = d; el.append(p); }
     box.append(el);
   };
-  const { Total: total, Incomplete: missing, Concurrent: inner } = totalStandard(rows);
+  const { Total: total, Incomplete: missing, Concurrent: inner, Overrun: over } = totalStandard(rows);
   const parts = study.AllowanceParts ?? {};
   const unitS = getLang() === "tr" ? "sn" : "s";
   const alText = pct(study.Settings.Allowance, 1).replace(/^[+]/, "");
@@ -2049,7 +2049,7 @@ function renderSummary(study, rows) {
   // v1.12: tempo ve tolerans onaylanmadan sayı "standart süre" diye gösterilmez; kapasite ve takt da hesaplanmaz.
   const pending = standardPending(study);
   card(t(!pending ? "summary.total" : plainAverage(study) ? "w.summary.average" : "w.summary.provisional"), total !== null ? `${fmt3(total)} ${unitS}` : "—", [...(missing ? [t("summary.incomplete")] : []), ...(timesNote(rows) ? [timesNote(rows)] : []), ...(pending ? [t("w.summary.pending"), ...(plainAverage(study) ? [] : [basis])] : [...(studyCycleSpread(study).Count < recommendedCycles(study).Floor || rows.some((r) => !r.Concurrent && r.Count > 0 && r.Sufficiency !== "Yeterli") ? [t("w.summary.few")] : []), basis, formula]),
-    ...(inner !== null ? [t("summary.concurrent", { s: `${fmt3(inner)} ${unitS}` })] : []), ...machineNotes(study, rows, pending)]);
+    ...(inner !== null ? [t("summary.concurrent", { s: `${fmt3(inner)} ${unitS}` })] : []), ...(over > 0 ? [t("summary.overrun", { s: `${fmt3(over)} ${unitS}`, steps: rows.filter((r) => r.Overrun > 0).map((r) => r.Step).join(", ") })] : []), ...machineNotes(study, rows, pending)]);
   if (!pending) card(t("summary.rate"), total > 0 ? t("summary.rateUnit", { n: (3600 / total).toLocaleString(locale(), { maximumFractionDigits: 0 }) }) : "—");
   // v1.13.4 (H1-1): takt doluluğu ve gereken operatör yalnız operatörün işiyle; makine adımı taktla ayrı karşılaştırılır (Rother ve Harris 2001).
   const tc = taktCheck(study, rows);

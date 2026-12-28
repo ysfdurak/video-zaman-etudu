@@ -1,7 +1,8 @@
 // v1.8 ileri analizler (masaüstü karşılığı: Core/Advanced.cs). Hepsi saf işlevdir; ekran ve Excel aynı sonucu kullanır.
 // Aykırı değer (IQR), dağılım (histogram), hat dengeleme (Yamazumi), standart iş kombinasyon tablosu,
 // iyileştirme listesi, iş örneklemesi ve adım karesi.
-import { analyzeSteps, inProcessOrder, deriveSteps, studentInv, concurrentSteps, stepOrder, stepLossSeconds, openCycles, recordMark } from "./core.js";
+import { analyzeSteps, inProcessOrder, deriveSteps, studentInv, concurrentSteps, stepOrder, stepLossSeconds, openCycles, recordMark, concurrentHost, totalStandard } from "./core.js";
+export { concurrentHost };
 
 const dur = (o) => o.EndMs - o.StartMs;
 const valid = (o) => !o.Excluded && o.EndMs > o.StartMs;
@@ -159,34 +160,6 @@ export function autoBalance(study, takt = study.Takt) {
 }
 
 /**
- * v2.3: eşzamanlı adımın yeri. Her geçerli kaydı için aynı çevrimde en çok örtüştüğü eşzamanlı olmayan kayıt bulunur;
- * en sık örtüşülen adım "ev sahibi"dir (eşitlikte süreç sırasında önce gelen). Offset: kaydın ev sahibi kaydı içindeki
- * göreli başlangıcının ortalaması (0–1). Örtüşen kayıt yoksa null. Core/Advanced.cs › ConcurrentHost ile aynı kural.
- */
-export function concurrentHost(study, step) {
-  const inner = concurrentSteps(study);
-  const rows = study.Observations.filter(valid).sort((a, b) => a.StartMs - b.StartMs || a.EndMs - b.EndMs);
-  const pairs = new Map();
-  for (const o of rows.filter((x) => x.Step === step)) {
-    let best = null, bestOverlap = 0;
-    for (const h of rows) {
-      if (h.Cycle !== o.Cycle || inner.has(h.Step)) continue;
-      const overlap = Math.min(o.EndMs, h.EndMs) - Math.max(o.StartMs, h.StartMs);
-      if (overlap > bestOverlap) { best = h; bestOverlap = overlap; }
-    }
-    if (!best) continue;
-    const ratio = Math.min(1, Math.max(0, (o.StartMs - best.StartMs) / dur(best)));
-    if (!pairs.has(best.Step)) pairs.set(best.Step, []);
-    pairs.get(best.Step).push(ratio);
-  }
-  if (!pairs.size) return null;
-  const order = stepOrder(study).filter((x) => pairs.has(x));
-  const host = order.reduce((a, b) => (pairs.get(b).length > pairs.get(a).length ? b : a));
-  const list = pairs.get(host);
-  return { Host: host, Offset: list.reduce((s, v) => s + v, 0) / list.length };
-}
-
-/**
  * Standart iş kombinasyon tablosu: süreç sırasında el / yürüme / bekleme işleri arka arkaya,
  * makine işi başladığı andan itibaren paralel ilerler (operatörü bekletmez). Süre = katkı (sn/çevrim).
  * Türü boş adım el işi sayılır. v2.3: eşzamanlı (iç iş) adım operatör süresine eklenmez; ev sahibi adımın
@@ -222,7 +195,7 @@ export function standardWork(study) {
 export function improvements(study) {
   const rows = inProcessOrder(study, analyzeSteps(study));
   // v2.3: pay operatörün çevrim standardına göredir; eşzamanlı adım bu toplama girmez, payı boş kalır.
-  const total = rows.reduce((s, r) => s + (r.Concurrent ? 0 : r.Contribution ?? 0), 0);
+  const total = totalStandard(rows).Total ?? 0;
   const defs = new Map(deriveSteps(study).map((x) => [x.Name, x]));
   return rows.filter((r) => { const d = defs.get(r.Step); return d && (d.Waste || d.Idea || d.Classification === "NVA" || stepLossSeconds(study, r.Step) !== null); })
     .map((r) => {
