@@ -26,7 +26,7 @@ Bu sürümdeki öteki değişiklikler:
 - **"Gereken gözlem" az ölçümde eksik yazılıyordu (iki sürüm).** Örnek: 4 yazıyordu, hedef hata için 6 gerekiyor.
 - **Eski etüdü açınca sonuç değiştiyse söylenir.** Üstte tek satır: önceki süre, şimdiki süre ve nedeni. Fark yoksa görünmez. Paket tarih taşımadığı için, eski kurallar farklı sonuç veriyorsa paketten açılan etütte yalnız "değişmiş olabilir" denir.
 - Adım adı yazılmamış ölçüm içeren paket artık reddedilir; ölçüm "Adım" adıyla hesaba giriyordu.
-- Sürekli kontrol: her PR'da 512 altın soru yayındaki sürümle yarışır, beklenen sonuç bağımsız hesaptan gelir (`Web/tests/altin/BENI-OKU.md`). Programı değiştirmez.
+- Sürekli kontrol: her PR'da 522 altın soru yayındaki sürümle yarışır, beklenen sonuç bağımsız hesaptan gelir (`Web/tests/altin/BENI-OKU.md`). Programı değiştirmez.
 
 Testler: `Web/tests/v30.test.mjs`, `Web/tests/v32.test.mjs`, `Checks/ExtraChecks.cs`; ortak örnekler (`Shared/esdeger-ornekler.json`) değişmeden geçer.
 

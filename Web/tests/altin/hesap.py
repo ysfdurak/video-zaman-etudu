@@ -105,10 +105,10 @@ def her_hucresi(her, tekrar, ayrac):
     return yaz(her) if tekrar <= 1 else f"{yaz(her)} (×{yaz(tekrar)})"
 
 
-def yarim_gorunen(gecerli, adimlar):
+def yarim_gorunen(gecerli, adimlar, kayitlar):
     """Kayıtlardan yarım görünen çevrimler: her videonun son çevriminde düzenli (her çevrimlik) bir işin geçerli ölçümü yok. Düzenli: ara
     çevrimlerin en az beşte dördünde var. Hepsinde olmayan ya da tek ara çevrime dayanan işte ayrıca çekim ondan önce bitmiş olmalı: son
-    çevrimde listede ondan sonra gelen iş yok. Sıra kayıtlardan değil üretecin adım listesinden bilinir."""
+    çevrimde listede ondan sonra gelen iş yok. Çekim, her çevrimde aynı sayıda yapılan işin ortasında kesildiyse beşte dört aranmaz. Sıra kayıtlardan değil üretecin adım listesinden bilinir."""
     sira = {a["ad"]: i for i, a in enumerate(adimlar)}
     var, video = {}, {}
     for k in gecerli:
@@ -117,10 +117,14 @@ def yarim_gorunen(gecerli, adimlar):
     sonlar = {max(c for c in video if video[c] == v) for v in video.values()}
     ara = [var[c] for c in video if c not in sonlar]
     cikti = set()
+    yapilan = lambda c, ad: sum(bool(k["is"]) for k in kayitlar if k["cevrim"] == c and k["adim"] == ad)
     for c in sonlar if ara else ():
+        son_is = max((k for k in kayitlar if k["cevrim"] == c and k["is"]), key=lambda k: k["bas"])["adim"]
+        oncekiler = {yapilan(x, son_is) for x in video if x not in sonlar}
+        ortasinda = len(ara) > 1 and len(oncekiler) == 1 and yapilan(c, son_is) < min(oncekiler)
         for a in adimlar:
             kac = sum(a["ad"] in x for x in ara)
-            if a["her"] != 1 or a["ad"] in var[c] or not kac or 5 * (len(ara) - kac) > len(ara):
+            if a["her"] != 1 or a["ad"] in var[c] or not kac or (5 * (len(ara) - kac) > len(ara) and not ortasinda):
                 continue
             if (kac == len(ara) and len(ara) > 1) or max(sira[x] for x in var[c]) < sira[a["ad"]]:
                 cikti.add(c)
@@ -224,7 +228,7 @@ def etut(ayar, adimlar, kayitlar, takt=None, dayanak="confirmed", yarim=()):
 
     # Çevrim süresi: çevrimin geçerli kayıtlarının kapladığı süre; yarım görünen çevrim ortalamaya girmez. Üretecin "yarim" bilgisi burada
     # kullanılmaz: çevrimdeki tek kaydı güvenilmez olan iş de çevrimi eksik gösterir ve ekrandaki ortalamanın kuralı budur (BENI-OKU.md).
-    eksikler = yarim_gorunen(gecerli, adimlar)
+    eksikler = yarim_gorunen(gecerli, adimlar, kayitlar)
     tamlar = [c for c in cevrimler if c not in eksikler]
     if tamlar:
         sure = [birlesim([(k["bas"], k["bit"]) for k in gecerli if k["cevrim"] == c]) / 1000 for c in tamlar]

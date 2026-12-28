@@ -318,10 +318,19 @@ public static class StudyRules
             var both = earlier.Where(m => m.ContainsKey(t) && m.ContainsKey(step)).ToList();
             return both.Count(m => m[t] > m[step]) * 2 > both.Count;
         }
+        // Tekrarlanan işin ortasında kesilme: çevrimin son işi önceki bütün çevrimlerde hep aynı sayıda, burada daha az yapılmış
+        var done = study.Observations.Where(o => o.EndMs > o.StartMs && o.Mark is "" or "unreliable").ToList();
+        bool CutInRepeat(int cycle)
+        {
+            var own = done.Where(o => o.Cycle == cycle).ToList();
+            string? last = own.OrderByDescending(o => o.StartMs).FirstOrDefault()?.Step;
+            var times = cycles.Where(c => !ends.Contains(c)).Select(c => done.Count(o => o.Cycle == c && o.Step == last)).ToList();
+            return n > 1 && times.All(v => v == times[0]) && own.Count(o => o.Step == last) < times[0];
+        }
         return ends.Where(cycle => seen.Any(p =>
         {
             var here = firstOf[cycle];
-            if (here.ContainsKey(p.Key) || p.Value < n - (legacy ? 0 : n / 5)) return false;
+            if (here.ContainsKey(p.Key) || p.Value < n - (legacy ? 0 : CutInRepeat(cycle) ? n : n / 5)) return false;
             return legacy || (p.Value == n && n > 1) || !here.Keys.Any(t => After(t, p.Key));
         })).Order().ToList();
     }

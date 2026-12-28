@@ -487,6 +487,14 @@ def unutma(s, r):
                         c.kayit = [k for k in c.kayit if (k["cevrim"], k["adim"]) != (no, a["ad"])]
                         silinen.append((no, "x"))
         s.etut("zor", ["yalnız yarım son çevrim", "unutulan kayıt ve yarım son çevrim", "unutulan kayıt ve yarım son çevrim", "yalnız unutulan kayıt"][i % 4], ayar(tempo=r.choice([95, 105, 110]), pay=r.choice([0, 10, 12])), c)
+    for i in range(10):  # az çevrim: çekim tekrarlanan işin ortasında kesilmiş, sondaki işin kaydı bir kez unutulmuş
+        adimlar = rastgele_adimlar(r, r.randint(2, 4))
+        adimlar[-2]["kez"] = r.randint(2, 4)
+        cevrim = 3 + i % 4
+        c = Cekim(r, adimlar, cevrim, kes=len(adimlar) - 1, kesik=1)
+        no = r.randrange(1, cevrim)
+        c.kayit = [k for k in c.kayit if (k["cevrim"], k["adim"]) != (no, adimlar[-1]["ad"])]
+        s.etut("zor", "az çevrim, unutulan kayıt, çekim tekrarın ortasında bitti", ayar(tempo=r.choice([95, 110]), pay=10), c)
     al = lambda: [adim("Al", "SVA"), adim("Etiketle"), adim("Paketle")]
     tam, unutulan = [(0, 10), (1, 2), (1, 2), (1, 2), (2, 10)], [(0, 10), (1, 2), (1, 2), (1, 2)]
     for konu, cevrimler, yarim, toplam in [("denetim örneği, ikisi birden", [tam] * 3 + [unutulan] + [tam] * 3 + [[(0, 10), (1, 2)]], {8}, 16 + 10 * 6 / 7), ("denetim örneği, yalnız yarım", [tam] * 7 + [[(0, 10), (1, 2)]], {8}, 26),

@@ -320,7 +320,7 @@ internal static class ExtraChecks
         {
             var t = new[] { ("Al", 10), ("Etiketle", 2), ("Etiketle", 2), ("Etiketle", 2), ("Paketle", 10) };
             var u = t[..4]; var y = t[..2];
-            return Near(Toplam(Cekim(t, t, t, u, t, t, t, y)), 16 + 10 * 6 / 7d) && Near(Toplam(Cekim(t, t, t, t, t, t, t, y)), 26) && Near(Toplam(Cekim(t, t, t, u, t, t, t, t)), 24.75);
+            return Near(Toplam(Cekim(t, t, t, u, t, t, t, y)), 16 + 10 * 6 / 7d) && Near(Toplam(Cekim(t, t, t, t, t, t, t, y)), 26) && Near(Toplam(Cekim(t, t, t, u, t, t, t, t)), 24.75) && Near(Toplam(Cekim(t, u, t, y)), 16 + 10 * 2 / 3d);
         });
         Check("denetim: iki çevrimde ara iş hangi çevrimde olursa olsun 15 + 18 ÷ 2 = 24", () =>
         {

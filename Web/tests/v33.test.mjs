@@ -159,6 +159,7 @@ test("unutulan kayıt ve yarım son çevrim birlikte (denetim: 23,0 yerine 24,57
   const tam = [["Al", 10], ["Etiketle", 2], ["Etiketle", 2], ["Etiketle", 2], ["Paketle", 10]], unut = tam.slice(0, 4), yarim = tam.slice(0, 2), tur = { Al: "", Etiketle: "", Paketle: "" };
   yakin(top(kur([tam, tam, tam, unut, tam, tam, tam, yarim], tur)), 16 + 10 * 6 / 7);
   yakin(top(kur([...Array(7).fill(tam), yarim], tur)), 26); yakin(top(kur([tam, tam, tam, unut, ...Array(4).fill(tam)], tur)), 24.75);
+  yakin(top(kur([tam, unut, tam, yarim], tur)), 16 + 10 * 2 / 3, "4 çevrim: üç etiketten biri yapıştırılmışken kesildi");
   // Ortadaki adımı son çevrimde olmayan ama sonrası yapılmış çevrim yarım sayılmaz: seyrek adım 8 çevrimin 6'sında
   const seyrekle = (n) => [["Al", 10], ...(n % 4 ? [["Kontrol", 4]] : []), ["Paketle", 10]];
   assert.deepEqual(incompleteCycles(kur([1, 2, 3, 4, 5, 6, 7, 8].map(seyrekle), { Al: "", Kontrol: "", Paketle: "" })), []);

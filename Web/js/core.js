@@ -542,7 +542,7 @@ export function cycleSpread(cycles, limitPercent = 20, incomplete = []) {
  * son çevrimde yoksa son çevrim yarımdır (ör. video bitti, yalnız ilk adım ölçüldü). En az iki çevrim gerekir;
  * 28 Aralık 2026: adım önceki çevrimlerin beşte birine kadarında görülmese de (kaydı unutulmuş olabilir) düzenli sayılır, ama yalnız son
  * çevrimde ondan sonra gelen hiçbir adım yoksa: video ortasında biten çekimde sondaki adımlar eksik kalır. Karşılaştırılacak tek önceki çevrim
- * varken de aynı koşul aranır; yoksa ilk çevrimde yapılan ara sıra iş, tam olan ikinci çevrimi yarım gösterirdi. legacy: 6. kural ve öncesi.
+ * varken de aynı koşul aranır (çekim tekrarlanan işin ortasında kesilmişse çevrim sayısı azken de tanınır: üç etiketten biri yapıştırılmış); yoksa ilk çevrimde yapılan ara sıra iş, tam olan ikinci çevrimi yarım gösterirdi. legacy: 6. kural ve öncesi.
  * kapsam dışı ve süresiz kayıtlar sayılmaz. Core/StudyRules.cs › IncompleteCycles ile aynı kural.
  */
 export function incompleteCycles(study, cycles = analyzeCycles(study)) {
@@ -562,9 +562,16 @@ function cutEnds(study, cycles, rows, legacy = false) {
   for (const m of earlier) for (const step of m.keys()) if (Math.max(1, study.Frequency?.get(step) ?? 1) === 1) seen.set(step, (seen.get(step) ?? 0) + 1);
   // t, s'den sonra mı başlıyor: ikisinin birlikte görüldüğü önceki çevrimlerin çoğunda
   const after = (t, step) => { const both = earlier.filter((m) => m.has(t) && m.has(step)); return both.filter((m) => m.get(t) > m.get(step)).length * 2 > both.length; };
+  // Tekrarlanan işin ortasında kesilme: çevrimin son işi önceki bütün çevrimlerde hep aynı sayıda, burada daha az yapılmış
+  const done = study.Observations.filter((o) => o.EndMs > o.StartMs && ["", "unreliable"].includes(recordMark(o)));
+  const cutInRepeat = (cycle) => {
+    const own = done.filter((o) => o.Cycle === cycle), last = own.reduce((a, o) => (a && a.StartMs >= o.StartMs ? a : o), null)?.Step;
+    const times = cycles.filter((c) => !ends.includes(c)).map((c) => done.filter((o) => o.Cycle === c && o.Step === last).length);
+    return n > 1 && times.every((v) => v === times[0]) && own.filter((o) => o.Step === last).length < times[0];
+  };
   return ends.filter((cycle) => [...seen].some(([step, k]) => {
     const here = firstOf.get(cycle);
-    if (here.has(step) || k < n - (legacy ? 0 : Math.floor(n / 5))) return false;
+    if (here.has(step) || k < n - (legacy ? 0 : cutInRepeat(cycle) ? n : Math.floor(n / 5))) return false;
     return legacy || (k === n && n > 1) || ![...here.keys()].some((t) => after(t, step));
   })).sort((x, y) => x - y);
 }
