@@ -152,6 +152,7 @@ internal static class GoldenChecks
         d[g + "cevrim › tablo"] = guide.Table; d[g + "cevrim › taban"] = guide.Floor;
         if (shares.AllMs > 0) foreach (var (k, v) in shares.ByClass) d[g + "pay › " + k] = v * 100d / shares.AllMs;
         foreach (var v in StudyRules.VideoSpread(study).Where(v => v.Cycles > 0)) d[g + $"video › v{v.Clip + 1}"] = v.Mean;
+        if (StudyRules.SplitTotal(rows) is var (workPart, waitPart)) { d[g + "bekleme › is"] = workPart; d[g + "bekleme › bekle"] = waitPart; }
         var balance = Advanced.LineBalance(study);
         var takt = Advanced.TaktCheck(rows, study.Takt);
         d[g + "takt › yuk"] = takt.Operator; d[g + "takt › sure"] = study.Takt; d[g + "takt › doluluk"] = takt.Load; d[g + "takt › operator"] = takt.Operators;

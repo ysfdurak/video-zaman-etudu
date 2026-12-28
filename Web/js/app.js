@@ -2,7 +2,7 @@
 import {
   newStudy, newObservation, seconds, videoLabel, everyText, analyzeSteps, analyzeCycles, studentInv, validateSettings,
   exportPackage, importPackage, suggestedFileName, parseNumber, parsePositiveInt, EXTENSION,
-  INFO_FIELDS, cleanInfo, cleanSteps, deriveSteps, inProcessOrder, studyCycleSpread, fullCycles, totalStandard, compareStudies, cleanTakt, stepOrder, VERSION, resultChange, RULE, requiredObservations,
+  INFO_FIELDS, cleanInfo, cleanSteps, deriveSteps, inProcessOrder, studyCycleSpread, fullCycles, totalStandard, splitTotal, compareStudies, cleanTakt, stepOrder, VERSION, resultChange, RULE, requiredObservations,
   ALLOWANCE_PARTS, cleanAllowanceParts, allowanceSum,
   cleanRating, cleanCategories, cleanSampleError, WORK_TYPES, WASTES,
   MODULES, hasModule, cleanModules, copySteps, observerAgreement, toRecord, fromRecord,
@@ -12,7 +12,7 @@ import {
   clipOf, localMs, clipBase, clipName, clipOperator, videoCount, videoSpread, measureScope, cleanExtraVideos, MAX_VIDEOS,
   recommendedCycles, suggestAllowance, machineAllowance, machineRate, STEP_TIMES_MAX, WEIGHT_TABLE, LB_KG, ALLOWANCE_FACTORS, cleanAllowanceAnswers, repeatedRule, cleanRepeatedRule, paceWarnings, PACE_MAX, paceValid, allowanceHigh
 } from "./core.js";
-import { outliers, outlierMarks, histogram, lineBalance, autoBalance, taktCheck, standardWork, improvements, analyzeSampling, sampleGoal, samplesLeft, measureCount, SAMPLE_MIN, randomMoment, stepFrame } from "./advanced.js";
+import { outliers, outlierMarks, histogram, lineBalance, autoBalance, taktCheck, standardWork, improvements, analyzeSampling, sampleGoal, samplesLeft, measureCount, SAMPLE_ROUGH, randomMoment, stepFrame } from "./advanced.js";
 import { stepChart, cycleChart, CLASS_COLORS, histogramChart, yamazumiChart, workChart, samplingChart } from "./charts.js";
 import { reportBytes, allowanceLineLabel, calcNote } from "./report.js";
 import { makeBackup, readBackup, isZip } from "./backup.js";
@@ -2048,12 +2048,18 @@ function seenNote(rows) {
   const steps = rows.filter((r) => r.Seen).map((r) => t("seen.step", { step: r.Step, n: r.OutOf, k: r.Seen, d: everyText({ ...r, Times: 1 }, getLang()) })).join(", ");
   return steps ? t("seen.note", { steps }) : "";
 }
+/** "40 sn: 30 iş, 10 bekleme"; bekleme adımı yoksa boş. */
+function splitNote(rows) {
+  const s = splitTotal(rows);
+  return s ? t("summary.split", { total: fmt3(totalStandard(rows).Total), work: fmt3(s.Work), wait: fmt3(s.Waiting) }) : "";
+}
 /** Hesap adımları: analyzeSteps'in kendi ara değerleri, burada hesap yapılmaz. */
 function renderCalc(study, rows) {
   $("calc").tHead.rows[0].replaceChildren(...t("calc.head").split("|").map((h) => Object.assign(document.createElement("th"), { textContent: h })));
   const blank = txt("");
-  renderTable("calc", rows.length ? [...rows, null] : [], (r) => (r === null
-    ? [txt(t("calc.total")), blank, blank, blank, blank, blank, blank, blank, num(fmt3(totalStandard(rows).Total)), blank]
+  const split = splitTotal(rows), sums = [["calc.total", totalStandard(rows).Total], ...(split ? [["calc.work", split.Work], ["calc.wait", split.Waiting]] : [])];
+  renderTable("calc", rows.length ? [...rows, ...sums] : [], (r) => (Array.isArray(r)
+    ? [txt(t(r[0])), blank, blank, blank, blank, blank, blank, blank, num(fmt3(r[1])), blank]
     : [txt(r.Step), num(fmt3(r.Base)), num(fmtNum(r.Pace)), num(fmt3(r.Normal)), txt(t(r.Machine ? "calc.machine" : "calc.human", { p: fmtNum(r.Rate) })), num(fmt3(r.Standard)),
       num(fmtNum(r.Times)), num(everyText({ ...r, Times: 1 }, getLang())), num(fmt3(r.Contribution)), txt(calcNote(r, getLang()))]));
   $("calc-note").textContent = t("calc.method." + allowanceMethod(study.Settings));
@@ -2087,7 +2093,7 @@ function renderSummary(study, rows) {
   const formula = t("formula." + allowanceMethod(study.Settings), { al: alText });
   // v1.12: tempo ve tolerans onaylanmadan sayı "standart süre" diye gösterilmez; kapasite ve takt da hesaplanmaz.
   const pending = standardPending(study);
-  card(t(!pending ? "summary.total" : plainAverage(study) ? "w.summary.average" : "w.summary.provisional"), total !== null ? `${fmt3(total)} ${unitS}` : "—", [...(missing ? [t("summary.incomplete")] : []), ...(timesNote(rows) ? [timesNote(rows)] : []), ...(seenNote(rows) ? [seenNote(rows)] : []), ...(pending ? [t("w.summary.pending"), ...(plainAverage(study) ? [] : [basis])] : [...(studyCycleSpread(study).Count < recommendedCycles(study).Floor || rows.some((r) => !r.Concurrent && r.Count > 0 && r.Sufficiency !== "Yeterli") ? [t("w.summary.few")] : []), basis, formula]),
+  card(t(!pending ? "summary.total" : plainAverage(study) ? "w.summary.average" : "w.summary.provisional"), total !== null ? `${fmt3(total)} ${unitS}` : "—", [...(splitNote(rows) ? [splitNote(rows)] : []), ...(missing ? [t("summary.incomplete")] : []), ...(timesNote(rows) ? [timesNote(rows)] : []), ...(seenNote(rows) ? [seenNote(rows)] : []), ...(pending ? [t("w.summary.pending"), ...(plainAverage(study) ? [] : [basis])] : [...(studyCycleSpread(study).Count < recommendedCycles(study).Floor || rows.some((r) => !r.Concurrent && r.Count > 0 && r.Sufficiency !== "Yeterli") ? [t("w.summary.few")] : []), basis, formula]),
     ...(inner !== null ? [t("summary.concurrent", { s: `${fmt3(inner)} ${unitS}` })] : []), ...machineNotes(study, rows, pending)]);
   if (!pending) card(t("summary.rate"), total > 0 ? t("summary.rateUnit", { n: (3600 / total).toLocaleString(locale(), { maximumFractionDigits: 0 }) }) : "—");
   // v1.13.4 (H1-1): takt doluluğu ve gereken operatör yalnız operatörün işiyle; makine adımı taktla ayrı karşılaştırılır (Rother ve Harris 2001).
@@ -2731,6 +2737,7 @@ on("sample-delete", async () => {
 });
 
 /** Örnekleme analizi: kartlar, grafik, tablo. */
+const pointText = (v) => (Math.round(v * 10) / 10).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 function refreshSampling() {
   const study = state.current;
   const r = analyzeSampling(study);
@@ -2747,8 +2754,8 @@ function refreshSampling() {
   };
   $("analysis-status").textContent = r.N ? "" : t("s.empty.analysis");
   if (r.N) {
-    const share = (x) => `${x.Category} ${pct(x.Share, 1).replace(/^[+]/, "")}`, seen = r.Rows.filter((x) => x.Count > 0).sort((a, b) => b.Count - a.Count);
-    card(t("w.s.answer"), seen.map(share).join(" · "), [t(r.N < SAMPLE_MIN ? "w.s.few" : r.N >= r.Required ? "w.s.sure" : "w.s.rough", { min: SAMPLE_MIN, e: Math.round(Math.max(...seen.map((x) => x.Half))) })]);
+    const share = (x) => `${x.Category} ${pct(x.Share, 1).replace(/^[+]/, "")}${x.Half ? ` ± ${pointText(x.Half)}` : ""}`, seen = r.Rows.filter((x) => x.Count > 0).sort((a, b) => b.Count - a.Count);
+    card(t("w.s.answer"), seen.map(share).join(" · "), [t(r.N < SAMPLE_ROUGH ? (seen.some((x) => x.Half) ? "w.s.few" : "w.s.fewSame") : r.N >= sampleGoal(r) ? "w.s.sure" : "w.s.rough", { min: SAMPLE_ROUGH, goal: sampleGoal(r), e: Math.round(Math.max(...seen.map((x) => x.Half))) })]);
   }
   card(t("s.card.n"), String(r.N), r.N ? scopeNotes(study) : []);
   if (r.N) {
@@ -2762,7 +2769,7 @@ function refreshSampling() {
   if (r.N) {
     const cap = document.createElement("figcaption"); cap.textContent = t("s.chart");
     fig.append(cap, samplingChart(r.Rows.map((x) => ({ label: x.Category, share: x.Share, low: x.Low, high: x.High, cls: x.Classification,
-      text: `${pct(x.Share, 1).replace(/^[+]/, "")} ± ${(Math.round(x.Half * 10) / 10).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })}` })), { width: chartWidth(fig), classLabel: (c) => c || t("summary.noClass") }));
+      text: `${pct(x.Share, 1).replace(/^[+]/, "")} ± ${pointText(x.Half)}` })), { width: chartWidth(fig), classLabel: (c) => c || t("summary.noClass") }));
   }
   renderTable("s-results", r.Rows, (x) => [txt(x.Category), txt(x.Classification), num(x.Count), num(x.Share === null ? "" : pct(x.Share, 1).replace(/^[+]/, "")),
     num(x.Low === null ? "" : `${pct(x.Low, 1).replace(/^[+]/, "")} – ${pct(x.High, 1).replace(/^[+]/, "")}`), num(x.Required ?? "")], { empty: t("s.countNone") });

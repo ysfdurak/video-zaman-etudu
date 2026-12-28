@@ -379,6 +379,18 @@ public static class StudyRules
         return (with.Count > 0 ? with.Sum(r => r.Contribution!.Value) : null, list.Any(r => r.Contribution is null && r.Count > 0));
     }
 
+    /// <summary>
+    /// Toplamın iş ve bekleme kısmı, ekranda yazıldığı gibi üç basamakla: Work + Waiting = ekrandaki toplam. Türü "Bekleme" olan adım yoksa null. Web: splitTotal.
+    /// </summary>
+    public static (double Work, double Waiting)? SplitTotal(IReadOnlyList<StepResult> rows)
+    {
+        static double Shown(double v) => double.Parse(v.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture), System.Globalization.CultureInfo.InvariantCulture);
+        var waiting = rows.Where(r => r.Waiting && !r.Concurrent && r.Contribution is not null).ToList();
+        if (TotalStandard(rows).Total is not double total || waiting.Count == 0) return null;
+        double w = Shown(waiting.Sum(r => r.Contribution!.Value));
+        return (Shown(Shown(total) - w), w);
+    }
+
     /// <summary>v2.3: eşzamanlı (iç iş) adımların katkı toplamı (sn/çevrim); eşzamanlı adım yoksa null. Web: totalStandard().Concurrent.</summary>
     public static double? ConcurrentStandard(IEnumerable<StepResult> rows)
     {

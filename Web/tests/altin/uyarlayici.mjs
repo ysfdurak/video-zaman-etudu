@@ -73,6 +73,7 @@ function hesap({ core, adv }, study) {
     baz: r.Base, normal: r.Normal, std: r.Standard, tekrar: r.Count || r.Contribution !== null ? r.Times : null, katki: r.Contribution,
     ...(r.Seen ? { gorulen: `${r.Seen}/${r.OutOf}` } : {})
   };
+  const bolum = core.splitTotal?.(rows);
   const spread = core.studyCycleSpread(study), cycles = core.analyzeCycles(study), rec = core.recommendedCycles(study), shares = core.classShares(study);
   const say = core.sufficiencyCounts(rows), sn = (x) => x.Ms / 1000, ham = (liste) => liste.reduce((t, o) => t + o.EndMs - o.StartMs, 0) / 1000;
   const genel = {
@@ -82,6 +83,7 @@ function hesap({ core, adv }, study) {
     cevrim: { n: spread.Count, ort: spread.Mean, cv: spread.Variation, yarim: spread.Rows.filter((c) => c.Incomplete).map((c) => c.Cycle).join(" "),
       isyuku: cycles.reduce((t, c) => t + c.Workload, 0), gecen: cycles.reduce((t, c) => t + c.Elapsed, 0), tablo: rec.Table, taban: rec.Floor }
   };
+  if (bolum) genel.bekleme = { is: bolum.Work, bekle: bolum.Waiting };
   if (shares.AllMs) genel.pay = paylar(Object.fromEntries(Object.entries(shares.ByClass).map(([k, v]) => [k, (v / shares.AllMs) * 100])));
   const sirali = [...study.Observations].sort((a, b) => a.StartMs - b.StartMs || a.EndMs - b.EndMs), dizi = (alan) => sirali.map((o) => o[alan] || "-").join(" | ");
   Object.assign(genel, { notlar: dizi("Note"), puanlar: dizi("Rating") });
@@ -127,6 +129,7 @@ async function excelden(surum, study, lang, g) {
   const ad = Object.keys(etiket).find((k) => ozet.some((r) => r[0] === etiket[k])) ?? null;
   const genel = { etiket: ad, toplam: hucre(etiket[ad]) ?? null, eszamanli: deger("x.o.concurrent"), kapasite: deger("x.o.rate"), yetersiz: deger("x.o.insufficient"), hesaplanamayan: deger("x.o.notComputable"),
     kayip: deger("x.o.loss") ?? 0, yanlisBasma: deger("x.o.error") ?? 0, guvenilmez: deger("x.o.unreliable") ?? 0, aykiri: deger("x.o.outliers") ?? 0, cevrim: { n: deger("x.o.cycles"), cv: deger("x.o.cv") } };
+  if (deger("x.o.wait") !== null) genel.bekleme = { is: deger("x.o.work"), bekle: deger("x.o.wait") };
   const pay = ozet.filter((r) => String(r[0]).startsWith(tx("x.o.share") + " ")).map((r) => [String(r[0]).slice(tx("x.o.share").length + 1), r[1]]);
   if (pay.length) genel.pay = Object.fromEntries(pay.filter(([k]) => ["VA", "SVA", "NVA"].includes(k)));
   if (study.Takt && ad === "standart" && genel.toplam !== null) genel.takt = { doluluk: deger("x.o.load"), operator: deger("x.o.operators"), makine: (deger("x.o.machineOver") ?? "").replaceAll(", ", " ") };
@@ -144,12 +147,12 @@ async function excelden(surum, study, lang, g) {
     Object.assign(adim[ad], r);
   }
   // Hesap sayfası (yayındaki sürümde yoksa sorulmaz): ara değerler öteki sayfalarla aynı, son satır toplam
-  const hesapSayfasi = bul("x.sheet.calc"), govde = hesapSayfasi.slice(1, -1), esit = (a, b) => (a ?? null) === (b ?? null) || Math.abs(a - b) < 1e-9;
+  const hesapSayfasi = bul("x.sheet.calc"), sonSira = hesapSayfasi.findIndex((r) => r[0] === tx("calc.total")), govde = hesapSayfasi.slice(1, sonSira), esit = (a, b) => (a ?? null) === (b ?? null) || Math.abs(a - b) < 1e-9;
   for (const [ad, baz, , normal, , , std, tekrar, kacta, katki] of govde) {
     const r = adim[ad];
     if (!r || !esit(baz, r.baz) || !esit(normal, r.normal) || !esit(std, r.std) || !esit(katki, r.katki) || (std !== null && std !== undefined && !esit((std * tekrar) / kacta, katki))) genel.toplam = `Hesap sayfası farklı: ${ad}`;
   }
-  if (hesapSayfasi.length && (govde.length !== Object.keys(adim).length || !esit(hesapSayfasi.at(-1)[9], genel.toplam))) genel.toplam = "Hesap sayfasının toplamı farklı";
+  if (hesapSayfasi.length && (govde.length !== Object.keys(adim).length || !esit(hesapSayfasi[sonSira][9], genel.toplam) || !esit(hesapSayfasi[sonSira + 1]?.[9], genel.bekleme?.is) || !esit(hesapSayfasi[sonSira + 2]?.[9], genel.bekleme?.bekle))) genel.toplam = "Hesap sayfasının toplamı farklı";
   // Kalan sütunlar. Metin hücreleri dilden bağımsız koda çevrilir; çevrilemeyen hücre "?" olur ve yanlış sayılır.
   const satirlar = tablo(ozet.slice(ayrac), "ozet", lang), analiz = tablo(bul("x.sheet.steps"), "adim", lang), sayi = (l, k) => l.reduce((s, r) => s + (r[k] ?? 0), 0);
   const kod = (hucre, tablo_) => Object.keys(tablo_).find((k) => tablo_[k].includes(hucre)) ?? `? ${hucre}`, tekrarli = study.Settings.RepeatedLow;

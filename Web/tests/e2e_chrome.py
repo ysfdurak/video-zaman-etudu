@@ -431,7 +431,7 @@ async def main():
         check("v1.14 ikinci sütun + ayakta + 8 kg: %18, dört kalem", "%18" in await page.inner_text("#al-result") and len(lines) == 4
               and "İş yapılırken duruş: Ayakta: %4" in lines, lines)
         note = await page.inner_text("#al-note") if await page.is_visible("#al-note") else ""
-        check("v1.14 ikinci sütunda yük payının birinci sütundan alındığı yazar", "birinci sütunundan" in note, note)
+        check("v1.14 ikinci sütunda yük payının kitaptaki tek sütundan geldiği yazar", "tek sütundan" in note and "doğrulanmadı" in note, note)
         await page.select_option("#alq-Personal", "5"); await page.wait_for_timeout(100)
         check("v1.14 birinci sütunda not yok, dört kalem", await page.is_hidden("#al-note") and await page.locator("#al-lines li").count() == 4)
         check("v1.13 tolerans önerisi: 5 + 4 + ayakta 2 + 8 kg 3 = 14", "%14" in await page.inner_text("#al-result"), await page.inner_text("#al-result"))
@@ -457,6 +457,11 @@ async def main():
             await page.fill("#step-times", deger); await page.click("#apply-step"); await page.wait_for_timeout(200)
             await page.click("#st-sum"); uz = await page.inner_text("#summary")
             check(f"çevrimde kaç kez elle: '{deger}'", beklenen in uz, uz)
+        # Hesap adımları kapalı başlar, açılınca satırlar ve toplam görünür
+        check("hesap adımları kapalı başlar", await page.locator("#calc-box[open]").count() == 0)
+        await page.click("#calc-box summary"); satirlar = await page.locator("#calc tbody tr").all_inner_texts()
+        check("hesap adımları: 2,100 × 110 = 2,310, %14 insan payı, 2,633; makine %5; toplam 5,678", len(satirlar) == 3 and all(x in satirlar[0] for x in ("2,100", "110", "2,310", "%14 insan payı", "2,633"))
+              and "%5 makine payı" in satirlar[1] and "5,678" in satirlar[2], str(satirlar))
         # v1.13.4 (H2-3): tempo 50–150 dışı kabul edilir ama uyarılır. Karar 19 Aralık 2026: %10–%300 dışı reddedilir.
         await page.fill("#pace", "1000"); await page.press("#pace", "Tab"); await page.wait_for_timeout(200)
         err = await page.inner_text("#settings-error") if await page.is_visible("#settings-error") else ""

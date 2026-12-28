@@ -54,12 +54,12 @@ test("arayüzdeki her metin anahtarı iki dilde var", () => {
   for (const lang of ["tr", "en"]) assert.deepEqual([...used].filter((k) => !(k in DICT[lang])), [], lang);
 });
 
-test("az gözlemde gösterilen hedef en az 30; hesap değişmez", async () => {
+test("az gözlemde gösterilen hedef en az 100 (28 Aralık 2026, öncesi 30); hesap değişmez", async () => {
   const { analyzeSampling, sampleGoal } = await import("../js/advanced.js");
   const study = { Settings: { Confidence: 95 }, Categories: [{ Name: "A", Classification: "" }], Samples: [{ AtMs: 1, Category: "A" }] };
   const r = analyzeSampling(study);
   assert.ok(Math.abs(r.Required) === 0);
-  assert.equal(sampleGoal(r), 30);
+  assert.equal(sampleGoal(r), 100);
   assert.equal(sampleGoal({ Required: 385 }), 385);
   assert.equal(sampleGoal({ Required: null }), null);
 });

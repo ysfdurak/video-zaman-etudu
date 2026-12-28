@@ -28,9 +28,9 @@ public record Improvement(string Step, string Classification, string Waste, stri
 public record SamplingRow(string Category, string Classification, int Count, double? Share, double? Half, double? Low, double? High, int? Required);
 public record SamplingResult(int N, double Z, double Error, IReadOnlyList<SamplingRow> Rows, int? Required, IReadOnlyDictionary<string, double>? ByClass)
 {
-    /// <summary>Az gözlemde formül 0 gözlem ve ±0 verir; normal yaklaşım için yaygın alt sınır (tarayıcı: SAMPLE_MIN).</summary>
-    public const int Minimum = 30;
-    /// <summary>Gösterilen hedef: hesaplanan sayı, ama en az 30 (tarayıcı: sampleGoal). Hesap değişmez.</summary>
+    /// <summary>"Kaba bakış" ve ilk hedef: ikisi de ürün kararı (28 Aralık 2026), kesin bir istatistik kuralı değildir (tarayıcı: SAMPLE_ROUGH, SAMPLE_MIN).</summary>
+    public const int Rough = 30, Minimum = 100;
+    /// <summary>Gösterilen hedef: hesaplanan sayı, ama en az 100 (tarayıcı: sampleGoal). Hesap değişmez.</summary>
     public int? Goal => Required is int r ? Math.Max(Minimum, r) : null;
 }
 
@@ -54,7 +54,7 @@ public static class Advanced
 
     private static List<StepResult> Rows(Study study) => StudyRules.InProcessOrder(study, Analysis.Steps(study));
 
-    /// <summary>IQR kuralının dışında kalan geçerli kayıtlar (en az 4 geçerli kayıtlı adımlarda).</summary>
+    /// <summary>IQR kuralının dışında kalan geçerli kayıtlar (en az 4 geçerli kayıtlı adımlarda). Niebel ve Freivalds 2009, s. 424-427 de 1,5 × çeyrekler arası kullanır; kitaptaki örnek bunu ortalamaya ekler, burada çeyreğe (Tukey) eklenir.</summary>
     public static IReadOnlyList<OutlierGroup> Outliers(Study study, double factor = 1.5)
     {
         var result = new List<OutlierGroup>();

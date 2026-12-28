@@ -3338,7 +3338,7 @@
           "Base": null,
           "Normal": null,
           "Standard": null,
-          "Every": 1,
+          "Every": 3,
           "Contribution": null,
           "Method": "Tekrar yok; ortalamayı seçebilirsiniz",
           "Groups": [
@@ -3363,7 +3363,7 @@
           "Base": null,
           "Normal": null,
           "Standard": null,
-          "Every": 1,
+          "Every": 3,
           "Contribution": null,
           "Method": "Tekrar yok; ortalamayı seçebilirsiniz",
           "Groups": [
@@ -3388,7 +3388,7 @@
           "Base": null,
           "Normal": null,
           "Standard": null,
-          "Every": 1,
+          "Every": 3,
           "Contribution": null,
           "Method": "Tekrar yok; ortalamayı seçebilirsiniz",
           "Groups": [
@@ -3990,7 +3990,7 @@
           "Base": null,
           "Normal": null,
           "Standard": null,
-          "Every": 1,
+          "Every": 1.3333333333333333,
           "Contribution": null,
           "Method": "Tekrar yok; ortalamayı seçebilirsiniz",
           "Groups": [
@@ -4806,7 +4806,7 @@
           "Base": null,
           "Normal": null,
           "Standard": null,
-          "Every": 1,
+          "Every": 2,
           "Contribution": null,
           "Method": "Tekrar yok; ortalamayı seçebilirsiniz",
           "Groups": [
@@ -7792,7 +7792,7 @@
           "Base": null,
           "Normal": null,
           "Standard": null,
-          "Every": 1,
+          "Every": 3,
           "Contribution": null,
           "Method": "Tekrar yok; ortalamayı seçebilirsiniz",
           "Groups": [
@@ -12324,7 +12324,7 @@
           "Base": null,
           "Normal": null,
           "Standard": null,
-          "Every": 1,
+          "Every": 2,
           "Contribution": null,
           "Method": "Tekrar yok; ortalamayı seçebilirsiniz",
           "Groups": [
@@ -15301,7 +15301,7 @@
           "Base": null,
           "Normal": null,
           "Standard": null,
-          "Every": 1,
+          "Every": 2,
           "Contribution": null,
           "Method": "Tekrar yok; ortalamayı seçebilirsiniz",
           "Groups": [
@@ -15359,7 +15359,7 @@
           "Base": null,
           "Normal": null,
           "Standard": null,
-          "Every": 1,
+          "Every": 2,
           "Contribution": null,
           "Method": "Tekrar yok; ortalamayı seçebilirsiniz",
           "Groups": [

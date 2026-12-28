@@ -43,5 +43,22 @@
   "ozet": "tempo %110, pay %10: 10 sn bekleme 12,1 sn yerine 11 sn; ana daldaki sorularda bekleme adımı yoktu, yeni sorular zor-228 ve sonrası",
   "neden": "Kullanıcının saha kararı (28 Aralık 2026): bekleyen kişi hızlı bekleyemez.",
   "sorular": []
+ },
+ {
+  "tur": "seyrek adım: görüldüğü çevrim oranına bölünüyor",
+  "sayi": 0,
+  "ozet": "10 sn iş, 4 çevrimin 1'inde 18 sn bekleme, sıklık yazılmamış: 28 sn yerine 14,5 sn; ana daldaki sorularda sıklığı yazılmamış seyrek adım yoktu, yeni sorular zor kümesinin sonunda",
+  "neden": "Kullanıcının kararı (28 Aralık 2026): program soru sormadan oranı kullanır, tek satır bilgi verir; elle yazılan sıklık her zaman üstündür.",
+  "sorular": []
+ },
+ {
+  "tur": "iş örneklemesi: gösterilen ilk hedef 30 yerine 100 gözlem",
+  "sayi": 2,
+  "ozet": "hesaplanan gereken sayı 100'den küçükse 100 yazar; büyükse hesap değişmedi",
+  "neden": "Kullanıcının kararı (28 Aralık 2026): 30 gözlem kaba bakış sayılır. 100 için kesin bir istatistik kuralı iddia edilmez.",
+  "sorular": [
+   "defterden-008",
+   "defterden-009"
+  ]
  }
 ]

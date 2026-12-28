@@ -9,6 +9,7 @@ Her PR'da aynı sorular iki koda sorulur: PR'ın kodu ve yayındaki kod (`main`)
 | `uyarlayici.mjs` | Bir soruyu tarayıcı koduna sorar. C# karşılığı `Checks/GoldenChecks.cs` |
 | `yaris.mjs` | Karşılaştırma, karar, özet. Ortak şablondan kopyalanır, burada değiştirilmez (`ysfdurak.com/sablonlar/surekli-kontrol`); alan adlarının Türkçesi `altin.json` → `adlar` |
 | `bilinen.json` | `acik`: iki sürümün de yanlış yaptığı sorular. `kabul`: gerekçeli gerileme (gündelikte geçmez). `eskiKayit`: gerekçeli eski kayıt farkı |
+| `fark-aciklama.json` | Bilerek yapılan davranış değişiklikleri: tür, kaç soru, örnek, neden (yarış okumaz; özet değişen soruları zaten yazar) |
 | `eski-kayit/` | v2.7.2, v2.7.5, v2.8.0, v2.9.0 kodunun yazdığı paketler, tarayıcı kayıtları ve o gün gösterdiği sayılar (`eski-kayit-uret.mjs`) |
 
 Yerelde (yayındaki kod `../yayinda` klasöründeyse):
@@ -21,16 +22,20 @@ node $a/yaris.mjs --uyarlayici $a/uyarlayici.mjs --sorular $a/altin.json --bilin
 ## Hesap yöntemi
 
 - **Seçilen zaman:** geçerli kayıtların ortalaması. Tekrar eden süre yönteminde süreler grup hassasiyetine yuvarlanır (yarım yukarı); en az iki kez görülen grupların en kısası (`lowest`) ya da en çok görüleni (`mode`, eşitlikte kısası), grubun kendi ortalamasıyla.
-- **Tempo:** kayıt puanı, yoksa adım temposu, yoksa etüt temposu. Makine adımında etüt temposu yerine %100. Ortalamada her kaydın normal süresi bulunup ortalanır; tekrar yönteminde puanların düz ortalaması alınır.
-- **Pay:** `normal` × (1 + p), `shift` ÷ (1 − p). İstenirse makineye pay eklenmez.
-- **Çevrimde kaç kez:** üreteç işi kendisi yaptırdığı için adımın her çevrimde kaç kez yapıldığını bilir; kayıtlardan tahmin edilmez. Yapıldığı tam çevrimlerin ortalaması alınır, N çevrimde bir yapılan adım N'ye bölünür. Tek çevrimde 1. Yarıda kesilen çevrim sayılmaz.
+- **Tempo:** kayıt puanı, yoksa adım temposu, yoksa etüt temposu. Makine adımında etüt temposu yerine %100. Türü "Bekleme" olan adımda hiçbir tempo uygulanmaz. Ortalamada her kaydın normal süresi bulunup ortalanır; tekrar yönteminde puanların düz ortalaması alınır.
+- **Pay:** `normal` × (1 + p), `shift` ÷ (1 − p). Pay insanındır: makine adımına yalnız kullanıcının yazdığı makine payı aynı yöntemle eklenir (varsayılan 0).
+- **Çevrimde kaç kez:** üreteç işi kendisi yaptırdığı için adımın her çevrimde kaç kez yapıldığını bilir; kayıtlardan tahmin edilmez. Yapıldığı tam çevrimlerin ortalaması alınır, N çevrimde bir yapılan adım N'ye bölünür. Tek çevrimde de kayıt sayısı kadardır; kullanıcı sayıyı elle yazdıysa o geçerlidir. Yarıda kesilen çevrim sayılmaz.
 - **İşaret:** süresi güvenilmez kayıt ortalamaya girmez, tekrarı sayılır; kayıp yalnız NVA payına girer; yanlış basılan hiçbir yere girmez.
 - **Eşzamanlı iş** toplama girmez; payda başka işin içinde kalan kısmı bir kez sayılır.
 - **Birden çok video:** n. videonun konumu (n − 1) × 10⁹ ms ile başlar.
 - **Güven:** Student t (tam sayı serbestlik derecesinde kapalı seri), örneklem sapması. Gereken gözlem: bağıl hatayı hedefe indiren en küçük n (±1 kabul, ekranda "yaklaşık").
 - **Yarım çevrim (çevrim süresi için):** ekrandaki kural kayıtlardan karar verir: her videonun son çevriminde, öteki çevrimlerin hepsinde geçerli ölçümü olan çevrimlik bir iş eksikse o çevrim ortalamaya girmez. Ara çevrimde bir işin ölçümü dışarıdaysa çevrim o süre kadar kısa görünür. Bu bir karardır; soru uygulamanın kararı uyguladığını gösterir, kararın iyi olduğunu göstermez.
-- **Tek çevrimde 3 ölçüm 1 sayılır:** iş gerçekten 3 kez yapılmış da olabilir, kayıttan ayırt edilemez. Bu da karardır.
-- **Aykırı:** Tukey 1,5 × IQR, çeyrekler R tip 7, en az 4 kayıt.
+- **Tek çevrimde 3 kayıt 3 kez yapılmış sayılır** (28 Aralık 2026 saha kararı; öncesinde 1). Aynı iş yalnız örnek olsun diye 3 kez ölçülmüş de olabilir, kayıttan ayırt edilemez.
+- **Seyrek adım:** sıklığı yazılmamış adım tam çevrimlerin yalnız bir kısmında yapıldıysa süresi o orana bölünür. Güvenilmez kayıtta iş yapılmıştır; adımın yalnız yanlış basılmış ya da kayıp kaydı olan çevrim orana girmez. Kaydı unutulan adım seyrek adımdan ayırt edilemez.
+- **Bekleme kısmı:** bekleme ve toplam üç basamağa yuvarlanır, iş kısmı aradaki farktır; iki parça ekrandaki toplamı tam tutar.
+- **`saha` türü:** eski sürümde alanı olmayan girdi (elle yazılan tekrar ya da sıklık 1, makine payı) taşıyan etüt; eski sürüm bu soruyu koşamaz.
+- **Kitaptan iki örnek** (Groover, *Work Systems*, bölüm 2; yayıncı önizlemesinden arama sonucuyla görüldü): insan 1,0 dk, makine 2,0 dk, insan payı %15 → 3,15 dk, makine payı %30 ile 3,75 dk; her çevrim 3,23 dk, 5 çevrimde bir 1,25 dk, pay %15 → 4,00 dk.
+- **Aykırı:** Tukey 1,5 × IQR (Niebel ve Freivalds 2009, s. 424-427 de 1,5 × çeyrekler arası kullanır; kitaptaki örnek bunu ortalamaya ekler, burada çeyreğe eklenir), çeyrekler R tip 7, en az 4 kayıt.
 - **Sayı yazımı:** "12,5" ve "12.5" aynı; Türkçede "1.250", İngilizcede "1,250" iki türlü okunduğu için reddedilir.
 - Karşılaştırma payı: 10⁻⁷ göreli.
 
@@ -45,10 +50,10 @@ Bağımsız hesap bu sayıları uygulamayla ortak kullanır: tablo yanlışsa ik
 
 | Sayı | Uygulamanın gösterdiği kaynak | Durum |
 |---|---|---|
-| Pay tablosu (kişisel 5/7, temel 4, duruş, ışık, gürültü, dikkat, tekdüzelik) | Kanawaty (1992), ILO; Freivalds ve Niebel (2009); ikinci sütun Abu Bakar vd. üzerinden | Kaynağın aslına bu işte bakılmadı: **doğrulanmadı**. Uygulama ikinci sütunun yük ve tekdüzelik satırlarını kendisi de doğrulanmamış sayıyor |
-| Ağırlık payı (libre) | Aynı tablo | **Doğrulanmadı** |
-| Çevrim sayısı tablosu (200 … 3) | General Electric (Erie Works) Time Study Manual | Aslına bakılmadı: **doğrulanmadı** |
-| İş örneklemesinde en az 30 gözlem | "Yaygın alt sınır", kaynak adı yok | **Doğrulanmadı** |
+| Pay tablosu (temel 5 + 4, ayakta 2, duruş, ışık, gürültü, dikkat, tekdüzelik) | Niebel ve Freivalds (2009), Tablo 11.9, s. 456 | 5 + 4, ayakta 2, duruş 0/2/7 ve ışık 0/2/5 aynı (28 Aralık 2026). Gürültü, dikkat ve tekdüzelik satırları bu karşılaştırmada yoktu: **doğrulanmadı**. İkinci sütun (%7) bu kitapta yok: **doğrulanmadı** |
+| Ağırlık payı (libre) | Aynı tablo | 12 satır aynı (28 Aralık 2026). Kg karşılığı ve üst satıra yuvarlama ürün kararı |
+| Çevrim sayısı tablosu (200 … 3) | General Electric (Erie Works); Niebel ve Freivalds (2009), Tablo 10.2, s. 423 | 11 satır aynı (28 Aralık 2026) |
+| İş örneklemesinde 30 gözlem "kaba bakış", ilk hedef 100 | Kaynak yok | Ürün kararı |
 | İki gözlemci sınırları (0,5 sn, %5) | Kaynak yok | Ürün kararı |
 | Aykırı için en az 4 kayıt | Kaynak yok | Ürün kararı |
 | t ve normal dağılım, Tukey 1,5 × IQR | Formülden hesaplanır | Bağımsız hesap |

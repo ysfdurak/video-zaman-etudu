@@ -1,11 +1,12 @@
-// Saha kararları (28 Aralık 2026): tek çevrimde tekrar, beklemeye tempo yok, makineye dinlenme payı yok, makine payı ayrı. Sayılar elle hesaplandı.
+// Saha kararları (28 Aralık 2026): tek çevrimde tekrar, beklemeye tempo yok, makineye dinlenme payı yok, makine payı ayrı,
+// seyrek adım, hesap adımları, yük tablosu, bekleme kısmı, iş örneklemesi hedefi. Sayılar elle hesaplandı.
 // C# karşılığı: Checks/ExtraChecks.cs "saha:" satırları (aynı sayılar).
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { newStudy, analyzeSteps, totalStandard, exportPackage, importPackage, toRecord, fromRecord, resultChange, everyText, cleanStepTimes, standardPending } from "../js/core.js";
-import { taktCheck, lineBalance } from "../js/advanced.js";
-import { reportSheets } from "../js/report.js";
+import { newStudy, analyzeSteps, totalStandard, exportPackage, importPackage, toRecord, fromRecord, resultChange, everyText, cleanStepTimes, standardPending, setRecordMark, suggestAllowance, splitTotal, WEIGHT_TABLE, LB_KG } from "../js/core.js";
+import { taktCheck, lineBalance, analyzeSampling, sampleGoal, samplesLeft } from "../js/advanced.js";
+import { reportSheets, calcNote } from "../js/report.js";
 import { t } from "../js/i18n.js";
 
 const kur = (cevrimler, turler, ayar = {}, ek = {}) => {
@@ -20,6 +21,9 @@ const paket = (s) => importPackage(new TextEncoder().encode(exportPackage(s))), 
 const koli = (ayar, ek) => kur([[["Koli al", 4], ["Etiketle", 2], ["Etiketle", 2], ["Etiketle", 2]]], { "Koli al": "", Etiketle: "" }, ayar, ek);
 const bekle = (ayar, ek) => kur([[["Topla", 30], ["Bekle", 10]], [["Topla", 30], ["Bekle", 10]]], { Topla: "", Bekle: "Wait" }, ayar, ek);
 const pres = (ayar, ek) => kur([[["Yükle", 10], ["Pres", 40], ["Boşalt", 10]], [["Yükle", 10], ["Pres", 40], ["Boşalt", 10]]], { Yükle: "", Pres: "Machine", Boşalt: "" }, { Pace: 110, Allowance: 10, ...ayar }, ek);
+
+const seyrek = (hangi, ek) => kur([1, 2, 3, 4].map((c) => (hangi.includes(c) ? [["Topla", 10], ["Bekle", 18]] : [["Topla", 10]])), { Topla: "", Bekle: "" }, {}, ek);
+const satir = (s, dil, sayfa, ad) => reportSheets(s, new Date(0), dil).find((x) => x.name === t(sayfa, {}, dil)).rows.find((r) => r[0] === ad);
 
 test("1. tek çevrim: 4 + 3 × 2 = 10 sn; elle 1 yazılınca 6 sn; paket ve kayıt taşır", () => {
   const s = koli(); yakin(top(s), 10); assert.equal(everyText(bul(s, "Etiketle")), "1 (×3)");
@@ -62,10 +66,69 @@ test("7. eski etüt: önceki sayı, şimdiki sayı ve yalnız sonucu değiştire
   bak(koli({}, eski), 6, 10, [2]);
   bak(bekle({ Pace: 110, Allowance: 10 }, eski), 48.4, 47.3, [3]);
   bak(pres({}, eski), 68.2, 64.2, [4]);
+  bak(seyrek([2], eski), 28, 14.5, [5]);
   assert.equal(resultChange(pres({ MachineAllowance: false }, eski)), null, "eski anahtarla pay zaten eklenmiyordu: sonuç aynı, satır yok");
   assert.equal(resultChange({ ...pres(), Rule: 2 }).Before.toFixed(1), "68.2", "2. kuralla kaydedilmiş etüt");
   const yeni = pres(); assert.equal(resultChange(yeni), null); assert.equal(resultChange(paket(yeni)), null, "bugün yazılan paket");
-  for (const lang of ["tr", "en"]) for (const k of [2, 3, 4]) assert.notEqual(t("result.why." + k, {}, lang), "result.why." + k);
+  for (const lang of ["tr", "en"]) for (const k of [2, 3, 4, 5]) assert.notEqual(t("result.why." + k, {}, lang), "result.why." + k);
+});
+test("A. seyrek adım: 4 çevrimin 1'inde 18 sn → 10 + 18 ÷ 4 = 14,5; elle yazılan sıklık üstün", () => {
+  const s = seyrek([2]), r = bul(s, "Bekle"); yakin(top(s), 14.5); assert.deepEqual([r.Seen, r.OutOf, r.Every], [1, 4, 4]);
+  assert.equal(calcNote(r, "tr"), "4 çevrimden 1 tanesinde görüldü: ÷ 4");
+  s.Frequency.set("Bekle", 1); yakin(top(s), 28); yakin(top(paket(s)), 28); assert.equal(bul(s, "Bekle").Seen, null);
+  s.Frequency.set("Bekle", 2); yakin(top(s), 19);
+  yakin(top(seyrek([1, 3])), 19, "4 çevrimin 2'si"); assert.equal(everyText(bul(seyrek([2, 3, 4]), "Bekle"), "tr"), "1,33");
+});
+test("A. işaretli kayıt oranı bozmaz: güvenilmez görülmüş sayılır (÷ 2), ölçüm hatası ve kayıp orana girmez (÷ 3)", () => {
+  for (const [isaret, beklenen] of [["unreliable", 19], ["error", 16], ["loss", 16]]) {
+    const s = seyrek([2]); s.Observations.push({ Step: "Bekle", Cycle: 3, StartMs: 900000, EndMs: 905000, Classification: "", Excluded: false });
+    setRecordMark(s.Observations.at(-1), isaret); yakin(top(s), beklenen, isaret);
+  }
+});
+test("A. yarım kalan son çevrim orana girmez; kaydı unutulan adım seyrek adımdan ayırt edilemez (bilinen sınır)", () => {
+  const tam = [["Al", 4], ["Kapat", 6]], s = kur([tam, [...tam, ["Kontrol", 9]], tam, [["Al", 4]]], { Al: "", Kapat: "", Kontrol: "" });
+  yakin(top(s), 4 + 6 + 9 / 3);
+  const unutulan = (n) => kur(Array.from({ length: n }, (_, i) => (i === 1 ? [["Al", 4]] : tam)), { Al: "", Kapat: "" });
+  yakin(top(unutulan(4)), 8.5, "gerçekte 10"); yakin(top(unutulan(10)), 9.4, "gerçekte 10");
+});
+test("B. hesap sayfası ara değerlerden: satırlar analyzeSteps ile aynı, toplam satırı var (TR/EN)", () => {
+  const s = pres({ MachineRate: 5 });
+  for (const lang of ["tr", "en"]) {
+    yakin(satir(s, lang, "x.sheet.calc", t("calc.total", {}, lang))[9], 66.2);
+    for (const k of analyzeSteps(s)) {
+      const r = satir(s, lang, "x.sheet.calc", k.Step);
+      assert.deepEqual([r[1], r[2], r[3], r[6], r[7], r[8], r[9]], [k.Base, k.Pace, k.Normal, k.Standard, k.Times, k.Every, k.Contribution]);
+      yakin(r[1] * r[2] / 100 * (1 + r[4] / 100) * r[7] / r[8], r[9], "satır kendi içinde tutar");
+    }
+    for (const k of ["calc.head", "x.calc"]) assert.equal(t(k, {}, lang).split("|").length, t(k, {}, "tr").split("|").length);
+  }
+});
+test("C. yük tablosu: her satırın kg karşılığı kendi payını verir; varsayılan yük yok; eski cevap korunur", () => {
+  for (const [lb, pay] of WEIGHT_TABLE) assert.equal(suggestAllowance({ Weight: lb * LB_KG }).Total, 9 + pay, `${lb} libre`);
+  assert.equal(suggestAllowance().Total, 9);
+  const s = pres({ Allowance: 16 }, { AllowanceParts: { Personal: 5, Fatigue: 11 }, AllowanceAnswers: { Personal: 5, Weight: 15 } });
+  for (const x of [paket(s), kayit(s)]) { assert.deepEqual(x.AllowanceAnswers, { Personal: 5, Weight: 15 }); assert.equal(x.Settings.Allowance, 16); }
+  assert.match(t("w.al.wt.source", {}, "tr"), /Tablo 11\.9, s\. 456/); assert.match(t("w.al.weight2", {}, "tr"), /doğrulanmadı/);
+});
+test("D. bekleme ayrı görünür: 40 = 30 + 10; parçalar ekrandaki üç basamaklı toplamı tutar; bekleme yoksa satır yok", () => {
+  assert.deepEqual(splitTotal(analyzeSteps(bekle())), { Work: 30, Waiting: 10 });
+  assert.equal(splitTotal(analyzeSteps(pres())), null);
+  // (1,2345 + 0,6785) ÷ 0,85 = 2,2506; ayrı yuvarlansa 1,452 + 0,798 = 2,250 olurdu, ekranda 2,251 yazıyor
+  const s = kur([[["Topla", 1.2345], ["Bekle", 0.6785]]], { Topla: "", Bekle: "Wait" }, { Allowance: 15, AllowanceMethod: "shift" });
+  s.Observations = [["Topla", 1, 0, 1234], ["Bekle", 1, 1234, 1913], ["Topla", 2, 2000, 3235], ["Bekle", 2, 3235, 3913]].map(([Step, Cycle, StartMs, EndMs]) => ({ Step, Cycle, StartMs, EndMs, Classification: "", Excluded: false }));
+  assert.equal(top(s).toFixed(3), "2.251"); assert.deepEqual(splitTotal(analyzeSteps(s)), { Work: 1.453, Waiting: 0.798 });
+  for (const lang of ["tr", "en"]) {
+    assert.equal(satir(s, lang, "x.sheet.summary", t("x.o.work", {}, lang))[1], 1.453); assert.equal(satir(s, lang, "x.sheet.summary", t("x.o.wait", {}, lang))[1], 0.798);
+    assert.equal(satir(s, lang, "x.sheet.calc", t("calc.wait", {}, lang))[9], 0.798);
+    assert.equal(satir(pres(), lang, "x.sheet.summary", t("x.o.wait", {}, lang)), undefined);
+  }
+});
+test("F. iş örneklemesi: ilk hedef 100 gözlem, hesaplanan daha büyükse o; metin kesin kural demez", () => {
+  const orn = (n, k) => newStudy({ Name: "Ö", Code: "O", StudyType: "sampling", SampleError: 5, Categories: [{ Name: "Çalışıyor", Classification: "VA" }, { Name: "Bekliyor", Classification: "NVA" }],
+    Samples: Array.from({ length: n }, (_, i) => ({ AtMs: i * 1000, Category: i < k ? "Bekliyor" : "Çalışıyor" })) });
+  assert.equal(sampleGoal(analyzeSampling(orn(40, 2))), 100, "p = %5: formül 73 verir"); assert.equal(samplesLeft(orn(40, 2)), 60);
+  assert.equal(sampleGoal(analyzeSampling(orn(40, 20))), 385, "p = %50: 1,96² × 0,25 ÷ 0,05² = 384,1");
+  for (const k of ["w.s.few", "w.s.fewSame"]) assert.match(t(k, { min: 30, goal: 100, e: 9 }, "tr"), /30 gözlem yalnız kaba bir bakış.*100/);
 });
 test("4. tempo açıklaması: iki dilde sabit satır, sayı tutar (60 × 1,2 = 72)", () => {
   assert.equal(t("w.pace.fixed", {}, "tr"), "%100'ün üstü hızlı çalışma demektir. 60 sn ölçülen iş %120 tempoda 72 sn sayılır; normal hızdaki kişi bu sürede yapar.");

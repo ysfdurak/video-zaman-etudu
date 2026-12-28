@@ -83,16 +83,18 @@ Otomatik uçtan uca test Chrome'da 48 adımı kapsadı. Kendi bilgisayarında ş
 - [ ] Ölçüm: yalnız **Oynat** → "ölçüm başlamadı" uyarısı. **Başla** → video oynuyor, düğmede `"…" bitti`. Enter ile iki çevrim ölç; **Ölçümü bitir** yalnız ölçerken görünüyor.
 - [ ] Video sesli/uzun dosyada (gerçek telefon videosu) Başla'dan sonra gecikme yok; çizgiyi sürükleyince video duruyor.
 - [ ] Analiz: kart "Çevrim başına ortalama süre", kapasite yok. Tolerans boşken **Onayla…** → uyarı. 12 yaz, onayla → "standart süre", "Ön sonuç" satırı ve kapasite.
-- [ ] İş örneklemesi: üç hazır kategori; kategoriye basınca başka ana geçiyor; **Son gözlemi geri al** o ana dönüyor. Analiz: 30 gözlemden önce "Henüz az gözlem var".
+- [ ] İş örneklemesi: üç hazır kategori; kategoriye basınca başka ana geçiyor; **Son gözlemi geri al** o ana dönüyor. Analiz: 30 gözlemden önce "Henüz az gözlem var", 30'dan sonra "Kaba bakış", hedef en az 100.
 - [ ] Demo etüdü aç → standart süre **14,235 sn** (16,824 ise eşzamanlı işareti düşmüştür). Programı kapat, etüdü listeden yeniden aç: sayı aynı, Tanım'da Tarama adımı işaretli.
 
 ## v2.5: uzman incelemesi
 - [ ] Tanım: "Sınıf, tür… sütunlarını göster" → bir adımın türünü Makine yap. Tempo 110, tolerans 10 ile onayla: o adımın Tempo % sütunu 100, kartta "Makine adımı (…): tempo uygulanmadı".
-- [ ] "Makine adımlarına da tolerans ekle" kutusunu kaldır: standart süre düşüyor, kartta "Makine adımına tolerans eklenmedi".
+- [ ] Aynı kartta "Makine adımına tolerans eklenmedi". Makine payı % kutusuna 5 yaz: yalnız makine adımının standardı artıyor, "Hesabı göster" tablosunda "%5 makine payı".
+- [ ] Bir adımın türünü Bekleme yap: Tempo % sütunu 100, kartta "… sn: … iş, … bekleme" ve iki parça toplamı tutuyor.
+- [ ] Bir çevrimde adımı atla: tablonun altında "Her çevrimde görülmeyen adım" satırı. "Her N çevrimde" alanına 1 yaz: satır kalkıyor.
 - [ ] Ölçüm → **+ Başka video ekle** → başka bir operatörün videosu: çevrim numarası kaldığı yerden artıyor, operatör adı isteniyor. İki çevrim ölç.
 - [ ] Kayıtlar'da ilk videonun kaydına tıkla: oynatıcı ilk videoya geçip o ana gidiyor. Programı kapat, etüdü yeniden aç: iki video da sorulmadan açılıyor.
 - [ ] Analiz: "2 video, 2 operatör" ve "Videolara göre çevrim" kartı. Excel ham ölçümlerde Video sütunu.
-- [ ] "Oranı bilmiyorum…": ayakta, 8 kg → %14. **Bu oranı yaz** → alanlar doluyor, sonuç hâlâ onay bekliyor.
+- [ ] "Oranı bilmiyorum…": ayakta; "Yük payı ekle" listesini aç, 20 libre (9,07 kg) seç → %14. **Bu oranı yaz** → alanlar doluyor, sonuç hâlâ onay bekliyor.
 - [ ] Bir kaydı "Ölçüm hatası", birini "Kayıp", birini "Süresi güvenilmez" yap: kayıp NVA payında, öteki ikisi ayrı satırda; güvenilmez kayıtlı adımın (×n) değeri düşmüyor, hatalınınki düşüyor.
 
 

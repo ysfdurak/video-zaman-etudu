@@ -756,6 +756,17 @@ export function parseTime(text, name) {
  * Çevrim başına standart süre (katkıların toplamı) ve eksik adım var mı.
  * Eşzamanlı (iç iş) adımlar toplama girmez; katkıları Concurrent olarak ayrıca döner (yoksa null).
  */
+/**
+ * Toplamın iş ve bekleme kısmı, ekranda yazıldığı gibi üç basamakla: Work + Waiting = ekrandaki toplam (bekleme ve toplam yuvarlanır, iş farktır).
+ * Türü "Bekleme" olan adım yoksa null. Eşzamanlı iş toplamda olmadığı için burada da yoktur. C#: StudyRules.SplitTotal.
+ */
+export function splitTotal(rows) {
+  const round = (v) => Number(v.toLocaleString("en-US", { useGrouping: false, maximumFractionDigits: 3 }));
+  const total = totalStandard(rows).Total, waiting = rows.filter((r) => r.Waiting && !r.Concurrent && r.Contribution !== null);
+  if (total === null || !waiting.length) return null;
+  const w = round(waiting.reduce((s, r) => s + r.Contribution, 0));
+  return { Work: round(round(total) - w), Waiting: w };
+}
 export function totalStandard(rows) {
   const own = rows.filter((r) => !r.Concurrent);
   const withStd = own.filter((r) => r.Contribution !== null);

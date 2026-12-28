@@ -785,7 +785,7 @@ internal static class V2Checks
             var s = new Study { StudyType = "sampling" };
             bool none = Advanced.MeasureCount(s) == 0 && Advanced.SamplesLeft(s) is null;
             void Add(int n, string c) { for (int i = 0; i < n; i++) s.Samples.Add(new Sample { AtMs = s.Samples.Count * 1000, Category = c }); }
-            Add(1, "A"); bool one = Advanced.MeasureCount(s) == 1 && Advanced.SamplesLeft(s) == 29;
+            Add(1, "A"); bool one = Advanced.MeasureCount(s) == 1 && Advanced.SamplesLeft(s) == 99;
             Add(25, "A"); Add(14, "B");
             return none && one && Advanced.MeasureCount(s) == 40 && Advanced.SamplesLeft(s) == 310;
         });

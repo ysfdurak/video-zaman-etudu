@@ -1,14 +1,29 @@
 # Sıradaki sürüm (yayımlanmadı)
 
+**Saha kararları: bazı kayıtlı etütlerin sonucu değişir (iki sürüm).** Değişen etüt açılınca üstte tek satır: önceki süre, şimdiki süre, nedeni. Dosyalar olduğu gibi açılır, hiçbir kayıt silinmez.
+
+- **Tek çevrimlik etüt:** üç etiket kaydı üç kez yapılmış sayılır (4 sn alma + 3 × 2 sn: 6 yerine 10 sn). "Çevrimde kaç kez" elle yazılabilir.
+- **Bekleme tempoyla çarpılmaz** ve sonuçta ayrı yazılır: "40 sn: 30 iş, 10 bekleme". Tempo %110, pay %10 ile 10 sn bekleme 12,1 yerine 11 sn.
+- **Makineye dinlenme payı eklenmez.** Yükleme 10 + pres 40 + boşaltma 10, tempo %110, pay %10: 68,2 yerine 64,2 sn; 42 sn taktta yanlış alarm kalktı. Gerekirse ayrı "Makine payı %" yazılır, varsayılan 0.
+- **Her çevrimde görülmeyen adım** kendiliğinden görüldüğü çevrim oranına bölünür: 10 sn iş + 4 çevrimin 1'inde 18 sn: 28 yerine 14,5 sn. Tek satır bilgi çıkar, yazdığınız sıklık her zaman üstündür.
+- **"Hesabı göster":** her adımın ölçülen süresi, temposu, payı, tekrarı ve katkısı tek tabloda; Excel'de "Hesap" sayfası.
+- **Yük payı isteğe bağlı:** kg kutusu yerine kaynağı yazılı tablo; varsayılan kapalı. Eski etütteki cevap ve oran korunur.
+- Tempo kutusunun altında sabit açıklama. İş örneklemesinde 30 gözlem "kaba bakış", ilk hedef 100; ± payı oranın yanında.
+- Paket: isteğe bağlı `StepTimes` ve `Settings.MachineRate`. Eski sürüm yeni paketi açar, bu alanları görmez ve eski kuralla hesaplar.
+
+Testler: `Web/tests/v33.test.mjs`, `Checks/ExtraChecks.cs` ("saha:").
+
+Bu sürümdeki öteki değişiklikler:
+
 - **Yeni işaret: "Süresi güvenilmez" (iki sürüm).** İş yapıldı ama süre yanlış ölçüldüyse kaydın süresi ortalamadan çıkar, adımın çevrimdeki tekrarı sayılmaya devam eder. Kolide üç etiketin birini "ölçüm hatası" işaretlemek tekrarı da düşürüyor, standart süre eksik çıkıyordu (10 sn yerine 8 sn). "Aykırıları hesaptan çıkar" düğmesi uzun kayda bu işareti, yanlış basılmış görünen kısa kayda "Ölçüm hatası" verir, ne yapacağını önceden yazar ve geri alınabilir.
-- "Ölçüm hatası" eski anlamını korur ve etiketi bunu açıkça yazar: "yanlış basıldı, hiç sayılmaz". "Kayıp" değişmedi. **Kayıtlı etütlerin sonucu değişmez.**
+- "Ölçüm hatası" eski anlamını korur ve etiketi bunu açıkça yazar: "yanlış basıldı, hiç sayılmaz". "Kayıp" değişmedi. Bu işaret kayıtlı etütlerin sonucunu değiştirmez.
 - Adımın bir çevrimdeki bütün kayıtları güvenilmezse ve o çevrim yarım kalmış olabilirse sayı öteki çevrimlerden gelir; onlar da farklıysa "çevrimdeki tekrar sayısı kesin değil" notu çevrim numarasıyla yazılır: Özet'te toplam sürenin kartında, adım tablosunun altında ve Excel'de.
 - Paket: kayıtta isteğe bağlı `Unreliable` alanı. Eski sürüm yeni paketi açar, bu kaydı "ölçüm hatası" gösterir.
 - **Video tekrarlanan işin ortasında bitince standart süre kısalmıyor (iki sürüm).** Üç etiketten biri yapıştırılmışken biten çekimde o yarım çevrim tekrar sayısını düşürüyordu; denenen etütlerde sonuç %3-9 kısaydı.
 - **"Gereken gözlem" az ölçümde eksik yazılıyordu (iki sürüm).** Örnek: 4 yazıyordu, hedef hata için 6 gerekiyor.
-- **Eski etüdü açınca sonuç değiştiyse söylenir.** Üstte tek satır: önceki süre, şimdiki süre ve nedeni. Fark yoksa görünmez. Paket tarih taşımadığı için paketten açılan eski etütte sayı yazılmaz, yalnız "değişmiş olabilir" denir.
+- **Eski etüdü açınca sonuç değiştiyse söylenir.** Üstte tek satır: önceki süre, şimdiki süre ve nedeni. Fark yoksa görünmez. Paket tarih taşımadığı için, eski kurallar farklı sonuç veriyorsa paketten açılan etütte yalnız "değişmiş olabilir" denir.
 - Adım adı yazılmamış ölçüm içeren paket artık reddedilir; ölçüm "Adım" adıyla hesaba giriyordu.
-- Sürekli kontrol: her PR'da 458 altın soru yayındaki sürümle yarışır, beklenen sonuç bağımsız hesaptan gelir (`Web/tests/altin/BENI-OKU.md`). Programı değiştirmez.
+- Sürekli kontrol: her PR'da 483 altın soru yayındaki sürümle yarışır, beklenen sonuç bağımsız hesaptan gelir (`Web/tests/altin/BENI-OKU.md`). Programı değiştirmez.
 
 Testler: `Web/tests/v30.test.mjs`, `Web/tests/v32.test.mjs`, `Checks/ExtraChecks.cs`; ortak örnekler (`Shared/esdeger-ornekler.json`) değişmeden geçer.
 

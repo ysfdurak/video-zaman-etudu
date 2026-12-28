@@ -1,6 +1,6 @@
 // Desktop/StudyExport.cs karşılığı: aynı sayfalar, sütunlar ve ayar satırları.
 // Türkçe (varsayılan) çıktı masaüstüyle birebir aynıdır; İngilizce seçildiğinde başlıklar ve metin değerleri çevrilir.
-import { analyzeSteps, everyText, analyzeCycles, seconds, videoLabel, VERSION, INFO_FIELDS, inProcessOrder, totalStandard, studyCycleSpread, deriveSteps, ALLOWANCE_PARTS, matchingParts, requiredObservations, hasModule, sufficiencyCounts, allowanceMethod, concurrentSteps, lossTime, errorTime, unreliableTime, classShares, recordMark, localMs, clipOf, videoCount, clipName, videoSpread, measureScope, recommendedCycles, machineRate, standardPending, plainAverage, repeatedRule, allowanceBreakdown } from "./core.js";
+import { analyzeSteps, everyText, analyzeCycles, seconds, videoLabel, VERSION, INFO_FIELDS, inProcessOrder, totalStandard, splitTotal, studyCycleSpread, deriveSteps, ALLOWANCE_PARTS, matchingParts, requiredObservations, hasModule, sufficiencyCounts, allowanceMethod, concurrentSteps, lossTime, errorTime, unreliableTime, classShares, recordMark, localMs, clipOf, videoCount, clipName, videoSpread, measureScope, recommendedCycles, machineRate, standardPending, plainAverage, repeatedRule, allowanceBreakdown } from "./core.js";
 import { workbook } from "./xlsx.js";
 import { outliers, lineBalance, taktCheck, standardWork, improvements, analyzeSampling, sampleGoal } from "./advanced.js";
 import { t, result } from "./i18n.js";
@@ -84,6 +84,7 @@ export function reportSheets(study, now = new Date(), lang = "tr") {
   // v1.5: ilk sayfa özet (yalnız tarayıcı sürümü). Diğer sayfalar masaüstüyle aynı kalır.
   const rows = inProcessOrder(study, analyzeSteps(study));
   const { Total: total, Concurrent: concurrentTotal } = totalStandard(rows);
+  const split = splitTotal(rows); // bekleme adımı varsa toplamın iki kısmı, ekrandaki sayılarla
   const spread = studyCycleSpread(study);
   const defs = new Map(deriveSteps(study).map((x) => [x.Name, x]));
   const { ByClass: byClass, AllMs: all } = classShares(study);
@@ -98,6 +99,7 @@ export function reportSheets(study, now = new Date(), lang = "tr") {
     // v1.12: tempo ve tolerans onaylanmadıysa toplam "standart" diye yazılmaz; ondan türeyen kapasite ve takt satırları da yazılmaz
     ...(pending ? [[tx("w.x.state"), tx("w.x.pending")]] : []),
     [tx(pending ? (plainAverage(study) ? "w.x.average" : "w.x.provisional") : "x.o.total"), total], ...(concurrentTotal !== null ? [[tx("x.o.concurrent"), concurrentTotal]] : []),
+    ...(split ? [[tx("x.o.work"), split.Work], [tx("x.o.wait"), split.Waiting]] : []),
     ...(pending ? [] : [[tx("x.o.rate"), total ? 3600 / total : null]]),
     // v1.13.4 (H1-1): takt doluluğu ve gereken operatör yalnız operatör işiyle; taktı aşan makine adımı ayrı satırda
     ...(study.Takt && !pending ? [[tx("x.o.takt"), study.Takt], [tx("x.o.load"), total ? takt.Load : null], [tx("x.o.operators"), total ? takt.Operators : null],
@@ -135,7 +137,8 @@ export function reportSheets(study, now = new Date(), lang = "tr") {
   // Hesap adımları: her satır analyzeSteps'in kendi ara değerleri; son satır toplam (eşzamanlı iş girmez)
   if (rows.length) extra.push({ name: tx("x.sheet.calc"), rows: [head("x.calc"),
     ...rows.map((r) => [r.Step, r.Base, r.Pace, r.Normal, r.Rate, tx(r.Machine ? "calc.kind.machine" : "calc.kind.human"), r.Standard, r.Times, r.Every, r.Contribution, calcNote(r, lang)]),
-    [tx("calc.total"), null, null, null, null, "", null, null, null, total, tx("calc.method." + allowanceMethod(s))]] });
+    [tx("calc.total"), null, null, null, null, "", null, null, null, total, tx("calc.method." + allowanceMethod(s))],
+    ...(split ? [["calc.work", split.Work], ["calc.wait", split.Waiting]].map(([k, v]) => [tx(k), null, null, null, null, "", null, null, null, v, ""]) : [])] });
   const work = standardWork(study);
   if (work.Rows.length && hasModule(study, "Work")) extra.push({ name: tx("x.sheet.work"), rows: [head("x.work"),
     // Tür girilmemiş adım el işi sayılır; bu, sayfada "(varsayılan)" diye belirtilir.

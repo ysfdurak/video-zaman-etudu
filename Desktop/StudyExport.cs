@@ -19,6 +19,7 @@ internal static class StudyExport
         // Özet
         var rows = StudyRules.InProcessOrder(study, Analysis.Steps(study));
         var (total, _) = StudyRules.TotalStandard(rows);
+        var split = StudyRules.SplitTotal(rows); // bekleme adımı varsa toplamın iki kısmı, ekrandaki sayılarla
         var spread = StudyRules.StudyCycleSpread(study);
         var defs = StudyRules.DeriveSteps(study).GroupBy(x => x.Name).ToDictionary(g => g.Key, g => g.First());
         var (byClass, all, _) = StudyRules.ClassShares(study);
@@ -39,6 +40,11 @@ internal static class StudyExport
         summary.Add(new object?[] { Tx(!pending ? "x.o.total" : StudyRules.PlainAverage(study) ? "w.x.average" : "w.x.provisional"), total });
         // v2.3: eşzamanlı (iç iş) adımların katkısı ayrı satırda (toplama girmez)
         if (StudyRules.ConcurrentStandard(rows) is double concurrentTotal) summary.Add(new object?[] { Tx("x.o.concurrent"), concurrentTotal });
+        if (split is var (workPart, waitPart))
+        {
+            summary.Add(new object?[] { Tx("x.o.work"), workPart });
+            summary.Add(new object?[] { Tx("x.o.wait"), waitPart });
+        }
         if (!pending) summary.Add(new object?[] { Tx("x.o.rate"), total > 0 ? 3600 / total : null });
         if (study.Takt is double takt && !pending)
         {
@@ -191,6 +197,11 @@ internal static class StudyExport
             foreach (var r in rows)
                 Row(calc, at++, r.Step, r.Base, r.Pace, r.Normal, r.Rate, Tx(r.Machine ? "calc.kind.machine" : "calc.kind.human"), r.Standard, r.Times, r.Every, r.Contribution, CalcNote(r, lang));
             Row(calc, at, Tx("calc.total"), null, null, null, null, "", null, null, null, total, Tx("calc.method." + s.Method));
+            if (split is var (workRow, waitRow))
+            {
+                Row(calc, ++at, Tx("calc.work"), null, null, null, null, "", null, null, null, workRow, "");
+                Row(calc, ++at, Tx("calc.wait"), null, null, null, null, "", null, null, null, waitRow, "");
+            }
         }
         // v2.1 sayfaları (eski sayfaların ardından).
         var work = Advanced.StandardWork(study);

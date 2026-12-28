@@ -78,7 +78,7 @@ test("listede iş örneklemesi: ölçüm sayısı gözlemdir, hedefe kalan söyl
   const st = newStudy({ Name: "E", Code: "K", StudyType: "sampling", Categories: [{ Name: "A", Classification: "VA" }, { Name: "B", Classification: "NVA" }] });
   const add = (n, Category) => { for (let i = 0; i < n; i++) st.Samples.push({ AtMs: st.Samples.length * 1000, Category }); };
   assert.equal(measureCount(st), 0); assert.equal(samplesLeft(st), null);
-  add(1, "A"); assert.deepEqual([measureCount(st), samplesLeft(st)], [1, 29]);
+  add(1, "A"); assert.deepEqual([measureCount(st), samplesLeft(st)], [1, 99]);
   add(25, "A"); add(14, "B"); assert.deepEqual([measureCount(st), samplesLeft(st)], [40, 310]);
   assert.equal(measureCount(newStudy({ Observations: [R(0, 1000, "A")] })), 1);
 });

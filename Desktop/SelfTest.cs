@@ -550,7 +550,7 @@ internal static class SelfTest
         Shot((FrameworkElement)window.Content, Path.Combine(outDirectory, $"{lang}-13-ornekleme-sade.png"));
         window.TestSelectTab(3);
         Pump(300);
-        Check("v2.4 az gözlemde kesinlik iddiası yok", window.TestSamplingText.Contains(L.T("w.s.few", ("min", 30))) && !window.TestSamplingText.Contains(L.T("w.s.sure").Split('(')[0]), window.TestSamplingText);
+        Check("v2.4 az gözlemde kesinlik iddiası yok", (window.TestSamplingText.Contains(L.T("w.s.few", ("min", 30), ("goal", 100)).Split('±')[0]) || window.TestSamplingText.Contains(L.T("w.s.fewSame", ("min", 30), ("goal", 100)))) && !window.TestSamplingText.Contains(L.T("w.s.sure").Split('(')[0]), window.TestSamplingText);
         Shot(Full(window.TestTab(3)), Path.Combine(outDirectory, $"{lang}-14-ornekleme-sonuc.png"));
         window.TestSelectTab(0);
         window.TestNew("balance", video);

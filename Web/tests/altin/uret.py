@@ -437,6 +437,8 @@ def saha(s):
     for k in c.kayit:
         k["puan"] = 120
     sor("beklemeye yazılan kayıt puanı uygulanmaz", ayar(pay=10), c, (30 * 1.2 + 10) * 1.1)
+    # Parçalar ayrı ayrı yuvarlanınca toplamı tutmayan sayılar: 3 × 1,2345 ve 2 × 0,6785
+    sor("iş ve bekleme parçaları ekrandaki toplamı tutar", ayar(pay=15, yontem="shift"), elle(bekle(), [[(0, 1.234), (1, 0.679)], [(0, 1.235), (1, 0.678)]]), (1.2345 + 0.6785) / 0.85)
     pres = lambda: elle([adim("Yükle", "VA"), adim("Pres", "VA", tur="Machine"), adim("Boşalt", "VA")], [[(0, 10), (1, 40), (2, 10)]] * 2)
     insan = 20 * 1.1 * 1.1
     sor("makineye dinlenme payı eklenmez, takt 42", ayar(tempo=110, pay=10), pres(), insan + 40, 42, "")
@@ -444,8 +446,10 @@ def saha(s):
     sor("makine payı %6 takt 42'yi aşar", ayar(tempo=110, pay=10, makineOrani=6), pres(), insan + 42.4, 42, "Pres", "saha")
     sor("makine payı vardiya yüzdesi yönteminde", ayar(pay=10, yontem="shift", makineOrani=20), pres(), 20 / 0.9 + 40 / 0.8, tur="saha")
     ara = lambda **k: [adim("Topla", "VA"), adim("Asansör bekle", "NVA", **k)]
+    bekleyen = ara(tur="Wait")
     dort = lambda *isaret: [[(0, 10)], [(0, 10), (1, 18)], [(0, 10), *isaret], [(0, 10)]]
     sor("seyrek adım: 4 çevrimin 1'inde 18 sn bekleme, sıklık yazılmamış", ayar(), elle(ara(), dort()), 10 + 18 / 4)
+    sor("seyrek bekleme: 10 iş, 4,5 bekleme", ayar(), elle(bekleyen, dort()), 14.5)
     sor("seyrek adım: sıklık elle 4", ayar(), elle(ara(her=4), dort()), 10 + 18 / 4)
     sor("seyrek adım: sıklık elle 1, bölünmez", ayar(), elle(ara(herElle=True), dort()), 10 + 18, tur="saha")
     sor("seyrek adım: güvenilmez kayıtta iş yapılmıştır, 4 çevrimin 2'si", ayar(), elle(ara(), dort((1, 40, "g"))), 10 + 18 / 2)
@@ -639,7 +643,7 @@ ADLAR_OZET = dict(  # PR özetinde alan adı yerine yazılan sözcükler; boş o
     aykiri="aykırı kayıt sayısı", yetersiz="yetersiz adım sayısı", hesaplanamayan="hesaplanamayan adım sayısı", takt="takt", yuk="operatör yükü (sn)", doluluk="doluluk (%)", operator="gereken operatör", enAz="en az operatör",
     makine="taktı aşan makine", dagitim="istasyon dağıtımı", denge="hat dengesi", verim="verim (%)", darbogaz="darboğaz", enb="en yüklü istasyon (sn)", operatorSuresi="operatör süresi (sn)", isSuresi="toplam iş süresi (sn)",
     disi="dışlanan sayı", medyan="ortanca (sn)", enaz="en kısa (sn)", encok="en uzun (sn)", sapma="standart sapma", t="t değeri", hata="bağıl hata (%)", yeter="yeterli mi", gereken="gereken gözlem", baz="seçilen süre (sn)",
-    normal="normal süre (sn)", std="standart süre (sn)", tekrar="çevrimde kaç kez", gorulen="görüldüğü çevrim", katki="standarda katkı (sn)", katkiPayi="standarttaki payı (%)", herTR="Her N çevrimde hücresi", herEN="Her N çevrimde hücresi",
+    normal="normal süre (sn)", std="standart süre (sn)", tekrar="çevrimde kaç kez", gorulen="görüldüğü çevrim", bekle="bekleme (sn)", bekleme="toplamın kısımları", katki="standarda katkı (sn)", katkiPayi="standarttaki payı (%)", herTR="Her N çevrimde hücresi", herEN="Her N çevrimde hücresi",
     notlar="kayıt notları", puanlar="kayıt puanları", deger="okunan değer", hedef="hedef gözlem", kalan="kalan gözlem", listede="listedeki ölçüm sayısı", sayi="sayı", alt="alt sınır (%)", ust="üst sınır (%)",
     once="önce (sn)", sonra="sonra (sn)", fark="fark (sn)", yuzde="fark (%)", satir="satır sayısı", ortak="ortak adım", bakilacak="bakılacak adım", ortA="1. kişi ortalaması (sn)", ortB="2. kişi ortalaması (sn)",
     bas="başlangıç farkı (sn)", bit="bitiş farkı (sn)", cift="eşleşen ölçüm", essiz="eşi olmayan ölçüm", durum="durum", neden="neden", kisisel="kişisel pay", yorgunluk="yorgunluk payı", alinan="yedeklenen", acilan="geri açılan",
