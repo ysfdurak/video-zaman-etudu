@@ -13,6 +13,7 @@
 - **Onaylı etüdün sayısı değiştiyse "Onaylandı" kalmaz:** durum "Yeniden onay gerekir" olur. Önceki onaylayan, tarih ve onaylı süre ekranda ve Excel'de durur, etüt değişse de silinmez. Sayısı değişmeyen onaylı etüt aynen kalır.
 - **Kısa ekran ve kâğıt:** "Yetersiz" kartı ilk üç adımı yazar, gerisi düğmeyle açılır. Kâğıtta boş sıklık kutusu çıkmaz. Excel'de "Her N çevrimde" 3,5 artık sayıdır.
 - **Bir kaydı unutulmuş etütte yarım son çevrim yine tanınıyor.**
+- **Sınırı: kısa etütte unutulan kayıt.** Bölme kuralı, unutulan kaydı seyrek iş sanabilir ve süre eksik çıkar. Denemede kayıtların %1 / %5 / %20'si unutulunca yanlış çıkan etüt: 4 çevrimde %1,4 / %6,2 / %19; sonuncusu yarım 5 çevrimde %1,1 / %6,8 / %24. 10 çevrimde %5 unutmada %0,1. Sonucun üstündeki satıra bakın; iş her çevrimde yapılıyorsa "Kaç çevrimde bir?" kutusuna 1 yazın.
 - Paket: isteğe bağlı `StepTimes`, `Settings.MachineRate`, `Settings.AllowanceEntered` ve `PriorApproval`.
 - **Paylaşan herkes yeni sürümü kullansın.** Eski sürüm yeni paketi açar ama eski kuralla başka sayı gösterir; orada kaydedilen dosyada elle yazılan "Çevrimde kaç kez", makine payı ve önceki onay kaydı **kaybolur**, eski sürüm bunu söyleyemez. Aynı kodlu etüdünüz kayıtlıysa yeni sürüm içe alırken uyarır; kayıtlı değilse anlayamaz.
 
