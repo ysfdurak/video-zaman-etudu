@@ -614,7 +614,7 @@ public partial class MainWindow
         timesNote.Visibility = timesNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         RenderSeen(rows);
         // Hesap adımları: Analysis.Steps'in kendi ara değerleri, burada hesap yapılmaz (tarayıcı: renderCalc).
-        calc.ItemsSource = rows.Select(r => new CalcRow(r.Step, L.Num3(r.Base), L.Num(r.Pace), L.Num3(r.Normal), L.T(r.Machine ? "calc.machine" : "calc.human", ("p", L.Num(r.Rate))),
+        calc.ItemsSource = rows.Select(r => new CalcRow(r.Step, L.Num3(r.Base), L.Num(r.Pace), L.Num3(r.Normal), L.T(r.Waiting ? "calc.waiting" : r.Machine ? "calc.machine" : "calc.human", ("p", L.Num(r.Rate))),
             L.Num3(r.Standard), L.Num(r.Times), r.EveryOnly(L.Culture), L.Num3(r.Contribution), StudyExport.CalcNote(r, L.Lang)))
             .Append(new CalcRow(L.T("calc.total"), "", "", "", "", "", "", "", L.Num3(StudyRules.TotalStandard(rows).Total), ""))
             .Concat(StudyRules.SplitTotal(rows) is var (work, wait) ? new[] { ("calc.work", work), ("calc.wait", wait) }.Select(x => new CalcRow(L.T(x.Item1), "", "", "", "", "", "", "", L.Num3(x.Item2), "")) : Array.Empty<CalcRow>()).ToList();

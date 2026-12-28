@@ -101,11 +101,11 @@ export function paceWarnings(study) {
 /**
  * Hesap kuralının sürümü (kayıttaki ve paketteki isteğe bağlı Rule alanı). 0: v1.15.3 ve öncesi, çevrimde birden çok kez yapılan adım bir kez
  * girerdi. 1: v1.15.4-1.15.5, yarım kalan son çevrim tekrar ortalamasına girerdi. 2: tek çevrimde tekrar bir kez sayılır, bekleme tempoyla
- * çarpılır, makineye dinlenme payı eklenirdi, yalnız bazı çevrimlerde görülen adım her çevrimde varmış gibi sayılırdı. 7: bugünkü (saha kararı, 28 Aralık 2026). 3-6 hiç kaydedilmedi: beş değişiklik ayrı numara
- * taşır ki hangisinin sonucu değiştirdiği söylenebilsin (2→3 tek çevrim, 3→4 bekleme, 4→5 makine, 5→6 seyrek adım, 6→7 unutulan kayıt varken yarım çevrim). Yalnız "sonuç değişti" bilgisi için
+ * çarpılır, makineye dinlenme payı eklenirdi, yalnız bazı çevrimlerde görülen adım her çevrimde varmış gibi sayılırdı. 8: bugünkü (saha kararı, 28 Aralık 2026). 3-7 hiç kaydedilmedi: altı değişiklik ayrı numara
+ * taşır ki hangisinin sonucu değiştirdiği söylenebilsin (2→3 tek çevrim, 3→4 bekleme, 4→5 makine, 5→6 seyrek adım, 6→7 unutulan kayıt varken yarım çevrim, 7→8 beklemeye pay yok). Yalnız "sonuç değişti" bilgisi için
  * (resultChange); hesap her etütte bugünkü kuralla yapılır. C#: StudyRules.CurrentRule.
  */
-export const RULE = 7;
+export const RULE = 8;
 const RULE_WRITTEN = 2; // alan 2. kuralla geldi; daha küçüğü yazılmadı
 const RULE_1_FROM = "2026-12-23T20:35:44Z"; // 1. kural bu an yayımlandı (tarayıcı sürümü birleşince yayına çıkar)
 /** Paketten gelen ve kuralı yazılmamış etüt: paket tarih taşımaz, hangi kuralla kaydedildiği bilinemez. İçe alınınca kayıtta kalır (kayıt tarihi içe alma günüdür). */
@@ -1151,7 +1151,9 @@ export function analyzeSteps(study, rule = RULE) {
       else pace = valid.reduce((sum, x) => sum + (x.EndMs - x.StartMs) * r(x), 0) / valid.reduce((sum, x) => sum + (x.EndMs - x.StartMs), 0);
     }
     const normal = basis === null ? null : basis * pace / 100;
-    const standard = normal === null ? null : !machine.has(key) ? withAllowance(normal, settings)
+    // Dinlenme payı çalışmanın karşılığıdır: bekleme adımına eklenmez (ürün kararı, 28 Aralık 2026); işin payı değişmez.
+    const noRest = rule >= 8 && waiting.has(key);
+    const standard = normal === null ? null : noRest ? normal : !machine.has(key) ? withAllowance(normal, settings)
       : rule >= 5 ? withAllowance(normal, { ...settings, Allowance: machineRate(settings) }) : machineAllowance(settings) ? withAllowance(normal, settings) : normal;
     const whole = cut.size ? full(valid) : valid; // tam çevrimlerdeki geçerli kayıtlar
     const { Times: times, Unsure: unsure } = rule < 1 ? { Times: 1, Unsure: [] } : manual.has(key) ? { Times: manual.get(key), Unsure: [] } : whole.length ? timesPerCycle(cut.size ? full(group) : group, whole, single, open) : timesPerCycle(group, valid, single, open);
@@ -1168,7 +1170,7 @@ export function analyzeSteps(study, rule = RULE) {
       Method: settings.RepeatedLow ? (repeated === null ? "Tekrar yok; ortalamayı seçebilirsiniz" : lowestRule ? "En düşük tekrar eden süre" : "Tekrarlanan düşük süre") : "Ortalama",
       Groups: groups, Concurrent: inner.has(key), Machine: machine.has(key), Waiting: waiting.has(key),
       // Hesap adımları tablosu bu ara değerleri gösterir: Rate uygulanan pay (%), TimesSet tekrar elle yazıldı, Seen/OutOf/SeenAs adım her çevrimde görülmediyse (seenIn)
-      Rate: machine.has(key) ? machineRate(settings) : settings.Allowance, TimesSet: manual.has(key), Seen: seen?.Seen ?? null, OutOf: seen?.OutOf ?? null, SeenAs: seen?.As ?? null
+      Rate: noRest ? 0 : machine.has(key) ? machineRate(settings) : settings.Allowance, TimesSet: manual.has(key), Seen: seen?.Seen ?? null, OutOf: seen?.OutOf ?? null, SeenAs: seen?.As ?? null
     };
   });
 }

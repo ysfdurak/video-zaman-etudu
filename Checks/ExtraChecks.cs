@@ -279,8 +279,8 @@ internal static class ExtraChecks
             return e;
         }
         Study Paket(Study e) => StudyTransfer.ImportBytes(StudyTransfer.ExportBytes(e));
-        bool Degisti(Study e, double once, double simdi, int neden) => new[] { e, Paket(e) }.All(x =>
-            StudyRules.ResultChange(x) is var (b, a, _, w) && Near(b, once) && Near(a, simdi) && w.SequenceEqual(new[] { neden }));
+        bool Degisti(Study e, double once, double simdi, params int[] neden) => new[] { e, Paket(e) }.All(x =>
+            StudyRules.ResultChange(x) is var (b, a, _, w) && Near(b, once) && Near(a, simdi) && w.SequenceEqual(neden));
         Study Koli() => Saha(1, new[] { ("Koli al", 4), ("Etiketle", 2), ("Etiketle", 2), ("Etiketle", 2) }, "", null, 100, 0);
         Study Bekle() => Saha(2, new[] { ("Topla", 30), ("Bekle", 10) }, "Bekle", "Wait");
         Study Pres() => Saha(2, new[] { ("Yükle", 10), ("Pres", 40), ("Boşalt", 10) }, "Pres", "Machine");
@@ -369,13 +369,16 @@ internal static class ExtraChecks
             return Near(Toplam(e), 6) && Near(Toplam(Paket(e)), 6) && Paket(e).StepTimes["Etiketle"] == 1 &&
                 StudyRules.CleanStepTimes(new Dictionary<string, int> { ["A"] = 0, [" E "] = 999, ["D"] = 1000 }) is { Count: 1 } t && t["E"] == 999;
         });
-        Check("saha: bekleme tempoyla çarpılmaz, 30 × 1,1 × 1,1 + 10 × 1,1 = 47,3 sn; adım temposu ve puan da uygulanmaz", () =>
+        Check("saha: bekleme tempoyla çarpılmaz, 30 × 1,1 × 1,1 + 10 = 46,3 sn, pay da eklenmez; adım temposu ve puan da uygulanmaz", () =>
         {
             var e = Bekle();
-            if (!Near(Toplam(e), 47.3)) return false;
+            if (!Near(Toplam(e), 46.3)) return false;
+            e.Settings.AllowanceMethod = "shift";
+            if (!Near(Toplam(e), 33 / 0.9 + 10) || Analysis.Steps(e).Single(x => x.Step == "Bekle").Rate != 0) return false;
+            e.Settings.AllowanceMethod = "normal";
             e.StepPace["Bekle"] = 130;
             foreach (var o in e.Observations.Where(o => o.Step == "Bekle")) o.Rating = 80;
-            return Near(Toplam(e), 47.3) && Paket(e).StepPace["Bekle"] == 130;
+            return Near(Toplam(e), 46.3) && Paket(e).StepPace["Bekle"] == 130;
         });
         Check("saha: makineye dinlenme payı eklenmez (64,2 sn), takt 42 aşılmaz; makine payı %5 → 42, %6 → 42,4 sn aşar", () =>
         {
@@ -389,7 +392,7 @@ internal static class ExtraChecks
         {
             var eskiAnahtar = Pres();
             eskiAnahtar.Settings.MachineAllowance = false;
-            return Degisti(Koli(), 6, 10, 2) && Degisti(Bekle(), 48.4, 47.3, 3) && Degisti(Pres(), 68.2, 64.2, 4) && Degisti(Seyrek(), 28, 14.5, 5) && StudyRules.ResultChange(eskiAnahtar) is null;
+            return Degisti(Koli(), 6, 10, 2) && Degisti(Bekle(), 48.4, 46.3, 3, 7) && Degisti(Pres(), 68.2, 64.2, 4) && Degisti(Seyrek(), 28, 14.5, 5) && StudyRules.ResultChange(eskiAnahtar) is null;
         });
         Check("A09 seyrek katkı 2 sn/çevrim", () => Near(Analysis.Steps(rare).Single().Contribution, 2));
     }

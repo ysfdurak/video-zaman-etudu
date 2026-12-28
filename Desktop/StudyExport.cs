@@ -196,7 +196,7 @@ internal static class StudyExport
             var calc = Sheet(workbook, Tx("x.sheet.calc"), Head("x.calc"));
             int at = 2;
             foreach (var r in rows)
-                Row(calc, at++, r.Step, r.Base, r.Pace, r.Normal, r.Rate, Tx(r.Machine ? "calc.kind.machine" : "calc.kind.human"), r.Standard, r.Times, r.Every, r.Contribution, CalcNote(r, lang));
+                Row(calc, at++, r.Step, r.Base, r.Pace, r.Normal, r.Rate, Tx(r.Waiting ? "calc.waiting" : r.Machine ? "calc.kind.machine" : "calc.kind.human"), r.Standard, r.Times, r.Every, r.Contribution, CalcNote(r, lang));
             Row(calc, at, Tx("calc.total"), null, null, null, null, "", null, null, null, total, Tx("calc.method." + s.Method));
             if (split is var (workRow, waitRow))
             {

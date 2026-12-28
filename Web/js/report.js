@@ -140,7 +140,7 @@ export function reportSheets(study, now = new Date(), lang = "tr") {
   const extra = [];
   // Hesap adımları: her satır analyzeSteps'in kendi ara değerleri; son satır toplam (eşzamanlı iş girmez)
   if (rows.length) extra.push({ name: tx("x.sheet.calc"), rows: [head("x.calc"),
-    ...rows.map((r) => [r.Step, r.Base, r.Pace, r.Normal, r.Rate, tx(r.Machine ? "calc.kind.machine" : "calc.kind.human"), r.Standard, r.Times, r.Every, r.Contribution, calcNote(r, lang)]),
+    ...rows.map((r) => [r.Step, r.Base, r.Pace, r.Normal, r.Rate, tx(r.Waiting ? "calc.waiting" : r.Machine ? "calc.kind.machine" : "calc.kind.human"), r.Standard, r.Times, r.Every, r.Contribution, calcNote(r, lang)]),
     [tx("calc.total"), null, null, null, null, "", null, null, null, total, tx("calc.method." + allowanceMethod(s))],
     ...(split ? [["calc.work", split.Work], ["calc.wait", split.Waiting]].map(([k, v]) => [tx(k), null, null, null, null, "", null, null, null, v, ""]) : [])] });
   const work = standardWork(study);

@@ -2096,7 +2096,7 @@ function renderCalc(study, rows) {
   const split = splitTotal(rows), sums = [["calc.total", totalStandard(rows).Total], ...(split ? [["calc.work", split.Work], ["calc.wait", split.Waiting]] : [])];
   renderTable("calc", rows.length ? [...rows, ...sums] : [], (r) => (Array.isArray(r)
     ? [txt(t(r[0])), blank, blank, blank, blank, blank, blank, blank, num(fmt3(r[1])), blank]
-    : [txt(r.Step), num(fmt3(r.Base)), num(fmtNum(Math.round(r.Pace * 100) / 100)), num(fmt3(r.Normal)), txt(t(r.Machine ? "calc.machine" : "calc.human", { p: fmtNum(r.Rate) })), num(fmt3(r.Standard)),
+    : [txt(r.Step), num(fmt3(r.Base)), num(fmtNum(Math.round(r.Pace * 100) / 100)), num(fmt3(r.Normal)), txt(t(r.Waiting ? "calc.waiting" : r.Machine ? "calc.machine" : "calc.human", { p: fmtNum(r.Rate) })), num(fmt3(r.Standard)),
       num(fmtNum(r.Times)), num(everyText({ ...r, Times: 1 }, getLang())), num(fmt3(r.Contribution)), txt(calcNote(r, getLang()))]));
   $("calc-note").textContent = [t("calc.method." + allowanceMethod(study.Settings)), ...machineNotes(study, rows, standardPending(study)).map((x) => x + ".")].join(" ");
 }

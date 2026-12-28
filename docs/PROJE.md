@@ -300,9 +300,9 @@ Hesaplar `Web/js/advanced.js` ve `Core/Advanced.cs` içindedir. `Shared/ek-alanl
   **Eski program yeni paketi açarsa:** paket açılır, hata vermez. `Unreliable` alanını tanımaz ve kaydı "ölçüm hatası" gösterir: süre ortalaması aynıdır, tekrar eksik sayılır (eski programın o kayıt için verdiği sonuç). Orada kaydedilip yeniden dışa aktarılırsa işaret kaybolur; bu etütlerde iki taraf da yeni sürümü kullanmalı.
 
   **Bilinen sınır:** beklemeyle uzamış adımın kendisi "Kayıp" işaretlenirse o tekrar sayılmaz (bekleme ayrı kayıt değilse ayırt edilemez). Tekrarı yalnız işaretsiz çevrimlerden almak denendi, bırakıldı: tekrarı 2, 2, 5 olan işte 3 yerine 2 verir.
-- **Saha kararları** (28 Aralık 2026; `RULE` 7, `StudyRules.CurrentRule`):
+- **Saha kararları** (28 Aralık 2026; `RULE` 8, `StudyRules.CurrentRule`):
   - **Tek çevrim:** aynı işin üç kaydı üç kez yapılmış sayılır. Aynı iş yalnız örnek için ölçüldüyse kullanıcı "Çevrimde kaç kez" alanına yazar (`Study.StepTimes`).
-  - **Bekleme:** türü "Bekleme" olan adıma hiçbir tempo uygulanmaz (genel, adım, kayıt puanı). Sonuçta ayrı yazılır: "40 sn: 30 iş, 10 bekleme" (`splitTotal` / `SplitTotal`; iş = ekrandaki toplam − bekleme, parçalar toplamı tutar).
+  - **Bekleme:** türü "Bekleme" olan adıma hiçbir tempo uygulanmaz (genel, adım, kayıt puanı), dinlenme payı da eklenmez; işin payı değişmez. Ürün kararıdır, kitap kuralı olarak sunulmaz. Her çevrimde olan bekleme de aynıdır. Sonuçta ayrı yazılır: "40 sn: 30 iş, 10 bekleme" (`splitTotal` / `SplitTotal`; iş = ekrandaki toplam − bekleme, parçalar toplamı tutar).
   - **Az çevrimde görülen adım** (`seenIn` / `SeenIn`): sıklığı yazılmamış adım tam çevrimlerin en çok yarısında görüldüyse süresi görüldüğü çevrimlere bölünür (120 sn hazırlık 5 çevrimin 1'inde: 24 sn). Hangi hesabın uygulandığı ve "Kaç çevrimde bir?" kutusu sonucun üstündedir; yazılan sıklık her zaman üstündür. Sıklık yazılmazsa sonuç çekimin uzunluğuna bağlı kalır.
   - **Çoğunda görülen adım bölünmez:** yarıdan fazlasında görüldüyse eksik kayıt unutulmuş sayılır, "10 çevrimin 1 tanesinde kaydı yok, her çevrimde yapılmış sayıldı" yazar. Gerçekten 4 çevrimin 3'ünde yapılan iş fazla sayılır; sıklık yazılınca düzelir. Eşik (yarı) ürün kararıdır.
   - **İki çevrim:** iki çevrimden sıklık anlaşılamaz, bölünmez, bilgi çıkar.

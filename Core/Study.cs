@@ -364,7 +364,9 @@ public static class Analysis
                     : valid.Aggregate(0d, (sum, x) => sum + (x.EndMs - x.StartMs) * R(x)) / valid.Aggregate(0d, (sum, x) => sum + (x.EndMs - x.StartMs));
             }
             double? normal = basis * pace / 100;
-            double? standard = normal is not double nv ? null : !machine.Contains(group.Key) ? settings.WithAllowance(nv)
+            // Dinlenme payı çalışmanın karşılığıdır: bekleme adımına eklenmez (ürün kararı, 28 Aralık 2026); işin payı değişmez.
+            bool noRest = rule >= 8 && waiting.Contains(group.Key);
+            double? standard = normal is not double nv ? null : noRest ? nv : !machine.Contains(group.Key) ? settings.WithAllowance(nv)
                 : rule >= 5 ? settings.WithMachineRate(nv) : settings.MachineAllowance == false ? nv : settings.WithAllowance(nv);
             // Adımın geçtiği çevrimde ortalama kaç kez yapıldığı (web: timesPerCycle); katkı bununla çarpılır. Kullanıcı
             // sayıyı elle yazdıysa (StepTimes) o geçerlidir.
@@ -384,7 +386,7 @@ public static class Analysis
                 // "Tekrarlanan düşük süre" anahtarı v2.5.2'den kalır (eşdeğerlik dosyası); ekranda "En sık görülen süre (mod)" diye çevrilir.
                 settings.RepeatedLow ? repeated is null ? "Tekrar yok; ortalamayı seçebilirsiniz" : lowestRule ? "En düşük tekrar eden süre" : "Tekrarlanan düşük süre" : "Ortalama", groups, pace, rated,
                 inner.Contains(group.Key), machine.Contains(group.Key), times, unsure, waiting.Contains(group.Key),
-                machine.Contains(group.Key) ? settings.MachineRate ?? 0 : settings.Allowance, manual.ContainsKey(group.Key), seen, outOf, seenAs);
+                noRest ? 0 : machine.Contains(group.Key) ? settings.MachineRate ?? 0 : settings.Allowance, manual.ContainsKey(group.Key), seen, outOf, seenAs);
         }).ToList();
     }
 

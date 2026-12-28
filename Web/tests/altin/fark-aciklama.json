@@ -38,10 +38,10 @@
   ]
  },
  {
-  "tur": "bekleme: tempoyla çarpılmıyor",
+  "tur": "bekleme: tempoyla çarpılmıyor, dinlenme payı eklenmiyor",
   "sayi": 0,
-  "ozet": "tempo %110, pay %10: 10 sn bekleme 12,1 sn yerine 11 sn; ana daldaki sorularda bekleme adımı yoktu, yeni sorular zor-228 ve sonrası",
-  "neden": "Kullanıcının saha kararı (28 Aralık 2026): bekleyen kişi hızlı bekleyemez.",
+  "ozet": "tempo %110, pay %10: 10 sn bekleme 12,1 sn yerine 10 sn; ana daldaki sorularda bekleme adımı yoktu, yeni sorular zor-228 ve sonrası",
+  "neden": "Kullanıcının saha kararı (28 Aralık 2026): bekleyen kişi hızlı bekleyemez; dinlenme payı yalnız işe eklenir.",
   "sorular": []
  },
  {

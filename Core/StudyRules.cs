@@ -345,10 +345,10 @@ public static class StudyRules
     /// <summary>
     /// Hesap kuralının sürümü (Study.Rule). 0: çevrimde birden çok kez yapılan adım bir kez girerdi (v2.7.4 ve öncesi). 1: yarım kalan son çevrim
     /// tekrar ortalamasına girerdi (v2.9.0'a kadar). 2: tek çevrimde tekrar bir kez sayılır, bekleme tempoyla çarpılır, makineye dinlenme payı
-    /// eklenirdi, yalnız bazı çevrimlerde görülen adım her çevrimde varmış gibi sayılırdı. 7: bugünkü; 3-6 hiç kaydedilmedi, beş değişiklik ayrı numara taşır ki hangisinin sonucu değiştirdiği söylenebilsin
-    /// (2→3 tek çevrim, 3→4 bekleme, 4→5 makine, 5→6 seyrek adım, 6→7 unutulan kayıt varken yarım çevrim). Hesap her etütte bugünkü kuralla yapılır. Web: RULE.
+    /// eklenirdi, yalnız bazı çevrimlerde görülen adım her çevrimde varmış gibi sayılırdı. 8: bugünkü; 3-7 hiç kaydedilmedi, altı değişiklik ayrı numara taşır ki hangisinin sonucu değiştirdiği söylenebilsin
+    /// (2→3 tek çevrim, 3→4 bekleme, 4→5 makine, 5→6 seyrek adım, 6→7 unutulan kayıt varken yarım çevrim, 7→8 beklemeye pay yok). Hesap her etütte bugünkü kuralla yapılır. Web: RULE.
     /// </summary>
-    public const int CurrentRule = 7;
+    public const int CurrentRule = 8;
     /// <summary>Alan 2. kuralla geldi; daha küçüğü yazılmadı. Web: RULE_WRITTEN.</summary>
     public const int WrittenRule = 2;
     /// <summary>Paketten gelen ve kuralı yazılmamış etüt; içe alınınca kayıtta kalır. Web: RULE_UNKNOWN.</summary>

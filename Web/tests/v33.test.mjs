@@ -33,10 +33,12 @@ test("1. tek çevrim: 4 + 3 × 2 = 10 sn; elle 1 yazılınca 6 sn; paket ve kay�
   assert.equal("StepTimes" in JSON.parse(exportPackage(koli())), false, "yazılmadıysa pakette yok");
   assert.deepEqual([...cleanStepTimes({ A: 0, B: 1.5, C: "3", D: 1000, " E ": 999, "": 2 })], [["E", 999]]);
 });
-test("2. bekleme: 30 × 1,1 × 1,1 + 10 × 1,1 = 47,3 sn; adım temposu ve kayıt puanı da uygulanmaz, yazılan değer silinmez", () => {
-  const s = bekle({ Pace: 110, Allowance: 10 }); yakin(top(s), 47.3); assert.equal(bul(s, "Bekle").Pace, 100);
+test("2. bekleme: 30 × 1,1 × 1,1 + 10 = 46,3 sn, pay da eklenmez; adım temposu ve kayıt puanı da uygulanmaz, yazılan değer silinmez", () => {
+  const s = bekle({ Pace: 110, Allowance: 10 }); yakin(top(s), 46.3); assert.equal(bul(s, "Bekle").Pace, 100); assert.equal(bul(s, "Bekle").Rate, 0); assert.equal(bul(s, "Topla").Rate, 10);
+  s.Settings.AllowanceMethod = "shift"; yakin(top(s), 33 / 0.9 + 10); s.Settings.AllowanceMethod = "normal";
+  for (const lang of ["tr", "en"]) assert.deepEqual(satir(s, lang, "x.sheet.calc", "Bekle").slice(4, 7), [0, t("calc.waiting", {}, lang), 10]);
   s.StepPace.set("Bekle", 130); for (const o of s.Observations) if (o.Step === "Bekle") o.Rating = 80;
-  yakin(top(s), 47.3); assert.equal(paket(s).StepPace.get("Bekle"), 130);
+  yakin(top(s), 46.3); assert.equal(paket(s).StepPace.get("Bekle"), 130);
 });
 test("3. makine: 20 × 1,1 × 1,1 + 40 = 64,2 sn; takt 42 aşılmaz; makine payı %5 → 42, %6 → 42,4 sn aşar", () => {
   const s = pres({}, { Takt: 42 }); yakin(top(s), 64.2);
@@ -65,13 +67,14 @@ test("7. eski etüt: önceki sayı, şimdiki sayı ve yalnız sonucu değiştire
     for (const x of [s, kayit(s), paket(s)]) { const c = resultChange(x); yakin(c.Before, once); yakin(c.After, simdi); assert.deepEqual(c.Why, neden); }
   };
   bak(koli({}, eski), 6, 10, [2]);
-  bak(bekle({ Pace: 110, Allowance: 10 }, eski), 48.4, 47.3, [3]);
+  bak(bekle({ Pace: 110, Allowance: 10 }, eski), 48.4, 46.3, [3, 7]);
+  bak(bekle({ Allowance: 10 }, eski), 44, 43, [7]);
   bak(pres({}, eski), 68.2, 64.2, [4]);
   bak(seyrek([2], eski), 28, 14.5, [5]);
   assert.equal(resultChange(pres({ MachineAllowance: false }, eski)), null, "eski anahtarla pay zaten eklenmiyordu: sonuç aynı, satır yok");
   assert.equal(resultChange({ ...pres(), Rule: 2 }).Before.toFixed(1), "68.2", "2. kuralla kaydedilmiş etüt");
   const yeni = pres(); assert.equal(resultChange(yeni), null); assert.equal(resultChange(paket(yeni)), null, "bugün yazılan paket");
-  for (const lang of ["tr", "en"]) for (const k of [2, 3, 4, 5, 6]) assert.notEqual(t("result.why." + k, {}, lang), "result.why." + k);
+  for (const lang of ["tr", "en"]) for (const k of [2, 3, 4, 5, 6, 7]) assert.notEqual(t("result.why." + k, {}, lang), "result.why." + k);
 });
 test("A. seyrek adım: 4 çevrimin 1'inde 18 sn → 10 + 18 ÷ 4 = 14,5; elle yazılan sıklık üstün", () => {
   const s = seyrek([2]), r = bul(s, "Bekle"); yakin(top(s), 14.5); assert.deepEqual([r.Seen, r.OutOf, r.Every], [1, 4, 4]);
@@ -140,13 +143,13 @@ test("kişisel ihtiyaç oranını kullanıcı yazar: %7 yazılınca kitaptaki te
 test("D. bekleme ayrı görünür: 40 = 30 + 10; parçalar ekrandaki üç basamaklı toplamı tutar; bekleme yoksa satır yok", () => {
   assert.deepEqual(splitTotal(analyzeSteps(bekle())), { Work: 30, Waiting: 10 });
   assert.equal(splitTotal(analyzeSteps(pres())), null);
-  // (1,2345 + 0,6785) ÷ 0,85 = 2,2506; ayrı yuvarlansa 1,452 + 0,798 = 2,250 olurdu, ekranda 2,251 yazıyor
+  // 1,23467 ÷ 0,85 + 0,67867 = 2,13122; ayrı yuvarlansa 1,453 + 0,679 = 2,132 olurdu, ekranda 2,131 yazıyor
   const s = kur([[["Topla", 1.2345], ["Bekle", 0.6785]]], { Topla: "", Bekle: "Wait" }, { Allowance: 15, AllowanceMethod: "shift" });
-  s.Observations = [["Topla", 1, 0, 1234], ["Bekle", 1, 1234, 1913], ["Topla", 2, 2000, 3235], ["Bekle", 2, 3235, 3913]].map(([Step, Cycle, StartMs, EndMs]) => ({ Step, Cycle, StartMs, EndMs, Classification: "", Excluded: false }));
-  assert.equal(top(s).toFixed(3), "2.251"); assert.deepEqual(splitTotal(analyzeSteps(s)), { Work: 1.453, Waiting: 0.798 });
+  s.Observations = [["Topla", 1, 0, 1234], ["Bekle", 1, 1234, 1912], ["Topla", 2, 2000, 3235], ["Bekle", 2, 3235, 3914], ["Topla", 3, 4000, 5235], ["Bekle", 3, 5235, 5914]].map(([Step, Cycle, StartMs, EndMs]) => ({ Step, Cycle, StartMs, EndMs, Classification: "", Excluded: false }));
+  assert.equal(top(s).toFixed(3), "2.131"); assert.deepEqual(splitTotal(analyzeSteps(s)), { Work: 1.452, Waiting: 0.679 });
   for (const lang of ["tr", "en"]) {
-    assert.equal(satir(s, lang, "x.sheet.summary", t("x.o.work", {}, lang))[1], 1.453); assert.equal(satir(s, lang, "x.sheet.summary", t("x.o.wait", {}, lang))[1], 0.798);
-    assert.equal(satir(s, lang, "x.sheet.calc", t("calc.wait", {}, lang))[9], 0.798);
+    assert.equal(satir(s, lang, "x.sheet.summary", t("x.o.work", {}, lang))[1], 1.452); assert.equal(satir(s, lang, "x.sheet.summary", t("x.o.wait", {}, lang))[1], 0.679);
+    assert.equal(satir(s, lang, "x.sheet.calc", t("calc.wait", {}, lang))[9], 0.679);
     assert.equal(satir(pres(), lang, "x.sheet.summary", t("x.o.wait", {}, lang)), undefined);
   }
 });

@@ -175,8 +175,8 @@ def etut(ayar, adimlar, kayitlar, takt=None, dayanak="confirmed", yarim=()):
             # Ortalama yönteminde her kaydın kendi normal süresi bulunur, sonra ortalanır; tekrar yönteminde puanların düz ortalaması
             if r["baz"] is not None:
                 r["normal"] = r["baz"] * fmean(puan) / 100 if ayar["tekrar"] else fmean(m * q / 100 for m, q in zip(ms, puan)) / 1000
-                # Dinlenme payı insanındır; makineye yalnız kullanıcının yazdığı makine payı eklenir
-                q = ayar["makineOrani"] / 100 if a["tur"] == "Machine" else p
+                # Dinlenme payı çalışanındır: beklemeye eklenmez; makineye yalnız kullanıcının yazdığı makine payı eklenir
+                q = {"Machine": ayar["makineOrani"] / 100, "Wait": 0}.get(a["tur"], p)
                 r["std"] = r["normal"] * (1 + q) if ayar["yontem"] == "normal" else r["normal"] / (1 - q)
             # Tekrar: adımın yapıldığı tam çevrimlerde kaç kez yapıldığı (üretecin bildiği gerçek)
             yapilan = defaultdict(int)

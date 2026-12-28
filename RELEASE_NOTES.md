@@ -3,7 +3,7 @@
 **Saha kararları: bazı kayıtlı etütlerin sonucu değişir (iki sürüm).** Değişen etüt açılınca üstte tek satır: önceki süre, şimdiki süre, nedeni. Dosyalar olduğu gibi açılır, hiçbir kayıt silinmez.
 
 - **Tek çevrimlik etüt:** üç etiket kaydı üç kez yapılmış sayılır (4 sn alma + 3 × 2 sn: 6 yerine 10 sn). "Çevrimde kaç kez" elle yazılabilir.
-- **Bekleme tempoyla çarpılmaz** ve sonuçta ayrı yazılır: "40 sn: 30 iş, 10 bekleme". Tempo %110, pay %10 ile 10 sn bekleme 12,1 yerine 11 sn.
+- **Beklemeye tempo ve dinlenme payı uygulanmaz**, işin payı aynı kalır; bekleme sonuçta ayrı yazılır: "40 sn: 30 iş, 10 bekleme". Tempo %110, pay %10 ile 10 sn bekleme 12,1 yerine 10 sn.
 - **Makineye dinlenme payı eklenmez.** Yükleme 10 + pres 40 + boşaltma 10, tempo %110, pay %10: 68,2 yerine 64,2 sn; 42 sn taktta yanlış alarm kalktı. Gerekirse ayrı "Makine payı %" yazılır, varsayılan 0.
 - **Az çevrimde görülen iş** görüldüğü çevrimlere bölünür: 10 sn iş + 5 çevrimin 1'inde 120 sn hazırlık: 130 yerine 34 sn. Sonucun üstünde hangi hesabın uygulandığı ve "Kaç çevrimde bir?" kutusu var; yazdığınız sayı her zaman üstündür. Çevrimlerin çoğunda görülen adım bölünmez, eksik kayıt sayısı yazılır.
 - **Pay oranını siz yazarsınız.** Boşsa süre paysız hesaplanır ve sonucun üstünde, Excel'de ve yazdırmada hatırlatılır; iş engellenmez. Payınız yoksa 0 yazın. "Oranı bilmiyorum" yardımında %5 / %7 seçimi kalktı, kişisel ihtiyaç oranını siz yazarsınız; eski etütlerin sonucu değişmez.

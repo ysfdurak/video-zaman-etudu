@@ -431,14 +431,14 @@ def saha(s):
     sor("tekrar sayısı elle 4, kayıtlarda 2", ayar(tempo=110, pay=10), elle(koli(elle=4), [[(0, 4), (1, 2), (1, 2)]] * 2), (4 + 4 * 2) * 1.1 * 1.1, tur="saha")
     bekle = lambda **k: [adim("Topla", "VA"), adim("Asansör bekle", "NVA", tur="Wait", **k)]
     for yontem, carpan in (("normal", 1.1), ("shift", 1 / 0.9)):
-        sor("bekleme tempoyla çarpılmaz", ayar(tempo=110, pay=10, yontem=yontem), elle(bekle(), [[(0, 30), (1, 10)]] * 3), (30 * 1.1 + 10) * carpan)
-    sor("beklemeye yazılan adım temposu uygulanmaz", ayar(tempo=110, pay=10), elle(bekle(tempo=130), [[(0, 30), (1, 10)]] * 3), (30 * 1.1 + 10) * 1.1)
+        sor("beklemeye tempo ve pay eklenmez", ayar(tempo=110, pay=10, yontem=yontem), elle(bekle(), [[(0, 30), (1, 10)]] * 3), 30 * 1.1 * carpan + 10)
+    sor("beklemeye yazılan adım temposu uygulanmaz", ayar(tempo=110, pay=10), elle(bekle(tempo=130), [[(0, 30), (1, 10)]] * 3), 30 * 1.1 * 1.1 + 10)
     c = elle(bekle(), [[(0, 30), (1, 10)]] * 3)
     for k in c.kayit:
         k["puan"] = 120
-    sor("beklemeye yazılan kayıt puanı uygulanmaz", ayar(pay=10), c, (30 * 1.2 + 10) * 1.1)
-    # Parçalar ayrı ayrı yuvarlanınca toplamı tutmayan sayılar: 3 × 1,2345 ve 2 × 0,6785
-    sor("iş ve bekleme parçaları ekrandaki toplamı tutar", ayar(pay=15, yontem="shift"), elle(bekle(), [[(0, 1.234), (1, 0.679)], [(0, 1.235), (1, 0.678)]]), (1.2345 + 0.6785) / 0.85)
+    sor("beklemeye yazılan kayıt puanı uygulanmaz", ayar(pay=10), c, 30 * 1.2 * 1.1 + 10)
+    # Parçalar ayrı ayrı yuvarlanınca toplamı tutmayan sayılar: 1,45255 + 0,67867 = 2,13122 (2,131); ayrı yuvarlansa 1,453 + 0,679 = 2,132 olurdu
+    sor("iş ve bekleme parçaları ekrandaki toplamı tutar", ayar(pay=15, yontem="shift"), elle(bekle(), [[(0, 1.234), (1, 0.678)], [(0, 1.235), (1, 0.679)], [(0, 1.235), (1, 0.679)]]), 3.704 / 3 / 0.85 + 2.036 / 3)
     pres = lambda: elle([adim("Yükle", "VA"), adim("Pres", "VA", tur="Machine"), adim("Boşalt", "VA")], [[(0, 10), (1, 40), (2, 10)]] * 2)
     insan = 20 * 1.1 * 1.1
     sor("makineye dinlenme payı eklenmez, takt 42", ayar(tempo=110, pay=10), pres(), insan + 40, 42, "")
