@@ -416,8 +416,8 @@ internal static class SelfTest
         Shot(Full(window.TestTab(2)), Path.Combine(outDirectory, $"{lang}-sonuc-degisti.png"));
         // Kaydı eksik adımda (5 çevrimin 2'si, sıra düzensiz) sonuç bölünmez, satırın yanındaki kutuya yazılan sıklık geçer
         var missing = new Study { Name = "Eksik kayıt", Code = "E-3", Video = sampling.Video };
-        for (int c = 1, at = 0; c <= 5; c++)
-            foreach (var (adim, sn) in c is 2 or 3 ? new[] { ("İş", 10) } : new[] { ("İş", 10), ("Kontrol", 20) }) missing.Observations.Add(new Observation { StartMs = at, EndMs = at += sn * 1000, Step = adim, Cycle = c });
+        for (int c = 1, an = 0; c <= 5; c++)
+            foreach (var (adim, sn) in c is 2 or 3 ? new[] { ("İş", 10) } : new[] { ("İş", 10), ("Kontrol", 20) }) missing.Observations.Add(new Observation { StartMs = an, EndMs = an += sn * 1000, Step = adim, Cycle = c });
         window.TestOpenStudy(missing);
         window.TestSelectTab(3);
         Pump(200);
