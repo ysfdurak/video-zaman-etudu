@@ -659,11 +659,16 @@ async def main():
                 open(yol, "w", encoding="utf-8").write(json.dumps({**hz, "Code": kod, "Observations": kayit}, ensure_ascii=False)); await ice_al("#dialog-yes"); await op.click("#tab-3"); await op.wait_for_timeout(200)
                 return await op.inner_text("#seen-box"), await op.inner_text("#summary")
             metin, ozet = await kontrol_ac("IKI-1", 2, (0,))
-            check(f"iki çevrim: satır ve kutu çıkar {dil}", ("iki çevrimden sıklık anlaşılamaz", "two cycles do not show a frequency")[dil == "en"] in metin and re.search(r"\b30[.,]000", ozet) is not None and await op.is_visible("#seen-box input"), metin)
+            check(f"iki çevrim: satır ve kutu çıkar {dil}", ("iki çevrimden sıklık anlaşılamaz", "do not show a frequency")[dil == "en"] in metin and re.search(r"\b30[.,]000", ozet) is not None and await op.is_visible("#seen-box input"), metin)
             await op.fill("#seen-box input", "5"); await op.press("#seen-box input", "Tab"); await op.wait_for_timeout(300)
             check(f"iki çevrim: kutuya 5 yazılınca 14 sn {dil}", re.search(r"\b14[.,]000", await op.inner_text("#summary")) is not None, await op.inner_text("#summary"))
             metin, ozet = await kontrol_ac("IKIDE-1", 6, (0, 2, 4))
             check(f"iki çevrimde bir yapılan iş bölünür, son çevrim yarım sayılmaz {dil}", ("6 çevrimin 3 tanesinde görüldü", "seen in 3 of 6 cycles")[dil == "en"] in metin and re.search(r"\b20[.,]000", ozet) is not None, f"{metin} {ozet}")
+            # Yarıdan fazlasında görülen, düzensiz eksik kayıt: bölünmez; satırın yanında da kutu var, yazılan sıklık geçer
+            metin, ozet = await kontrol_ac("EKSIK-1", 5, (0, 3, 4))
+            check(f"kaydı eksik iş bölünmez, kutusu çıkar {dil}", ("5 çevrimin 2 tanesinde kaydı yok", "no record in 2 of 5 cycles")[dil == "en"] in metin and re.search(r"\b30[.,]000", ozet) is not None and await op.is_visible("#seen-box input"), metin)
+            await op.fill("#seen-box input", "2"); await op.press("#seen-box input", "Tab"); await op.wait_for_timeout(300)
+            check(f"kaydı eksik iş: kutuya 2 yazılınca 20 sn {dil}", re.search(r"\b20[.,]000", await op.inner_text("#summary")) is not None, await op.inner_text("#summary"))
             # Çok yetersiz adım: ilk üçü ve "ve N adım daha" (basınca gerisi); eski etütte her nedenin kaç saniye değiştirdiği
             cok = {**hz, "Code": "COK-1", "Basis": "confirmed", "Settings": {**hz["Settings"], "Pace": 110, "Allowance": 10, "AllowanceMethod": "normal"}, "Steps": [{"Name": "Adım 5", "Classification": "", "Type": "Wait"}, {"Name": "Adım 6", "Classification": "", "Type": "Machine"}],
                    "Observations": [{"StartMs": 100000 * i + 10000 * j, "EndMs": 100000 * i + 10000 * j + 4000 + 3000 * i, "Step": f"Adım {j}", "Classification": "", "Excluded": False, "Cycle": i + 1} for i in range(2) for j in range(1, 8)]}

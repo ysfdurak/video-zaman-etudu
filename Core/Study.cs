@@ -330,6 +330,8 @@ public static class Analysis
         var cutNow = StudyRules.CutCycles(study, rule < 7);
         IReadOnlySet<int> cut = rule < 2 ? new HashSet<int>() : cutNow;
         var full = study.Observations.Where(x => x.EndMs > x.StartMs && x.Mark is "" or "unreliable" && !cutNow.Contains(x.Cycle)).Select(x => x.Cycle).ToHashSet();
+        var clipOfFull = study.Observations.Where(x => full.Contains(x.Cycle)).GroupBy(x => x.Cycle).ToDictionary(g => g.Key, g => StudyRules.ClipOf(g.Last().StartMs));
+        var clips = full.Order().GroupBy(c => clipOfFull[c]).Select(g => g.ToList()).ToList(); // tam çevrimler, video video
         var open = new Lazy<HashSet<int>>(() => OpenCycles(study.Observations)); // yalnız güvenilmez kaydı olan adım isterse hesaplanır
         return study.Observations.GroupBy(x => x.Step).OrderBy(g => g.Key).Select(group =>
         {
@@ -377,7 +379,7 @@ public static class Analysis
                 : manual.TryGetValue(group.Key, out int written) ? ((double)written, (IReadOnlyList<int>)Array.Empty<int>())
                 : whole.Count > 0 ? TimesPerCycle(cut.Count == 0 ? group : group.Where(x => !cut.Contains(x.Cycle)), whole, single, open)
                 : TimesPerCycle(group, valid, single, open);
-            var (seen, outOf, seenAs) = rule < 6 ? (0, 0, "") : SeenIn(group, full, cutNow, study.Frequency.TryGetValue(group.Key, out int typed) ? typed : null);
+            var (seen, outOf, seenAs) = rule < 6 ? (0, 0, "") : SeenIn(group, full, cutNow, study.Frequency.TryGetValue(group.Key, out int typed) ? typed : null, clips);
             double every = seenAs == "split" ? (double)outOf / seen : Math.Max(1, study.Frequency.GetValueOrDefault(group.Key, 1));
             return new StepResult(group.Key, n, group.Count() - n, mean, median,
                 n == 0 ? null : values[0] / 1000d, n == 0 ? null : values[^1] / 1000d,
@@ -415,9 +417,9 @@ public static class Analysis
 
     /// <summary>
     /// Adım tam çevrimlerin kaçında görüldü; hepsindeyse (0, 0, ""). As: "assumed" çoğunda görüldü, bölünmez; "two" iki çevrimden sıklık anlaşılamaz,
-    /// bölünmez; "cut" yalnız yarım çevrimde görüldü, bölünmez; "split" görüldüğü çevrim oranına bölünür; "manual" sıklık elle yazıldı; "one" sıklıkta 1 yazılı ama az görüldü. Kural web'de: seenIn.
+    /// bölünmez; "cut" yalnız yarım çevrimde görüldü, bölünmez; "split" en çok yarısında ya da düzenli iki çevrimde bir görüldü, o orana bölünür; "manual" sıklık elle yazıldı; "one" sıklıkta 1 yazılı ama az görüldü. Kural web'de: seenIn.
     /// </summary>
-    private static (int Seen, int OutOf, string As) SeenIn(IEnumerable<Observation> group, HashSet<int> full, IReadOnlySet<int> cut, int? written)
+    private static (int Seen, int OutOf, string As) SeenIn(IEnumerable<Observation> group, HashSet<int> full, IReadOnlySet<int> cut, int? written, List<List<int>> clips)
     {
         var rows = group.Where(x => x.EndMs > x.StartMs && full.Contains(x.Cycle)).ToList();
         var done = rows.Where(x => x.Mark is "" or "unreliable").Select(x => x.Cycle).ToHashSet();
@@ -425,9 +427,10 @@ public static class Analysis
         int inCut = group.Where(x => x.EndMs > x.StartMs && x.Mark is "" or "unreliable" && cut.Contains(x.Cycle)).Select(x => x.Cycle).Distinct().Count(), total = full.Count + cut.Count;
         // Karşılaştıracak tam çevrim kalmadığında da ne yapıldığı söylenir, hesap değişmez
         if (seen == 0 && inCut > 0 && outOf > 0) return (inCut, total, written > 1 ? "manual" : written is not null ? "one" : "cut");
-        if (seen == 1 && total == 2 && cut.Count == 1 && inCut == 0 && !(written > 1)) return (seen, total, written is not null ? "one" : "two");
+        if (seen > 0 && seen == full.Count && cut.Count == full.Count && inCut == 0 && !(written > 1)) return (seen, total, written is not null ? "one" : "two");
         if (seen == 0 || seen >= outOf) return (0, 0, "");
-        bool most = StudyRules.Mostly(seen, outOf);
+        var unknown = rows.Select(x => x.Cycle).Where(c => !done.Contains(c)).ToHashSet();
+        bool most = seen * 2 > outOf && !StudyRules.EveryOther(clips.Select(l => l.Select(c => done.Contains(c) ? true : unknown.Contains(c) ? (bool?)null : false).ToList()).ToList());
         string kind = written > 1 ? "manual" : written is not null ? (most ? "" : "one") : most ? "assumed" : outOf < 3 ? "two" : "split";
         return kind.Length > 0 ? (seen, outOf, kind) : (0, 0, "");
     }

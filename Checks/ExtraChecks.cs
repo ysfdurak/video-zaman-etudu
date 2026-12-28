@@ -334,7 +334,7 @@ internal static class ExtraChecks
             Study On(int eksik) => Cekim(Enumerable.Range(0, 10).Select(i => i < eksik ? yok : var_).ToArray());
             StepResult P(Study e) => Analysis.Steps(e).Single(x => x.Step == "Paketle");
             var bir = On(6); bir.Frequency["Paketle"] = 1; var elle = On(6); elle.Frequency["Paketle"] = 50; var bilerek = On(1); bilerek.Frequency["Paketle"] = 1;
-            return Near(Toplam(On(1)), 25) && P(On(1)).SeenAs == "assumed" && Near(Toplam(On(3)), 25) && Near(Toplam(On(4)), 21) && Near(Toplam(On(5)), 20) && P(On(5)).SeenAs == "split" &&
+            return Near(Toplam(On(1)), 25) && P(On(1)).SeenAs == "assumed" && Near(Toplam(On(4)), 25) && Near(Toplam(On(5)), 20) && P(On(5)).SeenAs == "split" &&
                 Near(Toplam(bir), 25) && P(bir).SeenAs == "one" && Near(Toplam(elle), 15.2) && P(elle).SeenAs == "manual" && P(bilerek).SeenAs == "";
         });
         Check("pay girilmedi: boş ile bilerek 0 ayrılır; eski etütte onay belirler; paket taşır", () =>
@@ -373,6 +373,28 @@ internal static class ExtraChecks
                 int kac = (n + 1 - faz) / 2;
                 return Near(Toplam(e), 10 + 20d * kac / n) && Analysis.Steps(e).Single(x => x.Step == "Kontrol") is { SeenAs: "split" } r && r.Seen == kac && r.OutOf == n && StudyRules.CutCycles(e).Count == 0;
             }))));
+        Check("iki çevrimde bir yapılan iş: sıra her videoda ayrı; düzensiz eksik kayıt, tek kanıt ve yarım kalan çekimler sayılmaz (web ile aynı liste)", () =>
+        {
+            foreach (var (diziler, toplam, nasil, kac) in new[] { ("+-+-|+-+-", 20, "split", "4/8"), ("+-+-|-+-+", 20, "split", "4/8"), ("+-+|+-+", 23.333, "split", "4/6"), ("+-+|+-+|+-+", 23.333, "split", "6/9"), ("+-+-|+-+", 21.429, "split", "4/7"), ("+-|+-+-", 20, "split", "3/6"), ("+-|-+|+-", 20, "split", "3/6"),
+                ("+-|+-", 30, "two", "2/4"), ("+-|+-|+-", 30, "two", "3/6"), ("+-+", 30, "assumed", "2/3"), ("+-+|+|+|+", 30, "assumed", "5/6"), ("+-+|+++", 30, "assumed", "5/6"), ("++++|+++-", 30.0, "", "0/0"), ("+++-|+++-", 30, "", "0/0"),
+                ("+--++", 30, "assumed", "3/5"), ("--+++", 30, "assumed", "3/5"), ("+-+-++-+", 30, "assumed", "5/8") })
+            {
+                var e = new Study { Name = "E", Code = "E-1" };
+                int cevrim = 0, video = 0;
+                foreach (var dizi in diziler.Split('|'))
+                {
+                    long at = video++ * StudyRules.ClipMs;
+                    foreach (char x in dizi)
+                    {
+                        cevrim++;
+                        foreach (var (adim, sn) in x == '-' ? new[] { ("İş", 10) } : new[] { ("İş", 10), ("Kontrol", 20) }) e.Observations.Add(new Observation { Step = adim, Cycle = cevrim, StartMs = at, EndMs = at += sn * 1000L });
+                    }
+                }
+                var r = Analysis.Steps(e).Single(x => x.Step == "Kontrol");
+                if (Math.Abs(Toplam(e)!.Value - toplam) > 0.0005 || r.SeenAs != nasil || $"{r.Seen}/{r.OutOf}" != kac) { Console.WriteLine($"  {diziler}: {Toplam(e)} {r.SeenAs} {r.Seen}/{r.OutOf}"); return false; }
+            }
+            return true;
+        });
         Check("sonucu değiştiren her nedenin payı: −1,1 ve −1; üç basamak yuvarlaması web ile aynı", () =>
             StudyRules.ResultChange(Bekle()) is var (_, _, _, _, p) && p.SequenceEqual(new[] { -1.1, -1 }) && StudyRules.Shown(13.839499999999999) == 13.84);
         Check("eski sürümde kaydedilmiş dosya: elle tekrar ya da makine payı düşmüşse söylenir", () =>

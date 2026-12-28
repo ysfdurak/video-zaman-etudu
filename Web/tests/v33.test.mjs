@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { newStudy, analyzeSteps, totalStandard, exportPackage, importPackage, toRecord, fromRecord, resultChange, RULE, everyText, cleanStepTimes, standardPending, setRecordMark, suggestAllowance, splitTotal, allowanceMissing, allowanceBreakdown, losesNewFields, incompleteCycles, WEIGHT_TABLE, LB_KG, shown } from "../js/core.js";
+import { newStudy, analyzeSteps, totalStandard, exportPackage, importPackage, toRecord, fromRecord, resultChange, RULE, everyText, cleanStepTimes, standardPending, setRecordMark, suggestAllowance, splitTotal, allowanceMissing, allowanceBreakdown, losesNewFields, incompleteCycles, CLIP_MS, WEIGHT_TABLE, LB_KG, shown } from "../js/core.js";
 import { taktCheck, lineBalance, analyzeSampling, sampleGoal, samplesLeft } from "../js/advanced.js";
 import { reportSheets, calcNote, seenText } from "../js/report.js";
 import { t } from "../js/i18n.js";
@@ -97,11 +97,11 @@ test("A. yarım kalan son çevrim orana girmez; çoğunda görülen adımın eks
 });
 test("çoğunluk sınırı ve elle yazılan sıklık (10 çevrim, Paketle 10 sn, öteki işler 15 sn)", () => {
   const on = (eksik, n) => { const s = kur(Array.from({ length: 10 }, (_, i) => [["Al", 10], ...(i < eksik ? [] : [["Paketle", 10]]), ["Koy", 5]]), { Al: "", Paketle: "", Koy: "" }); if (n) s.Frequency.set("Paketle", n); return s; };
-  for (const [eksik, n, beklenen, as] of [[1, 0, 25, "assumed"], [3, 0, 25, "assumed"], [4, 0, 21, "split"], [5, 0, 20, "split"], [9, 0, 16, "split"], [6, 1, 25, "one"], [6, 50, 15.2, "manual"], [1, 1, 25, null], [0, 3, 15 + 10 / 3, null]]) {
+  for (const [eksik, n, beklenen, as] of [[1, 0, 25, "assumed"], [4, 0, 25, "assumed"], [5, 0, 20, "split"], [9, 0, 16, "split"], [6, 1, 25, "one"], [6, 50, 15.2, "manual"], [1, 1, 25, null], [0, 3, 15 + 10 / 3, null]]) {
     const s = on(eksik, n); yakin(top(s), beklenen, `${eksik} eksik`); assert.equal(bul(s, "Paketle").SeenAs, as, `${eksik} eksik, sıklık ${n}`);
   }
   assert.equal(seenText(bul(on(1), "Paketle"), "tr"), "10 çevrimin 1 tanesinde kaydı yok, her çevrimde yapılmış sayıldı");
-  for (const lang of ["tr", "en"]) for (const k of ["split", "two", "one", "manual", "assumed", "missing", "missingAll", "write", "every", "more", "moreWhere"]) assert.notEqual(t("seen." + k, {}, lang), "seen." + k);
+  for (const lang of ["tr", "en"]) for (const k of ["split", "two", "one", "manual", "assumed", "write", "every", "more", "moreWhere"]) assert.notEqual(t("seen." + k, {}, lang), "seen." + k);
 });
 test("B. hesap sayfası ara değerlerden: satırlar analyzeSteps ile aynı, toplam satırı var (TR/EN)", () => {
   const s = pres({ MachineRate: 5 });
@@ -217,6 +217,27 @@ test("iki çevrimde bir yapılan iş: 4-30 çevrim, iki başlangıç, iş çevri
     const s = kur(Array.from({ length: n }, (_, i) => (i % 2 !== faz ? [["İş", 10]] : sonda ? [["İş", 10], ["Kontrol", 20]] : [["Kontrol", 20], ["İş", 10]])), { İş: "", Kontrol: "" }), r = bul(s, "Kontrol");
     yakin(top(s), 10 + 20 * kac / n, `${n} çevrim, faz ${faz}, ${sonda ? "sonda" : "başta"}`); assert.deepEqual([r.SeenAs, r.Seen, r.OutOf], ["split", kac, n]); assert.deepEqual(incompleteCycles(s), []);
   }
+});
+// Birden çok operatör: her dizi bir video, "+" kontrollü çevrim. Dönen: toplam, yazılan satır, görüldüğü çevrim
+const videolu = (diziler, sonda = true) => {
+  const Observations = []; let Cycle = 0;
+  diziler.forEach((dizi, v) => { let at = v * CLIP_MS; for (const x of dizi) { Cycle++; for (const [Step, sn] of x === "-" ? [["İş", 10]] : sonda ? [["İş", 10], ["Kontrol", 20]] : [["Kontrol", 20], ["İş", 10]]) Observations.push({ Step, Cycle, StartMs: at, EndMs: (at += sn * 1000), Classification: "", Excluded: false }); } });
+  const s = { ...kur([], { İş: "", Kontrol: "" }), Observations }, r = bul(s, "Kontrol"); return [Math.round(top(s) * 1000) / 1000, r.SeenAs, r.SeenAs && `${r.Seen}/${r.OutOf}`];
+};
+// C#'ta aynı liste: ExtraChecks "sıra her videoda ayrı"
+const SIRA = [["+-+-|+-+-", 20, "split", "4/8"], ["+-+-|-+-+", 20, "split", "4/8"], ["+-+|+-+", 23.333, "split", "4/6"], ["+-+|+-+|+-+", 23.333, "split", "6/9"], ["+-+-|+-+", 21.429, "split", "4/7"], ["+-|+-+-", 20, "split", "3/6"], ["+-|-+|+-", 20, "split", "3/6"],
+  ["+-|+-", 30, "two", "2/4"], ["+-|+-|+-", 30, "two", "3/6"], ["+-+", 30, "assumed", "2/3"], ["+-+|+|+|+", 30, "assumed", "5/6"], ["+-+|+++", 30, "assumed", "5/6"], ["++++|+++-", 30, null, null], ["+++-|+++-", 30, null, null],
+  ["+--++", 30, "assumed", "3/5"], ["--+++", 30, "assumed", "3/5"], ["+-+-++-+", 30, "assumed", "5/8"]];
+test("sıra her videoda ayrı bakılır; düzensiz eksik kayıt, tek kanıt ve yarım kalan çekimler iki çevrimde bir sayılmaz", () => {
+  for (const [dizi, ...beklenen] of SIRA) for (const sonda of [true, false]) if (sonda || !["++++|+++-", "+++-|+++-"].includes(dizi)) assert.deepEqual(videolu(dizi.split("|"), sonda), beklenen, `${dizi} ${sonda ? "sonda" : "başta"}`);
+  for (let op = 2; op <= 3; op++) for (let n = 3; n <= 12; n++) for (let faz = 0; faz < 1 << op; faz++) for (const sonda of [true, false]) {
+    const d = Array.from({ length: op }, (_, o) => Array.from({ length: n }, (_, i) => (i % 2 === ((faz >> o) & 1) ? "+" : "-")).join("")), kac = d.join("").split("+").length - 1;
+    assert.equal(videolu(d, sonda)[0], Math.round((10 + 20 * kac / (op * n)) * 1000) / 1000, d.join("|"));
+  }
+});
+test("ölçüm hatası olan çevrim sırayı bozmaz: yapılıp yapılmadığı bilinmez", () => {
+  const s = kur([1, 0, 2, 0, 1, 0, 1].map((x) => (x === 0 ? [["İş", 10]] : [["İş", 10], ["Kontrol", 20]])), { İş: "", Kontrol: "" });
+  setRecordMark(s.Observations.find((o) => o.Cycle === 3 && o.Step === "Kontrol"), "error"); const r = bul(s, "Kontrol"); assert.deepEqual([r.SeenAs, r.Seen, r.OutOf], ["split", 3, 6]); yakin(top(s), 20);
 });
 test("sonucu değiştiren her nedenin payı yazılır, toplamı farkı tutar", () => {
   const eski = { Rule: null, Updated: "2026-12-25T10:00:00Z" };

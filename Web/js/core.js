@@ -552,8 +552,8 @@ export function cycleSpread(cycles, limitPercent = 20, incomplete = []) {
 /**
  * Yarım kalan son çevrim: her çevrimde yapılan (sıklığı 1) ve önceki bütün çevrimlerde ölçülmüş bir adım
  * son çevrimde yoksa son çevrim yarımdır (ör. video bitti, yalnız ilk adım ölçüldü). En az iki çevrim gerekir;
- * 28 Aralık 2026: adım önceki çevrimlerin beşte üçünden fazlasında görülmüşse (kaydı unutulmuş olabilir) düzenli sayılır; ama tam iki çevrimde bir görülüyorsa (var, yok, var) sayılmaz: tam olan son
- * çevrim yarım görünmesin, ama yalnız son
+ * 28 Aralık 2026: adım önceki çevrimlerin yarısından fazlasında görülmüşse (kaydı unutulmuş olabilir) düzenli sayılır; düzenli iki çevrimde bir
+ * görülüyorsa (everyOther) sayılmaz: tam olan son çevrim yarım görünmesin. Yalnız son
  * çevrimde ondan sonra gelen hiçbir adım yoksa: video ortasında biten çekimde sondaki adımlar eksik kalır. Karşılaştırılacak tek önceki çevrim
  * varken de aynı koşul aranır (çekim tekrarlanan işin ortasında kesilmişse çevrim sayısı azken de tanınır: üç etiketten biri yapıştırılmış); yoksa ilk çevrimde yapılan ara sıra iş, tam olan ikinci çevrimi yarım gösterirdi. legacy: 6. kural ve öncesi.
  * kapsam dışı ve süresiz kayıtlar sayılmaz. Core/StudyRules.cs › IncompleteCycles ile aynı kural.
@@ -561,8 +561,22 @@ export function cycleSpread(cycles, limitPercent = 20, incomplete = []) {
 export function incompleteCycles(study, cycles = analyzeCycles(study)) {
   return cutEnds(study, cycles.map((c) => c.Cycle), study.Observations.filter((o) => !o.Excluded && o.EndMs > o.StartMs));
 }
-/** Adım çevrimlerin çoğunda görüldü mü: beşte üçünden fazlasında. Yarı eşiğinde iki çevrimde bir yapılan iş 5'te 3, 7'de 4 görülünce "her çevrimde" sayılıyordu (bağımsız denetim, 28 Aralık 2026). C#: StudyRules.Mostly. */
-const mostly = (k, n) => k * 5 > n * 3;
+/**
+ * Düzenli iki çevrimde bir: adım her videoda sırayla var, yok, var diye gidiyor (kullanıcı kararı, 28 Aralık 2026: eşik yarı, düzenli sıra ayrıca
+ * bölünür). Yarı eşiği tek başına 5 çevrimin 3'ünde görülen bu işi her çevrimde yapılmış sayıyordu. clips: video başına çevrimler; true var, false
+ * yok, null bilinmiyor. En az dört çevrim ve videonun sonunda olmayan bir "yok" aranır: sondaki eksik, kesilen çekim de olabilir. Tek çevrimlik
+ * video sırayı göstermez, ama iş çevrimlerin üçte ikisinden fazlasındaysa iki çevrimde bir değildir. C#: StudyRules.EveryOther.
+ */
+export function everyOther(clips) {
+  const long = clips.filter((c) => c.length > 1), known = clips.flat().filter((v) => v !== null);
+  return long.reduce((n, c) => n + c.length, 0) >= 4 && known.filter(Boolean).length * 3 <= known.length * 2 && long.some((c) => c.slice(0, -1).includes(false)) &&
+    long.every((c) => [0, 1].some((phase) => c.every((v, i) => v === null || v === (i % 2 === phase))));
+}
+const groupByClip = (cycles, clipOfCycle) => { // Map.groupBy eski tarayıcılarda yok
+  const m = new Map();
+  for (const c of cycles) { const v = clipOfCycle.get(c); if (!m.has(v)) m.set(v, []); m.get(v).push(c); }
+  return [...m.values()];
+};
 function cutEnds(study, cycles, rows, legacy = false) {
   if (cycles.length < 2) return [];
   const firstOf = new Map(cycles.map((c) => [c, new Map()])); // çevrim → adım → adımın o çevrimdeki ilk anı
@@ -577,8 +591,7 @@ function cutEnds(study, cycles, rows, legacy = false) {
   for (const m of earlier) for (const step of m.keys()) if (Math.max(1, study.Frequency?.get(step) ?? 1) === 1) seen.set(step, (seen.get(step) ?? 0) + 1);
   // t, s'den sonra mı başlıyor: ikisinin birlikte görüldüğü önceki çevrimlerin çoğunda
   const after = (t, step) => { const both = earlier.filter((m) => m.has(t) && m.has(step)); return both.filter((m) => m.get(t) > m.get(step)).length * 2 > both.length; };
-  // Adım önceki çevrimlerde tam iki çevrimde bir var ve sıra "yok"ta: son çevrimde olmaması beklenir
-  const everySecond = (step) => n > 1 && earlier.every((m, i) => m.has(step) === ((n - i) % 2 === 1));
+  const byClip = groupByClip(cycles, clipOfCycle), regular = (step) => everyOther(byClip.map((l) => l.map((c) => firstOf.get(c).has(step))));
   // Tekrarlanan işin ortasında kesilme: çevrimin son işi önceki bütün çevrimlerde hep aynı sayıda, burada daha az yapılmış
   const done = study.Observations.filter((o) => o.EndMs > o.StartMs && ["", "unreliable"].includes(recordMark(o)));
   const cutInRepeat = (cycle) => {
@@ -588,7 +601,7 @@ function cutEnds(study, cycles, rows, legacy = false) {
   };
   return ends.filter((cycle) => [...seen].some(([step, k]) => {
     const here = firstOf.get(cycle);
-    if (here.has(step) || (legacy ? k < n : !(mostly(k, n) && !everySecond(step)) && !cutInRepeat(cycle))) return false;
+    if (here.has(step) || (legacy ? k < n : !(k * 2 > n && !regular(step)) && !cutInRepeat(cycle))) return false;
     return legacy || (k === n && n > 1) || ![...here.keys()].some((t) => after(t, step));
   })).sort((x, y) => x - y);
 }
@@ -1082,14 +1095,14 @@ export const everyText = (r, lang = "tr") => {
   return r.Times > 1 ? `${n(r.Every)} (×${n(r.Times)})` : n(r.Every);
 };
 /**
- * Adım tam çevrimlerin kaçında görüldü (saha kararı, 28 Aralık 2026). Hepsindeyse null. Sıklık elle yazılmadıysa: "assumed" çoğunda (beşte
- * üçünden fazlasında: mostly) görüldü, kaydı unutulmuş sayılır, bölünmez; "two" en çok iki çevrim var, sıklık anlaşılamaz, bölünmez; "split" süresi görüldüğü çevrim oranına
- * bölünür. Elle yazıldıysa o geçerlidir: "manual"; 1 yazılı ama çevrimlerin en çok beşte üçünde görülüyorsa "one" (eski sürüm 1'i kendiliğinden yazardı).
+ * Adım tam çevrimlerin kaçında görüldü (saha kararı, 28 Aralık 2026). Hepsindeyse null. Sıklık elle yazılmadıysa: "assumed" çoğunda (yarıdan
+ * fazlasında) görüldü, kaydı unutulmuş sayılır, bölünmez; "two" en çok iki çevrim var, sıklık anlaşılamaz, bölünmez; "split" en çok yarısında ya da düzenli iki çevrimde bir (everyOther) görüldü, süresi görüldüğü çevrim oranına
+ * bölünür. Elle yazıldıysa o geçerlidir: "manual"; 1 yazılı ama çevrimlerin en çok yarısında görülüyorsa "one" (eski sürüm 1'i kendiliğinden yazardı).
  * Süresi güvenilmez kayıtta iş yapılmıştır, görülmüş sayılır. Adımın yalnız "ölçüm hatası" ya da "kayıp" kaydı olan çevrimde yapılıp yapılmadığı
  * bilinmez: orana hiç girmez. full: yarıda kesilenler dışındaki çevrimler, cut: yarıda kesilenler. Karşılaştıracak tam çevrim kalmadığında da ne
- * yapıldığı söylenir, hesap değişmez: iki çevrimden ikincisi yarım sayıldıysa "two"; adım yalnız yarım çevrimde görüldüyse "cut". C#: Analysis.SeenIn.
+ * yapıldığı söylenir, hesap değişmez: her videoda iki çevrim var ve ikincisi yarım sayıldıysa "two"; adım yalnız yarım çevrimde görüldüyse "cut". C#: Analysis.SeenIn.
  */
-function seenIn(group, full, cut, written) {
+function seenIn(group, full, cut, written, clips) {
   const done = new Set(), unknown = new Set(), inCut = new Set();
   for (const x of group) {
     if (x.EndMs <= x.StartMs) continue;
@@ -1098,9 +1111,9 @@ function seenIn(group, full, cut, written) {
     else if (did && cut.has(x.Cycle)) inCut.add(x.Cycle);
   }
   for (const c of done) unknown.delete(c);
-  const Seen = done.size, OutOf = full.size - unknown.size, most = mostly(Seen, OutOf), total = full.size + cut.size;
+  const Seen = done.size, OutOf = full.size - unknown.size, most = Seen * 2 > OutOf && !everyOther(clips.map((l) => l.map((c) => (done.has(c) ? true : unknown.has(c) ? null : false)))), total = full.size + cut.size;
   if (!Seen && inCut.size && OutOf) return { Seen: inCut.size, OutOf: total, As: written > 1 ? "manual" : written ? "one" : "cut" };
-  if (Seen === 1 && total === 2 && cut.size === 1 && !inCut.size && !(written > 1)) return { Seen, OutOf: total, As: written ? "one" : "two" };
+  if (Seen && Seen === full.size && cut.size === full.size && !inCut.size && !(written > 1)) return { Seen, OutOf: total, As: written ? "one" : "two" };
   if (!Seen || Seen >= OutOf) return null;
   const As = written > 1 ? "manual" : written ? (most ? null : "one") : most ? "assumed" : OutOf < 3 ? "two" : "split";
   return As && { Seen, OutOf, As };
@@ -1125,6 +1138,8 @@ export function analyzeSteps(study, rule = RULE) {
   let openSet = null;
   const open = () => (openSet ??= openCycles(study.Observations)); // yalnız güvenilmez kaydı olan adım isterse hesaplanır
   const cutNow = cutCycles(study, rule < 7), fullSet = new Set(study.Observations.filter((x) => x.EndMs > x.StartMs && ["", "unreliable"].includes(recordMark(x)) && !cutNow.has(x.Cycle)).map((x) => x.Cycle));
+  const clipOfFull = new Map(study.Observations.filter((x) => fullSet.has(x.Cycle)).map((x) => [x.Cycle, clipOf(x.StartMs)]));
+  const clips = groupByClip([...fullSet].sort((a, b) => a - b), clipOfFull); // tam çevrimler, video video
   const cut = rule < 2 ? new Set() : cutNow, full = (list) => list.filter((x) => !cut.has(x.Cycle));
   const keys = [...byStep.keys()].sort(collator.compare);
   return keys.map((key) => {
@@ -1171,7 +1186,7 @@ export function analyzeSteps(study, rule = RULE) {
       : rule >= 5 ? withAllowance(normal, { ...settings, Allowance: machineRate(settings) }) : machineAllowance(settings) ? withAllowance(normal, settings) : normal;
     const whole = cut.size ? full(valid) : valid; // tam çevrimlerdeki geçerli kayıtlar
     const { Times: times, Unsure: unsure } = rule < 1 ? { Times: 1, Unsure: [] } : manual.has(key) ? { Times: manual.get(key), Unsure: [] } : whole.length ? timesPerCycle(cut.size ? full(group) : group, whole, single, open) : timesPerCycle(group, valid, single, open);
-    const seen = rule < 6 ? null : seenIn(group, fullSet, cutNow, study.Frequency.get(key));
+    const seen = rule < 6 ? null : seenIn(group, fullSet, cutNow, study.Frequency.get(key), clips);
     const every = seen?.As === "split" ? seen.OutOf / seen.Seen : Math.max(1, study.Frequency.has(key) ? study.Frequency.get(key) : 1);
     return {
       Step: key, Count: n, Excluded: group.length - n, Mean: mean, Median: median, Pace: pace, Rated: rated,

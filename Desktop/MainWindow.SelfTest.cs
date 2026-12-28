@@ -155,7 +155,7 @@ public partial class MainWindow
     internal void TestSeenEvery(int index, string text)
     {
         var boxes = seenPanel.Children.OfType<StackPanel>().SelectMany(p => p.Children.OfType<Panel>()).SelectMany(p => p.Children.OfType<TextBox>()).ToList();
-        string step = SeenList(StudyRules.InProcessOrder(current!, Analysis.Steps(current!)))[index].Step;
+        string step = SeenRows(StudyRules.InProcessOrder(current!, Analysis.Steps(current!)), print: false).Where(x => x.Step != null).ElementAt(index).Step!;
         boxes[index].Text = text; Guard(() => SaveEvery(step, boxes[index]));
     }
     internal IReadOnlyList<CalcRow> TestCalc => (calc.ItemsSource as IEnumerable<CalcRow>)?.ToList() ?? new List<CalcRow>();

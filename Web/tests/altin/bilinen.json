@@ -5,11 +5,11 @@
  "hakem": [
   {
    "ad": "herTR",
-   "neden": "Excel'de \"Her N çevrimde\" 2,5 artık sayı hücresi (önceden \"2,5\" metni); eski uyarlayıcı hücreyi 2.5 diye okur. Değer aynı (bağımsız denetim, 28 Aralık 2026)."
+   "neden": "Excel'de \"Her N çevrimde\" 2,5 artık sayı hücresi (önceden \"2,5\" metni); eski uyarlayıcı hücreyi 2.5 diye okur. Değer aynı (bağımsız denetim, 28 Aralık 2026). GEÇİCİ: #89 birleştikten sonraki ilk PR'da bu satır silinir; dururken alanın tamamını gevşetir."
   },
   {
    "ad": "herEN",
-   "neden": "Aynı hücre İngilizce dosyada: 5 çevrimin 3'ünde görülen adımda artık 1,6667 sayısı (önceden \"1.67\" metni). Yeni uyarlayıcı hücrenin yuvarlanmadığını standart ÷ hücre = katkı ile ayrıca sorar."
+   "neden": "Aynı hücre İngilizce dosyada: 5 çevrimin 3'ünde (var, yok, var, yok, var) görülen adımda artık 1,6667 sayısı (önceden \"1.67\" metni). Yeni uyarlayıcı hücrenin yuvarlanmadığını standart ÷ hücre = katkı ile ayrıca sorar. GEÇİCİ: #89 birleştikten sonraki ilk PR'da silinir."
   }
  ]
 }

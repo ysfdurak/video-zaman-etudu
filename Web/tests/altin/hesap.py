@@ -105,9 +105,19 @@ def her_hucresi(her, tekrar, ayrac):
     return yaz(her) if tekrar <= 1 else f"{yaz(her)} (×{yaz(tekrar)})"
 
 
+def iki_cevrimde_bir(videolar):
+    """Adım her videoda bir var bir yok mu? videolar: [["+", "-", "?"], ...] ("?": yapılıp yapılmadığı bilinmiyor). Kanıt yetmeli: iki ve daha çok
+    çevrimlik videolarda toplam dört çevrim, en az bir "-" videonun son çevriminden önce. Üçte ikiden sık yapılan iş iki çevrimde bir olamaz."""
+    dizi = ["".join(v) for v in videolar]
+    uzun = [d for d in dizi if len(d) > 1]
+    uyar = lambda d: any(all(x in ("?", y) for x, y in zip(d, desen * len(d))) for desen in ("+-", "-+"))
+    hepsi = "".join(dizi)
+    return len("".join(uzun)) >= 4 and any("-" in d[:-1] for d in uzun) and all(map(uyar, uzun)) and hepsi.count("+") <= 2 * hepsi.count("-")
+
+
 def yarim_gorunen(gecerli, adimlar, kayitlar):
     """Kayıtlardan yarım görünen çevrimler: her videonun son çevriminde düzenli (her çevrimlik) bir işin geçerli ölçümü yok. Düzenli: ara
-    çevrimlerin beşte üçünden fazlasında var ve düzenli olarak iki çevrimde bir (var, yok, var) değil. Hepsinde olmayan ya da tek ara çevrime dayanan işte ayrıca çekim ondan önce bitmiş olmalı: son
+    çevrimlerin yarısından fazlasında var ve düzenli iki çevrimde bir (iki_cevrimde_bir) değil. Hepsinde olmayan ya da tek ara çevrime dayanan işte ayrıca çekim ondan önce bitmiş olmalı: son
     çevrimde listede ondan sonra gelen iş yok. Çekim, her çevrimde aynı sayıda yapılan işin ortasında kesildiyse çoğunluk aranmaz. Sıra kayıtlardan değil üretecin adım listesinden bilinir."""
     sira = {a["ad"]: i for i, a in enumerate(adimlar)}
     var, video = {}, {}
@@ -116,6 +126,7 @@ def yarim_gorunen(gecerli, adimlar, kayitlar):
         video[k["cevrim"]] = k["bas"] // DILIM
     sonlar = {max(c for c in video if video[c] == v) for v in video.values()}
     ara = [var[c] for c in sorted(video) if c not in sonlar]
+    dizi = lambda ad: [['+' if ad in var[c] else '-' for c in sorted(video) if video[c] == v] for v in sorted(set(video.values()))]
     cikti = set()
     yapilan = lambda c, ad: sum(bool(k["is"]) for k in kayitlar if k["cevrim"] == c and k["adim"] == ad)
     for c in sonlar if ara else ():
@@ -124,7 +135,7 @@ def yarim_gorunen(gecerli, adimlar, kayitlar):
         ortasinda = len(ara) > 1 and len(oncekiler) == 1 and yapilan(c, son_is) < min(oncekiler)
         for a in adimlar:
             kac = sum(a["ad"] in x for x in ara)
-            if a["her"] != 1 or a["ad"] in var[c] or not kac or ((5 * kac <= 3 * len(ara) or len(ara) > 1 and [a["ad"] in x for x in reversed(ara)] == [i % 2 == 0 for i in range(len(ara))]) and not ortasinda):
+            if a["her"] != 1 or a["ad"] in var[c] or not kac or ((2 * kac <= len(ara) or iki_cevrimde_bir(dizi(a["ad"]))) and not ortasinda):
                 continue
             if (kac == len(ara) and len(ara) > 1) or max(sira[x] for x in var[c]) < sira[a["ad"]]:
                 cikti.add(c)
@@ -193,9 +204,12 @@ def etut(ayar, adimlar, kayitlar, takt=None, dayanak="confirmed", yarim=()):
                 yapildi, belirsiz = {k["cevrim"] for k in hepsi if k["is"]} & calisilan, {k["cevrim"] for k in hepsi if not k["is"]} & calisilan
                 bakilan = calisilan - (belirsiz - yapildi)
                 kac, kacta = len(yapildi), len(bakilan)
-                if 5 * kac > 3 * kacta and kacta > kac:  # çoğunda yapılmış: eksik kayıt unutulmuş sayılır, bölünmez
+                video = {k["cevrim"]: k["bas"] // DILIM for k in kayitlar if k["cevrim"] in calisilan}
+                diziler = [["+" if c in yapildi else "?" if c in belirsiz else "-" for c in sorted(video) if video[c] == v] for v in sorted(set(video.values()))]
+                duzenli, kesilmis_olabilir = iki_cevrimde_bir(diziler), all(d == ["+", "-"] for d in diziler)  # ikinci çevrim yarım kalmış da olabilir
+                if 2 * kac > kacta > kac and not duzenli:  # çoğunda yapılmış: eksik kayıt unutulmuş sayılır, bölünmez
                     r["kaydiYok"] = f"{kacta - kac}/{kacta}"
-                elif kac and kacta > 2 and kac < kacta:  # iki çevrimden sıklık anlaşılamaz
+                elif kac and kacta > 2 and kac < kacta and not kesilmis_olabilir:  # iki çevrimden sıklık anlaşılamaz
                     her = kacta / kac
                     r["gorulen"] = f"{kac}/{kacta}"
             if r["tekrar"] != 1 or her != 1:

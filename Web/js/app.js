@@ -2047,16 +2047,11 @@ function scopeNotes(study) {
 
 /** Analizin özeti: çevrim başına standart süre, saatlik kapasite, yeterlilik ve sınıf dağılımı. */
 const SHOWN_STEPS = 3; // bilgi satırlarında en çok bu kadar adım adıyla yazılır
-/** Çevrimlerin çoğunda görülen, birkaçında kaydı olmayan adımlar: tek satır bilgi; yoksa boş. */
-function missingNote(rows) {
-  const list = rows.filter((r) => r.SeenAs === "assumed"), more = list.length - SHOWN_STEPS;
-  return list.length ? t("seen.missingAll", { steps: [...list.slice(0, SHOWN_STEPS).map((r) => t("seen.missing", { step: r.Step, n: r.OutOf, m: r.OutOf - r.Seen })), ...(more > 0 ? [t("seen.more", { n: more })] : [])].join("; ") }) : "";
-}
-/** Az çevrimde görülen adımlar: her biri için uygulanan hesap ve "Kaç çevrimde bir?" kutusu. Elle yazılanlar sonda. */
+/** Her çevrimde görülmeyen adımlar: her biri için uygulanan hesap ve "Kaç çevrimde bir?" kutusu. Önce az görülenler ve elle yazılanlar, sonra kaydı eksik olanlar (en çok üçer). */
 function renderSeen(rows) {
-  const box = $("seen-box"), list = [...rows.filter((r) => ["split", "two", "one", "cut"].includes(r.SeenAs)), ...rows.filter((r) => r.SeenAs === "manual")], more = list.length - SHOWN_STEPS;
+  const box = $("seen-box"), missing = rows.filter((r) => r.SeenAs === "assumed"), rare = [...rows.filter((r) => ["split", "two", "one", "cut"].includes(r.SeenAs)), ...rows.filter((r) => r.SeenAs === "manual")];
   const focused = document.activeElement?.closest("#seen-box") ? document.activeElement.dataset.step : null;
-  const lines = list.slice(0, SHOWN_STEPS).map((r) => {
+  const line = (r) => {
     const p = document.createElement("p"), label = document.createElement("label"), input = Object.assign(document.createElement("input"), { type: "text", size: 5, maxLength: 6, inputMode: "numeric", autocomplete: "off" });
     p.append(`${r.Step}: ${seenText(r, getLang())}. `);
     if (r.SeenAs !== "manual") p.append(Object.assign(document.createElement("span"), { className: "no-print", textContent: t("seen.write") + " " }));
@@ -2068,8 +2063,9 @@ function renderSeen(rows) {
     label.append(t("seen.every") + " ", input);
     p.append(label);
     return p;
-  });
-  for (const [text, className] of [[more > 0 ? t("seen.moreWhere", { n: more }) : "", "no-print"], [more > 0 ? t("seen.more", { n: more }) : "", "print-only"], [missingNote(rows), ""]]) if (text) lines.push(Object.assign(document.createElement("p"), { textContent: text, className }));
+  };
+  const lines = [rare, missing].flatMap((list) => [...list.slice(0, SHOWN_STEPS).map(line),
+    ...(list.length > SHOWN_STEPS ? [["seen.moreWhere", "no-print"], ["seen.more", "print-only"]].map(([key, className]) => Object.assign(document.createElement("p"), { textContent: t(key, { n: list.length - SHOWN_STEPS }), className })) : [])]);
   box.replaceChildren(...lines);
   box.hidden = !lines.length;
   if (focused !== null) [...box.querySelectorAll("input")].find((x) => x.dataset.step === focused)?.focus();

@@ -414,6 +414,17 @@ internal static class SelfTest
         Pump(200);
         Check("eski etüdün sonucu değiştiyse tek satır bilgi", window.TestResultNote.Contains(L.Num3(1 + 14 / 3d + 3)) && window.TestResultNote.Contains(L.Num3(10)), window.TestResultNote);
         Shot(Full(window.TestTab(2)), Path.Combine(outDirectory, $"{lang}-sonuc-degisti.png"));
+        // Kaydı eksik adımda (5 çevrimin 2'si, sıra düzensiz) sonuç bölünmez, satırın yanındaki kutuya yazılan sıklık geçer
+        var missing = new Study { Name = "Eksik kayıt", Code = "E-3", Video = sampling.Video };
+        for (int c = 1, at = 0; c <= 5; c++)
+            foreach (var (adim, sn) in c is 2 or 3 ? new[] { ("İş", 10) } : new[] { ("İş", 10), ("Kontrol", 20) }) missing.Observations.Add(new Observation { StartMs = at, EndMs = at += sn * 1000, Step = adim, Cycle = c });
+        window.TestOpenStudy(missing);
+        window.TestSelectTab(3);
+        Pump(200);
+        double? Total() => StudyRules.TotalStandard(Analysis.Steps(window.TestCurrent!)).Total;
+        bool whole = window.TestSeen.Contains(L.T("seen.assumed", ("n", 5), ("m", 2))) && Math.Abs(Total()!.Value - 30) < 1e-9;
+        window.TestSeenEvery(0, "2");
+        Check("kaydı eksik iş bölünmez, kutusuna 2 yazılınca 20 sn", whole && Math.Abs(Total()!.Value - 20) < 1e-9 && window.TestSeen.Contains(L.T("seen.manual", ("d", "2"))), window.TestSeen);
         window.TestOpenStudy(new Study { Name = "Farksız", Code = "E-2", Video = sampling.Video, Observations = { new Observation { StartMs = 0, EndMs = 2000, Step = "A", Cycle = 1 } } });
         Pump(200);
         Check("sonucu değişmeyen etütte bilgi yok", window.TestResultNote == "", window.TestResultNote);

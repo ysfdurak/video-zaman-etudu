@@ -91,7 +91,7 @@ Otomatik uçtan uca test Chrome'da 48 adımı kapsadı. Kendi bilgisayarında ş
 - [ ] "Hesabı göster" altında "Makine adımına tolerans eklenmedi". Makine payı % kutusuna 5 yaz: yalnız makine adımının standardı artıyor, "Hesabı göster" tablosunda "%5 makine payı".
 - [ ] Bir adımın türünü Bekleme yap: Tempo % sütunu 100, kartta "… sn: … iş, … bekleme" ve iki parça toplamı tutuyor.
 - [ ] v2.9.0 ile onaylanmış, makine adımlı bir etüdü aç: listede ve Analiz'de "Yeniden onay gerekir · Önceki onay: …"; tempoyu değiştir, Excel al: önceki onay satırları duruyor.
-- [ ] Bir çevrimde adımı atla: sonucun üstünde "… tanesinde kaydı yok" satırı. Beş çevrimin birinde yapılan iş: "bölünerek hesaplandı" ve "Kaç çevrimde bir?" kutusu; 50 yaz: "sizin yazdığınız: 50 çevrimde bir".
+- [ ] Bir çevrimde adımı atla: sonucun üstünde "… tanesinde kaydı yok" satırı ve "Kaç çevrimde bir?" kutusu. Beş çevrimin birinde yapılan iş: "bölünerek hesaplandı" ve "Kaç çevrimde bir?" kutusu; 50 yaz: "sizin yazdığınız: 50 çevrimde bir".
 - [ ] Tolerans alanını boşalt: sonucun üstünde "Pay oranı girilmedi", Excel'de Not satırı. 0 yaz: satır kalkıyor.
 - [ ] Ölçüm → **+ Başka video ekle** → başka bir operatörün videosu: çevrim numarası kaldığı yerden artıyor, operatör adı isteniyor. İki çevrim ölç.
 - [ ] Kayıtlar'da ilk videonun kaydına tıkla: oynatıcı ilk videoya geçip o ana gidiyor. Programı kapat, etüdü yeniden aç: iki video da sorulmadan açılıyor.

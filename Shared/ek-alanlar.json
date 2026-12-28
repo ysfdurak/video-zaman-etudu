@@ -16,7 +16,7 @@
     "Pace": 110,
     "Normal": 2.2,
     "Standard": 2.475,
-    "Contribution": 1.2375,
+    "Contribution": 2.475,
     "Sufficiency": "Yeterli",
     "Required": null
    },
@@ -34,7 +34,7 @@
     "Pace": 100,
     "Normal": 2,
     "Standard": 2,
-    "Contribution": 1,
+    "Contribution": 2,
     "Sufficiency": "Yeterli",
     "Required": null
    },
@@ -43,7 +43,7 @@
     "Pace": 120,
     "Normal": 3.6,
     "Standard": 4.05,
-    "Contribution": 2.025,
+    "Contribution": 4.05,
     "Sufficiency": "Yeterli",
     "Required": null
    },
@@ -66,7 +66,7 @@
     "Required": null
    }
   ],
-  "Total": 12.431875,
+  "Total": 16.694374999999997,
   "Incomplete": false,
   "Spread": {
    "Mean": 9.533333333333333,
@@ -81,14 +81,14 @@
   },
   "Compare": {
    "Before": 13.915,
-   "After": 12.431875,
-   "Diff": -1.4831249999999994,
-   "DiffPercent": -10.658462091268412,
+   "After": 16.694375,
+   "Diff": 2.7793750000000017,
+   "DiffPercent": 19.973948975925275,
    "Rows": [
     {
      "Step": "Hazırlık",
      "Before": 2.53,
-     "After": 1.2375
+     "After": 2.475
     },
     {
      "Step": "Toplama",
@@ -98,12 +98,12 @@
     {
      "Step": "Tarama",
      "Before": 2.53,
-     "After": 1
+     "After": 2
     },
     {
      "Step": "Paketleme",
      "Before": 3.7949999999999995,
-     "After": 2.025
+     "After": 4.05
     },
     {
      "Step": "Bekleme",
@@ -210,19 +210,19 @@
    }
   ],
   "Balance": {
-   "Total": 11.431875,
-   "MachineTotal": 1,
-   "Max": 8.581875,
+   "Total": 14.694374999999997,
+   "MachineTotal": 2,
+   "Max": 9.819374999999999,
    "Bottleneck": "1",
-   "Efficiency": 44.403175296773725,
-   "Loss": 55.596824703226275,
+   "Efficiency": 49.88224810642225,
+   "Loss": 50.11775189357775,
    "MinOperators": 1,
    "OverTakt": [],
    "MachineOverTakt": [],
    "Stations": [
     {
      "Station": "1",
-     "Load": 8.581875,
+     "Load": 9.819374999999999,
      "Steps": [
       "Hazırlık",
       "Toplama"
@@ -230,7 +230,7 @@
     },
     {
      "Station": "2",
-     "Load": 2.025,
+     "Load": 4.05,
      "Steps": [
       "Tarama",
       "Paketleme"
@@ -260,45 +260,45 @@
      "Step": "Hazırlık",
      "Type": "Manual",
      "Start": 0,
-     "End": 1.2375,
-     "Seconds": 1.2375,
+     "End": 2.475,
+     "Seconds": 2.475,
      "Concurrent": false
     },
     {
      "Step": "Toplama",
      "Type": "Walk",
-     "Start": 1.2375,
-     "End": 8.581875,
+     "Start": 2.475,
+     "End": 9.819374999999999,
      "Seconds": 7.344374999999999,
      "Concurrent": false
     },
     {
      "Step": "Tarama",
      "Type": "Machine",
-     "Start": 8.581875,
-     "End": 9.581875,
-     "Seconds": 1,
+     "Start": 9.819374999999999,
+     "End": 11.819374999999999,
+     "Seconds": 2,
      "Concurrent": false
     },
     {
      "Step": "Paketleme",
      "Type": "Manual",
-     "Start": 8.581875,
-     "End": 10.606875,
-     "Seconds": 2.025,
+     "Start": 9.819374999999999,
+     "End": 13.869374999999998,
+     "Seconds": 4.05,
      "Concurrent": false
     },
     {
      "Step": "Seyrek kontrol",
      "Type": "Manual",
-     "Start": 10.606875,
-     "End": 11.431875,
+     "Start": 13.869374999999998,
+     "End": 14.694374999999997,
      "Seconds": 0.8250000000000001,
      "Concurrent": false
     }
    ],
-   "Operator": 11.431875,
-   "Total": 11.431875
+   "Operator": 14.694374999999997,
+   "Total": 14.694374999999997
   },
   "Improvements": [
    {
@@ -307,7 +307,7 @@
     "Waste": "Motion",
     "Idea": "rafı tezgâha yaklaştır",
     "Contribution": 7.344374999999999,
-    "Share": 59.076969483686085,
+    "Share": 43.993111452210705,
     "Loss": null
    },
    {

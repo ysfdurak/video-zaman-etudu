@@ -658,41 +658,35 @@ public partial class MainWindow
 
     private const int ShownSteps = 3; // bilgi satırlarında en çok bu kadar adım adıyla yazılır
 
-    /// <summary>Çevrimlerin çoğunda görülen, birkaçında kaydı olmayan adımlar: tek satır bilgi; yoksa boş (tarayıcı: missingNote).</summary>
-    internal static string MissingNote(IEnumerable<StepResult> rows)
+    /// <summary>Az çevrimde görülen adımlar ile elle yazılanlar, ardından kaydı eksik olanlar (tarayıcı: renderSeen).</summary>
+    private static List<StepResult>[] SeenLists(IReadOnlyList<StepResult> rows) => new[]
     {
-        var list = rows.Where(r => r.SeenAs == "assumed").ToList();
-        if (list.Count == 0) return "";
-        var parts = list.Take(ShownSteps).Select(r => L.T("seen.missing", ("step", r.Step), ("n", r.OutOf), ("m", r.OutOf - r.Seen))).ToList();
-        if (list.Count > ShownSteps) parts.Add(L.T("seen.more", ("n", list.Count - ShownSteps)));
-        return L.T("seen.missingAll", ("steps", string.Join("; ", parts)));
-    }
-
-    /// <summary>Az çevrimde görülen adımlar, sonra sıklığı elle yazılanlar (tarayıcı: renderSeen).</summary>
-    private static List<StepResult> SeenList(IReadOnlyList<StepResult> rows) =>
-        rows.Where(r => r.SeenAs is "split" or "two" or "one" or "cut").Concat(rows.Where(r => r.SeenAs == "manual")).ToList();
+        rows.Where(r => r.SeenAs is "split" or "two" or "one" or "cut").Concat(rows.Where(r => r.SeenAs == "manual")).ToList(),
+        rows.Where(r => r.SeenAs == "assumed").ToList()
+    };
     private static string SeenLine(StepResult r, bool print) => $"{r.Step}: {StudyExport.SeenText(r, L.Lang)}." + (print || r.SeenAs == "manual" ? "" : " " + L.T("seen.write"));
 
-    /// <summary>Sonucun üstündeki bilgi satırları: yazdırmada "yazın" çağrısı olmadan.</summary>
-    internal static List<string> SeenLines(IReadOnlyList<StepResult> rows, bool print = false)
+    /// <summary>Sonucun üstündeki bilgi satırları ve sıklık kutusu açılacak adım ("ve N adım daha" satırında null). Yazdırmada "yazın" çağrısı yoktur.</summary>
+    private static List<(string Text, string? Step)> SeenRows(IReadOnlyList<StepResult> rows, bool print)
     {
-        var list = SeenList(rows);
-        var lines = list.Take(ShownSteps).Select(r => SeenLine(r, print)).ToList();
-        if (list.Count > ShownSteps) lines.Add(L.T(print ? "seen.more" : "seen.moreWhere", ("n", list.Count - ShownSteps)));
-        if (MissingNote(rows) is { Length: > 0 } missing) lines.Add(missing);
+        var lines = new List<(string, string?)>();
+        foreach (var list in SeenLists(rows))
+        {
+            lines.AddRange(list.Take(ShownSteps).Select(r => (SeenLine(r, print), (string?)r.Step)));
+            if (list.Count > ShownSteps) lines.Add((L.T(print ? "seen.more" : "seen.moreWhere", ("n", list.Count - ShownSteps)), null));
+        }
         return lines;
     }
+    internal static List<string> SeenLines(IReadOnlyList<StepResult> rows, bool print = false) => SeenRows(rows, print).Select(x => x.Text).ToList();
 
     private void RenderSeen(IReadOnlyList<StepResult> rows)
     {
-        var list = SeenList(rows);
-        var lines = SeenLines(rows);
+        var lines = SeenRows(rows, print: false);
         seenPanel.Children.Clear();
-        for (int i = 0; i < lines.Count; i++)
+        foreach (var (line, named) in lines)
         {
-            var text = new TextBlock { Text = lines[i], TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 12, 2), VerticalAlignment = VerticalAlignment.Center };
-            if (i >= Math.Min(list.Count, ShownSteps)) { seenPanel.Children.Add(text); continue; }
-            string step = list[i].Step;
+            var text = new TextBlock { Text = line, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 12, 2), VerticalAlignment = VerticalAlignment.Center };
+            if (named is not string step) { seenPanel.Children.Add(text); continue; }
             var box = Ui.Input(72, current != null && current.Frequency.TryGetValue(step, out int written) ? written.ToString() : "");
             System.Windows.Automation.AutomationProperties.SetName(box, L.T("seen.every") + " " + step);
             box.LostFocus += (_, _) => Guard(() => SaveEvery(step, box));
