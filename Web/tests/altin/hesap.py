@@ -100,11 +100,9 @@ def tekrar_eden(ms, grup_ms, kural):
 
 
 def her_hucresi(her, tekrar, ayrac):
-    """Excel'deki "Her N çevrimde" hücresi: 1, 5 ya da çevrimde birden çoksa "1 (×1,5)"; en çok iki basamak, dile göre ondalık ayracı."""
-    if tekrar <= 1:
-        return str(her)
-    sayi = format(Decimal(repr(tekrar)).quantize(Decimal("0.01"), ROUND_HALF_UP), "f").rstrip("0").rstrip(".")
-    return f"{her} (×{sayi.replace('.', ayrac)})"
+    """Excel'deki "Her N çevrimde" hücresi: 1, 5 ya da çevrimde birden çoksa "1 (×1,5)"; seyrek adımda N kesirli olabilir. En çok iki basamak, dile göre ondalık ayracı."""
+    yaz = lambda x: (format(Decimal(repr(float(x))).quantize(Decimal("0.01"), ROUND_HALF_UP), "f").rstrip("0").rstrip(".")).replace(".", ayrac)
+    return yaz(her) if tekrar <= 1 else f"{yaz(her)} (×{yaz(tekrar)})"
 
 
 def yarim_gorunen(gecerli, adimlar):
@@ -136,7 +134,7 @@ def birlesim(araliklar):
 
 
 def etut(ayar, adimlar, kayitlar, takt=None, dayanak="confirmed", yarim=()):
-    """adimlar: [{ad, sinif, tur, es, her, tempo, ist, elle}] (elle: kullanıcının yazdığı "çevrimde kaç kez"); kayitlar: [{cevrim, adim, bas, bit, isaret, puan, is}].
+    """adimlar: [{ad, sinif, tur, es, her, tempo, ist, elle, herElle}] (elle: kullanıcının yazdığı "çevrimde kaç kez"; herElle: her=1 kullanıcının sözü); kayitlar: [{cevrim, adim, bas, bit, isaret, puan, is}].
     yarim: üretecin yarıda kestiği çevrimler. isaret: "" girer, "g" süresi güvenilmez, "k" kayıp, "h" yanlış basıldı."""
     gecerli = [k for k in kayitlar if not k["isaret"]]
     cevrimler = sorted({k["cevrim"] for k in gecerli})
@@ -172,10 +170,20 @@ def etut(ayar, adimlar, kayitlar, takt=None, dayanak="confirmed", yarim=()):
                     yapilan[k["cevrim"]] += 1
             tam = [v for c, v in yapilan.items() if c not in yarim] or list(yapilan.values())
             r["tekrar"] = a.get("elle") or sum(tam) / len(tam)
-            if r["tekrar"] != 1 or a["her"] != 1:
-                r["herTR"], r["herEN"] = her_hucresi(a["her"], r["tekrar"], ","), her_hucresi(a["her"], r["tekrar"], ".")
+            # Sıklığı yazılmamış adım tam çevrimlerin yalnız bir kısmında yapıldıysa süresi o orana bölünür. Adımın yalnız yanlış basılmış ya da
+            # kayıp kaydı olan çevrim oranın dışındadır: kullanıcı orada adımı işaretlemiş, yapılıp yapılmadığını söylememiştir.
+            her = a["her"]
+            if her == 1 and not a.get("herElle"):
+                calisilan = {k["cevrim"] for k in kayitlar if k["is"]} - set(yarim)
+                yapildi, belirsiz = {k["cevrim"] for k in hepsi if k["is"]} & calisilan, {k["cevrim"] for k in hepsi if not k["is"]} & calisilan
+                bakilan = calisilan - (belirsiz - yapildi)
+                if yapildi and len(yapildi) < len(bakilan):
+                    her = len(bakilan) / len(yapildi)
+                    r["gorulen"] = f"{len(yapildi)}/{len(bakilan)}"
+            if r["tekrar"] != 1 or her != 1:
+                r["herTR"], r["herEN"] = her_hucresi(her, r["tekrar"], ","), her_hucresi(her, r["tekrar"], ".")
             if r["std"] is not None:
-                r["katki"] = r["std"] * r["tekrar"] / a["her"]
+                r["katki"] = r["std"] * r["tekrar"] / her
         if n > 1:
             r["sapma"] = stdev(ms) / 1000
             r["t"] = t_degeri(n - 1, ayar["guven"])

@@ -10,11 +10,11 @@ import {
   approvalIssues, approverName, revokeApproval, newStudySettings, allowanceMethod, cleanAllowanceMethod, concurrentSteps,
   lossTime, errorTime, unreliableTime, unsureSteps, classShares, roundShares, recordMark, setRecordMark, relinkVideoName, standardPending, plainAverage,
   clipOf, localMs, clipBase, clipName, clipOperator, videoCount, videoSpread, measureScope, cleanExtraVideos, MAX_VIDEOS,
-  recommendedCycles, suggestAllowance, machineAllowance, machineRate, STEP_TIMES_MAX, ALLOWANCE_FACTORS, cleanAllowanceAnswers, SECOND_COLUMN_MAX_KG, repeatedRule, cleanRepeatedRule, paceWarnings, PACE_MAX, paceValid, allowanceHigh
+  recommendedCycles, suggestAllowance, machineAllowance, machineRate, STEP_TIMES_MAX, WEIGHT_TABLE, LB_KG, ALLOWANCE_FACTORS, cleanAllowanceAnswers, repeatedRule, cleanRepeatedRule, paceWarnings, PACE_MAX, paceValid, allowanceHigh
 } from "./core.js";
 import { outliers, outlierMarks, histogram, lineBalance, autoBalance, taktCheck, standardWork, improvements, analyzeSampling, sampleGoal, samplesLeft, measureCount, SAMPLE_MIN, randomMoment, stepFrame } from "./advanced.js";
 import { stepChart, cycleChart, CLASS_COLORS, histogramChart, yamazumiChart, workChart, samplingChart } from "./charts.js";
-import { reportBytes, allowanceLineLabel } from "./report.js";
+import { reportBytes, allowanceLineLabel, calcNote } from "./report.js";
 import { makeBackup, readBackup, isZip } from "./backup.js";
 import { StudyStore } from "./store.js";
 import { t, result, getLang, setLang, locale, applyStatic } from "./i18n.js";
@@ -1878,13 +1878,29 @@ for (const id of ["confidence", "target", "pace", "allowance", "allowance-method
 
 // ---- v1.13: tolerans önerisi (ILO payları); yalnız alanları doldurur, onayı kullanıcı verir
 // v1.14: kişisel ihtiyaç (tablonun sütunu: 5 ya da 7); sorular Bedensel / Ortam / Zihinsel başlıklarında.
-const ALQ = ["Personal", ...Object.keys(ALLOWANCE_FACTORS), "Weight"];
+const ALQ = ["Personal", ...Object.keys(ALLOWANCE_FACTORS)];
 function allowanceAnswers() {
   const out = Object.fromEntries(Object.keys(ALLOWANCE_FACTORS).map((k) => [k, Number($("alq-" + k).value)]));
-  const kg = Number($("alq-Weight").value.trim().replace(",", "."));
-  return { Personal: Number($("alq-Personal").value), ...out, Weight: Number.isFinite(kg) ? kg : 0 };
+  const lb = Number(document.querySelector("#alw-table input:checked")?.value ?? 0);
+  return { Personal: Number($("alq-Personal").value), ...out, Weight: lb * LB_KG };
+}
+/** Yük payı tablosu: varsayılan "ekleme"; satırlar WEIGHT_TABLE, kg libreden çevrilir. */
+function renderWeightTable() {
+  const chosen = document.querySelector("#alw-table input:checked")?.value ?? "0";
+  $("alw-table").tHead.rows[0].replaceChildren(document.createElement("th"), ...t("w.al.wt.head").split("|").map((h) => Object.assign(document.createElement("th"), { textContent: h })));
+  $("alw-table").tBodies[0].replaceChildren(...[[0, null], ...WEIGHT_TABLE].map(([lb, pay]) => {
+    const tr = document.createElement("tr"), radio = Object.assign(document.createElement("input"), { type: "radio", name: "alw", value: String(lb), checked: String(lb) === chosen });
+    const kg = fmtNum(Math.round(lb * LB_KG * 100) / 100);
+    radio.setAttribute("aria-label", pay === null ? t("w.al.wt.none") : t("w.al.lineValue", { label: `${kg} kg`, v: pay }));
+    tr.insertCell().append(radio);
+    if (pay === null) { const td = tr.insertCell(); td.colSpan = 3; td.textContent = t("w.al.wt.none"); } else for (const v of [lb, kg, pay]) { const td = tr.insertCell(); td.className = "num"; td.textContent = String(v); }
+    tr.addEventListener("click", () => { radio.checked = true; renderAllowanceHelp(); });
+    radio.addEventListener("change", renderAllowanceHelp);
+    return tr;
+  }));
 }
 function renderAllowanceHelp() {
+  if (!$("alw-table").tBodies[0].rows.length || $("alw-table").lang !== getLang()) { renderWeightTable(); $("alw-table").lang = getLang(); }
   const s = suggestAllowance(allowanceAnswers());
   const list = $("al-lines");
   list.replaceChildren(...s.Lines.map((line) => {
@@ -1894,12 +1910,11 @@ function renderAllowanceHelp() {
   }));
   $("al-result").textContent = t("w.al.result", { total: s.Total, p: s.Personal, f: s.Fatigue });
   const notes = [];
-  if (s.OverWeight) notes.push(t(s.Personal === 7 && allowanceAnswers().Weight > SECOND_COLUMN_MAX_KG ? "w.al.over2" : "w.al.over", { kg: SECOND_COLUMN_MAX_KG }));
   if (s.WeightFirstColumn) notes.push(t("w.al.weight2"));
   $("al-note").textContent = notes.join(" ");
   $("al-note").hidden = notes.length === 0;
 }
-for (const k of ALQ) $("alq-" + k).addEventListener(k === "Weight" ? "input" : "change", renderAllowanceHelp);
+for (const k of ALQ) $("alq-" + k).addEventListener("change", renderAllowanceHelp);
 on("al-apply", async () => {
   const s = suggestAllowance(allowanceAnswers());
   // H3-1: ILO oranları normal sürenin yüzdesidir (Niebel ve Freivalds 2009, s. 367 ve 371; Kanawaty 1992: ST = NT × (1 + Σpay)).
@@ -1963,6 +1978,9 @@ function refreshAnalysis() {
     });
   $("times-note").textContent = timesNote(rows);
   $("times-note").hidden = !$("times-note").textContent;
+  $("seen-note").textContent = seenNote(rows);
+  $("seen-note").hidden = !$("seen-note").textContent;
+  renderCalc(study, rows);
   if (selected && previous !== selected.Step) fillStepSettings(selected);
   const spread = studyCycleSpread(study);
   renderTable("cycles", spread.Rows, (c) => [num(c.Cycle), num(fmt3(c.Elapsed)), num(fmt3(c.Workload)), num(c.Concurrent ? fmt3(c.Concurrent) : "—"), num(c.Incomplete ? t("cycles.incomplete") : (c.Outlier ? "⚠ " : "") + pct(c.DiffPercent))]);
@@ -1992,7 +2010,7 @@ function renderCycleNote(study, cycles) {
 }
 
 function fillStepSettings(r) {
-  $("every").value = String(r.Every);
+  $("every").value = state.current.Frequency.get(r.Step) ?? ""; // boş: kayıtlardan bulunur
   $("step-times").value = state.current.StepTimes.get(r.Step) ?? "";
   $("step-pace").disabled = r.Waiting; // beklemeye tempo uygulanmaz; önceden yazılmış değer saklanır
   $("step-pace").value = state.current.StepPace.has(r.Step) ? fmtNum(state.current.StepPace.get(r.Step)) : "";
@@ -2025,6 +2043,21 @@ function scopeNotes(study) {
 }
 
 /** Analizin özeti: çevrim başına standart süre, saatlik kapasite, yeterlilik ve sınıf dağılımı. */
+/** Yalnız bazı çevrimlerde görülen, sıklığı elle yazılmamış adımlar: tek satır bilgi; yoksa boş. */
+function seenNote(rows) {
+  const steps = rows.filter((r) => r.Seen).map((r) => t("seen.step", { step: r.Step, n: r.OutOf, k: r.Seen, d: everyText({ ...r, Times: 1 }, getLang()) })).join(", ");
+  return steps ? t("seen.note", { steps }) : "";
+}
+/** Hesap adımları: analyzeSteps'in kendi ara değerleri, burada hesap yapılmaz. */
+function renderCalc(study, rows) {
+  $("calc").tHead.rows[0].replaceChildren(...t("calc.head").split("|").map((h) => Object.assign(document.createElement("th"), { textContent: h })));
+  const blank = txt("");
+  renderTable("calc", rows.length ? [...rows, null] : [], (r) => (r === null
+    ? [txt(t("calc.total")), blank, blank, blank, blank, blank, blank, blank, num(fmt3(totalStandard(rows).Total)), blank]
+    : [txt(r.Step), num(fmt3(r.Base)), num(fmtNum(r.Pace)), num(fmt3(r.Normal)), txt(t(r.Machine ? "calc.machine" : "calc.human", { p: fmtNum(r.Rate) })), num(fmt3(r.Standard)),
+      num(fmtNum(r.Times)), num(everyText({ ...r, Times: 1 }, getLang())), num(fmt3(r.Contribution)), txt(calcNote(r, getLang()))]));
+  $("calc-note").textContent = t("calc.method." + allowanceMethod(study.Settings));
+}
 /** Çevrimdeki tekrarı kesin olmayan adımlar ve hangi çevrim olduğu; yoksa boş. Adım tablosunun altında ve Özet'te toplam sürenin kartında. */
 function timesNote(rows) {
   const steps = unsureSteps(rows, t("times.cycle"));
@@ -2054,7 +2087,7 @@ function renderSummary(study, rows) {
   const formula = t("formula." + allowanceMethod(study.Settings), { al: alText });
   // v1.12: tempo ve tolerans onaylanmadan sayı "standart süre" diye gösterilmez; kapasite ve takt da hesaplanmaz.
   const pending = standardPending(study);
-  card(t(!pending ? "summary.total" : plainAverage(study) ? "w.summary.average" : "w.summary.provisional"), total !== null ? `${fmt3(total)} ${unitS}` : "—", [...(missing ? [t("summary.incomplete")] : []), ...(timesNote(rows) ? [timesNote(rows)] : []), ...(pending ? [t("w.summary.pending"), ...(plainAverage(study) ? [] : [basis])] : [...(studyCycleSpread(study).Count < recommendedCycles(study).Floor || rows.some((r) => !r.Concurrent && r.Count > 0 && r.Sufficiency !== "Yeterli") ? [t("w.summary.few")] : []), basis, formula]),
+  card(t(!pending ? "summary.total" : plainAverage(study) ? "w.summary.average" : "w.summary.provisional"), total !== null ? `${fmt3(total)} ${unitS}` : "—", [...(missing ? [t("summary.incomplete")] : []), ...(timesNote(rows) ? [timesNote(rows)] : []), ...(seenNote(rows) ? [seenNote(rows)] : []), ...(pending ? [t("w.summary.pending"), ...(plainAverage(study) ? [] : [basis])] : [...(studyCycleSpread(study).Count < recommendedCycles(study).Floor || rows.some((r) => !r.Concurrent && r.Count > 0 && r.Sufficiency !== "Yeterli") ? [t("w.summary.few")] : []), basis, formula]),
     ...(inner !== null ? [t("summary.concurrent", { s: `${fmt3(inner)} ${unitS}` })] : []), ...machineNotes(study, rows, pending)]);
   if (!pending) card(t("summary.rate"), total > 0 ? t("summary.rateUnit", { n: (3600 / total).toLocaleString(locale(), { maximumFractionDigits: 0 }) }) : "—");
   // v1.13.4 (H1-1): takt doluluğu ve gereken operatör yalnız operatörün işiyle; makine adımı taktla ayrı karşılaştırılır (Rother ve Harris 2001).
@@ -2411,7 +2444,7 @@ on("observer-demo", async () => {
 on("apply-step", async () => {
   if (!state.current || state.selectedResult === null) return;
   const step = state.selectedResult;
-  const every = parsePositiveInt($("every").value, t("name.frequency"));
+  const every = $("every").value.trim() === "" ? null : parsePositiveInt($("every").value, t("name.frequency"));
   const paceText = $("step-pace").value.trim();
   let pace = null;
   if (paceText !== "") {
@@ -2421,8 +2454,8 @@ on("apply-step", async () => {
   const timesText = $("step-times").value.trim(), times = timesText === "" ? null : /^\d+$/.test(timesText) ? Number(timesText) : 0;
   if (times !== null && (times < 1 || times > STEP_TIMES_MAX)) throw new Error(t("msg.stepTimesInvalid"));
   const s = state.current;
-  if (((s.Frequency.get(step) ?? 1) !== every || (s.StepPace.get(step) ?? null) !== pace || (s.StepTimes.get(step) ?? null) !== times) && !(await allowChange("settings"))) { refreshAnalysis(); return; }
-  s.Frequency.set(step, every);
+  if (((s.Frequency.get(step) ?? null) !== every || (s.StepPace.get(step) ?? null) !== pace || (s.StepTimes.get(step) ?? null) !== times) && !(await allowChange("settings"))) { refreshAnalysis(); return; }
+  if (every === null) s.Frequency.delete(step); else s.Frequency.set(step, every);
   if (pace === null) s.StepPace.delete(step); else s.StepPace.set(step, pace);
   if (times === null) s.StepTimes.delete(step); else s.StepTimes.set(step, times);
   await save();
@@ -2807,10 +2840,10 @@ function renderAdvanced(study, rows, selected) {
   wb.replaceChildren();
   if (w.Rows.length) {
     const cap = document.createElement("figcaption"); cap.textContent = `${t("chart.work")} · ${t("work.summary", { op: sec(w.Operator), total: sec(w.Total) })}`;
-    const every = new Map(rows.map((r) => [r.Step, r.Every]));
+    const every = new Map(rows.map((r) => [r.Step, r]));
     // Seyrek adım çubuğu çevrim başına payı gösterir; adına sıklığı eklenir (ör. "her 3 çevrimde").
     // v2.3: eşzamanlı adım ev sahibi adımın içinde çizilir; adına "(eşzamanlı)" eklenir.
-    const label = (r) => (every.get(r.Step) > 1 ? t("work.every", { step: r.Step, n: every.get(r.Step) }) : r.Step) + (r.Concurrent ? ` (${t("concurrent.short")})` : "");
+    const label = (r) => (every.get(r.Step)?.Every > 1 ? t("work.every", { step: r.Step, n: everyText({ ...every.get(r.Step), Times: 1 }, getLang()) }) : r.Step) + (r.Concurrent ? ` (${t("concurrent.short")})` : "");
     wb.append(cap, workChart(w.Rows.map((r) => ({ label: label(r), type: r.Type, typeLabel: t("type." + r.Type), start: r.Start, end: r.End, text: fmt3(r.Seconds) })),
       { width: chartWidth(wb), takt: study.Takt, taktLabel: t("chart.takt", { v: sec(study.Takt ?? 0) }), total: w.Total,
         format: (v) => v.toLocaleString(locale(), { maximumFractionDigits: v < 10 ? 1 : 0 }) }));
@@ -2926,7 +2959,7 @@ function renderStory(withFrames) {
     const meta = document.createElement("p");
     meta.className = "story-meta";
     // Seyrek adımda süre bir kez yapılışın süresidir; çevrim başına payı ayrıca yazılır.
-    const std = r?.Standard !== null && r?.Standard !== undefined ? (r.Every > 1 ? t("story.every", { s: sec(r.Standard), n: r.Every, c: sec(r.Contribution) }) : sec(r.Standard)) : "";
+    const std = r?.Standard !== null && r?.Standard !== undefined ? (r.Every > 1 ? t("story.every", { s: sec(r.Standard), n: everyText({ ...r, Times: 1 }, getLang()), c: sec(r.Contribution) }) : sec(r.Standard)) : "";
     meta.textContent = [def.Classification, def.Type ? t("type." + def.Type) : "", std].filter(Boolean).join(" · ");
     card.append(canvas, h, meta);
     for (const [text, cls] of [[def.Note ? t("now.note", { note: def.Note }) : "", ""], [def.Waste ? `${t("field.waste")}: ${t("waste." + def.Waste)}` : "", "story-waste"], [def.Idea ? `${t("field.idea")}: ${def.Idea}` : "", "story-idea"]]) {

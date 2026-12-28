@@ -28,7 +28,7 @@ export function etutKur({ core }, g) {
       return o;
     }),
     Steps: g.listesiz ? [] : adim.map((a) => ({ Name: a.ad, Classification: a.sinif, ...(a.tur ? { Type: a.tur } : {}), ...(a.es ? { Concurrent: true } : {}), ...(a.ist ? { Station: a.ist } : {}) })),
-    Frequency: new Map(adim.filter((a) => a.her > 1).map((a) => [a.ad, a.her])),
+    Frequency: new Map(adim.filter((a) => a.her > 1 || a.herElle).map((a) => [a.ad, a.her])),
     StepPace: new Map(adim.filter((a) => a.tempo).map((a) => [a.ad, a.tempo])),
     StepTimes: new Map(adim.filter((a) => a.elle).map((a) => [a.ad, a.elle]))
   });
@@ -70,7 +70,8 @@ function hesap({ core, adv }, study) {
   for (const r of rows) adim[r.Step] = {
     n: r.Count, disi: r.Excluded, tempo: r.Pace, ort: r.Mean, medyan: r.Median, enaz: r.Min, encok: r.Max, sapma: r.Deviation, t: r.CriticalT, hata: r.ErrorPercent,
     yeter: YETER[r.Sufficiency] ?? r.Sufficiency, gereken: r.Sufficiency === "Yetersiz" ? core.requiredObservations(r, study.Settings) : null,
-    baz: r.Base, normal: r.Normal, std: r.Standard, tekrar: r.Count || r.Contribution !== null ? r.Times : null, katki: r.Contribution
+    baz: r.Base, normal: r.Normal, std: r.Standard, tekrar: r.Count || r.Contribution !== null ? r.Times : null, katki: r.Contribution,
+    ...(r.Seen ? { gorulen: `${r.Seen}/${r.OutOf}` } : {})
   };
   const spread = core.studyCycleSpread(study), cycles = core.analyzeCycles(study), rec = core.recommendedCycles(study), shares = core.classShares(study);
   const say = core.sufficiencyCounts(rows), sn = (x) => x.Ms / 1000, ham = (liste) => liste.reduce((t, o) => t + o.EndMs - o.StartMs, 0) / 1000;
@@ -142,6 +143,13 @@ async function excelden(surum, study, lang, g) {
     if (std !== adim[ad].std || katki !== adim[ad].katki || n !== adim[ad].n || String(hucre) !== adim[ad][her]) adim[ad].std = "Özet ve Adım analizi sayfaları farklı";
     Object.assign(adim[ad], r);
   }
+  // Hesap sayfası (yayındaki sürümde yoksa sorulmaz): ara değerler öteki sayfalarla aynı, son satır toplam
+  const hesapSayfasi = bul("x.sheet.calc"), govde = hesapSayfasi.slice(1, -1), esit = (a, b) => (a ?? null) === (b ?? null) || Math.abs(a - b) < 1e-9;
+  for (const [ad, baz, , normal, , , std, tekrar, kacta, katki] of govde) {
+    const r = adim[ad];
+    if (!r || !esit(baz, r.baz) || !esit(normal, r.normal) || !esit(std, r.std) || !esit(katki, r.katki) || (std !== null && std !== undefined && !esit((std * tekrar) / kacta, katki))) genel.toplam = `Hesap sayfası farklı: ${ad}`;
+  }
+  if (hesapSayfasi.length && (govde.length !== Object.keys(adim).length || !esit(hesapSayfasi.at(-1)[9], genel.toplam))) genel.toplam = "Hesap sayfasının toplamı farklı";
   // Kalan sütunlar. Metin hücreleri dilden bağımsız koda çevrilir; çevrilemeyen hücre "?" olur ve yanlış sayılır.
   const satirlar = tablo(ozet.slice(ayrac), "ozet", lang), analiz = tablo(bul("x.sheet.steps"), "adim", lang), sayi = (l, k) => l.reduce((s, r) => s + (r[k] ?? 0), 0);
   const kod = (hucre, tablo_) => Object.keys(tablo_).find((k) => tablo_[k].includes(hucre)) ?? `? ${hucre}`, tekrarli = study.Settings.RepeatedLow;

@@ -46,7 +46,7 @@ internal static class ParityChecks
                 Num("Deviation", r.Deviation); Num("CriticalT", r.CriticalT); Num("ErrorPercent", r.ErrorPercent);
                 Num("Base", r.Base); Num("Normal", r.Normal); Num("Standard", r.Standard); Num("Contribution", r.Contribution);
                 if (r.Count != e.GetProperty("Count").GetInt32() || r.Excluded != e.GetProperty("Excluded").GetInt32() ||
-                    r.Every != e.GetProperty("Every").GetInt32() || r.Sufficiency != e.GetProperty("Sufficiency").GetString() ||
+                    !Same(r.Every, e.GetProperty("Every").GetDouble()) || r.Sufficiency != e.GetProperty("Sufficiency").GetString() ||
                     r.Method != e.GetProperty("Method").GetString())
                     Fail($"{name}/{step}: sayım, sıklık, yeterlilik veya yöntem farklı");
                 var groups = e.GetProperty("Groups").EnumerateArray().ToList();

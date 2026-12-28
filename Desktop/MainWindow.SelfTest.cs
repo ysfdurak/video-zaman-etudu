@@ -139,13 +139,16 @@ public partial class MainWindow
         foreach (var combo in allowanceQuestions.Values) combo.SelectedIndex = 0;
         allowancePersonal.SelectedIndex = personal;
         allowanceQuestions["Posture"].SelectedIndex = posture;
-        allowanceWeight.Text = kg; ApplyAllowanceHelp();
+        double load = double.Parse(kg, System.Globalization.CultureInfo.InvariantCulture); // yükü kapsayan tablo satırı seçilir
+        allowanceWeight.SelectedIndex = load <= 0 ? 0 : 1 + Array.FindIndex(StudyRules.WeightTable, x => load <= x.Pounds * StudyRules.PoundKg);
+        ApplyAllowanceHelp();
     }
     internal string TestAllowanceLines => allowanceLines.Text;
     internal bool TestAllowanceHasMental => allowanceQuestions.ContainsKey("MentalStrain") || allowanceQuestions.ContainsKey("Tediousness");
     internal string TestAllowanceResult => allowanceResult.Text;
     internal void TestMachineRate(string text) { machineRate.Text = text; ApplySettingsInline(); }
     internal void TestStepTimes(string step, string text) { selectedResult = step; stepTimes.Text = text; Guard(ApplyStep); }
+    internal IReadOnlyList<CalcRow> TestCalc => (calc.ItemsSource as IEnumerable<CalcRow>)?.ToList() ?? new List<CalcRow>();
     internal bool TestPaceNote => ((basisBox.Content as StackPanel)?.Children.OfType<WrapPanel>().First().Children[0] as StackPanel)?.Children.OfType<TextBlock>().Any(x => x.Text == L.T("w.pace.fixed")) == true;
     internal int TestSegments => segments.Children.Count;
 

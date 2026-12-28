@@ -26,9 +26,9 @@ def ayar(**k):
     return {**VARSAYILAN, **k}
 
 
-def adim(ad, sinif="VA", tur="", es=False, her=1, tempo=None, ist="", sure=5.0, kez=1, faz=0, elle=None):
+def adim(ad, sinif="VA", tur="", es=False, her=1, tempo=None, ist="", sure=5.0, kez=1, faz=0, elle=None, herElle=False):
     """kez: çevrimde kaç kez yapıldığı; sayı ya da çevrim numarasını alan işlev. her=5, faz=1: 1., 6., 11. çevrimde yapılır."""
-    return dict(faz=faz, ad=ad, sinif=sinif, tur=tur, es=es, her=her, tempo=tempo, ist=ist, sure=sure, kez=kez, elle=elle)
+    return dict(faz=faz, ad=ad, sinif=sinif, tur=tur, es=es, her=her, tempo=tempo, ist=ist, sure=sure, kez=kez, elle=elle, herElle=herElle)
 
 
 class Cekim:
@@ -128,7 +128,7 @@ def etut_girdi(a, cekim, takt=None, dayanak="confirmed", dugme=False, liste=True
         while s[-1] in ("", None):
             s.pop()
         satir.append(s)
-    alan = dict(ad="", sinif="", tur="", es=False, her=1, tempo=None, ist="", elle=None)
+    alan = dict(ad="", sinif="", tur="", es=False, her=1, tempo=None, ist="", elle=None, herElle=False)
     return dict(ayar={k: v for k, v in a.items() if v != VARSAYILAN[k] or k in ("tempo", "pay", "yontem")}, dayanak=dayanak, takt=takt, video=cekim.video,
                 **({"dugme": True} if dugme else {}), **({} if liste else {"listesiz": True}),
                 adim=[{k: x[k] for k in alan if x[k] != alan[k]} for x in cekim.adimlar], kayit=satir)
@@ -443,6 +443,22 @@ def saha(s):
     sor("makine payı %5: 40 sn 42 sn olur, takt 42 aşılmaz", ayar(tempo=110, pay=10, makineOrani=5), pres(), insan + 42, 42, "", "saha")
     sor("makine payı %6 takt 42'yi aşar", ayar(tempo=110, pay=10, makineOrani=6), pres(), insan + 42.4, 42, "Pres", "saha")
     sor("makine payı vardiya yüzdesi yönteminde", ayar(pay=10, yontem="shift", makineOrani=20), pres(), 20 / 0.9 + 40 / 0.8, tur="saha")
+    ara = lambda **k: [adim("Topla", "VA"), adim("Asansör bekle", "NVA", **k)]
+    dort = lambda *isaret: [[(0, 10)], [(0, 10), (1, 18)], [(0, 10), *isaret], [(0, 10)]]
+    sor("seyrek adım: 4 çevrimin 1'inde 18 sn bekleme, sıklık yazılmamış", ayar(), elle(ara(), dort()), 10 + 18 / 4)
+    sor("seyrek adım: sıklık elle 4", ayar(), elle(ara(her=4), dort()), 10 + 18 / 4)
+    sor("seyrek adım: sıklık elle 1, bölünmez", ayar(), elle(ara(herElle=True), dort()), 10 + 18, tur="saha")
+    sor("seyrek adım: güvenilmez kayıtta iş yapılmıştır, 4 çevrimin 2'si", ayar(), elle(ara(), dort((1, 40, "g"))), 10 + 18 / 2)
+    sor("seyrek adım: yanlış basılan kayıt oranı bozmaz, 3 çevrimin 1'i", ayar(), elle(ara(), dort((1, 0.5, "h"))), 10 + 18 / 3)
+    c = elle(ara(), [[(0, 10)], [(0, 10), (1, 18)], [(0, 10)], [(0, 10)]])
+    c.adimlar.append(adim("Kapat", "VA"))
+    for k in list(c.kayit):  # her çevrim Kapat ile biter; son çevrim Kapat'tan önce kesildi
+        if k["adim"] == "Topla" and k["cevrim"] < 4:
+            c.koy(k["cevrim"], c.adimlar[2], k["bas"] + 500000, k["bas"] + 505000)
+    c.yarim = {4}
+    sor("seyrek adım: yarım kalan son çevrim orana girmez, 3 çevrimin 1'i", ayar(), c, 10 + 5 + 18 / 3)
+    sor("seyrek adım çevrimde iki kez, 5 çevrimin 2'si, tempo ve pay", ayar(tempo=110, pay=10), elle([adim("Topla"), adim("Kontrol", "SVA")], [[(0, 10), (1, 3), (1, 3)], [(0, 10)], [(0, 10), (1, 3), (1, 3)], [(0, 10)], [(0, 10)]]),
+        (10 + 3 * 2 * 2 / 5) * 1.1 * 1.1)
     # Groover, Work Systems, bölüm 2: insan 1,0 dk, makine 2,0 dk, insan payı %15 → 3,15 dk; makine payı %30 → 1,15 + 2,60 = 3,75 dk
     groover = lambda: elle([adim("İnsan işi", "VA"), adim("Makine işi", "VA", tur="Machine")], [[(0, 60), (1, 120)]] * 2)
     sor("Groover: insan ve makine, makine payı 0", ayar(pay=15), groover(), 3.15 * 60)
@@ -623,7 +639,7 @@ ADLAR_OZET = dict(  # PR özetinde alan adı yerine yazılan sözcükler; boş o
     aykiri="aykırı kayıt sayısı", yetersiz="yetersiz adım sayısı", hesaplanamayan="hesaplanamayan adım sayısı", takt="takt", yuk="operatör yükü (sn)", doluluk="doluluk (%)", operator="gereken operatör", enAz="en az operatör",
     makine="taktı aşan makine", dagitim="istasyon dağıtımı", denge="hat dengesi", verim="verim (%)", darbogaz="darboğaz", enb="en yüklü istasyon (sn)", operatorSuresi="operatör süresi (sn)", isSuresi="toplam iş süresi (sn)",
     disi="dışlanan sayı", medyan="ortanca (sn)", enaz="en kısa (sn)", encok="en uzun (sn)", sapma="standart sapma", t="t değeri", hata="bağıl hata (%)", yeter="yeterli mi", gereken="gereken gözlem", baz="seçilen süre (sn)",
-    normal="normal süre (sn)", std="standart süre (sn)", tekrar="çevrimde kaç kez", katki="standarda katkı (sn)", katkiPayi="standarttaki payı (%)", herTR="Her N çevrimde hücresi", herEN="Her N çevrimde hücresi",
+    normal="normal süre (sn)", std="standart süre (sn)", tekrar="çevrimde kaç kez", gorulen="görüldüğü çevrim", katki="standarda katkı (sn)", katkiPayi="standarttaki payı (%)", herTR="Her N çevrimde hücresi", herEN="Her N çevrimde hücresi",
     notlar="kayıt notları", puanlar="kayıt puanları", deger="okunan değer", hedef="hedef gözlem", kalan="kalan gözlem", listede="listedeki ölçüm sayısı", sayi="sayı", alt="alt sınır (%)", ust="üst sınır (%)",
     once="önce (sn)", sonra="sonra (sn)", fark="fark (sn)", yuzde="fark (%)", satir="satır sayısı", ortak="ortak adım", bakilacak="bakılacak adım", ortA="1. kişi ortalaması (sn)", ortB="2. kişi ortalaması (sn)",
     bas="başlangıç farkı (sn)", bit="bitiş farkı (sn)", cift="eşleşen ölçüm", essiz="eşi olmayan ölçüm", durum="durum", neden="neden", kisisel="kişisel pay", yorgunluk="yorgunluk payı", alinan="yedeklenen", acilan="geri açılan",

@@ -9,8 +9,16 @@ const int = (n) => ({ int: n });
 /** v1.14: ILO önerisinin bir kalemi için okunur ad (ekran ve Excel aynı adı kullanır), ör. "Duruş: Ayakta", "Yük: 12,5 kg". */
 export function allowanceLineLabel(line, lang = "tr") {
   if (line.Key === "Personal" || line.Key === "Basic") return t("w.al.line." + line.Key, {}, lang);
-  if (line.Key === "Weight") return t("w.al.line.Weight", { kg: lang === "tr" ? String(line.Kg).replace(".", ",") : String(line.Kg) }, lang);
+  if (line.Key === "Weight") { // tablodan seçilen satırın kg karşılığı uzun ondalıktır (2,26796185): iki basamak yazılır
+    const kg = String(Math.round(line.Kg * 100) / 100);
+    return t("w.al.line.Weight", { kg: lang === "tr" ? kg.replace(".", ",") : kg }, lang);
+  }
   return `${t("w.al." + line.Key, {}, lang)}: ${t(`w.al.${line.Key}.${line.Index}`, {}, lang)}`;
+}
+/** Adımın hesap adımları tablosundaki açıklaması: seyrek adımın oranı, elle yazılan tekrar, toplama girmeyen eşzamanlı iş. C#: StudyExport.CalcNote. */
+export function calcNote(r, lang = "tr") {
+  return [r.Seen ? t("calc.seen", { n: r.OutOf, k: r.Seen, d: everyText({ ...r, Times: 1 }, lang) }, lang) : "", r.TimesSet ? t("calc.timesSet", {}, lang) : "",
+    r.Concurrent ? t("x.o.concNote", {}, lang) : ""].filter(Boolean).join(" · ");
 }
 const pad = (n) => String(n).padStart(2, "0");
 export const formatDate = (d, lang = "tr") => {
@@ -53,7 +61,7 @@ export function reportSheets(study, now = new Date(), lang = "tr") {
   // Süreç sırası (Özet sayfası ve ekranla aynı).
   for (const r of inProcessOrder(study, analyzeSteps(study))) {
     steps.push([r.Step, int(r.Count), int(r.Excluded), r.Mean, r.Median, r.Min, r.Max, r.Deviation, r.CriticalT, r.ErrorPercent,
-      suff(r), r.Base, r.Normal, r.Standard, r.Times > 1 ? everyText(r, lang) : int(r.Every), r.Contribution, result(r.Method, lang)]);
+      suff(r), r.Base, r.Normal, r.Standard, r.Times > 1 || !Number.isInteger(r.Every) ? everyText(r, lang) : int(r.Every), r.Contribution, result(r.Method, lang)]);
     for (const g of r.Groups) groups.push([r.Step, g.Seconds, int(g.Count)]);
   }
   // v2.3: eşzamanlı adım varsa Çevrimler sayfasına "Eşzamanlı iş (sn)" sütunu eklenir (yoksa sayfa eskisiyle aynı).
@@ -115,15 +123,19 @@ export function reportSheets(study, now = new Date(), lang = "tr") {
     [],
     head("x.o.steps")];
   for (const r of rows)
-    summary.push([r.Step, defs.get(r.Step)?.Classification ?? "", int(r.Count), r.Pace, r.Standard, r.Times > 1 ? everyText(r, lang) : int(r.Every), r.Contribution,
+    summary.push([r.Step, defs.get(r.Step)?.Classification ?? "", int(r.Count), r.Pace, r.Standard, r.Times > 1 || !Number.isInteger(r.Every) ? everyText(r, lang) : int(r.Every), r.Contribution,
       total && r.Contribution !== null && !r.Concurrent ? (r.Contribution / total) * 100 : null, suff(r),
       r.Sufficiency === "Yetersiz" ? int(requiredObservations(r, s)) : null,
       // v2.3: eşzamanlı adımın payı boş; açıklama sütununda "Eşzamanlı (iç iş), eklenmedi"
-      [r.Concurrent ? tx("x.o.concNote") : "", r.UnsureCycles.length ? `${tx("x.o.timesNote")} (${tx("times.cycle")} ${r.UnsureCycles.join(", ")})` : "", defs.get(r.Step)?.Note ?? ""].filter(Boolean).join(" · ")]);
+      [r.Concurrent ? tx("x.o.concNote") : "", r.Seen ? calcNote({ ...r, Concurrent: false, TimesSet: false }, lang) : "", r.UnsureCycles.length ? `${tx("x.o.timesNote")} (${tx("times.cycle")} ${r.UnsureCycles.join(", ")})` : "", defs.get(r.Step)?.Note ?? ""].filter(Boolean).join(" · ")]);
 
   // v1.8 sayfaları (eski sayfaların ardından). v1.13.4: makine adımı Dengeleme sayfasında işaretli; istasyon yüküne girmez.
   const machineTag = (p) => (p.Machine ? `${p.Step} (${tx("x.machineTag")})` : p.Step);
   const extra = [];
+  // Hesap adımları: her satır analyzeSteps'in kendi ara değerleri; son satır toplam (eşzamanlı iş girmez)
+  if (rows.length) extra.push({ name: tx("x.sheet.calc"), rows: [head("x.calc"),
+    ...rows.map((r) => [r.Step, r.Base, r.Pace, r.Normal, r.Rate, tx(r.Machine ? "calc.kind.machine" : "calc.kind.human"), r.Standard, r.Times, r.Every, r.Contribution, calcNote(r, lang)]),
+    [tx("calc.total"), null, null, null, null, "", null, null, null, total, tx("calc.method." + allowanceMethod(s))]] });
   const work = standardWork(study);
   if (work.Rows.length && hasModule(study, "Work")) extra.push({ name: tx("x.sheet.work"), rows: [head("x.work"),
     // Tür girilmemiş adım el işi sayılır; bu, sayfada "(varsayılan)" diye belirtilir.

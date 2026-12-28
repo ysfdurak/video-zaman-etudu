@@ -62,7 +62,7 @@ test("v1.14.1: kutunun altında kısa not (TR/EN): zihinsel yük ve usandırıc�
   for (const lang of ["tr", "en"]) for (const k of ["MentalStrain", "Tediousness"]) assert.equal(DICT[lang]["w.al." + k], undefined, `${lang} ${k}`);
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   assert.ok(!html.includes("alq-MentalStrain") && !html.includes("alq-Tediousness"));
-  const box = html.slice(html.indexOf('id="allowance-help"'), html.indexOf("</details>", html.indexOf('id="allowance-help"')));
+  const box = html.slice(html.indexOf('id="allowance-help"'), html.lastIndexOf("</details>", html.indexOf('id="machine-rate-box"')));
   assert.ok(box.trimEnd().endsWith('<p class="hint" data-i18n="w.al.noMental"></p>'), "not kutunun en altında");
 });
 

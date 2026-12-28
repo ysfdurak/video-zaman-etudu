@@ -20,7 +20,7 @@ Near(result.Excluded, 1);
 Near(result.Base, 100);
 Near(result.Normal, 110);
 Near(result.Standard, 110 / .85);
-Near(result.Contribution, 11 / .85);
+Near(result.Contribution, 2 * 11 / .85); // tek çevrimde iki kayıt iki kez yapılmıştır (28 Aralık 2026)
 Near(result.CriticalT, 12.706204736, 1e-6);
 Near(result.ErrorPercent, 127.06204736, 1e-5);
 study.Settings.RepeatedLow = true;

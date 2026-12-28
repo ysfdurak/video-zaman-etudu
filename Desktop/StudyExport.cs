@@ -100,11 +100,11 @@ internal static class StudyExport
         foreach (var r in rows)
         {
             var def = defs.GetValueOrDefault(r.Step);
-            Row(sumSheet, index++, r.Step, def?.Classification ?? "", r.Count, r.Pace, r.Standard, r.Times > 1 ? r.EveryText(System.Globalization.CultureInfo.GetCultureInfo(lang == "en" ? "en-GB" : "tr-TR")) : (object)r.Every, r.Contribution,
+            Row(sumSheet, index++, r.Step, def?.Classification ?? "", r.Count, r.Pace, r.Standard, r.Times > 1 || r.Every % 1 != 0 ? r.EveryText(System.Globalization.CultureInfo.GetCultureInfo(lang == "en" ? "en-GB" : "tr-TR")) : (object)(int)r.Every, r.Contribution,
                 total > 0 && r.Contribution is double c && !r.Concurrent ? c / total * 100 : null, Suff(r),
                 r.Sufficiency == "Yetersiz" ? StudyRules.RequiredObservations(r, s) : null,
                 // v2.3: eşzamanlı adımın payı boş; açıklama sütununda "Eşzamanlı (iç iş), eklenmedi"
-                string.Join(" · ", new[] { r.Concurrent ? Tx("x.o.concNote") : "", r.UnsureCycles is { Count: > 0 } u ? $"{Tx("x.o.timesNote")} ({Tx("times.cycle")} {string.Join(", ", u)})" : "", def?.Note ?? "" }.Where(x => x.Length > 0)));
+                string.Join(" · ", new[] { r.Concurrent ? Tx("x.o.concNote") : "", r.Seen > 0 ? SeenNote(r, lang) : "", r.UnsureCycles is { Count: > 0 } u ? $"{Tx("x.o.timesNote")} ({Tx("times.cycle")} {string.Join(", ", u)})" : "", def?.Note ?? "" }.Where(x => x.Length > 0)));
         }
 
         // Ham ölçümler: not ve tempo puanı sütunları yalnız veri varsa (yoksa v1.2 ile aynı).
@@ -142,7 +142,7 @@ internal static class StudyExport
         {
             Row(steps, index++, row.Step, row.Count, row.Excluded, row.Mean, row.Median, row.Min, row.Max,
                 row.Deviation, row.CriticalT, row.ErrorPercent, Suff(row), row.Base, row.Normal, row.Standard,
-                row.Times > 1 ? row.EveryText(System.Globalization.CultureInfo.GetCultureInfo(lang == "en" ? "en-GB" : "tr-TR")) : (object)row.Every, row.Contribution, L.Result(row.Method, lang));
+                row.Times > 1 || row.Every % 1 != 0 ? row.EveryText(System.Globalization.CultureInfo.GetCultureInfo(lang == "en" ? "en-GB" : "tr-TR")) : (object)(int)row.Every, row.Contribution, L.Result(row.Method, lang));
             foreach (var group in row.Groups) Row(groups, groupIndex++, row.Step, group.Seconds, group.Count);
         }
 
@@ -183,6 +183,15 @@ internal static class StudyExport
             (Tx("x.s.version"), $"{version} ({Tx("x.s.edition")})")
         }).ToArray();
         for (int i = 0; i < info.Length; i++) Row(config, i + 2, info[i].Item1, info[i].Item2);
+        // Hesap adımları: her satır Analysis.Steps'in kendi ara değerleri; son satır toplam (eşzamanlı iş girmez). Web: report.js
+        if (rows.Count > 0)
+        {
+            var calc = Sheet(workbook, Tx("x.sheet.calc"), Head("x.calc"));
+            int at = 2;
+            foreach (var r in rows)
+                Row(calc, at++, r.Step, r.Base, r.Pace, r.Normal, r.Rate, Tx(r.Machine ? "calc.kind.machine" : "calc.kind.human"), r.Standard, r.Times, r.Every, r.Contribution, CalcNote(r, lang));
+            Row(calc, at, Tx("calc.total"), null, null, null, null, "", null, null, null, total, Tx("calc.method." + s.Method));
+        }
         // v2.1 sayfaları (eski sayfaların ardından).
         var work = Advanced.StandardWork(study);
         if (work.Rows.Count > 0 && study.HasModule("Work"))
@@ -219,13 +228,20 @@ internal static class StudyExport
     }
 
     /// <summary>v2.2: etüt durumu satırları (taslakta yok; eski çıktılar aynı kalır).</summary>
+    /// <summary>Seyrek adımın oranı: "4 çevrimden 1 tanesinde görüldü: ÷ 4".</summary>
+    private static string SeenNote(StepResult r, string lang) => L.TIn(lang, "calc.seen", ("n", r.OutOf), ("k", r.Seen),
+        ("d", r.EveryOnly(System.Globalization.CultureInfo.GetCultureInfo(lang == "en" ? "en-GB" : "tr-TR"))));
+    /// <summary>Adımın hesap adımları tablosundaki açıklaması. Web: calcNote.</summary>
+    public static string CalcNote(StepResult r, string lang) => string.Join(" · ", new[] { r.Seen > 0 ? SeenNote(r, lang) : "", r.TimesSet ? L.TIn(lang, "calc.timesSet") : "",
+        r.Concurrent ? L.TIn(lang, "x.o.concNote") : "" }.Where(x => x.Length > 0));
+
     /// <summary>v2.6: ILO önerisinin bir kalemi için okunur ad (ekran ve Excel), ör. "Duruş: Ayakta", "Yük: 12,5 kg". Web: allowanceLineLabel.</summary>
     public static string AllowanceLineLabel(AllowanceLine line, string lang)
     {
         if (line.Key is "Personal" or "Basic") return L.TIn(lang, "w.al.line." + line.Key);
         if (line.Key == "Weight")
         {
-            string kg = (line.Kg ?? 0).ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+            string kg = Math.Round(line.Kg ?? 0, 2, MidpointRounding.AwayFromZero).ToString("R", System.Globalization.CultureInfo.InvariantCulture);
             return L.TIn(lang, "w.al.line.Weight", ("kg", lang == "tr" ? kg.Replace('.', ',') : kg));
         }
         return L.TIn(lang, "w.al." + line.Key) + ": " + L.TIn(lang, $"w.al.{line.Key}.{line.Index}");

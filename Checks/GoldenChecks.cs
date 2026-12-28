@@ -94,6 +94,7 @@ internal static class GoldenChecks
         foreach (var (row, def) in steps)
         {
             if (row.TryGetProperty("her", out var every)) study.Frequency[def.Name] = every.GetInt32();
+            else if (row.TryGetProperty("herElle", out _)) study.Frequency[def.Name] = 1;
             if (row.TryGetProperty("tempo", out var pace)) study.StepPace[def.Name] = pace.GetDouble();
             if (row.TryGetProperty("elle", out var written)) study.StepTimes[def.Name] = written.GetInt32();
         }
@@ -129,6 +130,7 @@ internal static class GoldenChecks
             d[p + "sapma"] = r.Deviation; d[p + "t"] = r.CriticalT; d[p + "hata"] = r.ErrorPercent; d[p + "yeter"] = Enough.GetValueOrDefault(r.Sufficiency, r.Sufficiency);
             d[p + "gereken"] = r.Sufficiency == "Yetersiz" ? StudyRules.RequiredObservations(r, study.Settings) : null;
             d[p + "baz"] = r.Base; d[p + "normal"] = r.Normal; d[p + "std"] = r.Standard; d[p + "tekrar"] = r.Count > 0 ? r.Times : null; d[p + "katki"] = r.Contribution;
+            if (r.Seen > 0) d[p + "gorulen"] = $"{r.Seen}/{r.OutOf}";
             d[p + "herTR"] = r.EveryText(System.Globalization.CultureInfo.GetCultureInfo("tr-TR")); d[p + "herEN"] = r.EveryText(System.Globalization.CultureInfo.GetCultureInfo("en-GB"));
         }
         var total = StudyRules.TotalStandard(rows);

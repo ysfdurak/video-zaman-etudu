@@ -18,6 +18,7 @@ public sealed record SamplingViewRow(string Category, string Class, string Count
 public sealed record ResultRow(StepResult Source, string Step, string Count, string Excluded, string Mean, string Median, string Min, string Max,
     string Deviation, string CriticalT, string ErrorPercent, string Sufficiency, string Base, string Pace, string Normal, string Standard,
     string Every, string Contribution, string Method);
+public sealed record CalcRow(string Step, string Base, string Pace, string Normal, string Rate, string Standard, string Times, string Every, string Contribution, string Note);
 public sealed record CycleRow(string Cycle, string Elapsed, string Workload, string Concurrent, string Diff);
 public sealed record GroupRow(string Seconds, string Count);
 public sealed record CompareViewRow(string Step, string Before, string After, string Diff, string DiffPercent);

@@ -202,7 +202,7 @@ internal static class ExtraChecks
         Elle("iki çevrimden biri tümüyle hatalı, tekrar aynı: 3×2 + 1×4 = 10", 10, 2, c => { var m = c == 2 ? "unreliable" : ""; return new[] { ("Etiket", 2000, m), ("Etiket", 2000, m), ("Etiket", 2000, m), ("Kapat", 4000, m) }; });
         Elle("ilk çevrim tümüyle hatalı, tekrar 1 ve 3: 2×1 + 1×4 = 6", 6, 3, c => Tekrar(c == 1 ? 1 : c == 2 ? 3 : 0, 1000, k => c == 1 || k == 2));
         Elle("ortada tümüyle hatalı çevrim, tekrar 2, 1, 3, 2: 2×1 + 1×4 = 6", 6, 4, c => Tekrar(new[] { 2, 1, 3, 2 }[c - 1], 1000, k => c == 2));
-        Elle("yarım çevrim ortada, tekrar hep 2: 2×1 + 1×4 = 6", 6, 4, c => c == 2 ? new[] { ("T", 1000, "unreliable") } : Tekrar(2, 1000, k => false));
+        Elle("ortadaki çevrimde K yok, tekrar hep 2: 2×1 + 1×4×3÷4 = 5", 5, 4, c => c == 2 ? new[] { ("T", 1000, "unreliable") } : Tekrar(2, 1000, k => false));
         Elle("belirsiz, tekrar 3, 2, 1 (son çevrim hatalı): eski değer 2×1 + 1×4 = 6", 6, 3, c => Tekrar(4 - c, 1000, k => c == 3 || (c == 1 && k == 0)), null, "T");
         Elle("belirsiz, tekrar 3, 4, 1 (son çevrim hatalı): 8÷3×3 + 1×4 = 12", 12, 3, c => Tekrar(new[] { 3, 4, 1 }[c - 1], 3000, k => k == 0), null, "T");
         Elle("belirsiz, 2. çevrimde hata ve kayıp birlikte, tekrar 3, 1, 2, 1: 1,75×4 + 1×4 = 11", 11, 4, c => c == 2 ? new[] { ("T", 4000, "unreliable"), ("T", 9000, "loss"), ("K", 4000, "") } : Tekrar(c == 1 ? 3 : c == 3 ? 2 : 1, 4000, k => c == 1 && k == 0), null, "T");
@@ -284,6 +284,32 @@ internal static class ExtraChecks
         Study Koli() => Saha(1, new[] { ("Koli al", 4), ("Etiketle", 2), ("Etiketle", 2), ("Etiketle", 2) }, "", null, 100, 0);
         Study Bekle() => Saha(2, new[] { ("Topla", 30), ("Bekle", 10) }, "Bekle", "Wait");
         Study Pres() => Saha(2, new[] { ("Yükle", 10), ("Pres", 40), ("Boşalt", 10) }, "Pres", "Machine");
+        Study Seyrek()
+        {
+            var e = Cekim(new[] { ("Topla", 10) }, new[] { ("Topla", 10), ("Bekle", 18) }, new[] { ("Topla", 10) }, new[] { ("Topla", 10) });
+            e.Basis = "confirmed"; e.Updated = new DateTime(2026, 12, 26, 10, 0, 0);
+            return e;
+        }
+        Check("saha: 4 çevrimin 1'inde görülen 18 sn: 10 + 18 ÷ 4 = 14,5; sıklık elle 1 yazılınca 28", () =>
+        {
+            var e = Seyrek();
+            var r = Analysis.Steps(e).Single(x => x.Step == "Bekle");
+            if (!Near(Toplam(e), 14.5) || r.Seen != 1 || r.OutOf != 4 || !Near(r.Every, 4)) return false;
+            e.Frequency["Bekle"] = 1;
+            return Near(Toplam(e), 28) && Near(Toplam(Paket(e)), 28);
+        });
+        Check("saha: güvenilmez kayıt görülmüş sayılır (÷ 2), ölçüm hatası ve kayıp oranı bozmaz (÷ 3)", () => new[] { ("unreliable", 19d), ("error", 16d), ("loss", 16d) }.All(x =>
+        {
+            var e = Seyrek();
+            e.Observations.Add(new Observation { Step = "Bekle", Cycle = 3, StartMs = 900000, EndMs = 905000, Mark = x.Item1 });
+            return Near(Toplam(e), x.Item2);
+        }));
+        Check("saha: hesap satırı kendi ara değerlerini taşır (10 × 1,1 × 1,1 = 12,1)", () =>
+        {
+            var r = Analysis.Steps(Pres()).Single(x => x.Step == "Yükle");
+            var m = Analysis.Steps(Pres()).Single(x => x.Step == "Pres");
+            return Near(r.Rate, 10) && Near(m.Rate, 0) && Near(r.Normal!.Value * (1 + r.Rate / 100), 12.1) && Near(r.Contribution, r.Standard!.Value * r.Times / r.Every);
+        });
         Check("saha: tek çevrim 4 + 3 × 2 = 10 sn, elle 1 yazılınca 6 sn; paket taşır", () =>
         {
             var e = Koli();
@@ -312,7 +338,7 @@ internal static class ExtraChecks
         {
             var eskiAnahtar = Pres();
             eskiAnahtar.Settings.MachineAllowance = false;
-            return Degisti(Koli(), 6, 10, 2) && Degisti(Bekle(), 48.4, 47.3, 3) && Degisti(Pres(), 68.2, 64.2, 4) && StudyRules.ResultChange(eskiAnahtar) is null;
+            return Degisti(Koli(), 6, 10, 2) && Degisti(Bekle(), 48.4, 47.3, 3) && Degisti(Pres(), 68.2, 64.2, 4) && Degisti(Seyrek(), 28, 14.5, 5) && StudyRules.ResultChange(eskiAnahtar) is null;
         });
         Check("A09 seyrek katkı 2 sn/çevrim", () => Near(Analysis.Steps(rare).Single().Contribution, 2));
     }

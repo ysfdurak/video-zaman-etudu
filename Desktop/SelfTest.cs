@@ -263,7 +263,7 @@ internal static class SelfTest
         using (var book = new XLWorkbook(xlsx))
         {
             var names = book.Worksheets.Select(s => s.Name).ToList();
-            Check("Excel: ilk sayfa Özet, v2.1 sayfaları sonda", names.Count == 9 && names[0] == L.TIn(lang, "x.sheet.summary") && names.Contains(L.TIn(lang, "x.sheet.balance")), string.Join(", ", names));
+            Check("Excel: ilk sayfa Özet, v2.1 sayfaları sonda", names.Count == 10 && names.Contains(L.TIn(lang, "x.sheet.calc")) && names[0] == L.TIn(lang, "x.sheet.summary") && names.Contains(L.TIn(lang, "x.sheet.balance")), string.Join(", ", names));
             Check("Excel ham sayfada tempo sütunu", book.Worksheet(2).Row(1).CellsUsed().Any(c => c.GetString() == L.TIn(lang, "x.rating")));
             var sheet = book.Worksheet(1);
             var labels = sheet.Column(1).CellsUsed().Select(c => c.GetString()).ToList();
@@ -722,6 +722,7 @@ internal static class SelfTest
         Shot(Full(window.TestTab(3)), Path.Combine(outDirectory, $"{lang}-16c-makine-payi.png"));
         window.TestMachineRate("");
         Check("makine payı boşaltılınca 0 (5,533 sn)", window.TestCards()[0].Value == L.Seconds(2.1 * 1.1 * 1.14 + 2.9) && s.Settings.MachineRate is null, window.TestCards()[0].Value);
+        Check("hesap adımları: iki adım ve toplam, kendi ara değerleriyle", window.TestCalc.Count == 3 && window.TestCalc[0].Base == L.Num3(2.1) && window.TestCalc[0].Standard == L.Num3(2.1 * 1.1 * 1.14) && window.TestCalc[2].Contribution == L.Num3(2.1 * 1.1 * 1.14 + 2.9), string.Join(" | ", window.TestCalc));
         window.TestStepTimes(load, "3");
         Check("çevrimde kaç kez elle yazılır (10,8 sn)", window.TestCards()[0].Value == L.Seconds(3 * 2.1 * 1.1 * 1.14 + 2.9) && s.StepTimes[load] == 3, window.TestCards()[0].Value);
         window.TestStepTimes(load, "");

@@ -310,10 +310,10 @@ public static class StudyRules
     /// <summary>
     /// Hesap kuralının sürümü (Study.Rule). 0: çevrimde birden çok kez yapılan adım bir kez girerdi (v2.7.4 ve öncesi). 1: yarım kalan son çevrim
     /// tekrar ortalamasına girerdi (v2.9.0'a kadar). 2: tek çevrimde tekrar bir kez sayılır, bekleme tempoyla çarpılır, makineye dinlenme payı
-    /// eklenirdi. 5: bugünkü; 3 ve 4 hiç kaydedilmedi, üç değişiklik ayrı numara taşır ki hangisinin sonucu değiştirdiği söylenebilsin
-    /// (2→3 tek çevrim, 3→4 bekleme, 4→5 makine). Hesap her etütte bugünkü kuralla yapılır. Web: RULE.
+    /// eklenirdi, yalnız bazı çevrimlerde görülen adım her çevrimde varmış gibi sayılırdı. 6: bugünkü; 3-5 hiç kaydedilmedi, dört değişiklik ayrı numara taşır ki hangisinin sonucu değiştirdiği söylenebilsin
+    /// (2→3 tek çevrim, 3→4 bekleme, 4→5 makine, 5→6 seyrek adım). Hesap her etütte bugünkü kuralla yapılır. Web: RULE.
     /// </summary>
-    public const int CurrentRule = 5;
+    public const int CurrentRule = 6;
     /// <summary>Alan 2. kuralla geldi; daha küçüğü yazılmadı. Web: RULE_WRITTEN.</summary>
     public const int WrittenRule = 2;
     /// <summary>Paketten gelen ve kuralı yazılmamış etüt; içe alınınca kayıtta kalır. Web: RULE_UNKNOWN.</summary>
@@ -773,7 +773,9 @@ public static class StudyRules
         { ("Body", new[] { "Posture", "Weight" }), ("Environment", new[] { "Light", "Noise" }), ("Mental", new[] { "Attention", "Monotony" }) };
     /// <summary>İkinci sütunun yük satırlarının bittiği ağırlık (kg; Abu Bakar vd. Tablo 4). Web: SECOND_COLUMN_MAX_KG.</summary>
     public const double SecondColumnMaxKg = 20;
-    private static readonly (int Pounds, int Percent)[] WeightTable =
+    public const double PoundKg = 0.45359237;
+    /// <summary>Niebel ve Freivalds 2009, Tablo 11.9, s. 456. Kg karşılığı ve ara değerin üst satıra yuvarlanması bizim. Web: WEIGHT_TABLE.</summary>
+    public static readonly (int Pounds, int Percent)[] WeightTable =
         { (5, 0), (10, 1), (15, 2), (20, 3), (25, 4), (30, 5), (35, 7), (40, 9), (45, 11), (50, 13), (60, 17), (70, 22) };
 
     /// <summary>
@@ -785,7 +787,7 @@ public static class StudyRules
         if (!PersonalOptions.Contains(personal)) personal = PersonalOptions[0];
         bool second = personal == PersonalOptions[1];
         double kg = double.IsFinite(weightKg) ? Math.Max(0, weightKg) : (weightKg > 0 ? double.MaxValue : 0);
-        double pounds = kg / 0.45359237;
+        double pounds = kg / PoundKg;
         int row = Array.FindIndex(WeightTable, x => pounds <= x.Pounds + 1e-9);
         int weight = (row < 0 ? WeightTable[^1] : WeightTable[row]).Percent;
         var lines = new List<AllowanceLine> { new("Personal", null, null, personal), new("Basic", null, null, 4) };

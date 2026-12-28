@@ -282,14 +282,17 @@ public sealed class Settings
 public record DurationGroup(double Seconds, int Count);
 public record StepResult(string Step, int Count, int Excluded, double? Mean, double? Median,
     double? Min, double? Max, double? Deviation, double? CriticalT, double? ErrorPercent,
-    string Sufficiency, double? Base, double? Normal, double? Standard, int Every,
+    string Sufficiency, double? Base, double? Normal, double? Standard, double Every,
     double? Contribution, string Method, IReadOnlyList<DurationGroup> Groups, double Pace = 100, int Rated = 0, bool Concurrent = false, bool Machine = false,
-    double Times = 1, IReadOnlyList<int>? UnsureCycles = null, bool Waiting = false)
+    double Times = 1, IReadOnlyList<int>? UnsureCycles = null, bool Waiting = false,
+    double Rate = 0, bool TimesSet = false, int Seen = 0, int OutOf = 0)
 {
     /// <summary>Çevrimdeki tekrarı kesin olmayan adım ve çevrimleri: "Koli al (çevrim 3, 10)"; kesinse boş. Web: unsureSteps.</summary>
     public string UnsureText(string cycleWord) => UnsureCycles is { Count: > 0 } u ? $"{Step} ({cycleWord} {string.Join(", ", u)})" : "";
-    /// <summary>"Her N çevrim" hücresi: 1, 5 ya da çevrimde birden çoksa "1 (×3)". Web: everyText.</summary>
-    public string EveryText(System.Globalization.CultureInfo culture) => Times > 1 ? $"{Every} (×{Times.ToString("0.##", culture)})" : Every.ToString();
+    // Hesap adımları tablosu ara değerleri gösterir: Rate uygulanan pay (%), TimesSet tekrar elle yazıldı, Seen/OutOf seyrek adımın oranı (0: yok).
+    /// <summary>"Her N çevrim" hücresi: 1, 5, kayıtlardan bulunduysa kesirli olabilir (3 çevrimin 2'si: 1,5); çevrimde birden çoksa "1 (×3)". Web: everyText.</summary>
+    public string EveryText(System.Globalization.CultureInfo culture) => Times > 1 ? $"{EveryOnly(culture)} (×{Times.ToString("0.##", culture)})" : EveryOnly(culture);
+    public string EveryOnly(System.Globalization.CultureInfo culture) => Every.ToString("0.##", culture);
 }
 /// <summary>Concurrent (v2.3): eşzamanlı (iç iş) adımların çevrimdeki süresi (sn); iş yükünün içindedir, geçen süreye eklenmez.</summary>
 public record CycleResult(int Cycle, double Elapsed, double Workload, double Concurrent = 0);
@@ -309,7 +312,9 @@ public static class Analysis
         var waiting = rule < 4 ? new HashSet<string>() : Typed("Wait");
         var manual = rule < 3 ? new Dictionary<string, int>() : StudyRules.CleanStepTimes(study.StepTimes);
         bool single = rule < 3 && study.Observations.Where(x => !x.Excluded && x.EndMs > x.StartMs).Select(x => x.Cycle).Distinct().Count() < 2;
-        IReadOnlySet<int> cut = rule < 2 ? new HashSet<int>() : StudyRules.CutCycles(study);
+        var cutNow = StudyRules.CutCycles(study);
+        IReadOnlySet<int> cut = rule < 2 ? new HashSet<int>() : cutNow;
+        var full = study.Observations.Where(x => x.EndMs > x.StartMs && x.Mark is "" or "unreliable" && !cutNow.Contains(x.Cycle)).Select(x => x.Cycle).ToHashSet();
         var open = new Lazy<HashSet<int>>(() => OpenCycles(study.Observations)); // yalnız güvenilmez kaydı olan adım isterse hesaplanır
         return study.Observations.GroupBy(x => x.Step).OrderBy(g => g.Key).Select(group =>
         {
@@ -355,14 +360,16 @@ public static class Analysis
                 : manual.TryGetValue(group.Key, out int written) ? ((double)written, (IReadOnlyList<int>)Array.Empty<int>())
                 : whole.Count > 0 ? TimesPerCycle(cut.Count == 0 ? group : group.Where(x => !cut.Contains(x.Cycle)), whole, single, open)
                 : TimesPerCycle(group, valid, single, open);
-            int every = Math.Max(1, study.Frequency.GetValueOrDefault(group.Key, 1));
+            var (seen, outOf) = rule < 6 || study.Frequency.ContainsKey(group.Key) ? (0, 0) : SeenIn(group, full);
+            double every = seen > 0 ? (double)outOf / seen : Math.Max(1, study.Frequency.GetValueOrDefault(group.Key, 1));
             return new StepResult(group.Key, n, group.Count() - n, mean, median,
                 n == 0 ? null : values[0] / 1000d, n == 0 ? null : values[^1] / 1000d,
                 sd, t, error, error is null ? "Hesaplanamıyor" : error <= settings.TargetError ? "Yeterli" : "Yetersiz",
                 basis, normal, standard, every, standard * times / every,
                 // "Tekrarlanan düşük süre" anahtarı v2.5.2'den kalır (eşdeğerlik dosyası); ekranda "En sık görülen süre (mod)" diye çevrilir.
                 settings.RepeatedLow ? repeated is null ? "Tekrar yok; ortalamayı seçebilirsiniz" : lowestRule ? "En düşük tekrar eden süre" : "Tekrarlanan düşük süre" : "Ortalama", groups, pace, rated,
-                inner.Contains(group.Key), machine.Contains(group.Key), times, unsure, waiting.Contains(group.Key));
+                inner.Contains(group.Key), machine.Contains(group.Key), times, unsure, waiting.Contains(group.Key),
+                machine.Contains(group.Key) ? settings.MachineRate ?? 0 : settings.Allowance, manual.ContainsKey(group.Key), seen, outOf);
         }).ToList();
     }
 
@@ -387,6 +394,15 @@ public static class Analysis
         if (known.Count > 1 && known.All(c => c.All == known[0].All) && unknown.All(c => c.All <= known[0].All)) return (without, none);
         double withAll = (double)allSum / seen.Count, old = (double)used.Sum(c => (long)c.Valid) / used.Count;
         return (Math.Min(Math.Max(without, withAll), Math.Max(Math.Min(without, withAll), old)), Ids(unknown));
+    }
+
+    /// <summary>Seyrek adım: sıklığı elle yazılmamış adım tam çevrimlerin yalnız bir kısmında görüldüyse kaç çevrimden kaçında; değilse (0, 0). Kural web'de: seenIn.</summary>
+    private static (int Seen, int OutOf) SeenIn(IEnumerable<Observation> group, HashSet<int> full)
+    {
+        var rows = group.Where(x => x.EndMs > x.StartMs && full.Contains(x.Cycle)).ToList();
+        var done = rows.Where(x => x.Mark is "" or "unreliable").Select(x => x.Cycle).ToHashSet();
+        int outOf = full.Count - rows.Select(x => x.Cycle).Where(c => !done.Contains(c)).Distinct().Count();
+        return done.Count > 0 && done.Count < outOf ? (done.Count, outOf) : (0, 0);
     }
 
     /// <summary>Yarım kalmış olabilecek çevrimler: etüdün son çevrimi ve öteki bütün çevrimlerde geçen bir adımın hiç geçmediği çevrim; yanlış basılan kayıt sayılmaz. Web: openCycles.</summary>

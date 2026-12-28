@@ -94,11 +94,11 @@ export function paceWarnings(study) {
 /**
  * Hesap kuralının sürümü (kayıttaki ve paketteki isteğe bağlı Rule alanı). 0: v1.15.3 ve öncesi, çevrimde birden çok kez yapılan adım bir kez
  * girerdi. 1: v1.15.4-1.15.5, yarım kalan son çevrim tekrar ortalamasına girerdi. 2: tek çevrimde tekrar bir kez sayılır, bekleme tempoyla
- * çarpılır, makineye dinlenme payı eklenirdi. 5: bugünkü (saha kararı, 28 Aralık 2026). 3 ve 4 hiç kaydedilmedi: üç değişiklik ayrı numara
- * taşır ki hangisinin sonucu değiştirdiği söylenebilsin (2→3 tek çevrim, 3→4 bekleme, 4→5 makine). Yalnız "sonuç değişti" bilgisi için
+ * çarpılır, makineye dinlenme payı eklenirdi, yalnız bazı çevrimlerde görülen adım her çevrimde varmış gibi sayılırdı. 6: bugünkü (saha kararı, 28 Aralık 2026). 3-5 hiç kaydedilmedi: dört değişiklik ayrı numara
+ * taşır ki hangisinin sonucu değiştirdiği söylenebilsin (2→3 tek çevrim, 3→4 bekleme, 4→5 makine, 5→6 seyrek adım). Yalnız "sonuç değişti" bilgisi için
  * (resultChange); hesap her etütte bugünkü kuralla yapılır. C#: StudyRules.CurrentRule.
  */
-export const RULE = 5;
+export const RULE = 6;
 const RULE_WRITTEN = 2; // alan 2. kuralla geldi; daha küçüğü yazılmadı
 const RULE_1_FROM = "2026-12-23T20:35:44Z"; // 1. kural bu an yayımlandı (tarayıcı sürümü birleşince yayına çıkar)
 /** Paketten gelen ve kuralı yazılmamış etüt: paket tarih taşımaz, hangi kuralla kaydedildiği bilinemez. İçe alınınca kayıtta kalır (kayıt tarihi içe alma günüdür). */
@@ -225,7 +225,7 @@ export function videoSpread(study) {
 
 // ---------------------------------------------------------------- v1.13 / Windows v2.5: önerilen çevrim sayısı
 
-/** General Electric (Erie Works) Time Study Manual tablosu: [çevrim süresi üst sınırı (dk), önerilen çevrim]. */
+/** General Electric (Erie Works) Time Study Manual tablosu (Niebel ve Freivalds 2009, Tablo 10.2, s. 423 ile karşılaştırıldı, 28 Aralık 2026): [çevrim süresi üst sınırı (dk), önerilen çevrim]. */
 export const CYCLE_TABLE = [[0.1, 200], [0.25, 100], [0.5, 60], [0.75, 40], [1, 30], [2, 20], [5, 15], [10, 10], [20, 8], [40, 5], [Infinity, 3]];
 /**
  * Floor: sonucun "ön sonuç" sayılmadığı en az çevrim (10, kararlı süreçte 5; tablo daha azını yeterli görüyorsa o).
@@ -262,10 +262,11 @@ export const ALLOWANCE_FACTORS_SECOND = { Posture: [0, 4, 7, 11] };
 export const PERSONAL_OPTIONS = [5, 7];
 /** Öneri kutusundaki başlıklar ve sorular (ekranda bu sırayla); "Weight" kg kutusudur. */
 export const ALLOWANCE_GROUPS = [["Body", ["Posture", "Weight"]], ["Environment", ["Light", "Noise"]], ["Mental", ["Attention", "Monotony"]]];
-/** Kaldırılan ağırlık (libre) → pay (birinci sütun). */
+/** Kaldırılan ağırlık (libre) → pay. Niebel ve Freivalds 2009, Tablo 11.9, s. 456: 12 satır aynı (28 Aralık 2026). Kg karşılığı ve ara değerin üst satıra yuvarlanması bizim. */
 export const WEIGHT_TABLE = [[5, 0], [10, 1], [15, 2], [20, 3], [25, 4], [30, 5], [35, 7], [40, 9], [45, 11], [50, 13], [60, 17], [70, 22]];
 /** İkinci sütunun yük satırlarının bittiği ağırlık (kg). */
 export const SECOND_COLUMN_MAX_KG = 20;
+export const LB_KG = 0.45359237;
 /**
  * Kişisel ihtiyaç (5 ya da 7) + temel yorgunluk 4 + koşullar. Kg tablonun bir üst satırına yuvarlanır; 70 libreden ağırsa son satır
  * ve OverWeight. Lines: sonucun kalemleri (sıfır olan koşul yazılmaz): Personal, Basic, sonra soruların sırasıyla.
@@ -275,7 +276,7 @@ export function suggestAllowance({ Weight = 0, Personal = 5, ...answers } = {}) 
   const personal = PERSONAL_OPTIONS.includes(Number(Personal)) ? Number(Personal) : 5;
   const second = personal === PERSONAL_OPTIONS[1];
   const kg = Math.max(0, Number(Weight) || 0);
-  const row = WEIGHT_TABLE.find(([lb]) => kg / 0.45359237 <= lb + 1e-9);
+  const row = WEIGHT_TABLE.find(([lb]) => kg / LB_KG <= lb + 1e-9);
   const weight = (row ?? WEIGHT_TABLE.at(-1))[1];
   const lines = [{ Key: "Personal", Value: personal }, { Key: "Basic", Value: 4 }];
   let fatigue = 4;
@@ -998,8 +999,23 @@ export function openCycles(rows) {
 }
 /** Tekrarı kesin olmayan adımlar, çevrim numarasıyla: "Koli al (çevrim 3, 10)". Yoksa boş. C#: StepResult.UnsureText. */
 export const unsureSteps = (rows, cycleWord) => rows.filter((r) => r.UnsureCycles.length).map((r) => `${r.Step} (${cycleWord} ${r.UnsureCycles.join(", ")})`).join(", ");
-/** "Her N çevrim" hücresi: 1, 5 ya da çevrimde birden çoksa "1 (×3)". */
-export const everyText = (r, lang = "tr") => (r.Times > 1 ? `${r.Every} (×${r.Times.toLocaleString(lang === "en" ? "en-GB" : "tr-TR", { maximumFractionDigits: 2 })})` : String(r.Every));
+/** "Her N çevrim" hücresi: 1, 5, kayıtlardan bulunduysa kesirli olabilir (3 çevrimin 2'si: 1,5); çevrimde birden çoksa "1 (×3)". */
+export const everyText = (r, lang = "tr") => {
+  const n = (v) => v.toLocaleString(lang === "en" ? "en-GB" : "tr-TR", { maximumFractionDigits: 2, useGrouping: false });
+  return r.Times > 1 ? `${n(r.Every)} (×${n(r.Times)})` : n(r.Every);
+};
+/**
+ * Seyrek adım (saha kararı, 28 Aralık 2026): sıklığı elle yazılmamış adım tam çevrimlerin yalnız bir kısmında görüldüyse { Seen, OutOf }, süresi o
+ * orana bölünür; değilse null. Süresi güvenilmez kayıtta iş yapılmıştır, görülmüş sayılır. Adımın yalnız "ölçüm hatası" ya da "kayıp" kaydı olan
+ * çevrimde yapılıp yapılmadığı bilinmez: orana hiç girmez. full: yarıda kesilenler dışındaki çevrimler. C#: Analysis.SeenIn.
+ */
+function seenIn(group, full) {
+  const done = new Set(), unknown = new Set();
+  for (const x of group) if (x.EndMs > x.StartMs && full.has(x.Cycle)) (["", "unreliable"].includes(recordMark(x)) ? done : unknown).add(x.Cycle);
+  for (const c of done) unknown.delete(c);
+  const outOf = full.size - unknown.size;
+  return done.size > 0 && done.size < outOf ? { Seen: done.size, OutOf: outOf } : null;
+}
 
 /** rule: yalnız eski sonucu göstermek için (resultChange); hesap her yerde bugünkü kuralla yapılır. */
 export function analyzeSteps(study, rule = RULE) {
@@ -1019,7 +1035,8 @@ export function analyzeSteps(study, rule = RULE) {
   const single = rule < 3 && cycleCount < 2;
   let openSet = null;
   const open = () => (openSet ??= openCycles(study.Observations)); // yalnız güvenilmez kaydı olan adım isterse hesaplanır
-  const cut = rule < 2 ? new Set() : cutCycles(study), full = (list) => list.filter((x) => !cut.has(x.Cycle));
+  const cutNow = cutCycles(study), fullSet = new Set(study.Observations.filter((x) => x.EndMs > x.StartMs && ["", "unreliable"].includes(recordMark(x)) && !cutNow.has(x.Cycle)).map((x) => x.Cycle));
+  const cut = rule < 2 ? new Set() : cutNow, full = (list) => list.filter((x) => !cut.has(x.Cycle));
   const keys = [...byStep.keys()].sort(collator.compare);
   return keys.map((key) => {
     const group = byStep.get(key);
@@ -1063,7 +1080,8 @@ export function analyzeSteps(study, rule = RULE) {
       : rule >= 5 ? withAllowance(normal, { ...settings, Allowance: machineRate(settings) }) : machineAllowance(settings) ? withAllowance(normal, settings) : normal;
     const whole = cut.size ? full(valid) : valid; // tam çevrimlerdeki geçerli kayıtlar
     const { Times: times, Unsure: unsure } = rule < 1 ? { Times: 1, Unsure: [] } : manual.has(key) ? { Times: manual.get(key), Unsure: [] } : whole.length ? timesPerCycle(cut.size ? full(group) : group, whole, single, open) : timesPerCycle(group, valid, single, open);
-    const every = Math.max(1, study.Frequency.has(key) ? study.Frequency.get(key) : 1);
+    const seen = rule < 6 || study.Frequency.has(key) ? null : seenIn(group, fullSet);
+    const every = seen ? seen.OutOf / seen.Seen : Math.max(1, study.Frequency.has(key) ? study.Frequency.get(key) : 1);
     return {
       Step: key, Count: n, Excluded: group.length - n, Mean: mean, Median: median, Pace: pace, Rated: rated,
       Min: n === 0 ? null : values[0] / 1000, Max: n === 0 ? null : values[n - 1] / 1000,
@@ -1073,7 +1091,9 @@ export function analyzeSteps(study, rule = RULE) {
       Contribution: standard === null ? null : standard * times / every,
       // "Tekrarlanan düşük süre" anahtarı v1.13'ten kalır (eşdeğerlik dosyası); ekranda "En sık görülen süre (mod)" diye çevrilir.
       Method: settings.RepeatedLow ? (repeated === null ? "Tekrar yok; ortalamayı seçebilirsiniz" : lowestRule ? "En düşük tekrar eden süre" : "Tekrarlanan düşük süre") : "Ortalama",
-      Groups: groups, Concurrent: inner.has(key), Machine: machine.has(key), Waiting: waiting.has(key)
+      Groups: groups, Concurrent: inner.has(key), Machine: machine.has(key), Waiting: waiting.has(key),
+      // Hesap adımları tablosu bu ara değerleri gösterir: Rate uygulanan pay (%), TimesSet tekrar elle yazıldı, Seen/OutOf seyrek adımın oranı
+      Rate: machine.has(key) ? machineRate(settings) : settings.Allowance, TimesSet: manual.has(key), Seen: seen?.Seen ?? null, OutOf: seen?.OutOf ?? null
     };
   });
 }

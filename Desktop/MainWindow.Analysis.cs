@@ -49,7 +49,7 @@ public partial class MainWindow
     private UIElement machineRateBox = null!;
     // v2.5: tolerans önerisi (ILO payları); yalnız alanları doldurur, onayı kullanıcı verir
     private readonly Dictionary<string, ComboBox> allowanceQuestions = new();
-    private readonly TextBox allowanceWeight = Ui.Input(70);
+    private readonly ListBox allowanceWeight = new() { MaxHeight = 220, HorizontalAlignment = HorizontalAlignment.Left, MinWidth = 300 };
     private readonly TextBlock allowanceResult = new() { TextWrapping = TextWrapping.Wrap, Foreground = Ui.Ink, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock allowanceLines = new() { TextWrapping = TextWrapping.Wrap, Foreground = Ui.Ink, FontSize = 13, Margin = new Thickness(0, 0, 0, 4) };
     private readonly TextBlock allowanceNote = Ui.Text("", 12.5, false, Ui.Brush("#7A4B00"));
@@ -60,8 +60,11 @@ public partial class MainWindow
     private readonly DataGrid results = Ui.Table();
     private readonly DataGrid cycles = Ui.Table();
     private readonly DataGrid groups = Ui.Table();
+    private readonly DataGrid calc = Ui.Table();
+    private readonly TextBlock calcNote = Ui.Hint("");
+    private readonly TextBlock seenNote = Ui.Hint("");
     private readonly TextBlock selStep = new() { FontWeight = FontWeights.SemiBold, FontSize = 15, Foreground = Ui.Ink, Margin = new Thickness(0, 2, 16, 8) };
-    private readonly TextBox every = Ui.Input(60, "1");
+    private readonly TextBox every = Ui.Input(90);
     private readonly TextBox stepTimes = Ui.Input(90);
     private readonly TextBox stepPace = Ui.Input(80);
     private Button applyStep = null!;
@@ -140,10 +143,13 @@ public partial class MainWindow
         });
         applyStep = Btn("btn.applyStep", ApplyStep);
         var stepSettings = Ui.Box(Ui.Stack(
-            Ui.Row(Ui.Field(L.T("sel.label"), selStep), Ui.Field(L.T("field.every"), every), Ui.Field(L.T("field.stepTimes"), Ui.WithPlaceholder(stepTimes, L.T("placeholder.stepTimes"))), applyStep),
+            Ui.Row(Ui.Field(L.T("sel.label"), selStep), Ui.Field(L.T("field.every"), Ui.WithPlaceholder(every, L.T("placeholder.stepTimes"))), Ui.Field(L.T("field.stepTimes"), Ui.WithPlaceholder(stepTimes, L.T("placeholder.stepTimes"))), applyStep),
             new Expander { Header = L.T("w.advanced"), Margin = new Thickness(0, 0, 0, 6), Content = Ui.Field(L.T("field.stepPace"), Ui.WithPlaceholder(stepPace, L.T("placeholder.stepPace"))) },
             Ui.Hint(L.T("sel.hint"))));
         cycles.MaxHeight = 520;
+        var calcHead = L.T("calc.head").Split('|');
+        var calcFields = new[] { "Step", "Base", "Pace", "Normal", "Rate", "Standard", "Times", "Every", "Contribution", "Note" };
+        Ui.Columns(calc, calcFields.Select((f, i) => (calcHead[i], f, f is not ("Step" or "Rate" or "Note"))).ToArray());
         charts.SizeChanged += (_, e) => { if (Math.Abs(e.NewSize.Width - e.PreviousSize.Width) > 40 && current != null) RenderCharts(); };
 
         // v2.2: alt sekmeler — Özet · Adım tablosu · Çevrimler · Dağılım ve aykırılar
@@ -151,8 +157,8 @@ public partial class MainWindow
         var help = Ui.Help(L.T("help.analysis.title"), L.T("help.analysis.body"));
         ((StackPanel)help.Content).Children.Insert(0, analysisGuide);
         groupsBox = Ui.Stack(Ui.Text(L.T("h.groups"), 14, true), groups);
-        Sub("sub.sum", Ui.Stack(Ui.Title(L.T("h.results")), summary, charts, help));
-        Sub("sub.steps", Ui.Stack(Ui.Title(L.T("h.stepTable")), stepSettings, results, timesNote, groupsBox));
+        Sub("sub.sum", Ui.Stack(Ui.Title(L.T("h.results")), summary, new Expander { Header = L.T("calc.title"), Margin = new Thickness(0, 2, 0, 8), Content = Ui.Stack(calc, calcNote) }, charts, help));
+        Sub("sub.steps", Ui.Stack(Ui.Title(L.T("h.stepTable")), stepSettings, results, timesNote, seenNote, groupsBox));
         Sub("sub.cycles", Ui.Stack(Ui.Title(L.T("h.cycles")), Ui.Hint(L.T("cycles.hint")), cycles, cyclesNote));
         Sub("sub.dist", BuildDistSection());
         analysisTabs.SelectionChanged += (_, e) => { if (ReferenceEquals(e.Source, analysisTabs) && current != null) Guard(RefreshAnalysis); };
@@ -372,7 +378,7 @@ public partial class MainWindow
             var questions = new WrapPanel();
             foreach (var key in keys)
             {
-                if (key == "Weight") { questions.Children.Add(Question("Weight", allowanceWeight)); continue; }
+                if (key == "Weight") continue; // aşağıda, kapalı duran isteğe bağlı tablo
                 var combo = new ComboBox { MinWidth = 150, MinHeight = 28 };
                 for (int i = 0; i < StudyRules.AllowanceFactors[key].Length; i++) combo.Items.Add(L.T($"w.al.{key}.{i}"));
                 combo.SelectedIndex = 0;
@@ -380,11 +386,22 @@ public partial class MainWindow
                 allowanceQuestions[key] = combo;
                 questions.Children.Add(Question(key, combo));
             }
-            groups.Children.Add(new GroupBox { Header = L.T("w.al.g." + group), Content = questions, Margin = new Thickness(0, 4, 0, 4), Padding = new Thickness(6, 4, 6, 4) });
+            UIElement content = questions;
+            if (keys.Contains("Weight"))
+            {
+                var head = L.T("w.al.wt.head").Split('|');
+                allowanceWeight.Items.Clear();
+                allowanceWeight.Items.Add(L.T("w.al.wt.none"));
+                foreach (var (pounds, percent) in StudyRules.WeightTable)
+                    allowanceWeight.Items.Add($"{head[0]}: {pounds}   {head[1]}: {L.Num(pounds * StudyRules.PoundKg, 2)}   {head[2]}: {percent}");
+                allowanceWeight.SelectedIndex = 0;
+                System.Windows.Automation.AutomationProperties.SetName(allowanceWeight, L.T("w.al.Weight"));
+                content = Ui.Stack(questions, new Expander { Header = L.T("w.al.Weight"), Margin = new Thickness(0, 4, 0, 0),
+                    Content = Ui.Stack(Ui.Hint(L.T("w.al.Weight.ex")), allowanceWeight, Ui.Hint(L.T("w.al.wt.source"))) });
+            }
+            groups.Children.Add(new GroupBox { Header = L.T("w.al.g." + group), Content = content, Margin = new Thickness(0, 4, 0, 4), Padding = new Thickness(6, 4, 6, 4) });
         }
-        allowanceWeight.Text = "0";
-        allowanceWeight.MaxLength = 12;
-        allowanceWeight.TextChanged += (_, _) => RenderAllowanceHelp();
+        allowanceWeight.SelectionChanged += (_, _) => RenderAllowanceHelp();
         var apply = Btn("w.al.apply", ApplyAllowanceHelp);
         apply.VerticalAlignment = VerticalAlignment.Center;
         apply.Margin = new Thickness(12, 0, 0, 0);
@@ -399,10 +416,9 @@ public partial class MainWindow
 
     private Dictionary<string, double> AllowanceAnswers()
     {
-        double kg = double.TryParse(allowanceWeight.Text.Trim().Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) && double.IsFinite(v) ? v : 0;
         var answers = new Dictionary<string, double> { ["Personal"] = StudyRules.PersonalOptions[Math.Max(0, allowancePersonal.SelectedIndex)] };
         foreach (var (key, combo) in allowanceQuestions) answers[key] = combo.SelectedIndex;
-        answers["Weight"] = kg;
+        answers["Weight"] = allowanceWeight.SelectedIndex > 0 ? StudyRules.WeightTable[allowanceWeight.SelectedIndex - 1].Pounds * StudyRules.PoundKg : 0;
         return answers;
     }
 
@@ -414,8 +430,6 @@ public partial class MainWindow
         allowanceLines.Text = string.Join("\n", s.Lines.Select(line => "• " + L.T("w.al.lineValue", ("label", StudyExport.AllowanceLineLabel(line, L.Lang)), ("v", line.Value))));
         allowanceResult.Text = L.T("w.al.result", ("total", s.Total), ("p", s.Personal), ("f", s.Fatigue));
         var notes = new List<string>();
-        if (s.OverWeight) notes.Add(s.Personal == 7 && AllowanceAnswers()["Weight"] > StudyRules.SecondColumnMaxKg
-            ? L.T("w.al.over2", ("kg", StudyRules.SecondColumnMaxKg)) : L.T("w.al.over"));
         if (s.WeightFirstColumn) notes.Add(L.T("w.al.weight2"));
         allowanceNote.Text = string.Join(" ", notes);
         allowanceNote.Visibility = notes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -519,7 +533,7 @@ public partial class MainWindow
 
     private void FillStepSettings(StepResult r)
     {
-        every.Text = r.Every.ToString();
+        every.Text = current != null && current.Frequency.TryGetValue(r.Step, out int f) ? f.ToString() : ""; // boş: kayıtlardan bulunur
         stepTimes.Text = current != null && current.StepTimes.TryGetValue(r.Step, out int n) ? n.ToString() : "";
         stepPace.IsEnabled = !r.Waiting; // beklemeye tempo uygulanmaz; önceden yazılmış değer saklanır
         stepPace.Text = current != null && current.StepPace.TryGetValue(r.Step, out var p) ? L.Num(p, 6) : "";
@@ -528,7 +542,7 @@ public partial class MainWindow
     private void ApplyStep()
     {
         if (current == null || selectedResult is not string step) return;
-        int everyValue = PositiveInt(every.Text, "name.frequency");
+        int? everyValue = every.Text.Trim().Length == 0 ? null : PositiveInt(every.Text, "name.frequency");
         string text = stepPace.Text.Trim();
         double? paceValue = null;
         if (text.Length > 0)
@@ -540,11 +554,11 @@ public partial class MainWindow
         string timesText = stepTimes.Text.Trim();
         int? timesValue = timesText.Length == 0 ? null : int.TryParse(timesText, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int typed) ? typed : 0;
         if (timesValue is < 1 or > StudyRules.StepTimesMax) throw Error("msg.stepTimesInvalid");
-        bool changed = current.Frequency.GetValueOrDefault(step, 1) != everyValue
+        bool changed = (current.Frequency.TryGetValue(step, out int oldEvery) ? (int?)oldEvery : null) != everyValue
             || (current.StepPace.TryGetValue(step, out var oldPace) ? (double?)oldPace : null) != paceValue
             || (current.StepTimes.TryGetValue(step, out int oldTimes) ? (int?)oldTimes : null) != timesValue;
         if (changed && !AllowChange("settings")) { RefreshAnalysis(); return; }
-        current.Frequency[step] = everyValue;
+        if (everyValue is int e) current.Frequency[step] = e; else current.Frequency.Remove(step);
         if (paceValue is double p) current.StepPace[step] = p; else current.StepPace.Remove(step);
         if (timesValue is int k) current.StepTimes[step] = k; else current.StepTimes.Remove(step);
         Save();
@@ -595,6 +609,13 @@ public partial class MainWindow
         cyclesNote.Visibility = cyclesNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         timesNote.Text = TimesNote(rows);
         timesNote.Visibility = timesNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        seenNote.Text = SeenNote(rows);
+        seenNote.Visibility = seenNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        // Hesap adımları: Analysis.Steps'in kendi ara değerleri, burada hesap yapılmaz (tarayıcı: renderCalc).
+        calc.ItemsSource = rows.Select(r => new CalcRow(r.Step, L.Num3(r.Base), L.Num(r.Pace), L.Num3(r.Normal), L.T(r.Machine ? "calc.machine" : "calc.human", ("p", L.Num(r.Rate))),
+            L.Num3(r.Standard), L.Num(r.Times), r.EveryOnly(L.Culture), L.Num3(r.Contribution), StudyExport.CalcNote(r, L.Lang)))
+            .Append(new CalcRow(L.T("calc.total"), "", "", "", "", "", "", "", L.Num3(StudyRules.TotalStandard(rows).Total), "")).ToList();
+        calcNote.Text = L.T("calc.method." + study.Settings.Method);
         RenderSummary(study, rows);
         RenderCharts();
         RenderAdvanced(study, rows, selected);
@@ -616,6 +637,13 @@ public partial class MainWindow
         int overlap = list.Count(c => c.Workload - c.Concurrent > c.Elapsed + 1e-6);
         if (overlap > 0) notes.Add(L.T("cycles.overlap", ("k", overlap)));
         return string.Join(" ", notes);
+    }
+
+    /// <summary>Yalnız bazı çevrimlerde görülen, sıklığı elle yazılmamış adımlar: tek satır bilgi (tarayıcı: seenNote); yoksa boş.</summary>
+    internal static string SeenNote(IEnumerable<StepResult> rows)
+    {
+        var steps = rows.Where(r => r.Seen > 0).Select(r => L.T("seen.step", ("step", r.Step), ("n", r.OutOf), ("k", r.Seen), ("d", r.EveryOnly(L.Culture)))).ToList();
+        return steps.Count == 0 ? "" : L.T("seen.note", ("steps", string.Join(", ", steps)));
     }
 
     /// <summary>Çevrimdeki tekrarı kesin olmayan adımlar ve çevrimleri için tek satır not; Özet'te toplamın kartında da yazar (tarayıcı: times-note); yoksa boş.</summary>
@@ -647,6 +675,7 @@ public partial class MainWindow
         var totalDetails = new List<string>();
         if (missing) totalDetails.Add(L.T("summary.incomplete"));
         if (TimesNote(rows) is { Length: > 0 } unsure) totalDetails.Add(unsure);
+        if (SeenNote(rows) is { Length: > 0 } partly) totalDetails.Add(partly);
         // v2.4: tempo ve tolerans onaylanmadan sayı "standart süre" diye gösterilmez; kapasite ve takt da hesaplanmaz.
         bool pending = StudyRules.StandardPending(study), plain = StudyRules.PlainAverage(study);
         if (pending) totalDetails.Add(L.T("w.summary.pending"));
