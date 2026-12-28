@@ -540,7 +540,7 @@ export function cycleSpread(cycles, limitPercent = 20, incomplete = []) {
 /**
  * Yarım kalan son çevrim: her çevrimde yapılan (sıklığı 1) ve önceki bütün çevrimlerde ölçülmüş bir adım
  * son çevrimde yoksa son çevrim yarımdır (ör. video bitti, yalnız ilk adım ölçüldü). En az iki çevrim gerekir;
- * 28 Aralık 2026: adım önceki çevrimlerin beşte birine kadarında görülmese de (kaydı unutulmuş olabilir) düzenli sayılır, ama yalnız son
+ * 28 Aralık 2026: adım önceki çevrimlerin yarıdan azında görülmese de (kaydı unutulmuş olabilir) düzenli sayılır, ama yalnız son
  * çevrimde ondan sonra gelen hiçbir adım yoksa: video ortasında biten çekimde sondaki adımlar eksik kalır. Karşılaştırılacak tek önceki çevrim
  * varken de aynı koşul aranır (çekim tekrarlanan işin ortasında kesilmişse çevrim sayısı azken de tanınır: üç etiketten biri yapıştırılmış); yoksa ilk çevrimde yapılan ara sıra iş, tam olan ikinci çevrimi yarım gösterirdi. legacy: 6. kural ve öncesi.
  * kapsam dışı ve süresiz kayıtlar sayılmaz. Core/StudyRules.cs › IncompleteCycles ile aynı kural.
@@ -571,7 +571,7 @@ function cutEnds(study, cycles, rows, legacy = false) {
   };
   return ends.filter((cycle) => [...seen].some(([step, k]) => {
     const here = firstOf.get(cycle);
-    if (here.has(step) || k < n - (legacy ? 0 : cutInRepeat(cycle) ? n : Math.floor(n / 5))) return false;
+    if (here.has(step) || (legacy ? k < n : k * 2 <= n && !cutInRepeat(cycle))) return false;
     return legacy || (k === n && n > 1) || ![...here.keys()].some((t) => after(t, step));
   })).sort((x, y) => x - y);
 }
@@ -1064,16 +1064,20 @@ export const everyText = (r, lang = "tr") => {
   return r.Times > 1 ? `${n(r.Every)} (×${n(r.Times)})` : n(r.Every);
 };
 /**
- * Seyrek adım (saha kararı, 28 Aralık 2026): sıklığı elle yazılmamış adım tam çevrimlerin yalnız bir kısmında görüldüyse { Seen, OutOf }, süresi o
- * orana bölünür; değilse null. Süresi güvenilmez kayıtta iş yapılmıştır, görülmüş sayılır. Adımın yalnız "ölçüm hatası" ya da "kayıp" kaydı olan
- * çevrimde yapılıp yapılmadığı bilinmez: orana hiç girmez. full: yarıda kesilenler dışındaki çevrimler. C#: Analysis.SeenIn.
+ * Adım tam çevrimlerin kaçında görüldü (saha kararı, 28 Aralık 2026). Hepsindeyse null. Sıklık elle yazılmadıysa: "assumed" çoğunda (yarıdan
+ * fazlasında) görüldü, kaydı unutulmuş sayılır, bölünmez; "two" en çok iki çevrim var, sıklık anlaşılamaz, bölünmez; "split" süresi görüldüğü çevrim oranına
+ * bölünür. Elle yazıldıysa o geçerlidir: "manual"; 1 yazılı ama çevrimlerin en çok yarısında görülüyorsa "one" (eski sürüm 1'i kendiliğinden yazardı).
+ * Süresi güvenilmez kayıtta iş yapılmıştır, görülmüş sayılır. Adımın yalnız "ölçüm hatası" ya da "kayıp" kaydı olan çevrimde yapılıp yapılmadığı
+ * bilinmez: orana hiç girmez. full: yarıda kesilenler dışındaki çevrimler. C#: Analysis.SeenIn.
  */
-function seenIn(group, full) {
+function seenIn(group, full, written) {
   const done = new Set(), unknown = new Set();
   for (const x of group) if (x.EndMs > x.StartMs && full.has(x.Cycle)) (["", "unreliable"].includes(recordMark(x)) ? done : unknown).add(x.Cycle);
   for (const c of done) unknown.delete(c);
-  const outOf = full.size - unknown.size;
-  return done.size > 0 && done.size < outOf ? { Seen: done.size, OutOf: outOf } : null;
+  const Seen = done.size, OutOf = full.size - unknown.size, most = Seen * 2 > OutOf;
+  if (!Seen || Seen >= OutOf) return null;
+  const As = written > 1 ? "manual" : written ? (most ? null : "one") : most ? "assumed" : OutOf < 3 ? "two" : "split";
+  return As && { Seen, OutOf, As };
 }
 
 /** rule: yalnız eski sonucu göstermek için (resultChange); hesap her yerde bugünkü kuralla yapılır. */
@@ -1139,8 +1143,8 @@ export function analyzeSteps(study, rule = RULE) {
       : rule >= 5 ? withAllowance(normal, { ...settings, Allowance: machineRate(settings) }) : machineAllowance(settings) ? withAllowance(normal, settings) : normal;
     const whole = cut.size ? full(valid) : valid; // tam çevrimlerdeki geçerli kayıtlar
     const { Times: times, Unsure: unsure } = rule < 1 ? { Times: 1, Unsure: [] } : manual.has(key) ? { Times: manual.get(key), Unsure: [] } : whole.length ? timesPerCycle(cut.size ? full(group) : group, whole, single, open) : timesPerCycle(group, valid, single, open);
-    const seen = rule < 6 || study.Frequency.has(key) ? null : seenIn(group, fullSet);
-    const every = seen ? seen.OutOf / seen.Seen : Math.max(1, study.Frequency.has(key) ? study.Frequency.get(key) : 1);
+    const seen = rule < 6 ? null : seenIn(group, fullSet, study.Frequency.get(key));
+    const every = seen?.As === "split" ? seen.OutOf / seen.Seen : Math.max(1, study.Frequency.has(key) ? study.Frequency.get(key) : 1);
     return {
       Step: key, Count: n, Excluded: group.length - n, Mean: mean, Median: median, Pace: pace, Rated: rated,
       Min: n === 0 ? null : values[0] / 1000, Max: n === 0 ? null : values[n - 1] / 1000,
@@ -1151,8 +1155,8 @@ export function analyzeSteps(study, rule = RULE) {
       // "Tekrarlanan düşük süre" anahtarı v1.13'ten kalır (eşdeğerlik dosyası); ekranda "En sık görülen süre (mod)" diye çevrilir.
       Method: settings.RepeatedLow ? (repeated === null ? "Tekrar yok; ortalamayı seçebilirsiniz" : lowestRule ? "En düşük tekrar eden süre" : "Tekrarlanan düşük süre") : "Ortalama",
       Groups: groups, Concurrent: inner.has(key), Machine: machine.has(key), Waiting: waiting.has(key),
-      // Hesap adımları tablosu bu ara değerleri gösterir: Rate uygulanan pay (%), TimesSet tekrar elle yazıldı, Seen/OutOf seyrek adımın oranı
-      Rate: machine.has(key) ? machineRate(settings) : settings.Allowance, TimesSet: manual.has(key), Seen: seen?.Seen ?? null, OutOf: seen?.OutOf ?? null
+      // Hesap adımları tablosu bu ara değerleri gösterir: Rate uygulanan pay (%), TimesSet tekrar elle yazıldı, Seen/OutOf/SeenAs adım her çevrimde görülmediyse (seenIn)
+      Rate: machine.has(key) ? machineRate(settings) : settings.Allowance, TimesSet: manual.has(key), Seen: seen?.Seen ?? null, OutOf: seen?.OutOf ?? null, SeenAs: seen?.As ?? null
     };
   });
 }

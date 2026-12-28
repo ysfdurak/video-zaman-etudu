@@ -154,7 +154,7 @@ public partial class MainWindow : Window
         // Eski kuralla kaydedilmiş etütte sonuç değiştiyse tek satır; fark yoksa görünmez (tarayıcı: result-note)
         resultNote.Text = resultChange is not var (before, after, _, why) ? ""
             : before is null ? L.T("result.maybe", ("after", L.Num3(after)))
-            : L.T("result.changed", ("before", L.Num3(before)), ("after", L.Num3(after)), ("why", string.Join(" ", why.Select(k => L.T("result.why." + k)))));
+            : L.T("result.changed", ("before", L.Num3(before)), ("after", L.Num3(after)), ("why", string.Join(", ", why.Select(k => L.T("result.why." + k)))));
         resultNote.Visibility = resultNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 

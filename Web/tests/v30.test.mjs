@@ -72,7 +72,7 @@ const ELLE = [
   ["iki çevrimden biri tümüyle hatalı, tekrar aynı: Etiket 3 × 2 + Kapat 1 × 4 = 10", 10, 2, (c) => [["Etiket", 2000], ["Etiket", 2000], ["Etiket", 2000], ["Kapat", 4000]].map((x) => (c === 2 ? [...x, "unreliable"] : x))],
   ["ilk çevrim tümüyle hatalı, tekrar 1 ve 3: T (1 + 3) ÷ 2 = 2 × 1 + K 1 × 4 = 6", 6, 3, (c) => [...(c === 1 ? [["T", 1000, "unreliable"]] : c === 2 ? [["T", 1000], ["T", 1000], ["T", 1000, "unreliable"]] : []), ["K", 4000]]],
   ["ortada tümüyle hatalı çevrim, tekrar 2, 1, 3, 2: T (2 + 1 + 3 + 2) ÷ 4 = 2 × 1 + K 1 × 4 = 6", 6, 4, (c) => [...Array.from({ length: [2, 1, 3, 2][c - 1] }, () => ["T", 1000, c === 2 ? "unreliable" : ""]), ["K", 4000]]],
-  ["ortadaki çevrimde K yok, tekrar hep 2: T 2 × 1 + K 1 × 4 × 3 ÷ 4 = 5 (28 Aralık 2026: seyrek adım bölünür)", 5, 4, (c) => (c === 2 ? [["T", 1000, "unreliable"]] : [["T", 1000], ["T", 1000], ["K", 4000]])],
+  ["ortadaki çevrimde K yok, çoğunda var: T 2 × 1 + K 1 × 4 = 6", 6, 4, (c) => (c === 2 ? [["T", 1000, "unreliable"]] : [["T", 1000], ["T", 1000], ["K", 4000]])],
   // Not çıkanlar: son çevrimin bitip bitmediği bilinmiyor.
   ["belirsiz, son çevrim tümüyle hatalı, tekrar 3, 2, 1: sayılırsa 2, sayılmazsa 2,5, eski değer (2 + 2) ÷ 2 = 2: 2 × 1 + K 1 × 4 = 6", 6, 3, (c) => [...Array.from({ length: 4 - c }, (_, k) => ["T", 1000, c === 3 || (c === 1 && k === 0) ? "unreliable" : ""]), ["K", 4000]], {}, {}, ["T"]],
   ["belirsiz, tekrar 3, 4, 1 (son çevrim hatalı): eski değer (2 + 3) ÷ 2 = 2,5, sayılırsa 8 ÷ 3 = 2,667, sayılmazsa 3,5: 2,667 × 3 + K 1 × 4 = 12", 12, 3, (c) => [...Array.from({ length: [3, 4, 1][c - 1] }, (_, k) => ["T", 3000, k === 0 ? "unreliable" : ""]), ["K", 4000]], {}, {}, ["T"]],

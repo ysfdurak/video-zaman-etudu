@@ -719,12 +719,12 @@ internal static class SelfTest
         Shot(Full(window.TestTab(3)), Path.Combine(outDirectory, $"{lang}-16-tolerans-oneri.png"));
         window.TestConfirm("14");
         var first = window.TestCards()[0];
-        Check("v2.5 makine adımına tempo ve tolerans uygulanmaz (5,533 sn)", first.Value == L.Seconds(2.1 * 1.1 * 1.14 + 2.9) && first.Details.Contains(L.T("w.machine.note", ("steps", press))), $"{first.Value} {string.Join(" | ", first.Details)}");
+        Check("v2.5 makine adımına tempo ve tolerans uygulanmaz (5,533 sn)", first.Value == L.Seconds(2.1 * 1.1 * 1.14 + 2.9) && window.TestCalcNote.Contains(L.T("w.machine.note", ("steps", press))), $"{first.Value} {string.Join(" | ", first.Details)}");
         string All() => string.Join(" | ", window.TestCards().SelectMany(c => c.Details));
         Check("v2.5 yeterlilik kapsamını söyler", All().Contains(L.T("w.scope", ("v", 1), ("o", 1))) && All().Contains(L.T("w.scope.more")), All());
         Check("tempo kutusunun altında sabit açıklama", window.TestPaceNote);
         window.TestMachineRate("5");
-        Check("makine payı %5 yalnız makineye eklenir (5,678 sn)", window.TestCards()[0].Value == L.Seconds(2.1 * 1.1 * 1.14 + 2.9 * 1.05) && s.Settings.MachineRate == 5 && All().Contains(L.T("w.machine.withRate", ("m", "5"))), window.TestCards()[0].Value + " | " + All());
+        Check("makine payı %5 yalnız makineye eklenir (5,678 sn)", window.TestCards()[0].Value == L.Seconds(2.1 * 1.1 * 1.14 + 2.9 * 1.05) && s.Settings.MachineRate == 5 && window.TestCalcNote.Contains(L.T("w.machine.withRate", ("m", "5"))), window.TestCards()[0].Value + " | " + All());
         Pump(200);
         Shot(Full(window.TestTab(3)), Path.Combine(outDirectory, $"{lang}-16c-makine-payi.png"));
         window.TestMachineRate("");

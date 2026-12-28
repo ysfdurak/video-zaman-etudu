@@ -110,7 +110,7 @@ internal static class StudyExport
                 total > 0 && r.Contribution is double c && !r.Concurrent ? c / total * 100 : null, Suff(r),
                 r.Sufficiency == "Yetersiz" ? StudyRules.RequiredObservations(r, s) : null,
                 // v2.3: eşzamanlı adımın payı boş; açıklama sütununda "Eşzamanlı (iç iş), eklenmedi"
-                string.Join(" · ", new[] { r.Concurrent ? Tx("x.o.concNote") : "", r.Seen > 0 ? SeenNote(r, lang) : "", r.UnsureCycles is { Count: > 0 } u ? $"{Tx("x.o.timesNote")} ({Tx("times.cycle")} {string.Join(", ", u)})" : "", def?.Note ?? "" }.Where(x => x.Length > 0)));
+                string.Join(" · ", new[] { r.Concurrent ? Tx("x.o.concNote") : "", SeenText(r, lang), r.UnsureCycles is { Count: > 0 } u ? $"{Tx("x.o.timesNote")} ({Tx("times.cycle")} {string.Join(", ", u)})" : "", def?.Note ?? "" }.Where(x => x.Length > 0)));
         }
 
         // Ham ölçümler: not ve tempo puanı sütunları yalnız veri varsa (yoksa v1.2 ile aynı).
@@ -239,11 +239,18 @@ internal static class StudyExport
     }
 
     /// <summary>v2.2: etüt durumu satırları (taslakta yok; eski çıktılar aynı kalır).</summary>
-    /// <summary>Seyrek adımın oranı: "4 çevrimden 1 tanesinde görüldü: ÷ 4".</summary>
-    private static string SeenNote(StepResult r, string lang) => L.TIn(lang, "calc.seen", ("n", r.OutOf), ("k", r.Seen),
+    /// <summary>Her çevrimde görülmeyen adımda hangi hesabın uygulandığı; yoksa boş. Web: seenText.</summary>
+    public static string SeenText(StepResult r, string lang) => r.SeenAs switch
+    {
+        "" => "",
+        // Anahtarlar tam yazılır: metin denetimi kaynakta arar
+        "split" => Seen(r, lang, "seen.split"), "two" => Seen(r, lang, "seen.two"), "one" => Seen(r, lang, "seen.one"),
+        "manual" => Seen(r, lang, "seen.manual"), _ => Seen(r, lang, "seen.assumed")
+    };
+    private static string Seen(StepResult r, string lang, string key) => L.TIn(lang, key, ("n", r.OutOf), ("k", r.Seen), ("m", r.OutOf - r.Seen),
         ("d", r.EveryOnly(System.Globalization.CultureInfo.GetCultureInfo(lang == "en" ? "en-GB" : "tr-TR"))));
     /// <summary>Adımın hesap adımları tablosundaki açıklaması. Web: calcNote.</summary>
-    public static string CalcNote(StepResult r, string lang) => string.Join(" · ", new[] { r.Seen > 0 ? SeenNote(r, lang) : "", r.TimesSet ? L.TIn(lang, "calc.timesSet") : "",
+    public static string CalcNote(StepResult r, string lang) => string.Join(" · ", new[] { SeenText(r, lang), r.TimesSet ? L.TIn(lang, "calc.timesSet") : "",
         r.Concurrent ? L.TIn(lang, "x.o.concNote") : "" }.Where(x => x.Length > 0));
 
     /// <summary>v2.6: ILO önerisinin bir kalemi için okunur ad (ekran ve Excel), ör. "Duruş: Ayakta", "Yük: 12,5 kg". Web: allowanceLineLabel.</summary>

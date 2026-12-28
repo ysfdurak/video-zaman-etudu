@@ -434,6 +434,7 @@
         <div class="subtabs no-print" role="tablist" aria-label="Analiz bölümleri" data-i18n-attr="aria-label:sub.analysis"><button role="tab" id="st-sum" data-group="an" aria-controls="sp-sum" aria-selected="true" data-i18n="sub.sum">Özet</button><button role="tab" id="st-steps" data-group="an" aria-controls="sp-steps" aria-selected="false" data-i18n="sub.steps">Adım tablosu</button><button role="tab" id="st-cycles" data-group="an" aria-controls="sp-cycles" aria-selected="false" data-i18n="sub.cycles">Çevrimler</button><button role="tab" id="st-dist" data-group="an" aria-controls="sp-dist" aria-selected="false" data-i18n="sub.dist">Dağılım ve aykırılar</button></div>
         <div class="subpanel" id="sp-sum" role="tabpanel" aria-labelledby="st-sum">
         <h2 class="section-title" data-i18n="h.results">Sonuç</h2>
+        <div id="seen-box" class="note" hidden></div>
         <div id="summary" class="summary" aria-live="polite"></div>
         <details class="more" id="calc-box"><summary data-i18n="calc.title">Hesabı göster</summary>
         <div tabindex="0" class="table-wrap"><table id="calc" class="grid" data-i18n-attr="aria-label:calc.title"><thead><tr></tr></thead><tbody></tbody></table></div>
@@ -463,7 +464,6 @@
           </table>
         </div>
         <p class="hint" id="times-note" hidden></p>
-        <p class="hint" id="seen-note" hidden></p>
         <div id="groups-box" hidden>
         <h2 data-i18n="h.groups">Seçili adımın süre grupları</h2>
         <div tabindex="0" class="table-wrap short">

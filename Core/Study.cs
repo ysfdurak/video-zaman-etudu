@@ -295,11 +295,11 @@ public record StepResult(string Step, int Count, int Excluded, double? Mean, dou
     string Sufficiency, double? Base, double? Normal, double? Standard, double Every,
     double? Contribution, string Method, IReadOnlyList<DurationGroup> Groups, double Pace = 100, int Rated = 0, bool Concurrent = false, bool Machine = false,
     double Times = 1, IReadOnlyList<int>? UnsureCycles = null, bool Waiting = false,
-    double Rate = 0, bool TimesSet = false, int Seen = 0, int OutOf = 0)
+    double Rate = 0, bool TimesSet = false, int Seen = 0, int OutOf = 0, string SeenAs = "")
 {
     /// <summary>Çevrimdeki tekrarı kesin olmayan adım ve çevrimleri: "Koli al (çevrim 3, 10)"; kesinse boş. Web: unsureSteps.</summary>
     public string UnsureText(string cycleWord) => UnsureCycles is { Count: > 0 } u ? $"{Step} ({cycleWord} {string.Join(", ", u)})" : "";
-    // Hesap adımları tablosu ara değerleri gösterir: Rate uygulanan pay (%), TimesSet tekrar elle yazıldı, Seen/OutOf seyrek adımın oranı (0: yok).
+    // Hesap adımları tablosu ara değerleri gösterir: Rate uygulanan pay (%), TimesSet tekrar elle yazıldı, Seen/OutOf/SeenAs adım her çevrimde görülmediyse (0 ve boş: yok).
     /// <summary>"Her N çevrim" hücresi: 1, 5, kayıtlardan bulunduysa kesirli olabilir (3 çevrimin 2'si: 1,5); çevrimde birden çoksa "1 (×3)". Web: everyText.</summary>
     public string EveryText(System.Globalization.CultureInfo culture) => Times > 1 ? $"{EveryOnly(culture)} (×{Times.ToString("0.##", culture)})" : EveryOnly(culture);
     public string EveryOnly(System.Globalization.CultureInfo culture) => Every.ToString("0.##", culture);
@@ -370,8 +370,8 @@ public static class Analysis
                 : manual.TryGetValue(group.Key, out int written) ? ((double)written, (IReadOnlyList<int>)Array.Empty<int>())
                 : whole.Count > 0 ? TimesPerCycle(cut.Count == 0 ? group : group.Where(x => !cut.Contains(x.Cycle)), whole, single, open)
                 : TimesPerCycle(group, valid, single, open);
-            var (seen, outOf) = rule < 6 || study.Frequency.ContainsKey(group.Key) ? (0, 0) : SeenIn(group, full);
-            double every = seen > 0 ? (double)outOf / seen : Math.Max(1, study.Frequency.GetValueOrDefault(group.Key, 1));
+            var (seen, outOf, seenAs) = rule < 6 ? (0, 0, "") : SeenIn(group, full, study.Frequency.TryGetValue(group.Key, out int typed) ? typed : null);
+            double every = seenAs == "split" ? (double)outOf / seen : Math.Max(1, study.Frequency.GetValueOrDefault(group.Key, 1));
             return new StepResult(group.Key, n, group.Count() - n, mean, median,
                 n == 0 ? null : values[0] / 1000d, n == 0 ? null : values[^1] / 1000d,
                 sd, t, error, error is null ? "Hesaplanamıyor" : error <= settings.TargetError ? "Yeterli" : "Yetersiz",
@@ -379,7 +379,7 @@ public static class Analysis
                 // "Tekrarlanan düşük süre" anahtarı v2.5.2'den kalır (eşdeğerlik dosyası); ekranda "En sık görülen süre (mod)" diye çevrilir.
                 settings.RepeatedLow ? repeated is null ? "Tekrar yok; ortalamayı seçebilirsiniz" : lowestRule ? "En düşük tekrar eden süre" : "Tekrarlanan düşük süre" : "Ortalama", groups, pace, rated,
                 inner.Contains(group.Key), machine.Contains(group.Key), times, unsure, waiting.Contains(group.Key),
-                machine.Contains(group.Key) ? settings.MachineRate ?? 0 : settings.Allowance, manual.ContainsKey(group.Key), seen, outOf);
+                machine.Contains(group.Key) ? settings.MachineRate ?? 0 : settings.Allowance, manual.ContainsKey(group.Key), seen, outOf, seenAs);
         }).ToList();
     }
 
@@ -406,13 +406,19 @@ public static class Analysis
         return (Math.Min(Math.Max(without, withAll), Math.Max(Math.Min(without, withAll), old)), Ids(unknown));
     }
 
-    /// <summary>Seyrek adım: sıklığı elle yazılmamış adım tam çevrimlerin yalnız bir kısmında görüldüyse kaç çevrimden kaçında; değilse (0, 0). Kural web'de: seenIn.</summary>
-    private static (int Seen, int OutOf) SeenIn(IEnumerable<Observation> group, HashSet<int> full)
+    /// <summary>
+    /// Adım tam çevrimlerin kaçında görüldü; hepsindeyse (0, 0, ""). As: "assumed" çoğunda görüldü, bölünmez; "two" iki çevrimden sıklık anlaşılamaz,
+    /// bölünmez; "split" görüldüğü çevrim oranına bölünür; "manual" sıklık elle yazıldı; "one" sıklıkta 1 yazılı ama az görüldü. Kural web'de: seenIn.
+    /// </summary>
+    private static (int Seen, int OutOf, string As) SeenIn(IEnumerable<Observation> group, HashSet<int> full, int? written)
     {
         var rows = group.Where(x => x.EndMs > x.StartMs && full.Contains(x.Cycle)).ToList();
         var done = rows.Where(x => x.Mark is "" or "unreliable").Select(x => x.Cycle).ToHashSet();
-        int outOf = full.Count - rows.Select(x => x.Cycle).Where(c => !done.Contains(c)).Distinct().Count();
-        return done.Count > 0 && done.Count < outOf ? (done.Count, outOf) : (0, 0);
+        int seen = done.Count, outOf = full.Count - rows.Select(x => x.Cycle).Where(c => !done.Contains(c)).Distinct().Count();
+        if (seen == 0 || seen >= outOf) return (0, 0, "");
+        bool most = seen * 2 > outOf;
+        string kind = written > 1 ? "manual" : written is not null ? (most ? "" : "one") : most ? "assumed" : outOf < 3 ? "two" : "split";
+        return kind.Length > 0 ? (seen, outOf, kind) : (0, 0, "");
     }
 
     /// <summary>Yarım kalmış olabilecek çevrimler: etüdün son çevrimi ve öteki bütün çevrimlerde geçen bir adımın hiç geçmediği çevrim; yanlış basılan kayıt sayılmaz. Web: openCycles.</summary>

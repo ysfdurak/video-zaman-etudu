@@ -130,7 +130,8 @@ internal static class GoldenChecks
             d[p + "sapma"] = r.Deviation; d[p + "t"] = r.CriticalT; d[p + "hata"] = r.ErrorPercent; d[p + "yeter"] = Enough.GetValueOrDefault(r.Sufficiency, r.Sufficiency);
             d[p + "gereken"] = r.Sufficiency == "Yetersiz" ? StudyRules.RequiredObservations(r, study.Settings) : null;
             d[p + "baz"] = r.Base; d[p + "normal"] = r.Normal; d[p + "std"] = r.Standard; d[p + "tekrar"] = r.Count > 0 ? r.Times : null; d[p + "katki"] = r.Contribution;
-            if (r.Seen > 0) d[p + "gorulen"] = $"{r.Seen}/{r.OutOf}";
+            if (r.SeenAs == "split") d[p + "gorulen"] = $"{r.Seen}/{r.OutOf}";
+            if (r.SeenAs == "assumed") d[p + "kaydiYok"] = $"{r.OutOf - r.Seen}/{r.OutOf}";
             d[p + "herTR"] = r.EveryText(System.Globalization.CultureInfo.GetCultureInfo("tr-TR")); d[p + "herEN"] = r.EveryText(System.Globalization.CultureInfo.GetCultureInfo("en-GB"));
         }
         var total = StudyRules.TotalStandard(rows);

@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { newStudy, analyzeSteps, totalStandard, exportPackage, importPackage, toRecord, fromRecord, resultChange, RULE, everyText, cleanStepTimes, standardPending, setRecordMark, suggestAllowance, splitTotal, losesNewFields, incompleteCycles, WEIGHT_TABLE, LB_KG } from "../js/core.js";
 import { taktCheck, lineBalance, analyzeSampling, sampleGoal, samplesLeft } from "../js/advanced.js";
-import { reportSheets, calcNote } from "../js/report.js";
+import { reportSheets, calcNote, seenText } from "../js/report.js";
 import { t } from "../js/i18n.js";
 import { makeBackup, readBackup } from "../js/backup.js";
 
@@ -75,22 +75,30 @@ test("7. eski etüt: önceki sayı, şimdiki sayı ve yalnız sonucu değiştire
 });
 test("A. seyrek adım: 4 çevrimin 1'inde 18 sn → 10 + 18 ÷ 4 = 14,5; elle yazılan sıklık üstün", () => {
   const s = seyrek([2]), r = bul(s, "Bekle"); yakin(top(s), 14.5); assert.deepEqual([r.Seen, r.OutOf, r.Every], [1, 4, 4]);
-  assert.equal(calcNote(r, "tr"), "4 çevrimden 1 tanesinde görüldü: ÷ 4");
-  s.Frequency.set("Bekle", 1); yakin(top(s), 28); yakin(top(paket(s)), 28); assert.equal(bul(s, "Bekle").Seen, null);
-  s.Frequency.set("Bekle", 2); yakin(top(s), 19);
-  yakin(top(seyrek([1, 3])), 19, "4 çevrimin 2'si"); assert.equal(everyText(bul(seyrek([2, 3, 4]), "Bekle"), "tr"), "1,33");
+  assert.equal(calcNote(r, "tr"), "4 çevrimin 1 tanesinde görüldü, 4 çevrime bölünerek hesaplandı");
+  s.Frequency.set("Bekle", 1); yakin(top(s), 28); yakin(top(paket(s)), 28); assert.equal(bul(s, "Bekle").SeenAs, "one", "eski sürüm 1'i kendiliğinden yazmış olabilir: hesap değişmez, bilgi çıkar");
+  s.Frequency.set("Bekle", 2); yakin(top(s), 19); assert.equal(calcNote(bul(s, "Bekle"), "tr"), "sizin yazdığınız: 2 çevrimde bir");
+  yakin(top(seyrek([2, 4])), 19, "4 çevrimin 2'si, yarısı: bölünür"); assert.equal(bul(seyrek([2, 3, 4]), "Bekle").SeenAs, "assumed");
 });
-test("A. işaretli kayıt oranı bozmaz: güvenilmez görülmüş sayılır (÷ 2), ölçüm hatası ve kayıp orana girmez (÷ 3)", () => {
-  for (const [isaret, beklenen] of [["unreliable", 19], ["error", 16], ["loss", 16]]) {
-    const s = seyrek([2]); s.Observations.push({ Step: "Bekle", Cycle: 3, StartMs: 900000, EndMs: 905000, Classification: "", Excluded: false });
+test("A. işaretli kayıt oranı bozmaz: güvenilmez görülmüş sayılır (5 çevrimin 2'si), ölçüm hatası ve kayıp orana girmez (4 çevrimin 1'i)", () => {
+  for (const [isaret, beklenen] of [["unreliable", 10 + 18 * 2 / 5], ["error", 14.5], ["loss", 14.5]]) {
+    const s = seyrek([2]); s.Observations.push({ Step: "Topla", Cycle: 5, StartMs: 1000000, EndMs: 1010000, Classification: "", Excluded: false }, { Step: "Bekle", Cycle: 3, StartMs: 900000, EndMs: 905000, Classification: "", Excluded: false });
     setRecordMark(s.Observations.at(-1), isaret); yakin(top(s), beklenen, isaret);
   }
 });
-test("A. yarım kalan son çevrim orana girmez; kaydı unutulan adım seyrek adımdan ayırt edilemez (bilinen sınır)", () => {
+test("A. yarım kalan son çevrim orana girmez; çoğunda görülen adımın eksik kaydı unutulmuş sayılır", () => {
   const tam = [["Al", 4], ["Kapat", 6]], s = kur([tam, [...tam, ["Kontrol", 9]], tam, [["Al", 4]]], { Al: "", Kapat: "", Kontrol: "" });
   yakin(top(s), 4 + 6 + 9 / 3);
   const unutulan = (n) => kur(Array.from({ length: n }, (_, i) => (i === 1 ? [["Al", 4]] : tam)), { Al: "", Kapat: "" });
-  yakin(top(unutulan(4)), 8.5, "gerçekte 10"); yakin(top(unutulan(10)), 9.4, "gerçekte 10");
+  yakin(top(unutulan(4)), 10); yakin(top(unutulan(10)), 10);
+});
+test("çoğunluk sınırı ve elle yazılan sıklık (10 çevrim, Paketle 10 sn, öteki işler 15 sn)", () => {
+  const on = (eksik, n) => { const s = kur(Array.from({ length: 10 }, (_, i) => [["Al", 10], ...(i < eksik ? [] : [["Paketle", 10]]), ["Koy", 5]]), { Al: "", Paketle: "", Koy: "" }); if (n) s.Frequency.set("Paketle", n); return s; };
+  for (const [eksik, n, beklenen, as] of [[1, 0, 25, "assumed"], [4, 0, 25, "assumed"], [5, 0, 20, "split"], [9, 0, 16, "split"], [6, 1, 25, "one"], [6, 50, 15.2, "manual"], [1, 1, 25, null], [0, 3, 15 + 10 / 3, null]]) {
+    const s = on(eksik, n); yakin(top(s), beklenen, `${eksik} eksik`); assert.equal(bul(s, "Paketle").SeenAs, as, `${eksik} eksik, sıklık ${n}`);
+  }
+  assert.equal(seenText(bul(on(1), "Paketle"), "tr"), "10 çevrimin 1 tanesinde kaydı yok, her çevrimde yapılmış sayıldı");
+  for (const lang of ["tr", "en"]) for (const k of ["split", "two", "one", "manual", "assumed", "missing", "missingAll", "write", "every", "more", "moreWhere"]) assert.notEqual(t("seen." + k, {}, lang), "seen." + k);
 });
 test("B. hesap sayfası ara değerlerden: satırlar analyzeSteps ile aynı, toplam satırı var (TR/EN)", () => {
   const s = pres({ MachineRate: 5 });
@@ -155,20 +163,20 @@ test("onaylı eski etüt: onaylanan sayı bilinemiyorsa uydurulmaz", () => {
   assert.equal(satir(kayit(onayli({ ...s, Rule: 2 }, "2026-12-20")), "tr", "x.sheet.summary", t("x.s.priorTotal", {}, "tr"))[1], t("prior.unknown", {}, "tr"));
   for (const v of ["x", [], { By: 5 }, { Total: -1 }]) assert.equal(kayit({ ...s, PriorApproval: v }).PriorApproval, null);
 });
-test("unutulan kayıt ve yarım son çevrim birlikte (denetim: 23,0 yerine 24,571); yalnız biri 26 ve 24,75", () => {
+test("unutulan kayıt ve yarım son çevrim birlikte ya da ayrı: hep 26 (denetimde 23,0 çıkıyordu)", () => {
   const tam = [["Al", 10], ["Etiketle", 2], ["Etiketle", 2], ["Etiketle", 2], ["Paketle", 10]], unut = tam.slice(0, 4), yarim = tam.slice(0, 2), tur = { Al: "", Etiketle: "", Paketle: "" };
-  yakin(top(kur([tam, tam, tam, unut, tam, tam, tam, yarim], tur)), 16 + 10 * 6 / 7);
-  yakin(top(kur([...Array(7).fill(tam), yarim], tur)), 26); yakin(top(kur([tam, tam, tam, unut, ...Array(4).fill(tam)], tur)), 24.75);
-  yakin(top(kur([tam, unut, tam, yarim], tur)), 16 + 10 * 2 / 3, "4 çevrim: üç etiketten biri yapıştırılmışken kesildi");
+  yakin(top(kur([tam, tam, tam, unut, tam, tam, tam, yarim], tur)), 26);
+  yakin(top(kur([...Array(7).fill(tam), yarim], tur)), 26); yakin(top(kur([tam, tam, tam, unut, ...Array(4).fill(tam)], tur)), 26);
+  yakin(top(kur([tam, unut, tam, yarim], tur)), 26, "4 çevrim: üç etiketten biri yapıştırılmışken kesildi");
   // Ortadaki adımı son çevrimde olmayan ama sonrası yapılmış çevrim yarım sayılmaz: seyrek adım 8 çevrimin 6'sında
   const seyrekle = (n) => [["Al", 10], ...(n % 4 ? [["Kontrol", 4]] : []), ["Paketle", 10]];
   assert.deepEqual(incompleteCycles(kur([1, 2, 3, 4, 5, 6, 7, 8].map(seyrekle), { Al: "", Kontrol: "", Paketle: "" })), []);
 });
-test("iki çevrim: ara işin hangi çevrimde olduğu sonucu değiştirmez; sondaki iş için çekim kesilmiş sayılır", () => {
+test("iki çevrimden sıklık anlaşılamaz: hangi çevrimde görülürse görülsün bölünmez, bilgi çıkar", () => {
   const tam = [["Al", 10], ["Kontrol", 18], ["Kapat", 5]], ara = [["Al", 10], ["Kapat", 5]], tur = { Al: "", Kontrol: "", Kapat: "" };
-  yakin(top(kur([tam, ara], tur)), 24); yakin(top(kur([ara, tam], tur)), 24);
-  yakin(top(kur([[["Al", 10], ["Kontrol", 18]], [["Al", 10]]], tur)), 28, "bilinen sınır: video Kontrol'den önce bitmiş olabilir");
-  yakin(top(kur([[["Al", 10]], [["Al", 10], ["Kontrol", 18]]], tur)), 19);
+  yakin(top(kur([tam, ara], tur)), 33); yakin(top(kur([ara, tam], tur)), 33); assert.equal(bul(kur([ara, tam], tur), "Kontrol").SeenAs, "two");
+  yakin(top(kur([[["Al", 10], ["Kontrol", 18]], [["Al", 10]]], tur)), 28);
+  yakin(top(kur([[["Al", 10]], [["Al", 10], ["Kontrol", 18]]], tur)), 28);
 });
 test("eski sürümde kaydedilmiş dosya elle yazılan tekrarı ya da makine payını düşürmüşse söylenir", () => {
   const s = koli(); s.StepTimes.set("Etiketle", 1);

@@ -82,6 +82,7 @@ internal static class PrintReport
             rows.Select(r => new[] { r.Step, r.Count.ToString(), r.Excluded.ToString(), L.Num3(r.Mean), L.Num3(r.Deviation), L.Num3(r.ErrorPercent),
                 L.Result(r.Sufficiency), L.Num3(r.Base), L.Num(r.Pace) + (study.StepPace.ContainsKey(r.Step) && !r.Waiting ? " *" : ""), L.Num3(r.Normal), L.Num3(r.Standard),
                 r.EveryText(L.Culture), L.Num3(r.Contribution) }).ToList(), firstWide: true));
+        foreach (var line in MainWindow.SeenLines(rows)) doc.Blocks.Add(new Paragraph(new Run(line)) { FontSize = 11, Margin = new Thickness(0, 2, 0, 2) });
         if (MainWindow.TimesNote(rows) is { Length: > 0 } timesNote)
             doc.Blocks.Add(new Paragraph(new Run(timesNote)) { Foreground = Ui.Soft, FontSize = 11 });
 

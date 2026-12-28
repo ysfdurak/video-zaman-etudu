@@ -457,3 +457,6 @@ body.no-step-adv .step-adv, body.no-step-adv.no-mod-Work .step-type { display: n
 #alw-table th { text-align: right; }
 #machine-rate-box { margin: 8px 0; }
 #machine-rate { width: 110px; }
+#seen-box p { margin: 4px 0; }
+#seen-box label { white-space: nowrap; font-weight: 600; }
+#seen-box input { width: 72px; }

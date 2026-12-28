@@ -62,7 +62,8 @@ public partial class MainWindow
     private readonly DataGrid groups = Ui.Table();
     private readonly DataGrid calc = Ui.Table();
     private readonly TextBlock calcNote = Ui.Hint("");
-    private readonly TextBlock seenNote = Ui.Hint("");
+    private readonly StackPanel seenPanel = new();
+    private Border seenFrame = null!;
     private readonly TextBlock selStep = new() { FontWeight = FontWeights.SemiBold, FontSize = 15, Foreground = Ui.Ink, Margin = new Thickness(0, 2, 16, 8) };
     private readonly TextBox every = Ui.Input(90);
     private readonly TextBox stepTimes = Ui.Input(90);
@@ -147,6 +148,7 @@ public partial class MainWindow
             new Expander { Header = L.T("w.advanced"), Margin = new Thickness(0, 0, 0, 6), Content = Ui.Field(L.T("field.stepPace"), Ui.WithPlaceholder(stepPace, L.T("placeholder.stepPace"))) },
             Ui.Hint(L.T("sel.hint"))));
         cycles.MaxHeight = 520;
+        seenFrame = Ui.Box(seenPanel, Ui.NoteBack, Ui.NoteLine);
         var calcHead = L.T("calc.head").Split('|');
         var calcFields = new[] { "Step", "Base", "Pace", "Normal", "Rate", "Standard", "Times", "Every", "Contribution", "Note" };
         Ui.Columns(calc, calcFields.Select((f, i) => (calcHead[i], f, f is not ("Step" or "Rate" or "Note"))).ToArray());
@@ -157,8 +159,8 @@ public partial class MainWindow
         var help = Ui.Help(L.T("help.analysis.title"), L.T("help.analysis.body"));
         ((StackPanel)help.Content).Children.Insert(0, analysisGuide);
         groupsBox = Ui.Stack(Ui.Text(L.T("h.groups"), 14, true), groups);
-        Sub("sub.sum", Ui.Stack(Ui.Title(L.T("h.results")), summary, new Expander { Header = L.T("calc.title"), Margin = new Thickness(0, 2, 0, 8), Content = Ui.Stack(calc, calcNote) }, charts, help));
-        Sub("sub.steps", Ui.Stack(Ui.Title(L.T("h.stepTable")), stepSettings, results, timesNote, seenNote, groupsBox));
+        Sub("sub.sum", Ui.Stack(Ui.Title(L.T("h.results")), seenFrame, summary, new Expander { Header = L.T("calc.title"), Margin = new Thickness(0, 2, 0, 8), Content = Ui.Stack(calc, calcNote) }, charts, help));
+        Sub("sub.steps", Ui.Stack(Ui.Title(L.T("h.stepTable")), stepSettings, results, timesNote, groupsBox));
         Sub("sub.cycles", Ui.Stack(Ui.Title(L.T("h.cycles")), Ui.Hint(L.T("cycles.hint")), cycles, cyclesNote));
         Sub("sub.dist", BuildDistSection());
         analysisTabs.SelectionChanged += (_, e) => { if (ReferenceEquals(e.Source, analysisTabs) && current != null) Guard(RefreshAnalysis); };
@@ -609,14 +611,13 @@ public partial class MainWindow
         cyclesNote.Visibility = cyclesNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         timesNote.Text = TimesNote(rows);
         timesNote.Visibility = timesNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        seenNote.Text = SeenNote(rows);
-        seenNote.Visibility = seenNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        RenderSeen(rows);
         // Hesap adımları: Analysis.Steps'in kendi ara değerleri, burada hesap yapılmaz (tarayıcı: renderCalc).
         calc.ItemsSource = rows.Select(r => new CalcRow(r.Step, L.Num3(r.Base), L.Num(r.Pace), L.Num3(r.Normal), L.T(r.Machine ? "calc.machine" : "calc.human", ("p", L.Num(r.Rate))),
             L.Num3(r.Standard), L.Num(r.Times), r.EveryOnly(L.Culture), L.Num3(r.Contribution), StudyExport.CalcNote(r, L.Lang)))
             .Append(new CalcRow(L.T("calc.total"), "", "", "", "", "", "", "", L.Num3(StudyRules.TotalStandard(rows).Total), ""))
             .Concat(StudyRules.SplitTotal(rows) is var (work, wait) ? new[] { ("calc.work", work), ("calc.wait", wait) }.Select(x => new CalcRow(L.T(x.Item1), "", "", "", "", "", "", "", L.Num3(x.Item2), "")) : Array.Empty<CalcRow>()).ToList();
-        calcNote.Text = L.T("calc.method." + study.Settings.Method);
+        calcNote.Text = string.Join(" ", MachineNotes(study, rows).Select(x => x + ".").Prepend(L.T("calc.method." + study.Settings.Method)));
         RenderSummary(study, rows);
         RenderCharts();
         RenderAdvanced(study, rows, selected);
@@ -640,11 +641,80 @@ public partial class MainWindow
         return string.Join(" ", notes);
     }
 
-    /// <summary>Yalnız bazı çevrimlerde görülen, sıklığı elle yazılmamış adımlar: tek satır bilgi (tarayıcı: seenNote); yoksa boş.</summary>
-    internal static string SeenNote(IEnumerable<StepResult> rows)
+    /// <summary>Makine adımına tempo ve tolerans uygulanmadığı: hesap adımlarının altında (tarayıcı: machineNotes).</summary>
+    internal static List<string> MachineNotes(Study study, IReadOnlyList<StepResult> rows)
     {
-        var steps = rows.Where(r => r.Seen > 0).Select(r => L.T("seen.step", ("step", r.Step), ("n", r.OutOf), ("k", r.Seen), ("d", r.EveryOnly(L.Culture)))).ToList();
-        return steps.Count == 0 ? "" : L.T("seen.note", ("steps", string.Join(", ", steps)));
+        var s = study.Settings;
+        var notes = new List<string>();
+        bool pending = StudyRules.StandardPending(study);
+        var machines = rows.Where(r => r.Machine && r.Count > 0).ToList();
+        var plain = machines.Where(r => !study.StepPace.ContainsKey(r.Step) && r.Rated == 0).Select(r => r.Step).ToList();
+        if (plain.Count > 0 && s.Pace != 100) notes.Add(L.T("w.machine.note", ("steps", string.Join(", ", plain))));
+        if (!pending && s.Allowance > 0 && machines.Count > 0 && s.MachineRate is null) notes.Add(L.T("w.machine.noAllowance"));
+        if (!pending && machines.Count > 0 && s.MachineRate is double rate) notes.Add(L.T("w.machine.withRate", ("m", L.Num(rate))));
+        return notes;
+    }
+
+    private const int ShownSteps = 3; // bilgi satırlarında en çok bu kadar adım adıyla yazılır
+
+    /// <summary>Çevrimlerin çoğunda görülen, birkaçında kaydı olmayan adımlar: tek satır bilgi; yoksa boş (tarayıcı: missingNote).</summary>
+    internal static string MissingNote(IEnumerable<StepResult> rows)
+    {
+        var list = rows.Where(r => r.SeenAs == "assumed").ToList();
+        if (list.Count == 0) return "";
+        var parts = list.Take(ShownSteps).Select(r => L.T("seen.missing", ("step", r.Step), ("n", r.OutOf), ("m", r.OutOf - r.Seen))).ToList();
+        if (list.Count > ShownSteps) parts.Add(L.T("seen.more", ("n", list.Count - ShownSteps)));
+        return L.T("seen.missingAll", ("steps", string.Join("; ", parts)));
+    }
+
+    /// <summary>Az çevrimde görülen adımlar, sonra sıklığı elle yazılanlar (tarayıcı: renderSeen).</summary>
+    private static List<StepResult> SeenList(IReadOnlyList<StepResult> rows) =>
+        rows.Where(r => r.SeenAs is "split" or "two" or "one").Concat(rows.Where(r => r.SeenAs == "manual")).ToList();
+    private static string SeenLine(StepResult r) => $"{r.Step}: {StudyExport.SeenText(r, L.Lang)}." + (r.SeenAs == "manual" ? "" : " " + L.T("seen.write"));
+
+    /// <summary>Sonucun üstündeki bilgi satırları: yazdırmada da aynı metin.</summary>
+    internal static List<string> SeenLines(IReadOnlyList<StepResult> rows)
+    {
+        var list = SeenList(rows);
+        var lines = list.Take(ShownSteps).Select(SeenLine).ToList();
+        if (list.Count > ShownSteps) lines.Add(L.T("seen.moreWhere", ("n", list.Count - ShownSteps)));
+        if (MissingNote(rows) is { Length: > 0 } missing) lines.Add(missing);
+        return lines;
+    }
+
+    private void RenderSeen(IReadOnlyList<StepResult> rows)
+    {
+        var list = SeenList(rows);
+        var lines = SeenLines(rows);
+        seenPanel.Children.Clear();
+        for (int i = 0; i < lines.Count; i++)
+        {
+            var text = new TextBlock { Text = lines[i], TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 12, 2), VerticalAlignment = VerticalAlignment.Center };
+            if (i >= Math.Min(list.Count, ShownSteps)) { seenPanel.Children.Add(text); continue; }
+            string step = list[i].Step;
+            var box = Ui.Input(72, current != null && current.Frequency.TryGetValue(step, out int written) ? written.ToString() : "");
+            System.Windows.Automation.AutomationProperties.SetName(box, L.T("seen.every") + " " + step);
+            box.LostFocus += (_, _) => Guard(() => SaveEvery(step, box));
+            box.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) { e.Handled = true; Guard(() => SaveEvery(step, box)); } };
+            seenPanel.Children.Add(Ui.Stack(text, Ui.Row(new TextBlock { Text = L.T("seen.every"), FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) }, box)));
+        }
+        seenFrame.Visibility = lines.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>"Kaç çevrimde bir?" kutusundan sıklık; boş bırakılırsa kayıtlardan bulunur (tarayıcı: saveEvery).</summary>
+    private void SaveEvery(string step, TextBox box)
+    {
+        if (current == null) return;
+        int? old = current.Frequency.TryGetValue(step, out int before) ? before : null;
+        int? value;
+        try { value = box.Text.Trim().Length == 0 ? null : PositiveInt(box.Text, "name.frequency"); }
+        catch { box.Text = old?.ToString() ?? ""; throw; }
+        if (value == old) return;
+        if (!AllowChange("settings")) { RefreshAnalysis(); return; }
+        if (value is int n) current.Frequency[step] = n; else current.Frequency.Remove(step);
+        if (selectedResult == step) every.Text = value?.ToString() ?? "";
+        Save();
+        RefreshAnalysis();
     }
 
     /// <summary>Çevrimdeki tekrarı kesin olmayan adımlar ve çevrimleri için tek satır not; Özet'te toplamın kartında da yazar (tarayıcı: times-note); yoksa boş.</summary>
@@ -678,7 +748,6 @@ public partial class MainWindow
         if (StudyRules.SplitTotal(rows) is var (workPart, waitPart)) totalDetails.Add(L.T("summary.split", ("total", L.Num3(total)), ("work", L.Num3(workPart)), ("wait", L.Num3(waitPart))));
         if (missing) totalDetails.Add(L.T("summary.incomplete"));
         if (TimesNote(rows) is { Length: > 0 } unsure) totalDetails.Add(unsure);
-        if (SeenNote(rows) is { Length: > 0 } partly) totalDetails.Add(partly);
         // v2.4: tempo ve tolerans onaylanmadan sayı "standart süre" diye gösterilmez; kapasite ve takt da hesaplanmaz.
         bool pending = StudyRules.StandardPending(study), plain = StudyRules.PlainAverage(study);
         if (pending) totalDetails.Add(L.T("w.summary.pending"));
@@ -687,12 +756,6 @@ public partial class MainWindow
         // v2.3: kullanılan pay formülü ve eşzamanlı (iç iş) süre
         if (!pending) totalDetails.Add(L.T("formula." + s.Method, ("al", L.Pct(s.Allowance, 1))));
         if (StudyRules.ConcurrentStandard(rows) is double inner) totalDetails.Add(L.T("summary.concurrent", ("s", L.Seconds(inner))));
-        // v2.5: makine adımına tempo uygulanmaz; tolerans eklenmediyse o da yazılır (tarayıcı: machineNotes)
-        var machines = rows.Where(r => r.Machine && r.Count > 0).ToList();
-        var plainMachines = machines.Where(r => !study.StepPace.ContainsKey(r.Step) && r.Rated == 0).Select(r => r.Step).ToList();
-        if (plainMachines.Count > 0 && s.Pace != 100) totalDetails.Add(L.T("w.machine.note", ("steps", string.Join(", ", plainMachines))));
-        if (!pending && s.Allowance > 0 && machines.Count > 0 && s.MachineRate is null) totalDetails.Add(L.T("w.machine.noAllowance"));
-        if (!pending && machines.Count > 0 && s.MachineRate is double machinePart) totalDetails.Add(L.T("w.machine.withRate", ("m", L.Num(machinePart))));
         cards.Add((L.T(!pending ? "summary.total" : plain ? "w.summary.average" : "w.summary.provisional"), L.Seconds(total), totalDetails));
         if (!pending) cards.Add((L.T("summary.rate"), total > 0 ? L.T("summary.rateUnit", ("n", L.Num(3600 / total.Value, 0))) : "—", Array.Empty<string>()));
         // v2.5.3 (H1-1): takt doluluğu ve gereken operatör yalnız operatörün işiyle; makine adımı taktla ayrı (Rother & Harris 2001).

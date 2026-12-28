@@ -294,7 +294,7 @@ public static class StudyRules
     }
 
     /// <summary>
-    /// Adım önceki çevrimlerin beşte birine kadarında görülmese de (kaydı unutulmuş olabilir) düzenli sayılır, ama yalnız son çevrimde ondan sonra
+    /// Adım önceki çevrimlerin yarıdan azında görülmese de (kaydı unutulmuş olabilir) düzenli sayılır, ama yalnız son çevrimde ondan sonra
     /// gelen hiçbir adım yoksa; karşılaştırılacak tek önceki çevrim varken de aynı koşul aranır. legacy: 6. kural ve öncesi. Web: cutEnds.
     /// </summary>
     private static IReadOnlyList<int> CutEnds(Study study, IReadOnlyList<int> cycles, IReadOnlyList<Observation> rows, bool legacy = false)
@@ -330,7 +330,7 @@ public static class StudyRules
         return ends.Where(cycle => seen.Any(p =>
         {
             var here = firstOf[cycle];
-            if (here.ContainsKey(p.Key) || p.Value < n - (legacy ? 0 : CutInRepeat(cycle) ? n : n / 5)) return false;
+            if (here.ContainsKey(p.Key) || (legacy ? p.Value < n : p.Value * 2 <= n && !CutInRepeat(cycle))) return false;
             return legacy || (p.Value == n && n > 1) || !here.Keys.Any(t => After(t, p.Key));
         })).Order().ToList();
     }

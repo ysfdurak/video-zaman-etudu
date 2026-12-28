@@ -202,7 +202,7 @@ internal static class ExtraChecks
         Elle("iki çevrimden biri tümüyle hatalı, tekrar aynı: 3×2 + 1×4 = 10", 10, 2, c => { var m = c == 2 ? "unreliable" : ""; return new[] { ("Etiket", 2000, m), ("Etiket", 2000, m), ("Etiket", 2000, m), ("Kapat", 4000, m) }; });
         Elle("ilk çevrim tümüyle hatalı, tekrar 1 ve 3: 2×1 + 1×4 = 6", 6, 3, c => Tekrar(c == 1 ? 1 : c == 2 ? 3 : 0, 1000, k => c == 1 || k == 2));
         Elle("ortada tümüyle hatalı çevrim, tekrar 2, 1, 3, 2: 2×1 + 1×4 = 6", 6, 4, c => Tekrar(new[] { 2, 1, 3, 2 }[c - 1], 1000, k => c == 2));
-        Elle("ortadaki çevrimde K yok, tekrar hep 2: 2×1 + 1×4×3÷4 = 5", 5, 4, c => c == 2 ? new[] { ("T", 1000, "unreliable") } : Tekrar(2, 1000, k => false));
+        Elle("ortadaki çevrimde K yok, çoğunda var: 2×1 + 1×4 = 6", 6, 4, c => c == 2 ? new[] { ("T", 1000, "unreliable") } : Tekrar(2, 1000, k => false));
         Elle("belirsiz, tekrar 3, 2, 1 (son çevrim hatalı): eski değer 2×1 + 1×4 = 6", 6, 3, c => Tekrar(4 - c, 1000, k => c == 3 || (c == 1 && k == 0)), null, "T");
         Elle("belirsiz, tekrar 3, 4, 1 (son çevrim hatalı): 8÷3×3 + 1×4 = 12", 12, 3, c => Tekrar(new[] { 3, 4, 1 }[c - 1], 3000, k => k == 0), null, "T");
         Elle("belirsiz, 2. çevrimde hata ve kayıp birlikte, tekrar 3, 1, 2, 1: 1,75×4 + 1×4 = 11", 11, 4, c => c == 2 ? new[] { ("T", 4000, "unreliable"), ("T", 9000, "loss"), ("K", 4000, "") } : Tekrar(c == 1 ? 3 : c == 3 ? 2 : 1, 4000, k => c == 1 && k == 0), null, "T");
@@ -294,13 +294,14 @@ internal static class ExtraChecks
         {
             var e = Seyrek();
             var r = Analysis.Steps(e).Single(x => x.Step == "Bekle");
-            if (!Near(Toplam(e), 14.5) || r.Seen != 1 || r.OutOf != 4 || !Near(r.Every, 4)) return false;
+            if (!Near(Toplam(e), 14.5) || r.Seen != 1 || r.OutOf != 4 || r.SeenAs != "split" || !Near(r.Every, 4)) return false;
             e.Frequency["Bekle"] = 1;
             return Near(Toplam(e), 28) && Near(Toplam(Paket(e)), 28);
         });
-        Check("saha: güvenilmez kayıt görülmüş sayılır (÷ 2), ölçüm hatası ve kayıp oranı bozmaz (÷ 3)", () => new[] { ("unreliable", 19d), ("error", 16d), ("loss", 16d) }.All(x =>
+        Check("saha: güvenilmez kayıt görülmüş sayılır (5 çevrimin 2'si), ölçüm hatası ve kayıp oranı bozmaz (4 çevrimin 1'i)", () => new[] { ("unreliable", 10 + 18 * 2 / 5d), ("error", 14.5), ("loss", 14.5) }.All(x =>
         {
             var e = Seyrek();
+            e.Observations.Add(new Observation { Step = "Topla", Cycle = 5, StartMs = 1000000, EndMs = 1010000 });
             e.Observations.Add(new Observation { Step = "Bekle", Cycle = 3, StartMs = 900000, EndMs = 905000, Mark = x.Item1 });
             return Near(Toplam(e), x.Item2);
         }));
@@ -316,16 +317,25 @@ internal static class ExtraChecks
             var ayni = Saha(2, new[] { ("Topla", 10) }, "", null);
             return StudyRules.ReviewApproval(Onayli(ayni)) is { Status: "approved", ApprovedBy: "M. Yıldız", PriorApproval: null } && Paket(ayni).Status == "approved";
         });
-        Check("denetim: unutulan kayıt ve yarım son çevrim birlikte: 26 → 24,571 (yalnız yarım 26, yalnız unutma 24,75)", () =>
+        Check("denetim: unutulan kayıt ve yarım son çevrim ya da ayrı: hep 26; 4 çevrimde de", () =>
         {
             var t = new[] { ("Al", 10), ("Etiketle", 2), ("Etiketle", 2), ("Etiketle", 2), ("Paketle", 10) };
             var u = t[..4]; var y = t[..2];
-            return Near(Toplam(Cekim(t, t, t, u, t, t, t, y)), 16 + 10 * 6 / 7d) && Near(Toplam(Cekim(t, t, t, t, t, t, t, y)), 26) && Near(Toplam(Cekim(t, t, t, u, t, t, t, t)), 24.75) && Near(Toplam(Cekim(t, u, t, y)), 16 + 10 * 2 / 3d);
+            return Near(Toplam(Cekim(t, t, t, u, t, t, t, y)), 26) && Near(Toplam(Cekim(t, t, t, t, t, t, t, y)), 26) && Near(Toplam(Cekim(t, t, t, u, t, t, t, t)), 26) && Near(Toplam(Cekim(t, u, t, y)), 26);
         });
-        Check("denetim: iki çevrimde ara iş hangi çevrimde olursa olsun 15 + 18 ÷ 2 = 24", () =>
+        Check("denetim: iki çevrimden sıklık anlaşılamaz, ara iş hangi çevrimde olursa olsun 33", () =>
         {
             var tam = new[] { ("Al", 10), ("Kontrol", 18), ("Kapat", 5) }; var ara = new[] { ("Al", 10), ("Kapat", 5) };
-            return Near(Toplam(Cekim(tam, ara)), 24) && Near(Toplam(Cekim(ara, tam)), 24);
+            return Near(Toplam(Cekim(tam, ara)), 33) && Near(Toplam(Cekim(ara, tam)), 33) && Analysis.Steps(Cekim(ara, tam)).Single(x => x.Step == "Kontrol").SeenAs == "two";
+        });
+        Check("saha: çoğunluk sınırı ve elle yazılan sıklık: assumed, split, one, manual", () =>
+        {
+            var var_ = new[] { ("Al", 10), ("Paketle", 10), ("Koy", 5) }; var yok = new[] { ("Al", 10), ("Koy", 5) };
+            Study On(int eksik) => Cekim(Enumerable.Range(0, 10).Select(i => i < eksik ? yok : var_).ToArray());
+            StepResult P(Study e) => Analysis.Steps(e).Single(x => x.Step == "Paketle");
+            var bir = On(6); bir.Frequency["Paketle"] = 1; var elle = On(6); elle.Frequency["Paketle"] = 50; var bilerek = On(1); bilerek.Frequency["Paketle"] = 1;
+            return Near(Toplam(On(1)), 25) && P(On(1)).SeenAs == "assumed" && Near(Toplam(On(4)), 25) && Near(Toplam(On(5)), 20) && P(On(5)).SeenAs == "split" &&
+                Near(Toplam(bir), 25) && P(bir).SeenAs == "one" && Near(Toplam(elle), 15.2) && P(elle).SeenAs == "manual" && P(bilerek).SeenAs == "";
         });
         Check("eski sürümde kaydedilmiş dosya: elle tekrar ya da makine payı düşmüşse söylenir", () =>
         {

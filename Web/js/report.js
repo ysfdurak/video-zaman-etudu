@@ -15,9 +15,11 @@ export function allowanceLineLabel(line, lang = "tr") {
   }
   return `${t("w.al." + line.Key, {}, lang)}: ${t(`w.al.${line.Key}.${line.Index}`, {}, lang)}`;
 }
-/** Adımın hesap adımları tablosundaki açıklaması: seyrek adımın oranı, elle yazılan tekrar, toplama girmeyen eşzamanlı iş. C#: StudyExport.CalcNote. */
+/** Her çevrimde görülmeyen adımda hangi hesabın uygulandığı; yoksa boş. C#: StudyExport.SeenText. */
+export const seenText = (r, lang = "tr") => (r.SeenAs ? t("seen." + r.SeenAs, { n: r.OutOf, k: r.Seen, m: r.OutOf - r.Seen, d: everyText({ ...r, Times: 1 }, lang) }, lang) : "");
+/** Adımın hesap adımları tablosundaki açıklaması: hangi sıklık hesabının uygulandığı, elle yazılan tekrar, toplama girmeyen eşzamanlı iş. C#: StudyExport.CalcNote. */
 export function calcNote(r, lang = "tr") {
-  return [r.Seen ? t("calc.seen", { n: r.OutOf, k: r.Seen, d: everyText({ ...r, Times: 1 }, lang) }, lang) : "", r.TimesSet ? t("calc.timesSet", {}, lang) : "",
+  return [seenText(r, lang), r.TimesSet ? t("calc.timesSet", {}, lang) : "",
     r.Concurrent ? t("x.o.concNote", {}, lang) : ""].filter(Boolean).join(" · ");
 }
 const pad = (n) => String(n).padStart(2, "0");
@@ -131,7 +133,7 @@ export function reportSheets(study, now = new Date(), lang = "tr") {
       total && r.Contribution !== null && !r.Concurrent ? (r.Contribution / total) * 100 : null, suff(r),
       r.Sufficiency === "Yetersiz" ? int(requiredObservations(r, s)) : null,
       // v2.3: eşzamanlı adımın payı boş; açıklama sütununda "Eşzamanlı (iç iş), eklenmedi"
-      [r.Concurrent ? tx("x.o.concNote") : "", r.Seen ? calcNote({ ...r, Concurrent: false, TimesSet: false }, lang) : "", r.UnsureCycles.length ? `${tx("x.o.timesNote")} (${tx("times.cycle")} ${r.UnsureCycles.join(", ")})` : "", defs.get(r.Step)?.Note ?? ""].filter(Boolean).join(" · ")]);
+      [r.Concurrent ? tx("x.o.concNote") : "", seenText(r, lang), r.UnsureCycles.length ? `${tx("x.o.timesNote")} (${tx("times.cycle")} ${r.UnsureCycles.join(", ")})` : "", defs.get(r.Step)?.Note ?? ""].filter(Boolean).join(" · ")]);
 
   // v1.8 sayfaları (eski sayfaların ardından). v1.13.4: makine adımı Dengeleme sayfasında işaretli; istasyon yüküne girmez.
   const machineTag = (p) => (p.Machine ? `${p.Step} (${tx("x.machineTag")})` : p.Step);

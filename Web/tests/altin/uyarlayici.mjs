@@ -71,7 +71,7 @@ function hesap({ core, adv }, study) {
     n: r.Count, disi: r.Excluded, tempo: r.Pace, ort: r.Mean, medyan: r.Median, enaz: r.Min, encok: r.Max, sapma: r.Deviation, t: r.CriticalT, hata: r.ErrorPercent,
     yeter: YETER[r.Sufficiency] ?? r.Sufficiency, gereken: r.Sufficiency === "Yetersiz" ? core.requiredObservations(r, study.Settings) : null,
     baz: r.Base, normal: r.Normal, std: r.Standard, tekrar: r.Count || r.Contribution !== null ? r.Times : null, katki: r.Contribution,
-    ...(r.Seen ? { gorulen: `${r.Seen}/${r.OutOf}` } : {})
+    ...(r.SeenAs === "split" ? { gorulen: `${r.Seen}/${r.OutOf}` } : r.SeenAs === "assumed" ? { kaydiYok: `${r.OutOf - r.Seen}/${r.OutOf}` } : {})
   };
   const bolum = core.splitTotal?.(rows);
   const spread = core.studyCycleSpread(study), cycles = core.analyzeCycles(study), rec = core.recommendedCycles(study), shares = core.classShares(study);

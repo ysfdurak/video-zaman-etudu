@@ -107,8 +107,8 @@ def her_hucresi(her, tekrar, ayrac):
 
 def yarim_gorunen(gecerli, adimlar, kayitlar):
     """Kayıtlardan yarım görünen çevrimler: her videonun son çevriminde düzenli (her çevrimlik) bir işin geçerli ölçümü yok. Düzenli: ara
-    çevrimlerin en az beşte dördünde var. Hepsinde olmayan ya da tek ara çevrime dayanan işte ayrıca çekim ondan önce bitmiş olmalı: son
-    çevrimde listede ondan sonra gelen iş yok. Çekim, her çevrimde aynı sayıda yapılan işin ortasında kesildiyse beşte dört aranmaz. Sıra kayıtlardan değil üretecin adım listesinden bilinir."""
+    çevrimlerin yarıdan fazlasında var. Hepsinde olmayan ya da tek ara çevrime dayanan işte ayrıca çekim ondan önce bitmiş olmalı: son
+    çevrimde listede ondan sonra gelen iş yok. Çekim, her çevrimde aynı sayıda yapılan işin ortasında kesildiyse çoğunluk aranmaz. Sıra kayıtlardan değil üretecin adım listesinden bilinir."""
     sira = {a["ad"]: i for i, a in enumerate(adimlar)}
     var, video = {}, {}
     for k in gecerli:
@@ -124,7 +124,7 @@ def yarim_gorunen(gecerli, adimlar, kayitlar):
         ortasinda = len(ara) > 1 and len(oncekiler) == 1 and yapilan(c, son_is) < min(oncekiler)
         for a in adimlar:
             kac = sum(a["ad"] in x for x in ara)
-            if a["her"] != 1 or a["ad"] in var[c] or not kac or (5 * (len(ara) - kac) > len(ara) and not ortasinda):
+            if a["her"] != 1 or a["ad"] in var[c] or not kac or (2 * kac <= len(ara) and not ortasinda):
                 continue
             if (kac == len(ara) and len(ara) > 1) or max(sira[x] for x in var[c]) < sira[a["ad"]]:
                 cikti.add(c)
@@ -192,9 +192,12 @@ def etut(ayar, adimlar, kayitlar, takt=None, dayanak="confirmed", yarim=()):
                 calisilan = {k["cevrim"] for k in kayitlar if k["is"]} - set(yarim)
                 yapildi, belirsiz = {k["cevrim"] for k in hepsi if k["is"]} & calisilan, {k["cevrim"] for k in hepsi if not k["is"]} & calisilan
                 bakilan = calisilan - (belirsiz - yapildi)
-                if yapildi and len(yapildi) < len(bakilan):
-                    her = len(bakilan) / len(yapildi)
-                    r["gorulen"] = f"{len(yapildi)}/{len(bakilan)}"
+                kac, kacta = len(yapildi), len(bakilan)
+                if 2 * kac > kacta > kac:  # çoğunda yapılmış: eksik kayıt unutulmuş sayılır, bölünmez
+                    r["kaydiYok"] = f"{kacta - kac}/{kacta}"
+                elif kac and kacta > 2 and kac < kacta:  # iki çevrimden sıklık anlaşılamaz
+                    her = kacta / kac
+                    r["gorulen"] = f"{kac}/{kacta}"
             if r["tekrar"] != 1 or her != 1:
                 r["herTR"], r["herEN"] = her_hucresi(her, r["tekrar"], ","), her_hucresi(her, r["tekrar"], ".")
             if r["std"] is not None:

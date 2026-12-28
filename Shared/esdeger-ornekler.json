@@ -1809,8 +1809,8 @@
           "Base": 9.4005,
           "Normal": 11.797627499999999,
           "Standard": 13.108474999999999,
-          "Every": 1.3333333333333333,
-          "Contribution": 19.662712499999998,
+          "Every": 1,
+          "Contribution": 26.216949999999997,
           "Method": "Ortalama",
           "Groups": [
             {
@@ -3990,7 +3990,7 @@
           "Base": null,
           "Normal": null,
           "Standard": null,
-          "Every": 1.3333333333333333,
+          "Every": 1,
           "Contribution": null,
           "Method": "Tekrar yok; ortalamayı seçebilirsiniz",
           "Groups": [
@@ -4418,8 +4418,8 @@
           "Base": 21.332153846153847,
           "Normal": 26.77185307692308,
           "Standard": 26.77185307692308,
-          "Every": 1.3333333333333333,
-          "Contribution": 87.0085225,
+          "Every": 1,
+          "Contribution": 116.01136333333334,
           "Method": "Ortalama",
           "Groups": [
             {
@@ -4738,7 +4738,7 @@
           "Normal": 9.7735,
           "Standard": 11.498235294117647,
           "Every": 1,
-          "Contribution": 54.616617647058824,
+          "Contribution": 61.32392156862745,
           "Method": "Tekrarlanan düşük süre",
           "Groups": [
             {
@@ -4806,7 +4806,7 @@
           "Base": null,
           "Normal": null,
           "Standard": null,
-          "Every": 2,
+          "Every": 1,
           "Contribution": null,
           "Method": "Tekrar yok; ortalamayı seçebilirsiniz",
           "Groups": [
@@ -7299,8 +7299,8 @@
           "Base": 13.148,
           "Normal": 14.4628,
           "Standard": 14.4628,
-          "Every": 1.3333333333333333,
-          "Contribution": 10.8471,
+          "Every": 1,
+          "Contribution": 14.4628,
           "Method": "Ortalama",
           "Groups": [
             {
@@ -7332,8 +7332,8 @@
           "Base": 20.46633333333333,
           "Normal": 22.512966666666667,
           "Standard": 22.512966666666667,
-          "Every": 1.3333333333333333,
-          "Contribution": 16.884725,
+          "Every": 1,
+          "Contribution": 22.512966666666667,
           "Method": "Ortalama",
           "Groups": [
             {
@@ -8107,8 +8107,8 @@
           "Base": 15.181,
           "Normal": 19.052155,
           "Standard": 22.4143,
-          "Every": 2,
-          "Contribution": 11.20715,
+          "Every": 1,
+          "Contribution": 22.4143,
           "Method": "Ortalama",
           "Groups": [
             {
@@ -8137,7 +8137,7 @@
           "Normal": 19.94979375,
           "Standard": 23.470345588235297,
           "Every": 5,
-          "Contribution": 9.388138235294118,
+          "Contribution": 4.694069117647059,
           "Method": "Ortalama",
           "Groups": [
             {
@@ -8169,8 +8169,8 @@
           "Base": 6.693333333333333,
           "Normal": 8.400133333333333,
           "Standard": 9.882509803921568,
-          "Every": 2,
-          "Contribution": 7.411882352941176,
+          "Every": 1,
+          "Contribution": 14.823764705882352,
           "Method": "Ortalama",
           "Groups": [
             {
@@ -8202,8 +8202,8 @@
           "Base": 24.326,
           "Normal": 30.52913,
           "Standard": 35.916623529411766,
-          "Every": 4,
-          "Contribution": 8.979155882352941,
+          "Every": 3,
+          "Contribution": 11.972207843137255,
           "Method": "Ortalama",
           "Groups": [
             {
@@ -8682,8 +8682,8 @@
           "Base": 26.73825,
           "Normal": 29.412075,
           "Standard": 34.60244117647059,
-          "Every": 1.3333333333333333,
-          "Contribution": 34.60244117647059,
+          "Every": 1,
+          "Contribution": 46.13658823529412,
           "Method": "Ortalama",
           "Groups": [
             {
@@ -8715,8 +8715,8 @@
           "Base": 27.4868,
           "Normal": 30.23548,
           "Standard": 35.57115294117647,
-          "Every": 1.5,
-          "Contribution": 59.28525490196079,
+          "Every": 1,
+          "Contribution": 88.92788235294118,
           "Method": "Ortalama",
           "Groups": [
             {
@@ -9494,8 +9494,8 @@
           "Base": 18.9088,
           "Normal": 23.730544,
           "Standard": 27.918287058823527,
-          "Every": 1.3333333333333333,
-          "Contribution": 69.79571764705881,
+          "Every": 1,
+          "Contribution": 93.06095686274509,
           "Method": "Ortalama",
           "Groups": [
             {
@@ -11941,8 +11941,8 @@
           "Base": 13.2535,
           "Normal": 16.6331425,
           "Standard": 19.568402941176473,
-          "Every": 1.3333333333333333,
-          "Contribution": 24.460503676470594,
+          "Every": 1,
+          "Contribution": 32.61400490196079,
           "Method": "Tekrarlanan düşük süre",
           "Groups": [
             {
@@ -12324,7 +12324,7 @@
           "Base": null,
           "Normal": null,
           "Standard": null,
-          "Every": 2,
+          "Every": 1,
           "Contribution": null,
           "Method": "Tekrar yok; ortalamayı seçebilirsiniz",
           "Groups": [
@@ -15301,7 +15301,7 @@
           "Base": null,
           "Normal": null,
           "Standard": null,
-          "Every": 2,
+          "Every": 1,
           "Contribution": null,
           "Method": "Tekrar yok; ortalamayı seçebilirsiniz",
           "Groups": [
@@ -15330,8 +15330,8 @@
           "Base": 22.7475,
           "Normal": 25.02225,
           "Standard": 37.51461769115442,
-          "Every": 2,
-          "Contribution": 28.135963268365813,
+          "Every": 1,
+          "Contribution": 56.27192653673163,
           "Method": "Tekrarlanan düşük süre",
           "Groups": [
             {
@@ -15359,7 +15359,7 @@
           "Base": null,
           "Normal": null,
           "Standard": null,
-          "Every": 2,
+          "Every": 3,
           "Contribution": null,
           "Method": "Tekrar yok; ortalamayı seçebilirsiniz",
           "Groups": [
@@ -16106,8 +16106,8 @@
           "Base": 8.577399999999999,
           "Normal": 6.861919999999999,
           "Standard": 8.072847058823529,
-          "Every": 1.3333333333333333,
-          "Contribution": 10.091058823529412,
+          "Every": 1,
+          "Contribution": 13.454745098039215,
           "Method": "Ortalama",
           "Groups": [
             {
