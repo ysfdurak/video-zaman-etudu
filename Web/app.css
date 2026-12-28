@@ -453,3 +453,7 @@ body.no-step-adv .step-adv, body.no-step-adv.no-mod-Work .step-type { display: n
 .al-lines li { margin: 1px 0; }
 .al-out .hint.warn { margin: 4px 0 0; }
 @media (max-width: 520px) { .al-q { flex-basis: 100%; max-width: none; } }
+#alw-table { width: auto; min-width: 260px; }
+#alw-table th { text-align: right; }
+#machine-rate-box { margin: 8px 0; }
+#machine-rate { width: 110px; }
