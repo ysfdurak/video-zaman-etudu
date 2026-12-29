@@ -23,13 +23,9 @@ Eşdeğerlik `Shared/esdeger-ornekler.json` ile sınanır: 61 hesap örneği, 17
 
 Masaüstü program, ilk derlemede NuGet bağımlılıkları yüklendikten sonra internet bağlantısı gerektirmez.
 
-
 **Ölçüm:** Yalnızca herkese açık demoda (zaman-etudu.ysfdurak.com) hangi ekranların açıldığı anonim sayılır ve geri bildirim düğmesi görünür; video, etüt verisi ve ad gönderilmez, çerez yoktur. Kendi sunucuna ya da şirket içine kurduğun kopya dışarıya hiç istek atmaz (`Web/js/olcum.js`).
 
 **Kurumda kullanacaksan:** Çalışanların kişisel verisi işlenir. KVKK notları, çalışan duyurusu ve (video projelerinde) çekim öncesi onay şablonu: [docs/KVKK_VE_CALISAN_BILGILENDIRME.md](docs/KVKK_VE_CALISAN_BILGILENDIRME.md).
-
-
-**Projeyi anlatırken:** Mülakatta sorulabilecek 10 soru, kısa cevaplar ve verilen kararlar (sorun → karar → bedel): [docs/MULAKAT.md](docs/MULAKAT.md).
 
 ## English
 
