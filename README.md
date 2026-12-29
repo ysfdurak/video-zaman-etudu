@@ -194,6 +194,8 @@ GitHub Releases için yayın klasörünün tamamını ZIP’leyin. Kullanıcı Z
 3. Başarılı çalışmanın **Artifacts** bölümünden **VideoZamanEtudu_Windows_x64** paketini indirin. GitHub dış ZIP’in içinde `VideoZamanEtudu_Windows_x64.zip` dosyasını verir.
 4. İç ZIP’i çıkarıp `VideoZamanEtudu.exe` dosyasını açın. Yanındaki dosyaları aynı klasörde tutun. Paket 64 bit Intel/AMD Windows içindir.
 
+**Aynı gruptaki projeler (Operasyon ve Depo):** [Duruş: videodan ergonomi analizi](https://github.com/ysfdurak/durus-ergonomi) · [İvme: öneri ve kaizen](https://github.com/ysfdurak/ivme-oneri-kaizen) · [Destek Merkezi: işgücü desteği](https://github.com/ysfdurak/destek-merkezi) · [Emanet: bilgi bağımlılığı](https://github.com/ysfdurak/emanet) · [bütün projeler](https://github.com/ysfdurak)
+
 ## Lisans
 
 Bu proje [PolyForm Shield 1.0.0](LICENSE.md) lisansıyla yayınlanır. Kaynak kodu açıktır, ancak resmi anlamda bir "açık kaynak" lisansı değildir.
