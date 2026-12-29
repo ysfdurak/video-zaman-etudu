@@ -38,6 +38,10 @@
 
 Corrections are welcome: open an [issue](https://github.com/ysfdurak/video-zaman-etudu/issues) or write to contact@ysfdurak.com.
 
+## Related tools
+
+[Duruş: ergonomics from video](https://github.com/ysfdurak/durus-ergonomi/blob/main/README.en.md) · [İvme: suggestions and kaizen](https://github.com/ysfdurak/ivme-oneri-kaizen) · [Destek Merkezi: workforce support](https://github.com/ysfdurak/destek-merkezi) · [Emanet: key-person dependency](https://github.com/ysfdurak/emanet) · [all projects](https://github.com/ysfdurak)
+
 ## About
 
 Yusuf Durak, an industrial engineer working in warehouse operations, set the scope and chose the methods. The code was written with AI (Claude) and is covered by automated tests.

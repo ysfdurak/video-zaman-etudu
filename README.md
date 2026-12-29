@@ -23,13 +23,9 @@ Eşdeğerlik `Shared/esdeger-ornekler.json` ile sınanır: 61 hesap örneği, 17
 
 Masaüstü program, ilk derlemede NuGet bağımlılıkları yüklendikten sonra internet bağlantısı gerektirmez.
 
-
 **Ölçüm:** Yalnızca herkese açık demoda (zaman-etudu.ysfdurak.com) hangi ekranların açıldığı anonim sayılır ve geri bildirim düğmesi görünür; video, etüt verisi ve ad gönderilmez, çerez yoktur. Kendi sunucuna ya da şirket içine kurduğun kopya dışarıya hiç istek atmaz (`Web/js/olcum.js`).
 
 **Kurumda kullanacaksan:** Çalışanların kişisel verisi işlenir. KVKK notları, çalışan duyurusu ve (video projelerinde) çekim öncesi onay şablonu: [docs/KVKK_VE_CALISAN_BILGILENDIRME.md](docs/KVKK_VE_CALISAN_BILGILENDIRME.md).
-
-
-**Projeyi anlatırken:** Mülakatta sorulabilecek 10 soru, kısa cevaplar ve verilen kararlar (sorun → karar → bedel): [docs/MULAKAT.md](docs/MULAKAT.md).
 
 ## English
 
@@ -197,6 +193,8 @@ GitHub Releases için yayın klasörünün tamamını ZIP’leyin. Kullanıcı Z
 2. GitHub’da **Actions → Derleme ve kontroller (Windows + tarayıcı)** altında son çalışmayı açın. İş akışı depoya gönderimde otomatik başlar. Gerekirse **Run workflow** ile elle başlatabilirsiniz.
 3. Başarılı çalışmanın **Artifacts** bölümünden **VideoZamanEtudu_Windows_x64** paketini indirin. GitHub dış ZIP’in içinde `VideoZamanEtudu_Windows_x64.zip` dosyasını verir.
 4. İç ZIP’i çıkarıp `VideoZamanEtudu.exe` dosyasını açın. Yanındaki dosyaları aynı klasörde tutun. Paket 64 bit Intel/AMD Windows içindir.
+
+**Aynı gruptaki projeler (Operasyon ve Depo):** [Duruş: videodan ergonomi analizi](https://github.com/ysfdurak/durus-ergonomi) · [İvme: öneri ve kaizen](https://github.com/ysfdurak/ivme-oneri-kaizen) · [Destek Merkezi: işgücü desteği](https://github.com/ysfdurak/destek-merkezi) · [Emanet: bilgi bağımlılığı](https://github.com/ysfdurak/emanet) · [bütün projeler](https://github.com/ysfdurak)
 
 ## Lisans
 
