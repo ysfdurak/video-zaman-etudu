@@ -64,6 +64,7 @@ public static class StudyTransfer
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<StepDef>? Steps { get; init; }
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Dictionary<string, string>? Info { get; init; }
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Dictionary<string, double>? StepPace { get; init; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Dictionary<string, int>? StepTimes { get; init; }
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public double? Takt { get; init; }
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Dictionary<string, double>? AllowanceParts { get; init; }
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Dictionary<string, double>? AllowanceAnswers { get; init; }
@@ -75,6 +76,7 @@ public static class StudyTransfer
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Status { get; init; }
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ApprovedBy { get; init; }
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ApprovedAt { get; init; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public PriorApproval? PriorApproval { get; init; }
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? OriginalVideoName { get; init; }
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Basis { get; init; }
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<ExtraVideo>? ExtraVideos { get; init; }
@@ -82,7 +84,7 @@ public static class StudyTransfer
     }
 
     /// <summary>Etüt → paket baytları (UTF-8 JSON). Tarayıcı sürümüyle aynı alan adları ve sıra. Rule yalnız eski kural başka sonuç verecekse yazılır;
-    /// yedek karşılaştırmasında yazılmaz (içerik değildir).</summary>
+    /// yedek karşılaştırmasında ne o ne de ondan bulunan önceki onaylı süre yazılır (içerik değildir).</summary>
     public static byte[] ExportBytes(Study study, bool withRule = true)
     {
         var data = new Package
@@ -95,13 +97,14 @@ public static class StudyTransfer
         var steps = StudyRules.CleanSteps(study.Steps);
         var info = StudyRules.CleanInfo(study.Info);
         var pace = StudyRules.CleanStepPace(study.StepPace);
+        var times = StudyRules.CleanStepTimes(study.StepTimes);
         var parts = StudyRules.MatchingParts(study.AllowanceParts, study.Settings.Allowance);
         var output = new PackageOut
         {
             Kind = data.Kind, Version = data.Version, Name = data.Name, Code = data.Code, VideoName = data.VideoName,
             Settings = data.Settings, Observations = data.Observations, Frequency = data.Frequency,
             Steps = steps.Count > 0 ? steps : null, Info = info.Count > 0 ? info : null,
-            StepPace = pace.Count > 0 ? pace : null, Takt = StudyRules.CleanTakt(study.Takt),
+            StepPace = pace.Count > 0 ? pace : null, StepTimes = times.Count > 0 ? times : null, Takt = StudyRules.CleanTakt(study.Takt),
             AllowanceParts = parts.Count > 0 ? parts : null,
             // v2.6: ILO önerisinin cevapları, yalnız kalemler hâlâ öneriyle aynıysa (tarayıcıyla aynı)
             AllowanceAnswers = StudyRules.AllowanceBreakdown(study).Count > 0 ? StudyRules.CleanAllowanceAnswers(study.AllowanceAnswers) : null,
@@ -113,6 +116,7 @@ public static class StudyTransfer
             Status = StudyRules.CleanStatus(study.Status) is { Length: > 0 } status ? status : null,
             ApprovedBy = StudyRules.CleanStatus(study.Status) == "approved" && (study.ApprovedBy ?? "").Trim() is { Length: > 0 } by ? (by.Length > 80 ? by[..80] : by) : null,
             ApprovedAt = StudyRules.CleanStatus(study.Status) == "approved" && StudyRules.CleanIsoDate(study.ApprovedAt) is { Length: > 0 } at ? at : null,
+            PriorApproval = StudyRules.CleanPriorApproval(withRule || study.PriorApproval is null ? study.PriorApproval : new PriorApproval { By = study.PriorApproval.By, At = study.PriorApproval.At }),
             OriginalVideoName = StudyRules.CleanOriginalVideoName(study.OriginalVideoName, data.VideoName) is { Length: > 0 } first ? first : null,
             Basis = StudyRules.CleanBasis(study.Basis) is { Length: > 0 } basis ? basis : null,
             ExtraVideos = StudyRules.CleanExtraVideos(study.ExtraVideos) is { Count: > 0 } videos ? videos : null,
@@ -187,6 +191,7 @@ public static class StudyTransfer
             Steps = StudyRules.CleanSteps(Optional<List<StepDef?>>(root, "Steps")),
             Info = StudyRules.CleanInfo(OptionalStrings(root, "Info")),
             StepPace = StudyRules.CleanStepPace(OptionalNumbers(root, "StepPace")),
+            StepTimes = StudyRules.CleanStepTimes(OptionalNumbers(root, "StepTimes")?.Where(p => p.Value is >= 1 and <= StudyRules.StepTimesMax && p.Value == Math.Floor(p.Value)).Select(p => KeyValuePair.Create(p.Key, (int)p.Value))),
             Takt = StudyRules.CleanTakt(root.TryGetProperty("Takt", out var takt) && takt.ValueKind == JsonValueKind.Number && takt.TryGetDouble(out var t) ? t : null),
             AllowanceParts = StudyRules.MatchingParts(OptionalNumbers(root, "AllowanceParts"), settings.Allowance),
             AllowanceAnswers = StudyRules.CleanAllowanceAnswers(OptionalNumbers(root, "AllowanceAnswers")),
@@ -197,13 +202,14 @@ public static class StudyTransfer
             Modules = root.TryGetProperty("Modules", out var mods) && mods.ValueKind == JsonValueKind.Array
                 ? StudyRules.CleanModules(mods.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString())) : null,
             Status = OptionalString(root, "Status"), ApprovedBy = OptionalString(root, "ApprovedBy"), ApprovedAt = OptionalString(root, "ApprovedAt"),
+            PriorApproval = Optional<PriorApproval>(root, "PriorApproval"),
             OriginalVideoName = StudyRules.CleanOriginalVideoName(OptionalString(root, "OriginalVideoName"), FileName(data.VideoName)),
             Basis = StudyRules.CleanBasis(OptionalString(root, "Basis")),
             ExtraVideos = StudyRules.CleanExtraVideos(Optional<List<ExtraVideo?>>(root, "ExtraVideos")),
-            Rule = root.TryGetProperty("Rule", out var rule) && rule.ValueKind == JsonValueKind.Number && rule.TryGetInt32(out var saved) && saved >= 2 ? saved : StudyRules.UnknownRule
+            Rule = root.TryGetProperty("Rule", out var rule) && rule.ValueKind == JsonValueKind.Number && rule.TryGetInt32(out var saved) && saved >= StudyRules.WrittenRule ? saved : StudyRules.UnknownRule
         };
         StudyRules.CleanApproval(imported);
-        return imported;
+        return StudyRules.ReviewApproval(imported);
     }
 
     private static string OptionalString(JsonElement root, string name) =>

@@ -2,19 +2,19 @@
 import {
   newStudy, newObservation, seconds, videoLabel, everyText, analyzeSteps, analyzeCycles, studentInv, validateSettings,
   exportPackage, importPackage, suggestedFileName, parseNumber, parsePositiveInt, EXTENSION,
-  INFO_FIELDS, cleanInfo, cleanSteps, deriveSteps, inProcessOrder, studyCycleSpread, fullCycles, totalStandard, compareStudies, cleanTakt, stepOrder, VERSION, resultChange, RULE, requiredObservations,
+  INFO_FIELDS, cleanInfo, cleanSteps, deriveSteps, inProcessOrder, studyCycleSpread, fullCycles, totalStandard, splitTotal, shown, compareStudies, cleanTakt, stepOrder, VERSION, resultChange, RULE, requiredObservations,
   ALLOWANCE_PARTS, cleanAllowanceParts, allowanceSum,
   cleanRating, cleanCategories, cleanSampleError, WORK_TYPES, WASTES,
   MODULES, hasModule, cleanModules, copySteps, observerAgreement, toRecord, fromRecord,
   sufficiencyCounts, recordAt, overlappingRecord, editableCycleMax, freeCode, settingsFieldError, parseTime,
-  approvalIssues, approverName, revokeApproval, newStudySettings, allowanceMethod, cleanAllowanceMethod, concurrentSteps,
+  approvalIssues, losesNewFields, approverName, revokeApproval, newStudySettings, allowanceMethod, cleanAllowanceMethod, concurrentSteps,
   lossTime, errorTime, unreliableTime, unsureSteps, classShares, roundShares, recordMark, setRecordMark, relinkVideoName, standardPending, plainAverage,
   clipOf, localMs, clipBase, clipName, clipOperator, videoCount, videoSpread, measureScope, cleanExtraVideos, MAX_VIDEOS,
-  recommendedCycles, suggestAllowance, machineAllowance, ALLOWANCE_FACTORS, cleanAllowanceAnswers, SECOND_COLUMN_MAX_KG, repeatedRule, cleanRepeatedRule, paceWarnings, PACE_MAX, paceValid, allowanceHigh
+  recommendedCycles, suggestAllowance, machineAllowance, machineRate, allowanceMissing, personalValid, STEP_TIMES_MAX, WEIGHT_TABLE, LB_KG, ALLOWANCE_FACTORS, cleanAllowanceAnswers, repeatedRule, cleanRepeatedRule, paceWarnings, PACE_MAX, paceValid, allowanceHigh
 } from "./core.js";
-import { outliers, outlierMarks, histogram, lineBalance, autoBalance, taktCheck, standardWork, improvements, analyzeSampling, sampleGoal, samplesLeft, measureCount, SAMPLE_MIN, randomMoment, stepFrame } from "./advanced.js";
+import { outliers, outlierMarks, histogram, lineBalance, autoBalance, taktCheck, standardWork, improvements, analyzeSampling, sampleGoal, samplesLeft, measureCount, SAMPLE_ROUGH, SAMPLE_MIN, randomMoment, stepFrame } from "./advanced.js";
 import { stepChart, cycleChart, CLASS_COLORS, histogramChart, yamazumiChart, workChart, samplingChart } from "./charts.js";
-import { reportBytes, allowanceLineLabel } from "./report.js";
+import { reportBytes, allowanceLineLabel, calcNote, seenText, timesText } from "./report.js";
 import { makeBackup, readBackup, isZip } from "./backup.js";
 import { StudyStore } from "./store.js";
 import { t, result, getLang, setLang, locale, applyStatic } from "./i18n.js";
@@ -62,7 +62,7 @@ const timeline = $("timeline");
 
 // ------------------------------------------------------------ biçimlendirme
 
-const fmt3 = (v) => (v === null || v === undefined ? "" : v.toLocaleString(locale(), { minimumFractionDigits: 3, maximumFractionDigits: 3 }));
+const fmt3 = (v) => (v === null || v === undefined ? "" : shown(v).toLocaleString(locale(), { minimumFractionDigits: 3, maximumFractionDigits: 3 }));
 const fmtNum = (v) => v.toLocaleString(locale(), { useGrouping: false, maximumFractionDigits: 10 });
 const pad = (n, w = 2) => String(n).padStart(w, "0");
 const fmtDate = (iso) => {
@@ -286,7 +286,7 @@ function updateHeader() {
   h.append(sep, state.current ? `${state.current.Code} · ${state.current.Name}` : t("header.studies"));
   document.title = state.current ? `${state.current.Code} · ${t("app.title")}` : t("app.docTitle");
   const c = state.resultChange; // eski kuralla kaydedilmiş etütte sonuç değiştiyse tek satır; fark yoksa görünmez
-  setStatusText("result-note", !c ? "" : c.Before === null ? t("result.maybe", { after: fmt3(c.After) }) : t("result.changed", { before: fmt3(c.Before), after: fmt3(c.After), why: t("result.why." + c.Rule) }));
+  setStatusText("result-note", !c ? "" : c.Before === null ? t("result.maybe", { after: fmt3(c.After) }) : t("result.changed", { before: fmt3(c.Before), after: fmt3(c.After), why: c.Why.map((k, i) => t("result.part", { why: t("result.why." + k), d: (c.Parts[i] > 0 ? "+" : "−") + fmt3(Math.abs(c.Parts[i])) })).join(", ") }));
   document.querySelector('meta[name="description"]')?.setAttribute("content", t("app.docDesc"));
 }
 
@@ -339,7 +339,13 @@ on("resume-last-btn", async () => {
 /** Durum: Taslak / Tamamlandı / Onaylandı (onaylayan ve tarih ile). */
 function statusLabel(study) {
   const label = t("status." + (study.Status || "draft"));
-  return study.Status === "approved" ? [label, study.ApprovedBy, study.ApprovedAt ? fmtDay(study.ApprovedAt) : ""].filter(Boolean).join(" · ") : label;
+  return study.Status === "approved" ? [label, study.ApprovedBy, study.ApprovedAt ? fmtDay(study.ApprovedAt) : ""].filter(Boolean).join(" · ")
+    : study.Status === "reapprove" ? `${label} · ${priorText(study)}` : label;
+}
+/** "Önceki onay: M. Yıldız · 20.12.2026 · 153,900 sn"; böyle bir onay yoksa boş. */
+function priorText(study) {
+  const p = study.PriorApproval;
+  return p ? t("prior.approval", { detail: [p.By, p.At ? fmtDay(p.At) : "", p.Total === null ? t("prior.unknown") : t("prior.total", { s: fmt3(p.Total) })].filter(Boolean).join(" · ") }) : "";
 }
 const fmtDay = (iso) => { const [y, m, d] = iso.slice(0, 10).split("-"); return getLang() === "tr" ? `${d}.${m}.${y}` : `${y}-${m}-${d}`; };
 /** Adım kaynağı olabilecek zaman etütleri (adım listesi ya da ölçümü olan). */
@@ -515,7 +521,7 @@ on("import", async () => {
   // Aynı kodlu etüt varsa: değiştir / ikisini de tut (kod sonuna sıra no eklenir) / vazgeç.
   const same = state.studies.find((s) => s.Code === study.Code);
   if (same) {
-    const choice = await openDialog(t("msg.importDuplicate", { code: same.Code, name: same.Name }), { title: t("title.import"),
+    const choice = await openDialog(t("msg.importDuplicate", { code: same.Code, name: same.Name }) + (losesNewFields(same, study) ? "\n\n" + t("import.oldVersion") : ""), { title: t("title.import"),
       yes: t("import.keepBoth", { code: freeCode(study.Code, state.studies) }), alt: t("import.replace"), no: t("dialog.cancel"), focus: "yes" });
     if (choice === "alt") {
       study.Id = same.Id; // aynı kayıt: bağlı video ve liste yeri korunur
@@ -1132,13 +1138,13 @@ function renderStepTable() {
       el.setAttribute("aria-label", `${label} · ${st.Name}`);
       el.addEventListener("change", () => guard(async () => {
         const v = clean(el.value), target = cur();
-        // Makine adımında tempo uygulanmaz: türün makineye ya da makineden değişmesi standart süreyi değiştirir.
-        if (affects && (v === affects) !== (target[key] === affects) && stepUsed(target.Name) && !(await allowChange("step"))) { el.value = target[key] ?? ""; return; }
+        // Makineye ve beklemeye tempo uygulanmaz: türün bunlara ya da bunlardan değişmesi standart süreyi değiştirir.
+        if (affects?.some((x) => (v === x) !== (target[key] === x)) && stepUsed(target.Name) && !(await allowChange("step"))) { el.value = target[key] ?? ""; return; }
         if (v) target[key] = v; else delete target[key];
         await saveSteps({ table: false });
       }));
     };
-    field(selectOf(WORK_TYPES, st.Type, (v) => t("type." + v)), "Type", (v) => (WORK_TYPES.includes(v) ? v : ""), "step-type", t("field.workType"), "Machine");
+    field(selectOf(WORK_TYPES, st.Type, (v) => t("type." + v)), "Type", (v) => (WORK_TYPES.includes(v) ? v : ""), "step-type", t("field.workType"), ["Machine", "Wait"]);
     // v2.3: eşzamanlı (iç iş) — başka adımın içinde yapılır, operatör süresine eklenmez
     const conc = cell(Object.assign(document.createElement("input"), { type: "checkbox", checked: st.Concurrent === true, title: t("concurrent.hint") }), "center step-adv");
     conc.setAttribute("aria-label", `${t("field.concurrent")} · ${st.Name}`);
@@ -1182,7 +1188,7 @@ async function renameStep(st, input) {
   if (stepUsed(old) && !(await allowChange("step"))) { input.value = old; return; }
   st.Name = next;
   for (const o of state.current.Observations) if (o.Step === old) o.Step = next;
-  for (const map of [state.current.Frequency, state.current.StepPace])
+  for (const map of [state.current.Frequency, state.current.StepPace, state.current.StepTimes])
     if (map.has(old)) { map.set(next, map.get(old)); map.delete(old); }
   refreshObservations();
   await saveSteps();
@@ -1718,7 +1724,7 @@ function loadSettings() {
   $("target").value = fmtNum(s.TargetError);
   $("pace").value = fmtNum(s.Pace);
   // Onay beklerken girilmemiş tolerans boş görünür: %0 bir karar gibi durmasın.
-  $("allowance").value = s.Allowance === 0 && standardPending(state.current) ? "" : fmtNum(s.Allowance);
+  $("allowance").value = allowanceMissing(state.current) ? "" : fmtNum(s.Allowance);
   const parts = state.current.AllowanceParts ?? {};
   for (const k of ALLOWANCE_PARTS) $("al-" + k).value = parts[k] === undefined ? "" : fmtNum(parts[k]);
   $("allowance-parts").open = Object.keys(parts).length > 0;
@@ -1740,10 +1746,12 @@ function syncBasis() {
   $("basis-box").hidden = isSampling() || st.Observations.length === 0;
   $("basis-box").classList.toggle("pending", pending);
   $("basis-lead").hidden = $("basis-ok").parentElement.hidden = !pending;
-  $("basis-summary").textContent = t(pending ? "w.basis.pending" : "w.basis.summary", { pace: fmtNum(s.Pace), al: fmtNum(s.Allowance) });
-  $("machine-allowance-box").hidden = !st.Steps.some((x) => x.Type === "Machine");
-  $("machine-allowance").checked = machineAllowance(s);
-  $("allowance-warn").hidden = pending || s.Allowance !== 0;
+  $("basis-summary").textContent = t(pending ? "w.basis.pending" : allowanceMissing(st) ? "al.notEntered" : "w.basis.summary", { pace: fmtNum(s.Pace), al: fmtNum(s.Allowance) });
+  $("machine-rate-box").hidden = !st.Steps.some((x) => x.Type === "Machine");
+  if (document.activeElement !== $("machine-rate")) $("machine-rate").value = machineRate(s) ? fmtNum(machineRate(s)) : "";
+  // Tek hatırlatma sonucun üstünde: pay girilmediyse; tempo ve tolerans da onaylanmadıysa aynı satırda
+  $("allowance-missing").hidden = st.Observations.length === 0 || !allowanceMissing(st);
+  $("allowance-missing-text").textContent = t(pending ? "al.missingPending" : "al.missing");
   // v1.13.4: tempo kaynak ölçeğin (50–150) dışındaysa uyarı; değer engellenmez (H2-3)
   const pw = paceLines(st);
   $("pace-warn").textContent = pw.join(" ");
@@ -1758,12 +1766,6 @@ function syncBasis() {
 on("basis-ok", async () => {
   const st = state.current;
   if (!st) return;
-  // Pay bilerek girilir: boşsa onaylanmaz ("yoksa 0 yazın" ya da "Bilmiyorum").
-  if ($("allowance").value.trim() === "" && !ALLOWANCE_PARTS.some((k) => $("al-" + k).value.trim() !== "")) {
-    showSettingsError(fieldError("allowance", t("w.basis.needAllowance")));
-    $("allowance").focus();
-    return;
-  }
   await applySettingsInline();
   // Alan hatalıysa ya da onay penceresinden vazgeçildiyse tempo ve tolerans onaylanmış sayılmaz.
   if (!$("settings-error").hidden || state.current !== st) return;
@@ -1773,6 +1775,7 @@ on("basis-ok", async () => {
   $("basis-box").querySelector("summary").focus();
   await save();
 });
+on("allowance-write", () => { $("basis-box").open = true; $("allowance").focus(); });
 on("basis-skip", async () => {
   await applySettingsInline();
   if (!$("settings-error").hidden) return;
@@ -1792,7 +1795,7 @@ function updateSettingsSummary() {
 }
 
 /** Ayar alanı hatası: hangi alanın yanlış olduğu işaretlenir (aria-invalid) ve ileti alanın adını söyler. */
-const SETTING_FIELDS = ["confidence", "target", "pace", "allowance", "group-ms", "takt", "sample-error", ...ALLOWANCE_PARTS.map((k) => "al-" + k)];
+const SETTING_FIELDS = ["confidence", "target", "pace", "allowance", "machine-rate", "group-ms", "takt", "sample-error", ...ALLOWANCE_PARTS.map((k) => "al-" + k)];
 function fieldError(id, message) { const e = new Error(message); e.field = id; return e; }
 function settingNumber(id, name) {
   try { return parseNumber($(id).value, name, getLang()); } catch (error) { throw fieldError(id, errorText(error)); }
@@ -1807,18 +1810,22 @@ async function applySettings() {
   try { groupMs = parsePositiveInt($("group-ms").value, t("name.group")); } catch (error) { throw fieldError("group-ms", errorText(error)); }
   const settings = {
     Confidence: settingNumber("confidence", t("name.confidence")), TargetError: settingNumber("target", t("name.target")),
-    Pace: settingNumber("pace", t("name.pace")), Allowance: $("allowance").value.trim() === "" && standardPending(state.current) ? 0 : settingNumber("allowance", t("name.allowance")),
+    Pace: settingNumber("pace", t("name.pace")), Allowance: $("allowance").value.trim() === "" ? 0 : settingNumber("allowance", t("name.allowance")),
     RepeatedLow: $("method").value !== "0", GroupMs: groupMs,
     Stable: $("stable").checked,
     // v2.3: pay yöntemi her zaman açıkça saklanır (seçim yapılınca eski etüt de seçilen yönteme geçer)
     AllowanceMethod: cleanAllowanceMethod($("allowance-method").value) ?? allowanceMethod(state.current.Settings),
-    ...($("machine-allowance").checked ? {} : { MachineAllowance: false }),
+    ...(machineAllowance(state.current.Settings) ? {} : { MachineAllowance: false }), // yalnız eski sonucu göstermek için saklanır
     // v1.13.4: tekrar kuralı; ortalama seçiliyken önceki kural korunur
     ...(($("method").value === "1" || ($("method").value === "0" && cleanRepeatedRule(state.current.Settings.RepeatedRule))) ? { RepeatedRule: "lowest" } : {})
   };
   const FIELD_ID = { Confidence: "confidence", TargetError: "target", Pace: "pace", Allowance: "allowance", GroupMs: "group-ms" };
   const before = settingsFieldError(settings);
   if (before && before.field !== "Allowance") throw fieldError(FIELD_ID[before.field], t(before.key, { name: t("name.group") }));
+  const rate = $("machine-rate").value.trim() === "" ? 0 : settingNumber("machine-rate", t("name.machineRate"));
+  if (rate < 0 || rate >= 100) throw fieldError("machine-rate", t("set.err.machineRate"));
+  if (rate > 0) settings.MachineRate = rate;
+  if (settings.Allowance === 0) settings.AllowanceEntered = $("allowance").value.trim() !== ""; // bilerek yazılan 0 ile boş ayrılır
   // Kalem girildiyse toplam tolerans kalemlerden gelir.
   const parts = {};
   for (const k of ALLOWANCE_PARTS) {
@@ -1828,7 +1835,7 @@ async function applySettings() {
     if (v < 0 || v >= 100) throw fieldError("al-" + k, t("msg.partInvalid", { name: t("al." + k) }));
     if (v > 0) parts[k] = v;
   }
-  if (Object.keys(parts).length) settings.Allowance = allowanceSum(parts);
+  if (Object.keys(parts).length) { settings.Allowance = allowanceSum(parts); delete settings.AllowanceEntered; }
   if (settingsFieldError(settings)?.field === "Allowance")
     throw fieldError(Object.keys(parts).length ? "al-" + Object.keys(parts)[0] : "allowance", t("set.err.allowance"));
   validateSettings(settings);
@@ -1841,7 +1848,7 @@ async function applySettings() {
   // C12: standart süreyi etkileyen ayar ya da pay değiştiyse onaylı etütte önce sorulur; vazgeçilirse alanlar geri yüklenir.
   const old = state.current.Settings;
   const settingsChanged = ["Confidence", "TargetError", "Pace", "RepeatedLow", "GroupMs", "Stable"].some((k) => old[k] !== settings[k]) || repeatedRule(old) !== repeatedRule(settings);
-  const allowanceChanged = old.Allowance !== settings.Allowance || allowanceMethod(old) !== settings.AllowanceMethod || machineAllowance(old) !== machineAllowance(settings)
+  const allowanceChanged = old.Allowance !== settings.Allowance || allowanceMethod(old) !== settings.AllowanceMethod || machineRate(old) !== machineRate(settings)
     || JSON.stringify(cleanAllowanceParts(parts)) !== JSON.stringify(cleanAllowanceParts(state.current.AllowanceParts));
   if ((settingsChanged || allowanceChanged) && !(await allowChange(settingsChanged ? "settings" : "allowance"))) { loadSettings(); return; }
   // Beklemedeki etütte değer girmek onay sayılmaz; "Onayla" düğmesi gerekir.
@@ -1870,51 +1877,66 @@ function showSettingsError(error, tail = "") {
     for (let d = at?.closest("details"); d; d = d.parentElement.closest("details")) d.open = true;
   }
 }
-for (const id of ["confidence", "target", "pace", "allowance", "allowance-method", "group-ms", "method", "stable", "takt", "sample-error", "machine-allowance", ...ALLOWANCE_PARTS.map((k) => "al-" + k)])
+for (const id of ["confidence", "target", "pace", "allowance", "allowance-method", "group-ms", "method", "stable", "takt", "sample-error", "machine-rate", ...ALLOWANCE_PARTS.map((k) => "al-" + k)])
   $(id).addEventListener("change", applySettingsInline);
 
 // ---- v1.13: tolerans önerisi (ILO payları); yalnız alanları doldurur, onayı kullanıcı verir
 // v1.14: kişisel ihtiyaç (tablonun sütunu: 5 ya da 7); sorular Bedensel / Ortam / Zihinsel başlıklarında.
-const ALQ = ["Personal", ...Object.keys(ALLOWANCE_FACTORS), "Weight"];
+const ALQ = ["Personal", ...Object.keys(ALLOWANCE_FACTORS)];
 function allowanceAnswers() {
   const out = Object.fromEntries(Object.keys(ALLOWANCE_FACTORS).map((k) => [k, Number($("alq-" + k).value)]));
-  const kg = Number($("alq-Weight").value.trim().replace(",", "."));
-  return { Personal: Number($("alq-Personal").value), ...out, Weight: Number.isFinite(kg) ? kg : 0 };
+  const lb = Number(document.querySelector("#alw-table input:checked")?.value ?? 0);
+  let personal = null; // boş ya da geçersiz: kullanıcı yazmadı
+  try { const v = parseNumber($("alq-Personal").value, "", getLang()); if (personalValid(v)) personal = v; } catch { /* yazılırken */ }
+  return { Personal: personal, ...out, Weight: lb * LB_KG };
+}
+/** Yük payı tablosu: varsayılan "ekleme"; satırlar WEIGHT_TABLE, kg libreden çevrilir. */
+function renderWeightTable() {
+  const chosen = document.querySelector("#alw-table input:checked")?.value ?? "0";
+  $("alw-table").tHead.rows[0].replaceChildren(document.createElement("th"), ...t("w.al.wt.head").split("|").map((h) => Object.assign(document.createElement("th"), { textContent: h })));
+  $("alw-table").tBodies[0].replaceChildren(...[[0, null], ...WEIGHT_TABLE].map(([lb, pay]) => {
+    const tr = document.createElement("tr"), radio = Object.assign(document.createElement("input"), { type: "radio", name: "alw", value: String(lb), checked: String(lb) === chosen });
+    const kg = fmtNum(Math.round(lb * LB_KG * 100) / 100);
+    radio.setAttribute("aria-label", pay === null ? t("w.al.wt.none") : t("w.al.lineValue", { label: `${kg} kg`, v: pay }));
+    tr.insertCell().append(radio);
+    if (pay === null) { const td = tr.insertCell(); td.colSpan = 3; td.textContent = t("w.al.wt.none"); } else for (const v of [lb, kg, pay]) { const td = tr.insertCell(); td.className = "num"; td.textContent = String(v); }
+    tr.addEventListener("click", () => { radio.checked = true; renderAllowanceHelp(); });
+    radio.addEventListener("change", renderAllowanceHelp);
+    return tr;
+  }));
 }
 function renderAllowanceHelp() {
-  const s = suggestAllowance(allowanceAnswers());
+  if (!$("alw-table").tBodies[0].rows.length || $("alw-table").lang !== getLang()) { renderWeightTable(); $("alw-table").lang = getLang(); }
+  const answers = allowanceAnswers(), blank = answers.Personal === null, s = suggestAllowance({ ...answers, Personal: answers.Personal ?? 0 }, false);
   const list = $("al-lines");
   list.replaceChildren(...s.Lines.map((line) => {
     const li = document.createElement("li");
-    li.textContent = t("w.al.lineValue", { label: allowanceLineLabel(line, getLang()), v: line.Value });
+    li.textContent = t("w.al.lineValue", { label: allowanceLineLabel(line, getLang()), v: fmtNum(line.Value) });
     return li;
   }));
-  $("al-result").textContent = t("w.al.result", { total: s.Total, p: s.Personal, f: s.Fatigue });
-  const notes = [];
-  if (s.OverWeight) notes.push(t(s.Personal === 7 && allowanceAnswers().Weight > SECOND_COLUMN_MAX_KG ? "w.al.over2" : "w.al.over", { kg: SECOND_COLUMN_MAX_KG }));
-  if (s.WeightFirstColumn) notes.push(t("w.al.weight2"));
-  $("al-note").textContent = notes.join(" ");
-  $("al-note").hidden = notes.length === 0;
+  $("al-result").textContent = blank ? t("w.al.resultBlank", { f: s.Fatigue }) : t("w.al.result", { total: fmtNum(s.Total), p: fmtNum(s.Personal), f: s.Fatigue });
+  $("al-note").hidden = true;
 }
-for (const k of ALQ) $("alq-" + k).addEventListener(k === "Weight" ? "input" : "change", renderAllowanceHelp);
+for (const k of ALQ) $("alq-" + k).addEventListener(k === "Personal" ? "input" : "change", renderAllowanceHelp);
 on("al-apply", async () => {
-  const s = suggestAllowance(allowanceAnswers());
+  if (allowanceAnswers().Personal === null) { $("al-note").textContent = t("w.al.needPersonal"); $("al-note").hidden = false; $("alq-Personal").focus(); return; }
+  const s = suggestAllowance(allowanceAnswers(), false);
   // H3-1: ILO oranları normal sürenin yüzdesidir (Niebel ve Freivalds 2009, s. 367 ve 371; Kanawaty 1992: ST = NT × (1 + Σpay)).
   // Etüt ÷ (1 − p) ile hesaplıyorsa oran o formülle yazılmaz: önce pay yöntemini × (1 + p) yapmak sorulur; hayırda hiçbir şey değişmez.
   const switching = allowanceMethod(state.current.Settings) === "shift";
   if (switching) {
     const diff = (1 / (1 - s.Total / 100) / (1 + s.Total / 100) - 1) * 100;
-    if (!(await ask(t("w.al.switchAsk", { total: s.Total, diff: fmtNum(Math.round(diff * 100) / 100) }), t("w.al.switchTitle")))) return;
+    if (!(await ask(t("w.al.switchAsk", { total: fmtNum(s.Total), diff: fmtNum(Math.round(diff * 100) / 100) }), t("w.al.switchTitle")))) return;
     $("allowance-method").value = "normal";
   }
-  $("al-Personal").value = String(s.Personal); $("al-Fatigue").value = String(s.Fatigue);
+  $("al-Personal").value = fmtNum(s.Personal); $("al-Fatigue").value = String(s.Fatigue);
   // v1.14: cevaplar etütte saklanır (Excel'de kalem kalem); yalnız kalemler öneriyle aynı kaldıkça kullanılır.
   state.current.AllowanceAnswers = cleanAllowanceAnswers(allowanceAnswers());
   $("allowance-parts").open = true;
   syncAllowanceField();
-  $("allowance").value = String(s.Total);
+  $("allowance").value = fmtNum(s.Total);
   await applySettingsInline();
-  if (switching && allowanceMethod(state.current.Settings) === "normal") setStatus(t("w.al.switched", { total: s.Total }));
+  if (switching && allowanceMethod(state.current.Settings) === "normal") setStatus(t("w.al.switched", { total: fmtNum(s.Total) }));
   $("basis-ok").focus();
 });
 
@@ -1950,7 +1972,7 @@ function refreshAnalysis() {
   renderTable("results", rows,
     (r) => [txt(r.Step), num(r.Count), num(r.Excluded), num(fmt3(r.Mean)), num(fmt3(r.Median)), num(fmt3(r.Min)), num(fmt3(r.Max)),
       num(fmt3(r.Deviation)), num(fmt3(r.CriticalT)), num(fmt3(r.ErrorPercent)), txt(sufficiencyText(r, study.Settings)), num(fmt3(r.Base)),
-      num(fmtNum(r.Pace) + (study.StepPace.has(r.Step) ? " *" : "")), num(fmt3(r.Normal)), num(fmt3(r.Standard)), num(everyText(r, getLang())), num(fmt3(r.Contribution) + (r.Concurrent ? ` (${t("concurrent.short")})` : "")), txt(result(r.Method))],
+      num(fmtNum(r.Pace) + (study.StepPace.has(r.Step) && !r.Waiting ? " *" : "")), num(fmt3(r.Normal)), num(fmt3(r.Standard)), num(everyText(r, getLang())), num(fmt3(r.Contribution) + (r.Concurrent ? ` (${t("concurrent.short")})` : "")), txt(result(r.Method))],
     {
       isSelected: (r) => r.Step === state.selectedResult,
       onSelect: (r) => { state.selectedResult = r.Step; fillStepSettings(r); refreshAnalysis(); },
@@ -1960,6 +1982,8 @@ function refreshAnalysis() {
     });
   $("times-note").textContent = timesNote(rows);
   $("times-note").hidden = !$("times-note").textContent;
+  renderSeen(rows);
+  renderCalc(study, rows);
   if (selected && previous !== selected.Step) fillStepSettings(selected);
   const spread = studyCycleSpread(study);
   renderTable("cycles", spread.Rows, (c) => [num(c.Cycle), num(fmt3(c.Elapsed)), num(fmt3(c.Workload)), num(c.Concurrent ? fmt3(c.Concurrent) : "—"), num(c.Incomplete ? t("cycles.incomplete") : (c.Outlier ? "⚠ " : "") + pct(c.DiffPercent))]);
@@ -1989,7 +2013,9 @@ function renderCycleNote(study, cycles) {
 }
 
 function fillStepSettings(r) {
-  $("every").value = String(r.Every);
+  $("every").value = state.current.Frequency.get(r.Step) ?? ""; // boş: kayıtlardan bulunur
+  $("step-times").value = state.current.StepTimes.get(r.Step) ?? "";
+  $("step-pace").disabled = r.Waiting; // beklemeye tempo uygulanmaz; önceden yazılmış değer saklanır
   $("step-pace").value = state.current.StepPace.has(r.Step) ? fmtNum(state.current.StepPace.get(r.Step)) : "";
 }
 
@@ -2010,7 +2036,8 @@ const sufficiencyText = (r, settings) => (settings.RepeatedLow && r.Sufficiency 
 function machineNotes(study, rows, pending) {
   const plain = rows.filter((r) => r.Machine && r.Count > 0 && !study.StepPace.has(r.Step) && !r.Rated).map((r) => r.Step);
   return [...(plain.length && study.Settings.Pace !== 100 ? [t("w.machine.note", { steps: plain.join(", ") })] : []),
-    ...(!pending && study.Settings.Allowance > 0 && !machineAllowance(study.Settings) && rows.some((r) => r.Machine && r.Count > 0) ? [t("w.machine.noAllowance")] : [])];
+    ...(!pending && study.Settings.Allowance > 0 && rows.some((r) => r.Machine && r.Count > 0) && !machineRate(study.Settings) ? [t("w.machine.noAllowance")] : []),
+    ...(!pending && machineRate(study.Settings) && rows.some((r) => r.Machine && r.Count > 0) ? [t("w.machine.withRate", { m: fmtNum(machineRate(study.Settings)) })] : [])];
 }
 /** Sonucun neyi kapsadığı: kaç video, kaç operatör. Tek operatörde ekip standardı için ne yapılacağı da yazar. */
 function scopeNotes(study) {
@@ -2019,6 +2046,75 @@ function scopeNotes(study) {
 }
 
 /** Analizin özeti: çevrim başına standart süre, saatlik kapasite, yeterlilik ve sınıf dağılımı. */
+const SHOWN_STEPS = 3; // bilgi satırlarında en çok bu kadar adım adıyla yazılır
+/** Sonucun üstündeki bilgi satırları. Tek çevrimde birden çok kez ölçülen iş: kaç kez sayıldığı ve "Çevrimde kaç kez" kutusu (30 Aralık 2026: örnek için
+ * üç kez ölçen kişi süreyi üç kat görüyordu, neden yalnız yardım metninde yazıyordu). Her çevrimde görülmeyen adımlar: her biri için uygulanan hesap ve "Kaç çevrimde bir?" kutusu. Önce az görülenler ve elle yazılanlar, sonra kaydı eksik olanlar (en çok üçer). */
+function renderSeen(rows) {
+  const box = $("seen-box"), single = rows.filter((r) => r.OneCycle), missing = rows.filter((r) => r.SeenAs === "assumed"), rare = [...rows.filter((r) => ["split", "two", "one", "cut"].includes(r.SeenAs)), ...rows.filter((r) => r.SeenAs === "manual")];
+  const focused = document.activeElement?.closest("#seen-box") ? document.activeElement.dataset.step : null;
+  const line = (r, times) => {
+    const p = document.createElement("p"), label = document.createElement("label"), input = Object.assign(document.createElement("input"), { type: "text", size: 5, maxLength: 6, inputMode: "numeric", autocomplete: "off" });
+    const ask = times ? t("field.stepTimes") + "?" : t("seen.every");
+    p.append(`${r.Step}: ${(times ? timesText : seenText)(r, getLang())}. `);
+    if (times ? !r.TimesSet : r.SeenAs !== "manual") p.append(Object.assign(document.createElement("span"), { className: "no-print", textContent: t(times ? "times.write" : "seen.write") + " " }));
+    input.value = (times ? state.current.StepTimes : state.current.Frequency).get(r.Step) ?? "";
+    input.dataset.step = r.Step + (times ? " ×" : "");
+    input.setAttribute("aria-label", `${ask} ${r.Step}`);
+    input.addEventListener("change", () => guard(() => (times ? saveTimes : saveEvery)(r.Step, input)));
+    label.className = "no-print"; // kâğıtta boş kutunun anlamı yok
+    label.append(ask + " ", input);
+    p.append(label);
+    return p;
+  };
+  const lines = [single, rare, missing].flatMap((list) => [...list.slice(0, SHOWN_STEPS).map((r) => line(r, list === single)),
+    ...(list.length > SHOWN_STEPS ? [[list === single ? "times.moreWhere" : "seen.moreWhere", "no-print"], ["seen.more", "print-only"]].map(([key, className]) => Object.assign(document.createElement("p"), { textContent: t(key, { n: list.length - SHOWN_STEPS }), className })) : [])]);
+  box.replaceChildren(...lines);
+  box.hidden = !lines.length;
+  if (focused !== null) [...box.querySelectorAll("input")].find((x) => x.dataset.step === focused)?.focus();
+}
+/** "Kaç çevrimde bir?" kutusundan sıklık; boş bırakılırsa kayıtlardan bulunur. */
+async function saveEvery(step, input) {
+  const s = state.current, old = s.Frequency.get(step) ?? null;
+  let every = null;
+  try { every = input.value.trim() === "" ? null : parsePositiveInt(input.value, t("name.frequency")); } catch (error) { input.value = old ?? ""; throw error; }
+  if (every === old) return;
+  if (!(await allowChange("settings"))) { refreshAnalysis(); return; }
+  if (every === null) s.Frequency.delete(step); else s.Frequency.set(step, every);
+  await save();
+  if (state.selectedResult === step) $("every").value = every ?? "";
+  refreshAnalysis();
+}
+/** Sonucun üstündeki "Çevrimde kaç kez?" kutusu; boş bırakılırsa kayıtlardan sayılır. */
+async function saveTimes(step, input) {
+  const s = state.current, old = s.StepTimes.get(step) ?? null;
+  let times = null;
+  try {
+    times = input.value.trim() === "" ? null : parsePositiveInt(input.value, t("name.stepTimes"));
+    if (times !== null && times > STEP_TIMES_MAX) throw new Error(t("msg.stepTimesInvalid"));
+  } catch (error) { input.value = old ?? ""; throw error; }
+  if (times === old) return;
+  if (!(await allowChange("settings"))) { refreshAnalysis(); return; }
+  if (times === null) s.StepTimes.delete(step); else s.StepTimes.set(step, times);
+  await save();
+  if (state.selectedResult === step) $("step-times").value = times ?? "";
+  refreshAnalysis();
+}
+/** "40 sn: 30 iş, 10 bekleme"; bekleme adımı yoksa boş. */
+function splitNote(rows) {
+  const s = splitTotal(rows);
+  return s ? t("summary.split", { total: fmt3(totalStandard(rows).Total), work: fmt3(s.Work), wait: fmt3(s.Waiting) }) : "";
+}
+/** Hesap adımları: analyzeSteps'in kendi ara değerleri, burada hesap yapılmaz. */
+function renderCalc(study, rows) {
+  $("calc").tHead.rows[0].replaceChildren(...t("calc.head").split("|").map((h) => Object.assign(document.createElement("th"), { textContent: h })));
+  const blank = txt("");
+  const split = splitTotal(rows), sums = [["calc.total", totalStandard(rows).Total], ...(totalStandard(rows).Overrun > 0 ? [["calc.overrun", totalStandard(rows).Overrun]] : []), ...(split ? [["calc.work", split.Work], ["calc.wait", split.Waiting]] : [])];
+  renderTable("calc", rows.length ? [...rows, ...sums] : [], (r) => (Array.isArray(r)
+    ? [txt(t(r[0])), blank, blank, blank, blank, blank, blank, blank, num(fmt3(r[1])), blank]
+    : [txt(r.Step), num(fmt3(r.Base)), num(fmtNum(Math.round(r.Pace * 100) / 100)), num(fmt3(r.Normal)), txt(t(r.Waiting ? "calc.waiting" : r.Machine ? "calc.machine" : "calc.human", { p: fmtNum(r.Rate) })), num(fmt3(r.Standard)),
+      num(fmtNum(r.Times)), num(everyText({ ...r, Times: 1 }, getLang())), num(fmt3(r.Contribution)), txt(calcNote(r, getLang()))]));
+  $("calc-note").textContent = [t("calc.method." + allowanceMethod(study.Settings)), ...machineNotes(study, rows, standardPending(study)).map((x) => x + ".")].join(" ");
+}
 /** Çevrimdeki tekrarı kesin olmayan adımlar ve hangi çevrim olduğu; yoksa boş. Adım tablosunun altında ve Özet'te toplam sürenin kartında. */
 function timesNote(rows) {
   const steps = unsureSteps(rows, t("times.cycle"));
@@ -2048,8 +2144,8 @@ function renderSummary(study, rows) {
   const formula = t("formula." + allowanceMethod(study.Settings), { al: alText });
   // v1.12: tempo ve tolerans onaylanmadan sayı "standart süre" diye gösterilmez; kapasite ve takt da hesaplanmaz.
   const pending = standardPending(study);
-  card(t(!pending ? "summary.total" : plainAverage(study) ? "w.summary.average" : "w.summary.provisional"), total !== null ? `${fmt3(total)} ${unitS}` : "—", [...(missing ? [t("summary.incomplete")] : []), ...(timesNote(rows) ? [timesNote(rows)] : []), ...(pending ? [t("w.summary.pending"), ...(plainAverage(study) ? [] : [basis])] : [...(studyCycleSpread(study).Count < recommendedCycles(study).Floor || rows.some((r) => !r.Concurrent && r.Count > 0 && r.Sufficiency !== "Yeterli") ? [t("w.summary.few")] : []), basis, formula]),
-    ...(inner !== null ? [t("summary.concurrent", { s: `${fmt3(inner)} ${unitS}` })] : []), ...(over > 0 ? [t("summary.overrun", { s: `${fmt3(over)} ${unitS}`, steps: rows.filter((r) => r.Overrun > 0).map((r) => r.Step).join(", ") })] : []), ...machineNotes(study, rows, pending)]);
+  card(t(!pending ? "summary.total" : plainAverage(study) ? "w.summary.average" : "w.summary.provisional"), total !== null ? `${fmt3(total)} ${unitS}` : "—", [...(splitNote(rows) ? [splitNote(rows)] : []), ...(missing ? [t("summary.incomplete")] : []), ...(timesNote(rows) ? [timesNote(rows)] : []), ...(pending ? [...(allowanceMissing(study) ? [] : [t("w.summary.pending")]), ...(plainAverage(study) ? [] : [basis])] : [...(studyCycleSpread(study).Count < recommendedCycles(study).Floor || rows.some((r) => !r.Concurrent && r.Count > 0 && r.Sufficiency !== "Yeterli") ? [t("w.summary.few")] : []), basis, formula]),
+    ...(inner !== null ? [t("summary.concurrent", { s: `${fmt3(inner)} ${unitS}` })] : []), ...(over > 0 ? [t("summary.overrun", { s: `${fmt3(over)} ${unitS}`, steps: rows.filter((r) => r.Overrun > 0).map((r) => r.Step).join(", ") })] : [])]);
   if (!pending) card(t("summary.rate"), total > 0 ? t("summary.rateUnit", { n: (3600 / total).toLocaleString(locale(), { maximumFractionDigits: 0 }) }) : "—");
   // v1.13.4 (H1-1): takt doluluğu ve gereken operatör yalnız operatörün işiyle; makine adımı taktla ayrı karşılaştırılır (Rother ve Harris 2001).
   const tc = taktCheck(study, rows);
@@ -2063,10 +2159,9 @@ function renderSummary(study, rows) {
   const settings = study.Settings;
   const bad = rows.filter((r) => r.Sufficiency === "Yetersiz");
   const na = rows.filter((r) => r.Sufficiency === "Hesaplanamıyor" && r.Count > 0);
-  const details = bad.map((r) => t("summary.needDetail", {
-    step: r.Step, c: r.Count,
-    n: requiredObservations(r, settings)
-  }));
+  const needLine = (r) => t("summary.needDetail", { step: r.Step, c: r.Count, n: requiredObservations(r, settings) });
+  const details = bad.slice(0, SHOWN_STEPS).map(needLine), moreBad = bad.slice(SHOWN_STEPS);
+  if (moreBad.length) details.push(t("seen.more", { n: moreBad.length }));
   if (na.length) details.push(t("summary.na", { k: na.length }));
   // İlk satırlar yetersiz adımlarındır (aşağıda düğmeye çevrilir); kapsam ve tablo satırları onların ardından gelir.
   const rec = recommendedCycles(study), measured = studyCycleSpread(study).Count;
@@ -2080,12 +2175,13 @@ function renderSummary(study, rows) {
   // Yetersiz adım satırları tıklanabilir: gözlemler, hedef sayı ve videoda o ana gitme (stepDetail)
   if (bad.length) {
     const smalls = box.lastElementChild.querySelectorAll("small");
-    bad.forEach((r, i) => {
-      const b = document.createElement("button");
-      b.type = "button"; b.className = "link need-step"; b.textContent = smalls[i].textContent + " ›";
-      b.addEventListener("click", () => stepDetail(r, requiredObservations(r, settings)));
-      smalls[i].replaceWith(b);
-    });
+    const link = (text, className, run) => { const b = Object.assign(document.createElement("button"), { type: "button", className, textContent: text + " ›" }); b.addEventListener("click", run); return b; };
+    const needLink = (r) => link(needLine(r), "link need-step", () => stepDetail(r, requiredObservations(r, settings)));
+    bad.slice(0, SHOWN_STEPS).forEach((r, i) => smalls[i].replaceWith(needLink(r)));
+    if (moreBad.length) {
+      const all = link(smalls[SHOWN_STEPS].textContent, "link need-more", () => { const rest = moreBad.map(needLink); all.replaceWith(...rest); rest[0].focus(); });
+      smalls[SHOWN_STEPS].replaceWith(all);
+    }
   }
   const spread = studyCycleSpread(study);
   if (spread.Rows.length > 1)
@@ -2177,7 +2273,11 @@ function loadStatus() {
   const s = state.current;
   if (!s) return;
   approvalError(null);
+  $("study-status").querySelector("[value=reapprove]").hidden = s.Status !== "reapprove";
   $("study-status").value = s.Status || "";
+  $("prior-approval").textContent = [priorText(s), s.Status === "reapprove" ? t("prior.again") : ""].filter(Boolean).join(". ");
+  $("prior-approval").hidden = !s.PriorApproval;
+  $("prior-approval").classList.toggle("warn", s.Status === "reapprove");
   $("approved-by").value = s.ApprovedBy || "";
   $("approved-at").value = s.ApprovedAt ? s.ApprovedAt.slice(0, 10) : "";
   const approved = s.Status === "approved";
@@ -2405,17 +2505,20 @@ on("observer-demo", async () => {
 on("apply-step", async () => {
   if (!state.current || state.selectedResult === null) return;
   const step = state.selectedResult;
-  const every = parsePositiveInt($("every").value, t("name.frequency"));
+  const every = $("every").value.trim() === "" ? null : parsePositiveInt($("every").value, t("name.frequency"));
   const paceText = $("step-pace").value.trim();
   let pace = null;
   if (paceText !== "") {
     pace = parseNumber(paceText, t("name.stepPace"), getLang());
     if (!paceValid(pace)) throw new Error(t("msg.stepPaceInvalid"));
   }
+  const timesText = $("step-times").value.trim(), times = timesText === "" ? null : /^\d+$/.test(timesText) ? Number(timesText) : 0;
+  if (times !== null && (times < 1 || times > STEP_TIMES_MAX)) throw new Error(t("msg.stepTimesInvalid"));
   const s = state.current;
-  if (((s.Frequency.get(step) ?? 1) !== every || (s.StepPace.get(step) ?? null) !== pace) && !(await allowChange("settings"))) { refreshAnalysis(); return; }
-  s.Frequency.set(step, every);
+  if (((s.Frequency.get(step) ?? null) !== every || (s.StepPace.get(step) ?? null) !== pace || (s.StepTimes.get(step) ?? null) !== times) && !(await allowChange("settings"))) { refreshAnalysis(); return; }
+  if (every === null) s.Frequency.delete(step); else s.Frequency.set(step, every);
   if (pace === null) s.StepPace.delete(step); else s.StepPace.set(step, pace);
+  if (times === null) s.StepTimes.delete(step); else s.StepTimes.set(step, times);
   await save();
   refreshAnalysis();
 });
@@ -2461,8 +2564,9 @@ function fillPrintHead() {
     method: t(!set.RepeatedLow ? "method.mean" : repeatedRule(set) === "lowest" ? "method.lowest" : "method.repeated")
   }) + " · " + t("formula." + allowanceMethod(set), { al: "%" + fmtNum(set.Allowance) }) + (Object.keys(parts).length ? " (" + ALLOWANCE_PARTS.filter((k) => parts[k] !== undefined).map((k) => `${t("al." + k).replace(/ ?%$/, "")} ${fmtNum(parts[k])}`).join(" + ") + ")" : "") +
     (s.Takt ? " · " + t("print.takt", { takt: fmtNum(s.Takt) }) : "") + (s.StepPace.size ? " · " + t("print.stepPace") : ""));
-  if (standardPending(s)) line(t("w.x.pending"));
+  if (allowanceMissing(s)) line(t(standardPending(s) ? "al.missingPending" : "al.missing")); else if (standardPending(s)) line(t("w.x.pending"));
   if (s.Status) line(t("print.status", { status: t("status." + s.Status), detail: s.Status === "approved" && (s.ApprovedBy || s.ApprovedAt) ? " · " + [s.ApprovedBy, s.ApprovedAt ? fmtDay(s.ApprovedAt) : ""].filter(Boolean).join(" · ") : "" }));
+  if (s.PriorApproval) line(priorText(s));
   $("print-foot").textContent = t("print.foot", { code: s.Code, name: s.Name, date: fmtDate(new Date().toISOString()) }) + ` · ${t("app.title")} ${VERSION}`;
 }
 window.addEventListener("beforeprint", fillPrintHead);
@@ -2689,6 +2793,7 @@ on("sample-delete", async () => {
 });
 
 /** Örnekleme analizi: kartlar, grafik, tablo. */
+const pointText = (v) => (Math.round(v * 10) / 10).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 function refreshSampling() {
   const study = state.current;
   const r = analyzeSampling(study);
@@ -2705,8 +2810,8 @@ function refreshSampling() {
   };
   $("analysis-status").textContent = r.N ? "" : t("s.empty.analysis");
   if (r.N) {
-    const share = (x) => `${x.Category} ${pct(x.Share, 1).replace(/^[+]/, "")}`, seen = r.Rows.filter((x) => x.Count > 0).sort((a, b) => b.Count - a.Count);
-    card(t("w.s.answer"), seen.map(share).join(" · "), [t(r.N < SAMPLE_MIN ? "w.s.few" : r.N >= r.Required ? "w.s.sure" : "w.s.rough", { min: SAMPLE_MIN, e: Math.round(Math.max(...seen.map((x) => x.Half))) })]);
+    const share = (x) => `${x.Category} ${pct(x.Share, 1).replace(/^[+]/, "")}${x.Half ? ` ± ${pointText(x.Half)}` : ""}`, seen = r.Rows.filter((x) => x.Count > 0).sort((a, b) => b.Count - a.Count);
+    card(t("w.s.answer"), seen.map(share).join(" · "), [t(r.N < SAMPLE_ROUGH ? (seen.some((x) => x.Half) ? "w.s.few" : "w.s.fewSame") : r.N >= sampleGoal(r) ? "w.s.sure" : "w.s.rough", { min: SAMPLE_ROUGH, goal: r.N < SAMPLE_ROUGH ? SAMPLE_MIN : sampleGoal(r), e: Math.round(Math.max(...seen.map((x) => x.Half))) })]);
   }
   card(t("s.card.n"), String(r.N), r.N ? scopeNotes(study) : []);
   if (r.N) {
@@ -2720,7 +2825,7 @@ function refreshSampling() {
   if (r.N) {
     const cap = document.createElement("figcaption"); cap.textContent = t("s.chart");
     fig.append(cap, samplingChart(r.Rows.map((x) => ({ label: x.Category, share: x.Share, low: x.Low, high: x.High, cls: x.Classification,
-      text: `${pct(x.Share, 1).replace(/^[+]/, "")} ± ${(Math.round(x.Half * 10) / 10).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })}` })), { width: chartWidth(fig), classLabel: (c) => c || t("summary.noClass") }));
+      text: `${pct(x.Share, 1).replace(/^[+]/, "")} ± ${pointText(x.Half)}` })), { width: chartWidth(fig), classLabel: (c) => c || t("summary.noClass") }));
   }
   renderTable("s-results", r.Rows, (x) => [txt(x.Category), txt(x.Classification), num(x.Count), num(x.Share === null ? "" : pct(x.Share, 1).replace(/^[+]/, "")),
     num(x.Low === null ? "" : `${pct(x.Low, 1).replace(/^[+]/, "")} – ${pct(x.High, 1).replace(/^[+]/, "")}`), num(x.Required ?? "")], { empty: t("s.countNone") });
@@ -2798,10 +2903,10 @@ function renderAdvanced(study, rows, selected) {
   wb.replaceChildren();
   if (w.Rows.length) {
     const cap = document.createElement("figcaption"); cap.textContent = `${t("chart.work")} · ${t("work.summary", { op: sec(w.Operator), total: sec(w.Total) })}`;
-    const every = new Map(rows.map((r) => [r.Step, r.Every]));
+    const every = new Map(rows.map((r) => [r.Step, r]));
     // Seyrek adım çubuğu çevrim başına payı gösterir; adına sıklığı eklenir (ör. "her 3 çevrimde").
     // v2.3: eşzamanlı adım ev sahibi adımın içinde çizilir; adına "(eşzamanlı)" eklenir.
-    const label = (r) => (every.get(r.Step) > 1 ? t("work.every", { step: r.Step, n: every.get(r.Step) }) : r.Step) + (r.Concurrent ? ` (${t("concurrent.short")})` : "");
+    const label = (r) => (every.get(r.Step)?.Every > 1 ? t("work.every", { step: r.Step, n: everyText({ ...every.get(r.Step), Times: 1 }, getLang()) }) : r.Step) + (r.Concurrent ? ` (${t("concurrent.short")})` : "");
     wb.append(cap, workChart(w.Rows.map((r) => ({ label: label(r), type: r.Type, typeLabel: t("type." + r.Type), start: r.Start, end: r.End, text: fmt3(r.Seconds) })),
       { width: chartWidth(wb), takt: study.Takt, taktLabel: t("chart.takt", { v: sec(study.Takt ?? 0) }), total: w.Total,
         format: (v) => v.toLocaleString(locale(), { maximumFractionDigits: v < 10 ? 1 : 0 }) }));
@@ -2917,7 +3022,7 @@ function renderStory(withFrames) {
     const meta = document.createElement("p");
     meta.className = "story-meta";
     // Seyrek adımda süre bir kez yapılışın süresidir; çevrim başına payı ayrıca yazılır.
-    const std = r?.Standard !== null && r?.Standard !== undefined ? (r.Every > 1 ? t("story.every", { s: sec(r.Standard), n: r.Every, c: sec(r.Contribution) }) : sec(r.Standard)) : "";
+    const std = r?.Standard !== null && r?.Standard !== undefined ? (r.Every > 1 ? t("story.every", { s: sec(r.Standard), n: everyText({ ...r, Times: 1 }, getLang()), c: sec(r.Contribution) }) : sec(r.Standard)) : "";
     meta.textContent = [def.Classification, def.Type ? t("type." + def.Type) : "", std].filter(Boolean).join(" · ");
     card.append(canvas, h, meta);
     for (const [text, cls] of [[def.Note ? t("now.note", { note: def.Note }) : "", ""], [def.Waste ? `${t("field.waste")}: ${t("waste." + def.Waste)}` : "", "story-waste"], [def.Idea ? `${t("field.idea")}: ${def.Idea}` : "", "story-idea"]]) {

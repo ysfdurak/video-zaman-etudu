@@ -39,7 +39,7 @@ public static class StudyRules
     public static List<string>? CleanModules(IEnumerable<string?>? value) =>
         value is null ? null : ModuleNames.Where(m => value.Contains(m)).ToList();
 
-    public static string CleanStatus(string? value) => value is "done" or "approved" ? value : "";
+    public static string CleanStatus(string? value) => value is "done" or "approved" or "reapprove" ? value : "";
 
     public static string CleanBasis(string? value) => value is "pending" or "confirmed" ? value : "";
 
@@ -51,11 +51,18 @@ public static class StudyRules
     {
         if (study.IsSampling) return false;
         string basis = CleanBasis(study.Basis);
-        return basis.Length > 0 ? basis == "pending" : study.Status != "approved" && NothingApplied(study);
+        return basis.Length > 0 ? basis == "pending" : study.Status is not ("approved" or "reapprove") && NothingApplied(study);
     }
 
+    /// <summary>
+    /// Pay oranı girilmedi mi? Oranı kullanıcı yazar, program koymaz; girilmemişse hesap paysızdır ve sonuç bunu söyler. Alan yoksa (eski etüt):
+    /// tempo ve tolerans onaylanmışsa 0 bilerek yazılmıştır (o sürümlerde boş pay onaylanamıyordu), onay alanı da yoksa girilmemiş sayılır. Web: allowanceMissing.
+    /// </summary>
+    public static bool AllowanceMissing(Study study) => !study.IsSampling && study.Settings.Allowance == 0 &&
+        !(study.Settings.AllowanceEntered ?? CleanBasis(study.Basis) == "confirmed");
+
     private static bool NothingApplied(Study study) =>
-        study.Settings.Pace == 100 && study.Settings.Allowance == 0 && study.StepPace.Count == 0 && study.Observations.All(o => o.Rating is null);
+        study.Settings.Pace == 100 && study.Settings.Allowance == 0 && study.Settings.MachineRate is null && study.StepPace.Count == 0 && study.Observations.All(o => o.Rating is null);
 
     /// <summary>Beklemedeki sonuç düz ortalama mı (tempo ya da pay uygulanmadı)? Tarayıcı: plainAverage.</summary>
     public static bool PlainAverage(Study study) => NothingApplied(study) && !study.Settings.RepeatedLow;
@@ -74,6 +81,7 @@ public static class StudyRules
         bool approved = study.Status == "approved";
         study.ApprovedBy = approved ? Clip(study.ApprovedBy, 80) ?? "" : "";
         study.ApprovedAt = approved ? CleanIsoDate(study.ApprovedAt) : "";
+        study.PriorApproval = CleanPriorApproval(study.PriorApproval);
     }
 
     /// <summary>Başka etütten adım listesi: tanımlar gelir, adım karesi (öteki videoya ait) gelmez.</summary>
@@ -182,6 +190,16 @@ public static class StudyRules
         return result;
     }
 
+    /// <summary>Elle yazılan "çevrimde kaç kez" sayıları: 1 ile StepTimesMax arasında; geçersizler atılır. Web: cleanStepTimes.</summary>
+    public const int StepTimesMax = 999;
+    public static Dictionary<string, int> CleanStepTimes(IEnumerable<KeyValuePair<string, int>>? value)
+    {
+        var result = new Dictionary<string, int>();
+        foreach (var (key, times) in value ?? Array.Empty<KeyValuePair<string, int>>())
+            if ((key ?? "").Trim() is { Length: > 0 } name && times is >= 1 and <= StepTimesMax) result[name] = times;
+        return result;
+    }
+
     public static double? CleanTakt(double? value) =>
         value is double v && double.IsFinite(v) && v > 0 && v < 1e7 ? v : null;
 
@@ -273,57 +291,148 @@ public static class StudyRules
     }
 
     /// <summary>
+    /// Düzenli iki çevrimde bir: adım her videoda sırayla var, yok, var diye gidiyor. En az dört çevrim ve videonun sonunda olmayan bir "yok" aranır.
+    /// clips: video başına çevrimler; true var, false yok, null bilinmiyor. Kuralın açıklaması web'de: everyOther.
+    /// </summary>
+    internal static bool EveryOther(IReadOnlyList<List<bool?>> clips)
+    {
+        var several = clips.Where(c => c.Count > 1).ToList();
+        var known = clips.SelectMany(c => c).Where(v => v is not null).ToList();
+        return several.Sum(c => c.Count) >= 4 && known.Count(v => v == true) * 3 <= known.Count * 2 && several.Any(c => c.Take(c.Count - 1).Contains(false)) &&
+            several.All(c => new[] { 0, 1 }.Any(phase => c.Select((v, i) => v is null || v == (i % 2 == phase)).All(x => x)));
+    }
+
+    /// <summary>
     /// Yarıda kesilen çevrimler: IncompleteCycles ile aynı kural, ama süresi güvenilmez kayıtta iş yapılmıştır, eksik sayılmaz. Bu çevrimde bir
     /// işin kaç kez yapıldığı bilinmez; tekrar ortalamasına girmez. Web: cutCycles.
     /// </summary>
-    public static IReadOnlySet<int> CutCycles(Study study)
+    public static IReadOnlySet<int> CutCycles(Study study, bool legacy = false)
     {
         var rows = study.Observations.Where(o => o.EndMs > o.StartMs && o.Mark is "" or "unreliable").ToList();
-        return CutEnds(study, rows.Select(o => o.Cycle).Distinct().Order().ToList(), rows).ToHashSet();
+        return CutEnds(study, rows.Select(o => o.Cycle).Distinct().Order().ToList(), rows, legacy).ToHashSet();
     }
 
-    private static IReadOnlyList<int> CutEnds(Study study, IReadOnlyList<int> cycles, IReadOnlyList<Observation> rows)
+    /// <summary>
+    /// Adım önceki çevrimlerin yarısından fazlasında görülmüşse (kaydı unutulmuş olabilir; düzenli iki çevrimde bir görülüyorsa değil: EveryOther) düzenli sayılır, ama yalnız son çevrimde ondan sonra
+    /// gelen hiçbir adım yoksa; karşılaştırılacak tek önceki çevrim varken de aynı koşul aranır. legacy: 7. kural ve öncesi. Web: cutEnds.
+    /// </summary>
+    private static IReadOnlyList<int> CutEnds(Study study, IReadOnlyList<int> cycles, IReadOnlyList<Observation> rows, bool legacy = false)
     {
         if (cycles.Count < 2) return Array.Empty<int>();
-        var stepsOf = cycles.ToDictionary(c => c, _ => new HashSet<string>());
-        foreach (var o in rows) if (stepsOf.TryGetValue(o.Cycle, out var set)) set.Add(o.Step);
+        var firstOf = cycles.ToDictionary(c => c, _ => new Dictionary<string, long>()); // çevrim → adım → adımın o çevrimdeki ilk anı
+        foreach (var o in rows)
+            if (firstOf.TryGetValue(o.Cycle, out var m) && !(m.TryGetValue(o.Step, out long at) && at <= o.StartMs)) m[o.Step] = o.StartMs;
         // Her videonun son çevrimi yarım kalmış olabilir (tek videoda yalnız son çevrim).
         var clipOfCycle = new Dictionary<int, int>();
         foreach (var o in rows) clipOfCycle[o.Cycle] = ClipOf(o.StartMs);
         var ends = cycles.GroupBy(c => clipOfCycle[c]).Select(g => g.Last()).ToList();
-        var earlier = cycles.Where(c => !ends.Contains(c)).Select(c => stepsOf[c]).ToList();
-        if (earlier.Count == 0) return Array.Empty<int>();
-        var required = earlier[0].Where(step => Math.Max(1, study.Frequency.GetValueOrDefault(step, 1)) == 1 && earlier.All(s => s.Contains(step))).ToList();
-        return ends.Where(cycle => required.Any(step => !stepsOf[cycle].Contains(step))).Order().ToList();
+        var earlier = cycles.Where(c => !ends.Contains(c)).Select(c => firstOf[c]).ToList();
+        int n = earlier.Count;
+        if (n == 0) return Array.Empty<int>();
+        var seen = earlier.SelectMany(m => m.Keys).Where(step => Math.Max(1, study.Frequency.GetValueOrDefault(step, 1)) == 1)
+            .GroupBy(step => step).ToDictionary(g => g.Key, g => g.Count());
+        // t, s'den sonra mı başlıyor: ikisinin birlikte görüldüğü önceki çevrimlerin çoğunda
+        bool After(string t, string step)
+        {
+            var both = earlier.Where(m => m.ContainsKey(t) && m.ContainsKey(step)).ToList();
+            return both.Count(m => m[t] > m[step]) * 2 > both.Count;
+        }
+        var byClip = cycles.GroupBy(c => clipOfCycle[c]).ToList();
+        bool Regular(string step) => EveryOther(byClip.Select(g => g.Select(c => (bool?)firstOf[c].ContainsKey(step)).ToList()).ToList());
+        // Tekrarlanan işin ortasında kesilme: çevrimin son işi önceki bütün çevrimlerde hep aynı sayıda, burada daha az yapılmış
+        var done = study.Observations.Where(o => o.EndMs > o.StartMs && o.Mark is "" or "unreliable").ToList();
+        bool CutInRepeat(int cycle)
+        {
+            var own = done.Where(o => o.Cycle == cycle).ToList();
+            string? last = own.OrderByDescending(o => o.StartMs).FirstOrDefault()?.Step;
+            var times = cycles.Where(c => !ends.Contains(c)).Select(c => done.Count(o => o.Cycle == c && o.Step == last)).ToList();
+            return n > 1 && times.All(v => v == times[0]) && own.Count(o => o.Step == last) < times[0];
+        }
+        return ends.Where(cycle => seen.Any(p =>
+        {
+            var here = firstOf[cycle];
+            if (here.ContainsKey(p.Key) || (legacy ? p.Value < n : !(p.Value * 2 > n && !Regular(p.Key)) && !CutInRepeat(cycle))) return false;
+            return legacy || (p.Value == n && n > 1) || !here.Keys.Any(t => After(t, p.Key));
+        })).Order().ToList();
     }
 
     /// <summary>
     /// Hesap kuralının sürümü (Study.Rule). 0: çevrimde birden çok kez yapılan adım bir kez girerdi (v2.7.4 ve öncesi). 1: yarım kalan son çevrim
-    /// tekrar ortalamasına girerdi (v2.9.0'a kadar). 2: makineden uzun süren eşzamanlı iş çevrime hiç girmezdi. 3: bugünkü. Hesap her etütte bugünkü kuralla yapılır. Web: RULE.
+    /// tekrar ortalamasına girerdi (v2.9.0'a kadar). 2: makineden uzun süren eşzamanlı iş çevrime hiç girmezdi. 3 (v2.10.0): tek çevrimde tekrar bir kez sayılır, bekleme tempoyla çarpılır, makineye dinlenme payı
+    /// eklenirdi, yalnız bazı çevrimlerde görülen adım her çevrimde varmış gibi sayılırdı. 9: bugünkü; 4-8 hiç kaydedilmedi, altı değişiklik ayrı numara taşır ki hangisinin sonucu değiştirdiği söylenebilsin
+    /// (3→4 tek çevrim, 4→5 bekleme, 5→6 makine, 6→7 seyrek adım, 7→8 unutulan kayıt varken yarım çevrim, 8→9 beklemeye pay yok). Yayımlanan numara başka anlama kullanılmaz. Hesap her etütte bugünkü kuralla yapılır. Web: RULE.
     /// </summary>
-    public const int CurrentRule = 3;
+    public const int CurrentRule = 9;
+    /// <summary>Alan 2. kuralla geldi; daha küçüğü yazılmadı. Web: RULE_WRITTEN.</summary>
+    public const int WrittenRule = 2;
     /// <summary>Paketten gelen ve kuralı yazılmamış etüt; içe alınınca kayıtta kalır. Web: RULE_UNKNOWN.</summary>
     public const int UnknownRule = -1;
     private static readonly DateTime Rule1From = new(2026, 12, 24, 0, 0, 0, DateTimeKind.Utc); // v2.7.5'in günü
 
     /// <summary>
     /// Eski kuralla kaydedilmiş etüt bugün başka sonuç veriyorsa önceki ve şimdiki toplam; fark yoksa ya da etüt bugünkü kuralla kaydedildiyse null.
-    /// Kural bilinmiyorsa (UnknownRule: paket tarih taşımaz) ve eski kurallardan biri bile başka sonuç veriyorsa Before null: ekran "değişmiş olabilir" der.
+    /// Why: sonucu değiştiren kurallar (k: k. kuraldan k+1.'ye geçiş), Parts: her birinin kaç saniye değiştirdiği (toplamları şimdiki − önceki). Kural bilinmiyorsa (UnknownRule: paket tarih taşımaz) eski kuralların hepsi aynı
+    /// sonucu veriyorsa önceki sayı bellidir; vermiyorsa Before null: ekran "değişmiş olabilir" der.
     /// Sınır: 1. kural çıktıktan sonra da eski programla kaydedilmiş etütte 0. kural ayırt edilemez. Web: resultChange.
     /// </summary>
-    public static (double? Before, double After, int? Rule)? ResultChange(Study study) =>
-        study.Rule >= CurrentRule ? null : ResultChange(study, study.Rule == UnknownRule ? null : study.Rule == 2 ? 2 : study.Updated.ToUniversalTime() < Rule1From ? 0 : 1);
+    public static (double? Before, double After, int? Rule, IReadOnlyList<int> Why, IReadOnlyList<double> Parts)? ResultChange(Study study) =>
+        study.Rule >= CurrentRule ? null : ResultChange(study, study.Rule == UnknownRule ? null : SavedRule(study));
+
+    /// <summary>Etüdün kaydedildiği kural: Rule'dan, yoksa kayıt tarihinden (UnknownRule burada ele alınmaz). Web: savedRule.</summary>
+    private static int SavedRule(Study study) => study.Rule is int r && r >= WrittenRule ? r : study.Updated.ToUniversalTime() < Rule1From ? 0 : 1;
+
+    /// <summary>
+    /// Onaylı etüdün sayısı kural değişikliğiyle değiştiyse "Onaylandı" sessizce kalmaz (C12): durum "reapprove" olur, onaylayan, tarih ve onaylanan
+    /// sayı PriorApproval'a geçer ve etüt sonradan değişse de kalır. Sayısı aynı kalan onaylı etüde dokunulmaz. Etüt okunurken çağrılır; ayrıntı web'de: reviewApproval.
+    /// </summary>
+    public static Study ReviewApproval(Study study)
+    {
+        if (study.Status != "approved" || study.IsSampling || study.Rule >= CurrentRule) return study;
+        var rules = study.Rule == UnknownRule ? new List<int> { 0, 1, 2 } : new List<int> { SavedRule(study) };
+        // Onay 1. kuraldan eskiyse onaylayanın gördüğü sayı 0. kuralın sayısıdır
+        if (study.Rule != UnknownRule && study.ApprovedAt.Length >= 10 && string.CompareOrdinal(study.ApprovedAt[..10], "2026-12-23") < 0) rules.Add(0);
+        try
+        {
+            double? Shown(int rule) => TotalStandard(Analysis.Steps(study, rule)).Total is double v ? Math.Round(v, 3) : null;
+            double? now = Shown(CurrentRule);
+            var old = rules.Select(Shown).ToList();
+            if (now is null || old.All(v => v == now)) return study;
+            study.PriorApproval = new PriorApproval { By = study.ApprovedBy, At = study.ApprovedAt, Total = old.All(v => v == old[0]) ? old[0] : null };
+            study.Status = "reapprove";
+            study.ApprovedBy = study.ApprovedAt = "";
+        }
+        catch (ArgumentException) { /* geçersiz ayar: Analiz ekranı nedeni kendisi söyler */ }
+        return study;
+    }
+
+    /// <summary>Web: cleanPriorApproval.</summary>
+    public static PriorApproval? CleanPriorApproval(PriorApproval? value)
+    {
+        if (value is null) return null;
+        var clean = new PriorApproval { By = Clip(value.By, 80) ?? "", At = CleanIsoDate(value.At), Total = value.Total is double v && double.IsFinite(v) && v > 0 ? v : null };
+        return clean.By.Length > 0 || clean.At.Length > 0 || clean.Total is not null ? clean : null;
+    }
+
+    /// <summary>Aynı kodlu kayıtlı etütte olup içe alınan dosyada olmayan yeni alanlar (elle yazılan tekrar, makine payı): dosya eski bir sürümde
+    /// kaydedilmiş olabilir. Web: losesNewFields.</summary>
+    public static bool LosesNewFields(Study stored, Study incoming) => !(incoming.Rule >= CurrentRule) &&
+        ((CleanStepTimes(stored.StepTimes).Count > 0 && CleanStepTimes(incoming.StepTimes).Count == 0) || (stored.Settings.MachineRate is not null && incoming.Settings.MachineRate is null));
 
     /// <summary>rule null: hangi eski kuralla kaydedildiği bilinmiyor.</summary>
-    public static (double? Before, double After, int? Rule)? ResultChange(Study study, int? rule)
+    public static (double? Before, double After, int? Rule, IReadOnlyList<int> Why, IReadOnlyList<double> Parts)? ResultChange(Study study, int? rule)
     {
         if (study.IsSampling) return null;
         try
         {
-            if (TotalStandard(Analysis.Steps(study)).Total is not double after) return null;
-            double? Old(int k) => TotalStandard(Analysis.Steps(study, k)).Total is double v && Math.Round(v, 3) != Math.Round(after, 3) ? v : null; // aynıysa null
-            if (rule is not int known) return Old(0) is null && Old(1) is null && Old(2) is null ? null : (null, after, null);
-            return Old(known) is double before ? (before, after, known) : null;
+            var totals = Enumerable.Range(0, CurrentRule + 1).Select(k => TotalStandard(Analysis.Steps(study, k)).Total).ToArray();
+            if (totals[CurrentRule] is not double after) return null;
+            double?[] shown = totals.Select(v => v is double x ? Shown(x) : (double?)null).ToArray();
+            if (rule is null && shown[0] == shown[1] && shown[1] == shown[2]) rule = 2;
+            if (rule is not int known)
+                return shown.Take(3).Any(v => v != shown[CurrentRule]) ? (null, after, null, Array.Empty<int>(), Array.Empty<double>()) : null;
+            if (totals[known] is not double before || shown[known] == shown[CurrentRule]) return null;
+            var why = Enumerable.Range(known, CurrentRule - known).Where(k => shown[k] != shown[k + 1]).ToArray();
+            return (before, after, known, why, why.Select(k => Shown(shown[k + 1]!.Value - shown[k]!.Value)).ToArray());
         }
         catch (ArgumentException) { return null; } // geçersiz ayar: Analiz ekranı nedeni kendisi söyler
     }
@@ -357,6 +466,20 @@ public static class StudyRules
         var list = rows.Where(r => !r.Concurrent).ToList();
         var with = list.Where(r => r.Contribution is not null).ToList();
         return (with.Count > 0 ? with.Sum(r => r.Contribution!.Value + r.Overrun) : null, list.Any(r => r.Contribution is null && r.Count > 0));
+    }
+
+    /// <summary>Ekranda yazılan üç basamaklı sayı. Web: shown.</summary>
+    public static double Shown(double v) => double.Parse(v.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture), System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// Toplamın iş ve bekleme kısmı, ekranda yazıldığı gibi üç basamakla: Work + Waiting = ekrandaki toplam. Türü "Bekleme" olan adım yoksa null. Web: splitTotal.
+    /// </summary>
+    public static (double Work, double Waiting)? SplitTotal(IReadOnlyList<StepResult> rows)
+    {
+        var waiting = rows.Where(r => r.Waiting && !r.Concurrent && r.Contribution is not null).ToList();
+        if (TotalStandard(rows).Total is not double total || waiting.Count == 0) return null;
+        double w = Shown(waiting.Sum(r => r.Contribution!.Value));
+        return (Shown(Shown(total) - w), w);
     }
 
     /// <summary>v2.3: eşzamanlı (iç iş) adımların katkı toplamı (sn/çevrim); eşzamanlı adım yoksa null. Web: totalStandard().Concurrent.</summary>
@@ -753,22 +876,26 @@ public static class StudyRules
         { ("Body", new[] { "Posture", "Weight" }), ("Environment", new[] { "Light", "Noise" }), ("Mental", new[] { "Attention", "Monotony" }) };
     /// <summary>İkinci sütunun yük satırlarının bittiği ağırlık (kg; Abu Bakar vd. Tablo 4). Web: SECOND_COLUMN_MAX_KG.</summary>
     public const double SecondColumnMaxKg = 20;
-    private static readonly (int Pounds, int Percent)[] WeightTable =
+    public const double PoundKg = 0.45359237;
+    /// <summary>Niebel ve Freivalds 2009, Tablo 11.9, s. 456. Kg karşılığı ve ara değerin üst satıra yuvarlanması bizim. Web: WEIGHT_TABLE.</summary>
+    public static readonly (int Pounds, int Percent)[] WeightTable =
         { (5, 0), (10, 1), (15, 2), (20, 3), (25, 4), (30, 5), (35, 7), (40, 9), (45, 11), (50, 13), (60, 17), (70, 22) };
 
     /// <summary>
-    /// Kişisel ihtiyaç (5 ya da 7) + temel yorgunluk 4 + koşullar; kg tablonun bir üst satırına yuvarlanır. İkinci sütunda yük payı
+    /// Kişisel ihtiyaç (kullanıcının yazdığı oran) + temel yorgunluk 4 + koşullar; second verilmezse %7 eski etüdün ikinci sütunudur; kg tablonun bir üst satırına yuvarlanır. İkinci sütunda yük payı
     /// birinci sütundan alınır (WeightFirstColumn) ve 20 kg üstü OverWeight. Web: suggestAllowance.
     /// </summary>
-    public static AllowanceSuggestion SuggestAllowance(IReadOnlyDictionary<string, int> answers, double weightKg, int personal = 5)
+    public static AllowanceSuggestion SuggestAllowance(IReadOnlyDictionary<string, int> answers, double weightKg, double personal = 5, bool? column2 = null)
     {
-        if (!PersonalOptions.Contains(personal)) personal = PersonalOptions[0];
-        bool second = personal == PersonalOptions[1];
+        if (!PersonalValid(personal)) personal = PersonalOptions[0];
+        bool second = column2 ?? personal == PersonalOptions[1];
         double kg = double.IsFinite(weightKg) ? Math.Max(0, weightKg) : (weightKg > 0 ? double.MaxValue : 0);
-        double pounds = kg / 0.45359237;
+        double pounds = kg / PoundKg;
         int row = Array.FindIndex(WeightTable, x => pounds <= x.Pounds + 1e-9);
         int weight = (row < 0 ? WeightTable[^1] : WeightTable[row]).Percent;
-        var lines = new List<AllowanceLine> { new("Personal", null, null, personal), new("Basic", null, null, 4) };
+        var lines = new List<AllowanceLine>();
+        if (personal > 0) lines.Add(new("Personal", null, null, personal));
+        lines.Add(new("Basic", null, null, 4));
         int fatigue = 4;
         foreach (var (_, keys) in AllowanceGroups)
             foreach (var key in keys)
@@ -783,18 +910,19 @@ public static class StudyRules
     }
 
     /// <summary>Saklanan cevaplarla öneri (Personal, Weight ve soru dizinleri tek sözlükte). Web: suggestAllowance(answers).</summary>
-    public static AllowanceSuggestion SuggestAllowance(IReadOnlyDictionary<string, double> answers) =>
+    public static AllowanceSuggestion SuggestAllowance(IReadOnlyDictionary<string, double> answers, bool? column2 = null) =>
         SuggestAllowance(answers.Where(p => AllowanceFactors.ContainsKey(p.Key)).ToDictionary(p => p.Key, p => (int)p.Value),
-            answers.TryGetValue("Weight", out var kg) ? kg : 0, answers.TryGetValue("Personal", out var pe) ? (int)pe : 5);
+            answers.TryGetValue("Weight", out var kg) ? kg : 0, answers.TryGetValue("Personal", out var pe) ? pe : 5, column2);
+    public static bool PersonalValid(double value) => double.IsFinite(value) && value >= 0 && value < 100;
 
     /// <summary>
-    /// "Bu oranı yaz" ile saklanan cevaplar (v2.6, isteğe bağlı): Personal 5 ya da 7 zorunlu, soru dizini 1..n−1 tamsayı, Weight &gt; 0
+    /// "Bu oranı yaz" ile saklanan cevaplar (v2.6, isteğe bağlı): Personal (kullanıcının yazdığı oran, 0 ile 100 arası) zorunlu, soru dizini 1..n−1 tamsayı, Weight &gt; 0
     /// (1000 ile sınırlı). Sıra: Personal, sonra soruların sırası. Web: cleanAllowanceAnswers.
     /// </summary>
     public static Dictionary<string, double> CleanAllowanceAnswers(IDictionary<string, double>? value)
     {
         var result = new Dictionary<string, double>();
-        if (value is null || !value.TryGetValue("Personal", out var personal) || !PersonalOptions.Any(x => x == personal)) return result;
+        if (value is null || !value.TryGetValue("Personal", out var personal) || !PersonalValid(personal)) return result;
         result["Personal"] = personal;
         foreach (var (_, keys) in AllowanceGroups)
             foreach (var key in keys)
@@ -811,10 +939,14 @@ public static class StudyRules
     {
         var answers = CleanAllowanceAnswers(study.AllowanceAnswers);
         if (answers.Count == 0) return Array.Empty<AllowanceLine>();
-        var s = SuggestAllowance(answers);
         var parts = MatchingParts(study.AllowanceParts, study.Settings.Allowance);
-        return parts.TryGetValue("Personal", out var p) && p == s.Personal && parts.TryGetValue("Fatigue", out var f) && f == s.Fatigue
-            ? s.Lines : Array.Empty<AllowanceLine>();
+        // Önce kitaptaki tek sütun, tutmazsa eski etüdün ikinci sütunu (%7)
+        foreach (bool column2 in answers["Personal"] == PersonalOptions[1] ? new[] { false, true } : new[] { false })
+        {
+            var s = SuggestAllowance(answers, column2);
+            if (parts.GetValueOrDefault("Personal") == s.Personal && parts.TryGetValue("Fatigue", out var f) && f == s.Fatigue) return s.Lines;
+        }
+        return Array.Empty<AllowanceLine>();
     }
 
     /// <summary>İlk video adı (inceleme C51): yalnız dosya adı, en çok 260 karakter; bugünkü adla aynıysa boş (tarayıcıdaki cleanOriginalVideoName).</summary>

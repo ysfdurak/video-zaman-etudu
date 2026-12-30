@@ -14,11 +14,11 @@ const R = (start, end, Step, Cycle = 1, extra = {}) => newObservation({ StartMs:
 const pack = (st) => importPackage(new TextEncoder().encode(exportPackage(st)));
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≠ ${b}`);
 
-test("makine adımına genel tempo uygulanmaz; adıma özel tempo girilirse o geçerli", () => {
+test("makine adımına genel tempo uygulanmaz; adıma özel tempo girilirse o geçerli; eski anahtar sonucu değiştirmez ama korunur", () => {
   const st = newStudy({ Name: "E", Code: "K", Steps: [{ Name: "El", Classification: "" }, { Name: "Mak", Classification: "", Type: "Machine" }],
     Observations: [R(0, 1000, "El"), R(1000, 3000, "Mak")], Settings: { ...newStudySettings(), Pace: 110, Allowance: 10 } });
   const by = () => Object.fromEntries(analyzeSteps(st).map((r) => [r.Step, r]));
-  near(by().El.Standard, 1 * 1.1 * 1.1); near(by().Mak.Standard, 2 * 1.1); assert.equal(by().Mak.Pace, 100);
+  near(by().El.Standard, 1 * 1.1 * 1.1); near(by().Mak.Standard, 2); assert.equal(by().Mak.Pace, 100); // 28 Aralık 2026: dinlenme payı makineye eklenmez (öncesi 2,2)
   st.Settings.MachineAllowance = false;
   near(by().Mak.Standard, 2); near(by().El.Standard, 1.21);
   assert.equal(pack(st).Settings.MachineAllowance, false);
@@ -78,7 +78,7 @@ test("listede iş örneklemesi: ölçüm sayısı gözlemdir, hedefe kalan söyl
   const st = newStudy({ Name: "E", Code: "K", StudyType: "sampling", Categories: [{ Name: "A", Classification: "VA" }, { Name: "B", Classification: "NVA" }] });
   const add = (n, Category) => { for (let i = 0; i < n; i++) st.Samples.push({ AtMs: st.Samples.length * 1000, Category }); };
   assert.equal(measureCount(st), 0); assert.equal(samplesLeft(st), null);
-  add(1, "A"); assert.deepEqual([measureCount(st), samplesLeft(st)], [1, 29]);
+  add(1, "A"); assert.deepEqual([measureCount(st), samplesLeft(st)], [1, 99]);
   add(25, "A"); add(14, "B"); assert.deepEqual([measureCount(st), samplesLeft(st)], [40, 310]);
   assert.equal(measureCount(newStudy({ Observations: [R(0, 1000, "A")] })), 1);
 });

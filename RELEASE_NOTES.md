@@ -1,3 +1,28 @@
+# v1.16.0 (tarayıcı) · v2.11.0 (Windows) · Video İş Etüdü — sahaya uyan hesap kuralları
+
+30 Aralık 2026.
+
+**Saha kararları: bazı kayıtlı etütlerin sonucu değişir (iki sürüm).** Değişen etüt açılınca üstte tek satır: önceki süre, şimdiki süre ve her nedenin kaç saniye değiştirdiği. Dosyalar olduğu gibi açılır, hiçbir kayıt silinmez.
+
+- **Tek çevrimlik etüt:** üç etiket kaydı üç kez yapılmış sayılır (4 sn alma + 3 × 2 sn: 6 yerine 10 sn). Sonucun üstünde "Etiketle: tek çevrimde 3 kez ölçüldü, 3 kez yapılmış sayıldı" yazar; aynı işi yalnız örnek için ölçtüyseniz yanındaki "Çevrimde kaç kez?" kutusuna 1 yazın, sonuç 6 sn olur.
+- **Beklemeye tempo ve dinlenme payı uygulanmaz**, işin payı aynı kalır; bekleme sonuçta ayrı yazılır: "40 sn: 30 iş, 10 bekleme". Tempo %110, pay %10 ile 10 sn bekleme 12,1 yerine 10 sn.
+- **Makineye dinlenme payı eklenmez.** Yükleme 10 + pres 40 + boşaltma 10, tempo %110, pay %10: 68,2 yerine 64,2 sn; 42 sn taktta yanlış alarm kalktı. Gerekirse ayrı "Makine payı %" yazılır, varsayılan 0.
+- **Az çevrimde görülen iş** görüldüğü çevrimlere bölünür: 10 sn iş + 5 çevrimin 1'inde 120 sn hazırlık: 130 yerine 34 sn. Sonucun üstünde hangi hesabın uygulandığı ve "Kaç çevrimde bir?" kutusu var; yazdığınız sayı her zaman üstündür. Çevrimlerin yarısından fazlasında görülen adım bölünmez; eksik kayıt sayısı yazılır, yanında aynı kutu çıkar. **Düzenli iki çevrimde bir yapılan iş** (var, yok, var, yok) ayrıca bölünür: 6 çevrim, 10 sn iş + iki çevrimde bir 20 sn kontrol: 30 yerine 20 sn. Tek videoda en az 4 çevrim, birden çok videoda her birinde sıra tutmalı ve videolardan en az biri 3 çevrim olmalı. Daha kısa çekimde ya da sırası bozulan işte sıklığı kutuya siz yazın.
+- **Pay oranını siz yazarsınız.** Boşsa süre paysız hesaplanır ve sonucun üstünde, Excel'de ve yazdırmada hatırlatılır; iş engellenmez. Payınız yoksa 0 yazın. "Oranı bilmiyorum" yardımında %5 / %7 seçimi kalktı, kişisel ihtiyaç oranını siz yazarsınız; eski etütlerin sonucu değişmez.
+- **"Hesabı göster":** her adımın ölçülen süresi, temposu, payı, tekrarı ve katkısı tek tabloda; Excel'de "Hesap" sayfası.
+- **Yük payı isteğe bağlı:** kg kutusu yerine kaynağı yazılı tablo; varsayılan kapalı. Eski etütteki cevap ve oran korunur.
+- Tempo kutusunun altında sabit açıklama. İş örneklemesinde 30 gözlem "kaba bakış", ilk hedef 100; ± payı oranın yanında.
+- **Onaylı etüdün sayısı değiştiyse "Onaylandı" kalmaz:** durum "Yeniden onay gerekir" olur. Önceki onaylayan, tarih ve onaylı süre ekranda ve Excel'de durur, etüt değişse de silinmez. Sayısı değişmeyen onaylı etüt aynen kalır.
+- **Kısa ekran ve kâğıt:** "Yetersiz" kartı ilk üç adımı yazar, gerisi düğmeyle açılır. Kâğıtta boş sıklık kutusu çıkmaz. Excel'de "Her N çevrimde" 3,5 artık sayıdır.
+- **Bir kaydı unutulmuş etütte yarım son çevrim yine tanınıyor.**
+- **Sınırı: kısa etütte unutulan kayıt.** Bölme kuralı, unutulan kaydı seyrek iş sanabilir ve süre eksik çıkar. Denemede kayıtların %1 / %5 / %20'si unutulunca yanlış çıkan etüt: 4 çevrimde %1,4 / %6,2 / %19; sonuncusu yarım 5 çevrimde %1,1 / %6,8 / %24. 10 çevrimde %5 unutmada %0,1. Sonucun üstündeki satıra bakın; iş her çevrimde yapılıyorsa "Kaç çevrimde bir?" kutusuna 1 yazın.
+- Paket: isteğe bağlı `StepTimes`, `Settings.MachineRate`, `Settings.AllowanceEntered` ve `PriorApproval`.
+- **Paylaşan herkes yeni sürümü kullansın.** Eski sürüm yeni paketi açar ama eski kuralla başka sayı gösterir; orada kaydedilen dosyada elle yazılan "Çevrimde kaç kez", makine payı ve önceki onay kaydı **kaybolur**, eski sürüm bunu söyleyemez. Aynı kodlu etüdünüz kayıtlıysa yeni sürüm içe alırken uyarır; kayıtlı değilse anlayamaz.
+
+- Hesap adımları tablosunda, makineden uzun süren iç işin toplama eklenen kısmı artık kendi satırında; satırlar toplamı tutar.
+
+Testler: `Web/tests/v33.test.mjs`, `Web/tests/v34.test.mjs`, `Checks/ExtraChecks.cs` ("saha:").
+
 # v1.15.6 (tarayıcı) · v2.10.0 (Windows) · Video İş Etüdü — standart süre düzeltmeleri
 
 30 Aralık 2026. Üç durumda standart süre kısa çıkıyordu; düzeldi. Eski etüdünüzü açınca sonuç değişirse program söyler.

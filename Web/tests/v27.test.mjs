@@ -64,17 +64,17 @@ test("H1-1: gereken operatör ve istasyon yalnız operatör işiyle (Rother ve H
   const st = pressStudy();
   const b = adv.lineBalance(st);
   near(b.Total, 23, 1e-9, "operatör işi 11,5 + 11,5");
-  near(b.MachineTotal, 46);
+  near(b.MachineTotal, 40);
   assert.equal(b.MinOperators, 1, "23 sn < takt 30: tek operatör yeter (eski: 3)");
   assert.deepEqual(b.OverTakt, [], "operatör yükü taktı aşmıyor");
-  assert.deepEqual(b.MachineOverTakt, ["Pres"], "Pres 46 sn > 30: makine kapasitesi sorunu, ayrı söylenir");
-  near(b.Stations[0].Load, 23); near(b.Stations[0].MachineLoad, 46);
+  assert.deepEqual(b.MachineOverTakt, ["Pres"], "Pres 40 sn > 30: makine kapasitesi sorunu, ayrı söylenir");
+  near(b.Stations[0].Load, 23); near(b.Stations[0].MachineLoad, 40);
   assert.equal(b.Stations[0].Steps.find((x) => x.Step === "Pres").Machine, true);
   near(adv.standardWork(st).Operator, b.Total, 1e-9, "standart iş tablosundaki operatör süresiyle aynı");
   const tc = adv.taktCheck(st, inProcessOrder(st, analyzeSteps(st)));
   near(tc.Operator, 23); near(tc.Operators, 23 / 30); near(tc.Load, 23 / 30 * 100);
   assert.deepEqual(tc.MachineOver, ["Pres"]);
-  near(totalStandard(analyzeSteps(st)).Total, 69, 1e-9, "çevrim başına standart süre değişmez");
+  near(totalStandard(analyzeSteps(st)).Total, 63, 1e-9, "11,5 + 40 + 11,5: dinlenme payı makineye eklenmez");
   // Otomatik dengeleme makine süresiyle istasyon doldurmaz
   assert.deepEqual([...adv.autoBalance(st, 30).values()], ["1", "1", "1"]);
 });
@@ -149,10 +149,11 @@ test("H2-2: tekrar eden süre seçiliyse yeterlilik 'ortalamaya göre' yazar (Ex
   assert.equal(reportSheets(repeatedStudy("lowest"), new Date(2026, 11, 17), "en")[2].rows[1][10], "Insufficient (for the mean)");
 });
 
-test("H4-1 ve H5-1: ILO önerisinin kaynak notu sütun seçimini ve tabanı söyler (v1.14'te iki soru eklendi: v28.test.mjs)", () => {
+test("H4-1 ve H5-1: ILO önerisinin kaynak notu tabanı ve sayfayı söyler; oranı program koymaz (v1.14'te iki soru eklendi: v28.test.mjs)", () => {
   const tr = DICT.tr["w.al.source"], en = DICT.en["w.al.source"];
-  for (const word of ["sütununu seçer", "yük payı birinci sütundandır", "× (1 + p)"]) assert.ok(tr.includes(word), word);
-  for (const word of ["picks the table’s column", "load allowance from the first column", "× (1 + p)"]) assert.ok(en.includes(word), word);
+  for (const word of ["s. 456", "× (1 + p)"]) assert.ok(tr.includes(word), word);
+  for (const word of ["p. 456", "× (1 + p)"]) assert.ok(en.includes(word), word);
+  assert.ok(DICT.tr["w.al.Personal.ex"].includes("%5") && DICT.tr["w.al.Personal.ex"].includes("siz yazın") && !DICT.tr["w.al.Personal.7"]);
   // v1.14.1: zihinsel yük ve usandırıcılık soru değil; kutunun altında kısa not
   assert.ok(DICT.tr["w.al.noMental"].includes("usandırıcılık") && DICT.en["w.al.noMental"].includes("tediousness"));
 });

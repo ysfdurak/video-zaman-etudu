@@ -185,19 +185,22 @@ async def main():
         ozet = await page.inner_text("#summary")
         check("onay öncesi sonuç standart süre değil, kapasite yok", "Çevrim başına standart süre" not in ozet and "geçici süre" in ozet and "Saatlik kapasite" not in ozet, ozet)
         check("tolerans boş gelir", await page.input_value("#allowance") == "")
-        await page.click("#basis-ok"); await page.wait_for_timeout(150)
-        check("tolerans boşken onaylanmaz, ne yapılacağı yazar", await page.is_visible("#basis-ok") and "0 yazın" in await page.inner_text("#settings-error"), await page.inner_text("#settings-error"))
+        check("pay girilmedi: onay beklerken tek satır hatırlatma", "Pay oranı girilmedi" in await page.inner_text("#allowance-missing") and "Standart süre değil" not in ozet, await page.inner_text("#allowance-missing"))
         await page.click("#basis-skip"); await page.wait_for_timeout(200)
         check("Bilmiyorum: kutu kapanır, sonuç standart süre olmaz", not await page.is_visible("#basis-ok") and "Çevrim başına standart süre" not in await page.inner_text("#summary"))
         await page.click("#basis-box > summary")
         check("tempo ve tolerans adımı açık, öteki ayarlar katlı", await page.is_visible("#pace") and await page.is_visible("#basis-ok") and not await page.is_visible("#confidence") and "onay bekliyor" in await page.inner_text("#basis-summary"))
         await page.fill("#allowance", "12"); await page.press("#allowance", "Tab"); await page.wait_for_timeout(300)
-        check("ayar değişince uygulanır ama onay sayılmaz", await page.is_hidden("#allowance-warn") and "tolerans %12" in await page.inner_text("#summary") and "Çevrim başına standart süre" not in await page.inner_text("#summary"))
+        check("ayar değişince uygulanır ama onay sayılmaz", await page.is_hidden("#allowance-missing") and "tolerans %12" in await page.inner_text("#summary") and "Çevrim başına standart süre" not in await page.inner_text("#summary"))
         await page.fill("#pace", "x"); await page.click("#basis-ok"); await page.wait_for_timeout(200)
         check("hatalı değerle onaylanmaz", await page.is_visible("#settings-error") and await page.is_visible("#basis-ok"))
         await page.fill("#pace", "100"); await page.click("#basis-ok"); await page.wait_for_timeout(300)
         check("onaydan sonra standart süre ve kapasite, adım kapanır", "Çevrim başına standart süre" in await page.inner_text("#summary") and "Saatlik kapasite" in await page.inner_text("#summary") and "Ön sonuç" in await page.inner_text("#summary")
               and not await page.is_visible("#pace") and "tempo %100 · tolerans %12" in await page.inner_text("#basis-summary"), await page.inner_text("#basis-summary"))
+        for deger, gorunur in (("", True), ("0", False), ("12", False)):
+            await page.evaluate("document.getElementById('basis-box').open=true"); await page.fill("#allowance", deger); await page.press("#allowance", "Tab"); await page.wait_for_timeout(250)
+            check(f"pay '{deger}': hatırlatma {'var' if gorunur else 'yok'}, iş engellenmez", await page.is_visible("#allowance-missing") == gorunur and "Çevrim başına standart süre" in await page.inner_text("#summary") and await page.is_hidden("#settings-error"), await page.input_value("#allowance"))
+        await page.evaluate("document.getElementById('basis-box').open=false")
         await page.click("#basis-box > summary")
         # v2.3 (C24): yeni etüt pay yöntemi "normal sürenin yüzdesi"; kullanılan formül özet kartında
         check("C24 yeni etütte pay yöntemi × (1 + p), formül özette", await page.input_value("#allowance-method") == "normal"
@@ -420,31 +423,48 @@ async def main():
         check("v1.13 tek videoda video satırı gizli, ekleme düğmesi görünür", await page.is_hidden("#clip-row") and await page.is_visible("#clip-add"))
         await page.click("#tab-3"); await page.click("#st-sum"); await page.wait_for_timeout(200)
         await page.fill("#pace", "110"); await page.press("#pace", "Tab"); await page.wait_for_timeout(150)
-        await page.click("#allowance-help summary"); await page.select_option("#alq-Posture", "1"); await page.fill("#alq-Weight", "8"); await page.wait_for_timeout(100)
+        await page.click("#allowance-help summary"); await page.select_option("#alq-Posture", "1"); await page.click("#alw-box summary"); await page.click("#alw-table input[value='20']"); await page.wait_for_timeout(100)
         # v1.14 (yöntem uygunluğu kararları): kişisel ihtiyaç en üstte, sorular üç başlıkta, sonuç kalem kalem; v1.14.1: zihinsel yük ve usandırıcılık yok, altta not
         legends = await page.locator("#allowance-help legend").all_inner_texts()
         check("v1.14 öneri soruları üç başlıkta (Bedensel, Ortam, Zihinsel)", [x.strip() for x in legends] == ["Bedensel", "Ortam", "Zihinsel"], legends)
         check("v1.14.1 zihinsel yük ve usandırıcılık sorusu yok; kutunun altında not", await page.locator("#alq-MentalStrain, #alq-Tediousness").count() == 0
               and "kendi tolerans (ya da tempo) değerinize ekleyin" in await page.evaluate("document.getElementById('allowance-help').lastElementChild.textContent"), await page.evaluate("document.getElementById('allowance-help').lastElementChild.outerHTML"))
-        await page.select_option("#alq-Personal", "7"); await page.wait_for_timeout(100)
+        await page.click("#al-apply"); await page.wait_for_timeout(100)
+        check("kişisel ihtiyaç boşken oran yazılmaz, hatırlatılır", "Kişisel ihtiyaç payını yazın" in await page.inner_text("#al-note") and await page.input_value("#allowance") == "", await page.inner_text("#al-note"))
+        await page.fill("#alq-Personal", "7"); await page.wait_for_timeout(100)
         lines = await page.locator("#al-lines li").all_inner_texts()
-        check("v1.14 ikinci sütun + ayakta + 8 kg: %18, dört kalem", "%18" in await page.inner_text("#al-result") and len(lines) == 4
-              and "İş yapılırken duruş: Ayakta: %4" in lines, lines)
-        note = await page.inner_text("#al-note") if await page.is_visible("#al-note") else ""
-        check("v1.14 ikinci sütunda yük payının birinci sütundan alındığı yazar", "birinci sütunundan" in note, note)
-        await page.select_option("#alq-Personal", "5"); await page.wait_for_timeout(100)
-        check("v1.14 birinci sütunda not yok, dört kalem", await page.is_hidden("#al-note") and await page.locator("#al-lines li").count() == 4)
+        check("yazılan %7 + ayakta 2 + 8 kg 3 + temel 4: %16, dört kalem", "%16" in await page.inner_text("#al-result") and len(lines) == 4
+              and "İş yapılırken duruş: Ayakta: %2" in lines, lines)
+        await page.fill("#alq-Personal", "5"); await page.wait_for_timeout(100)
+        check("v1.14 not yok, dört kalem", await page.is_hidden("#al-note") and await page.locator("#al-lines li").count() == 4)
         check("v1.13 tolerans önerisi: 5 + 4 + ayakta 2 + 8 kg 3 = 14", "%14" in await page.inner_text("#al-result"), await page.inner_text("#al-result"))
         await page.click("#al-apply"); await page.wait_for_timeout(200)
         check("v1.13 öneri alanı doldurur ama onaylamaz", await page.input_value("#allowance") == "14" and "onay bekliyor" in await page.inner_text("#basis-summary"))
         await page.click("#basis-ok"); await page.wait_for_timeout(250)
         uz = await page.inner_text("#summary")
-        # Yükle: ort. 2,1 × 1,10 × 1,14 = 2,633; Presle: ort. 2,9 × 1,14 = 3,306 → 5,939
-        check("v1.13 makine adımına tempo uygulanmaz", "5,939 sn" in uz and "Makine adımı (Presle)" in uz, uz)
+        # Yükle: ort. 2,1 × 1,10 × 1,14 = 2,633; Presle: ort. 2,9, tempo ve tolerans yok → 5,533
+        check("makine adımına tempo ve tolerans uygulanmaz", "5,533 sn" in uz and "Makine adımı (Presle)" in await page.evaluate("document.getElementById('calc-note').textContent") and "Makine adımı" not in uz, uz)
         check("v1.13 yeterlilik kapsamını söyler", "1 video, 1 operatör" in uz and "başka operatörde de ölçün" in uz, uz)
-        await page.click("#basis-box summary"); await page.uncheck("#machine-allowance"); await page.wait_for_timeout(200)
+        await page.click("#basis-box summary"); await page.fill("#machine-rate", "5"); await page.press("#machine-rate", "Tab"); await page.wait_for_timeout(200)
         uz = await page.inner_text("#summary")
-        check("v1.13 makine adımına tolerans isteğe bağlı", "5,533 sn" in uz and "Makine adımına tolerans eklenmedi" in uz, uz)
+        check("makine payı %5 yalnız makineye: 2,633 + 3,045 = 5,678", "5,678 sn" in uz and "makine payı %5" in await page.evaluate("document.getElementById('calc-note').textContent"), uz)
+        await page.fill("#machine-rate", "100"); await page.press("#machine-rate", "Tab"); await page.wait_for_timeout(200)
+        err = await page.inner_text("#settings-error") if await page.is_visible("#settings-error") else ""
+        check("makine payı 100 reddedilir", "Makine payı" in err, err)
+        await page.fill("#machine-rate", "5"); await page.press("#machine-rate", "Tab"); await page.wait_for_timeout(200)
+        note = await page.inner_text("#pace-fixed")
+        check("tempo kutusunun altında sabit açıklama", "60 sn" in note and "72 sn" in note, note)
+        # Çevrimde kaç kez elle: 3 × 2,633 + 3,045 = 10,945; boşaltınca kayıtlardan
+        for deger, beklenen in (("3", "10,945 sn"), ("", "5,678 sn")):
+            await page.click("#st-steps"); await page.locator("#results tbody tr", has_text="Yükle").click()
+            await page.fill("#step-times", deger); await page.click("#apply-step"); await page.wait_for_timeout(200)
+            await page.click("#st-sum"); uz = await page.inner_text("#summary")
+            check(f"çevrimde kaç kez elle: '{deger}'", beklenen in uz, uz)
+        # Hesap adımları kapalı başlar, açılınca satırlar ve toplam görünür
+        check("hesap adımları kapalı başlar", await page.locator("#calc-box[open]").count() == 0)
+        await page.click("#calc-box summary"); satirlar = await page.locator("#calc tbody tr").all_inner_texts()
+        check("hesap adımları: 2,100 × 110 = 2,310, %14 insan payı, 2,633; makine %5; toplam 5,678", len(satirlar) == 3 and all(x in satirlar[0] for x in ("2,100", "110", "2,310", "%14 insan payı", "2,633"))
+              and "%5 makine payı" in satirlar[1] and "5,678" in satirlar[2], str(satirlar))
         # v1.13.4 (H2-3): tempo 50–150 dışı kabul edilir ama uyarılır. Karar 19 Aralık 2026: %10–%300 dışı reddedilir.
         await page.fill("#pace", "1000"); await page.press("#pace", "Tab"); await page.wait_for_timeout(200)
         err = await page.inner_text("#settings-error") if await page.is_visible("#settings-error") else ""
@@ -468,11 +488,11 @@ async def main():
         uz = await page.inner_text("#summary")
         check("H3-1 evet: × (1 + p) ve %14 yazılır", await page.input_value("#allowance-method") == "normal" and await page.input_value("#allowance") == "14"
               and "× (1 + %14" in uz and "Pay yöntemi “Normal sürenin yüzdesi" in await status(), await status())
-        # v1.13.4 (H1-1): takt 2,7 sn: operatör işi Yükle 2,633 sn (makine hariç) taktın içinde; Presle 2,900 sn makine taktı aşar
+        # v1.13.4 (H1-1): takt 2,7 sn: operatör işi Yükle 2,633 sn (makine hariç) taktın içinde; Presle 2,900 × 1,05 = 3,045 sn, makine taktı aşar
         await page.evaluate("(()=>{const t=document.getElementById('takt'); t.value='2,7'; t.dispatchEvent(new Event('change'))})()"); await page.wait_for_timeout(250)
         uz = await page.inner_text("#summary")
         check("H1-1 takt uyumu operatör işiyle, makine ayrı", "Operatör işi 2,633 sn (makine adımları hariç)" in uz and "Gereken operatör: 0,98" in uz
-              and "Makine Presle: 2,900 sn, taktı aşıyor" in uz and "Takt aşılıyor" not in uz, uz)
+              and "Makine Presle: 3,045 sn, taktı aşıyor" in uz and "Takt aşılıyor" not in uz, uz)
         await page.click("#tab-2"); await page.wait_for_timeout(100)
         async with page.expect_file_chooser() as fc: await page.click("#clip-add")
         await (await fc.value).set_files(other); await page.wait_for_function("document.getElementById('status').textContent.includes('2. video eklendi')")
@@ -501,7 +521,7 @@ async def main():
         async with page.expect_download() as d:
             await page.click("#tab-0"); await page.locator("#studies tbody tr", has_text="UZ-1").click(); await page.click("#export")
         pk = await d.value; up = os.path.join(OUT, pk.suggested_filename); await pk.save_as(up); data = json.load(open(up, encoding="utf-8"))
-        check("v1.13 pakette ek video ve makine toleransı", data.get("ExtraVideos") == [{"Name": "farkli-ad.mp4", "Operator": "Veli"}] and data["Settings"].get("MachineAllowance") is False, str(data.get("ExtraVideos")))
+        check("pakette ek video ve makine payı", data.get("ExtraVideos") == [{"Name": "farkli-ad.mp4", "Operator": "Veli"}] and data["Settings"].get("MachineRate") == 5, str(data.get("ExtraVideos")))
         # 12 Toplu yedek ve geri yükleme
         await page.click("#tab-0"); await page.wait_for_timeout(200)
         total = await page.locator("#studies tbody tr").count()
@@ -600,6 +620,74 @@ async def main():
             yedek = pathlib.Path(await (await d.value).path()).read_bytes()
             check(f"depo dolu ({lang}): yedekte kaydedilemeyen son hâl var", "Son hâl".encode() in yedek or "Son h\\u00E2l".encode() in yedek)
             await c3.close()
+        # Onaylı eski etüt (kural değişikliğiyle sayısı değişmiş): ekranda ve Excel'de önceki onay, etüt değişince de kalır; eski sürümden dönen dosyada uyarı
+        eski = {"Kind": "video-zaman-etudu", "Version": 1, "Name": "Pres", "Code": "ONAY-1", "VideoName": "v.mp4", "Frequency": {}, "Status": "approved", "ApprovedBy": "M. Yıldız", "ApprovedAt": "2026-12-24", "Basis": "confirmed",
+                "Settings": {"Confidence": 95, "TargetError": 5, "Pace": 110, "Allowance": 10, "RepeatedLow": False, "GroupMs": 100, "Stable": False, "AllowanceMethod": "normal"}, "Steps": [{"Name": "Pres", "Classification": "VA", "Type": "Machine"}],
+                "Observations": [{"StartMs": 100000 * i + b, "EndMs": 100000 * i + e, "Step": ad, "Classification": "", "Excluded": False, "Cycle": i + 1} for i in range(2) for ad, b, e in (("Yükle", 0, 10000), ("Pres", 10000, 50000), ("Boşalt", 50000, 60000))]}
+        yol = os.path.join(OUT, "onayli-eski.vzetud"); open(yol, "w", encoding="utf-8").write(json.dumps(eski, ensure_ascii=False))
+        for dil, bekle in (("tr", ("Yeniden onay gerekir", "24.12.2026", "68,200 sn")), ("en", ("Needs approval again", "2026-12-24", "68.200 s"))):
+            octx = await browser.new_context(viewport={"width": 1366, "height": 900}, bypass_csp=True); await octx.add_init_script("window.showOpenFilePicker = undefined;"); op = await octx.new_page()
+            op.on("pageerror", lambda e: errors.append(str(e)))
+            async def ice_al(evet):
+                async with op.expect_file_chooser() as fc: await op.evaluate("document.getElementById('import').click()")
+                await (await fc.value).set_files(yol); await op.wait_for_selector("#dialog[open]"); metin = await op.inner_text("#dialog-text")
+                await op.click(evet); await op.wait_for_timeout(500)
+                return metin
+            await op.goto(URL + ("&" if "?" in URL else "?") + "lang=" + dil + "&" + FIXTURE); await op.wait_for_selector("#start-choice:not([hidden])")
+            await ice_al("#dialog-yes"); await op.click("#tab-3"); await op.wait_for_timeout(200)
+            metin = await op.inner_text("#prior-approval")
+            check(f"onaylı eski etüt {dil}: yeniden onay gerekir, önceki onay ve süre", await op.input_value("#study-status") == "reapprove" and "M. Yıldız" in metin and bekle[1] in metin and bekle[2] in metin, metin)
+            await op.click("#basis-box summary"); await op.fill("#machine-rate", "5"); await op.press("#machine-rate", "Tab"); await op.wait_for_timeout(300)
+            check(f"onaylı eski etüt {dil}: etüt değişince önceki onay kalır", await op.is_visible("#prior-approval") and bekle[2] in await op.inner_text("#prior-approval"))
+            await op.click("#tab-0"); satir = await op.locator("#studies tbody tr", has_text="ONAY-1").inner_text()
+            check(f"onaylı eski etüt {dil}: listede", bekle[0] in satir and bekle[2] in satir, satir)
+            metin = await ice_al("#dialog-no")
+            check(f"eski sürümden dönen dosya {dil}: makine payının kaybolacağı söylenir", ("eski bir sürümde" if dil == "tr" else "older version") in metin, metin)
+            # Az görülen iş: hangi hesabın uygulandığı ve "Kaç çevrimde bir?" kutusu; yazılınca o sayı, silinince yine kayıtlardan
+            hz = {**eski, "Code": "HAZIRLIK-1", "Status": "", "Steps": [], "Settings": {**eski["Settings"], "Pace": 100, "Allowance": 0}, "Observations": [{"StartMs": 200000 * i + b, "EndMs": 200000 * i + e, "Step": ad, "Classification": "", "Excluded": False, "Cycle": i + 1}
+                  for i in range(5) for ad, b, e in ((("Hazırlık", 0, 120000),) if i == 0 else ()) + (("Topla", 120000, 130000),)]}
+            open(yol, "w", encoding="utf-8").write(json.dumps(hz, ensure_ascii=False)); await ice_al("#dialog-yes"); await op.click("#tab-3"); await op.wait_for_timeout(200)
+            for yaz, sure, soz in ((None, "34", ("5 çevrime bölünerek", "dividing over 5 cycles")), ("50", "12", ("sizin yazdığınız: 50 çevrimde bir", "entered by you: once every 50 cycles")), ("1", "130", ("sıklıkta 1 yazılı", "the frequency says 1")), ("", "34", ("5 çevrime bölünerek", "dividing over 5 cycles"))):
+                if yaz is not None: await op.fill("#seen-box input", yaz); await op.press("#seen-box input", "Tab"); await op.wait_for_timeout(300)
+                metin = await op.inner_text("#seen-box"); ozet = await op.inner_text("#summary")
+                check(f"kaç çevrimde bir {dil}: '{yaz}'", (sure + (",400" if dil == "tr" and yaz == "50" else ".400" if yaz == "50" else ",000" if dil == "tr" else ".000")) in ozet and soz[dil == "en"] in metin, metin)
+            await op.emulate_media(media="print"); kagit = await op.inner_text("#seen-box"); await op.emulate_media(media="screen")
+            check(f"kâğıtta boş sıklık kutusu yok {dil}", ("5 çevrime bölünerek", "dividing over 5 cycles")[dil == "en"] in kagit and not await op.locator("#seen-box input").first.is_hidden() and ("Kaç çevrimde bir?", "Once every how many")[dil == "en"] not in kagit and ("Farklıysa", "If this is different")[dil == "en"] not in kagit, kagit)
+            # Karşılaştıracak tam çevrim yokken de satır ve kutu çıkar: iki çevrim, kontrol birincinin sonunda (ikincisi yarım sayılır)
+            async def kontrol_ac(kod, n, kacta):
+                kayit = [{"StartMs": 100000 * i + b, "EndMs": 100000 * i + e, "Step": ad, "Classification": "", "Excluded": False, "Cycle": i + 1} for i in range(n) for ad, b, e in (("İş", 0, 10000),) + ((("Kontrol", 10000, 30000),) if i in kacta else ())]
+                open(yol, "w", encoding="utf-8").write(json.dumps({**hz, "Code": kod, "Observations": kayit}, ensure_ascii=False)); await ice_al("#dialog-yes"); await op.click("#tab-3"); await op.wait_for_timeout(200)
+                return await op.inner_text("#seen-box"), await op.inner_text("#summary")
+            metin, ozet = await kontrol_ac("IKI-1", 2, (0,))
+            check(f"iki çevrim: satır ve kutu çıkar {dil}", ("iki çevrimden sıklık anlaşılamaz", "do not show a frequency")[dil == "en"] in metin and re.search(r"\b30[.,]000", ozet) is not None and await op.is_visible("#seen-box input"), metin)
+            await op.fill("#seen-box input", "5"); await op.press("#seen-box input", "Tab"); await op.wait_for_timeout(300)
+            check(f"iki çevrim: kutuya 5 yazılınca 14 sn {dil}", re.search(r"\b14[.,]000", await op.inner_text("#summary")) is not None, await op.inner_text("#summary"))
+            metin, ozet = await kontrol_ac("IKIDE-1", 6, (0, 2, 4))
+            check(f"iki çevrimde bir yapılan iş bölünür, son çevrim yarım sayılmaz {dil}", ("6 çevrimin 3 tanesinde görüldü", "seen in 3 of 6 cycles")[dil == "en"] in metin and re.search(r"\b20[.,]000", ozet) is not None, f"{metin} {ozet}")
+            # Yarıdan fazlasında görülen, düzensiz eksik kayıt: bölünmez; satırın yanında da kutu var, yazılan sıklık geçer
+            metin, ozet = await kontrol_ac("EKSIK-1", 5, (0, 3, 4))
+            check(f"kaydı eksik iş bölünmez, kutusu çıkar {dil}", ("5 çevrimin 2 tanesinde kaydı yok", "no record in 2 of 5 cycles")[dil == "en"] in metin and re.search(r"\b30[.,]000", ozet) is not None and await op.is_visible("#seen-box input"), metin)
+            await op.fill("#seen-box input", "2"); await op.press("#seen-box input", "Tab"); await op.wait_for_timeout(300)
+            check(f"kaydı eksik iş: kutuya 2 yazılınca 20 sn {dil}", re.search(r"\b20[.,]000", await op.inner_text("#summary")) is not None, await op.inner_text("#summary"))
+            # Tek çevrimde üç kez ölçülen iş: sonucun üstünde söylenir; kutuya 1 yazılınca 6 sn, silinince yine 10 sn; geçersiz sayı yazılmaz
+            tek = {**hz, "Code": "TEK-1", "Observations": [{"StartMs": b, "EndMs": e, "Step": ad, "Classification": "", "Excluded": False, "Cycle": 1} for ad, b, e in (("Koli al", 0, 4000), ("Etiketle", 4000, 6000), ("Etiketle", 6000, 8000), ("Etiketle", 8000, 10000))]}
+            open(yol, "w", encoding="utf-8").write(json.dumps(tek, ensure_ascii=False)); await ice_al("#dialog-yes"); await op.click("#tab-3"); await op.wait_for_timeout(200)
+            kayitli = ("tek çevrimde 3 kez ölçüldü, 3 kez yapılmış sayıldı", "measured 3 times in the only cycle, counted as done 3 times")
+            for yaz, sure, soz in ((None, "10", kayitli), ("1", "6", ("siz yazdınız: 1", "entered by you: 1")), ("", "10", kayitli)):
+                if yaz is not None: await op.fill("#seen-box input", yaz); await op.press("#seen-box input", "Tab"); await op.wait_for_timeout(300)
+                metin = await op.inner_text("#seen-box"); ozet = await op.inner_text("#summary")
+                check(f"tek çevrim, çevrimde kaç kez {dil}: '{yaz}'", re.search(rf"\b{sure}[.,]000", ozet) is not None and soz[dil == "en"] in metin and await op.locator("#seen-box input").count() == 1, f"{metin} {ozet}")
+            await op.emulate_media(media="print"); kagit = await op.inner_text("#seen-box"); await op.emulate_media(media="screen")
+            check(f"tek çevrim: kâğıtta satır var, kutu yok {dil}", kayitli[dil == "en"] in kagit and ("Çevrimde kaç kez?", "Times per cycle?")[dil == "en"] not in kagit, kagit)
+            # Çok yetersiz adım: ilk üçü ve "ve N adım daha" (basınca gerisi); eski etütte her nedenin kaç saniye değiştirdiği
+            cok = {**hz, "Code": "COK-1", "Basis": "confirmed", "Settings": {**hz["Settings"], "Pace": 110, "Allowance": 10, "AllowanceMethod": "normal"}, "Steps": [{"Name": "Adım 5", "Classification": "", "Type": "Wait"}, {"Name": "Adım 6", "Classification": "", "Type": "Machine"}],
+                   "Observations": [{"StartMs": 100000 * i + 10000 * j, "EndMs": 100000 * i + 10000 * j + 4000 + 3000 * i, "Step": f"Adım {j}", "Classification": "", "Excluded": False, "Cycle": i + 1} for i in range(2) for j in range(1, 8)]}
+            cok.pop("Rule", None); open(yol, "w", encoding="utf-8").write(json.dumps(cok, ensure_ascii=False)); await ice_al("#dialog-yes"); await op.click("#tab-3"); await op.wait_for_timeout(200)
+            ilk, daha = await op.locator("#summary .need-step").count(), await op.inner_text("#summary .need-more"); await op.click("#summary .need-more")
+            check(f"yetersiz kartı ilk üç ve gerisi {dil}", ilk == 3 and ("ve 4 adım daha", "and 4 more steps")[dil == "en"] in daha and await op.locator("#summary .need-step").count() == 7 and await op.locator("#summary .need-more").count() == 0, f"{ilk} {daha}")
+            neden = await op.inner_text("#result-note"); paylar = [float(x.replace("−", "-").replace(",", ".")) for x in re.findall(r"\(([+−][\d.,]+) sn?\)", neden)]; sayi = [float(x.replace(",", ".")) for x in re.findall(r"(\d+[.,]\d{3}) sn?\b(?!\))", neden)][:2]
+            check(f"eski etüt: nedenlerin payı farkı tutar {dil}", len(paylar) == 3 and len(sayi) == 2 and abs(sum(paylar) - (sayi[1] - sayi[0])) < 0.0005, f"{paylar} {sayi} {neden}")
+            open(yol, "w", encoding="utf-8").write(json.dumps(eski, ensure_ascii=False)); await octx.close()
         await browser.close()
     failed = [r for r in results if not r[0]]
     print(f"\n{len(results) - len(failed)}/{len(results)} geçti")

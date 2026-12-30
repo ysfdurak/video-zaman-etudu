@@ -37,6 +37,8 @@ public partial class MainWindow
     private readonly List<FrameworkElement> approvalFields = new();
     private readonly TextBlock approvedNote = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 6) };
     private Border approvedNoteBox = null!;
+    private readonly TextBlock priorApproval = Ui.Hint("");
+    private ComboBoxItem reapproveItem = null!;
     private readonly TextBlock approvedByError = Ui.Text("", 13.5, true, Ui.Danger);
     private Brush? approvedByBorder;
     private bool loadingStatus;
@@ -270,7 +272,7 @@ public partial class MainWindow
             case "Type":
                 if (st.Type == v) return;
                 // Makine adımında tempo uygulanmaz: türün makineye ya da makineden değişmesi standart süreyi değiştirir.
-                if ((st.Type == "Machine") != (v == "Machine") && StepUsed(st.Name) && !AllowChange("step")) { RenderStepTable(); return; }
+                if (((st.Type == "Machine") != (v == "Machine") || (st.Type == "Wait") != (v == "Wait")) && StepUsed(st.Name) && !AllowChange("step")) { RenderStepTable(); return; }
                 st.Type = v;
                 SaveSteps(table: false);
                 RefreshAnalysis();
@@ -327,6 +329,7 @@ public partial class MainWindow
         foreach (var o in current.Observations.Where(o => o.Step == old)) o.Step = next;
         if (current.Frequency.Remove(old, out int every)) current.Frequency[next] = every;
         if (current.StepPace.Remove(old, out double pace)) current.StepPace[next] = pace;
+        if (current.StepTimes.Remove(old, out int times)) current.StepTimes[next] = times;
         RefreshObservations();
         SaveSteps();
     }
@@ -466,9 +469,14 @@ public partial class MainWindow
     private static string StatusLabel(Study s)
     {
         string label = L.T("status." + (s.Status.Length > 0 ? s.Status : "draft"));
+        if (s.Status == "reapprove") return label + " · " + PriorText(s);
         if (s.Status != "approved") return label;
         return string.Join(" · ", new[] { label, s.ApprovedBy, s.ApprovedAt.Length >= 10 ? Day(s.ApprovedAt) : "" }.Where(x => x.Length > 0));
     }
+
+    /// <summary>"Önceki onay: M. Yıldız · 20.12.2026 · 153,900 sn"; böyle bir onay yoksa boş (tarayıcı: priorText).</summary>
+    internal static string PriorText(Study s) => s.PriorApproval is not { } p ? "" : L.T("prior.approval", ("detail", string.Join(" · ",
+        new[] { p.By, p.At.Length >= 10 ? Day(p.At) : "", p.Total is double v ? L.T("prior.total", ("s", L.Num3(v))) : L.T("prior.unknown") }.Where(x => x.Length > 0))));
 
     /// <summary>yyyy-MM-dd → Türkçede gg.aa.yyyy (tarayıcıdaki fmtDay ile aynı).</summary>
     private static string Day(string iso)
@@ -482,6 +490,8 @@ public partial class MainWindow
         studyStatus.Items.Add(L.T("status.draft"));
         studyStatus.Items.Add(L.T("status.done"));
         studyStatus.Items.Add(L.T("status.approved"));
+        reapproveItem = new ComboBoxItem { Content = L.T("status.reapprove"), Visibility = Visibility.Collapsed };
+        studyStatus.Items.Add(reapproveItem);
         studyStatus.SelectedIndex = 0;
         approvedBy.MaxLength = 80;
         approvedByBorder = approvedBy.BorderBrush;
@@ -494,14 +504,17 @@ public partial class MainWindow
         var at = Ui.Field(L.T("field.approvedAt"), approvedAt);
         approvalFields.Add(by);
         approvalFields.Add(at);
-        return Ui.Stack(Ui.Row(Ui.Field(L.T("field.status"), studyStatus), by, at), approvedByError);
+        return Ui.Stack(Ui.Row(Ui.Field(L.T("field.status"), studyStatus), by, at), priorApproval, approvedByError);
     }
 
     private void LoadStatus()
     {
         if (current == null) return;
         loadingStatus = true;
-        studyStatus.SelectedIndex = current.Status switch { "done" => 1, "approved" => 2, _ => 0 };
+        studyStatus.SelectedIndex = current.Status switch { "done" => 1, "approved" => 2, "reapprove" => 3, _ => 0 };
+        reapproveItem.Visibility = current.Status == "reapprove" ? Visibility.Visible : Visibility.Collapsed;
+        priorApproval.Text = string.Join(". ", new[] { PriorText(current), current.Status == "reapprove" ? L.T("prior.again") : "" }.Where(x => x.Length > 0));
+        priorApproval.Visibility = priorApproval.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         approvedBy.Text = current.ApprovedBy;
         approvedAt.SelectedDate = current.ApprovedAt.Length >= 10 &&
             DateTime.TryParseExact(current.ApprovedAt[..10], "yyyy-MM-dd", Invariant, DateTimeStyles.None, out var d) ? d : null;
@@ -555,7 +568,7 @@ public partial class MainWindow
     private void SaveStatus(bool focusName)
     {
         if (current == null) return;
-        string status = studyStatus.SelectedIndex switch { 1 => "done", 2 => "approved", _ => "" };
+        string status = studyStatus.SelectedIndex switch { 1 => "done", 2 => "approved", 3 => "reapprove", _ => "" };
         if (status == "approved")
         {
             string by = StudyRules.ApproverName(approvedBy.Text);

@@ -354,7 +354,7 @@ button, select { min-height: 36px; }
 }
 
 /* Yetersiz adım ayrıntısı */
-.sum-card button.need-step { display: block; text-align: left; font-size: 13px; padding: 2px 0; min-height: 0; }
+.sum-card button.need-step, .sum-card button.need-more { display: block; text-align: left; font-size: 13px; padding: 2px 0; min-height: 0; }
 #step-dialog table.step-obs { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 14px; }
 #step-dialog table.step-obs th, #step-dialog table.step-obs td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
 #step-dialog tr.excluded td { color: var(--ink-soft); text-decoration: line-through; }
@@ -453,3 +453,11 @@ body.no-step-adv .step-adv, body.no-step-adv.no-mod-Work .step-type { display: n
 .al-lines li { margin: 1px 0; }
 .al-out .hint.warn { margin: 4px 0 0; }
 @media (max-width: 520px) { .al-q { flex-basis: 100%; max-width: none; } }
+#alw-table { width: auto; min-width: 260px; }
+#alw-table th { text-align: right; }
+#machine-rate-box { margin: 8px 0; }
+#machine-rate { width: 110px; }
+#seen-box { margin-bottom: 10px; }
+#seen-box p { margin: 4px 0; }
+#seen-box label { white-space: nowrap; font-weight: 600; }
+#seen-box input { width: 72px; }

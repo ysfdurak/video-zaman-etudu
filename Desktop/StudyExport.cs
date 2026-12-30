@@ -19,6 +19,7 @@ internal static class StudyExport
         // Özet
         var rows = StudyRules.InProcessOrder(study, Analysis.Steps(study));
         var (total, _) = StudyRules.TotalStandard(rows);
+        var split = StudyRules.SplitTotal(rows); // bekleme adımı varsa toplamın iki kısmı, ekrandaki sayılarla
         var spread = StudyRules.StudyCycleSpread(study);
         var defs = StudyRules.DeriveSteps(study).GroupBy(x => x.Name).ToDictionary(g => g.Key, g => g.First());
         var (byClass, all, _) = StudyRules.ClassShares(study);
@@ -35,10 +36,16 @@ internal static class StudyExport
             summary.Add(new object?[] { Tx("info." + k), study.Info[k] });
         // v2.4: tempo ve tolerans onaylanmadıysa toplam "standart" diye yazılmaz; kapasite ve takt satırları da yazılmaz (tarayıcıyla aynı).
         bool pending = StudyRules.StandardPending(study);
-        if (pending) summary.Add(new object?[] { Tx("w.x.state"), Tx("w.x.pending") });
+        if (StudyRules.AllowanceMissing(study)) summary.Add(new object?[] { Tx(pending ? "w.x.state" : "x.s.note"), Tx(pending ? "al.missingPending" : "al.missing") });
+        else if (pending) summary.Add(new object?[] { Tx("w.x.state"), Tx("w.x.pending") });
         summary.Add(new object?[] { Tx(!pending ? "x.o.total" : StudyRules.PlainAverage(study) ? "w.x.average" : "w.x.provisional"), total });
         // v2.3: eşzamanlı (iç iş) adımların katkısı ayrı satırda (toplama girmez)
         if (StudyRules.ConcurrentStandard(rows) is double concurrentTotal) summary.Add(new object?[] { Tx("x.o.concurrent"), concurrentTotal });
+        if (split is var (workPart, waitPart))
+        {
+            summary.Add(new object?[] { Tx("x.o.work"), workPart });
+            summary.Add(new object?[] { Tx("x.o.wait"), waitPart });
+        }
         if (rows.Sum(r => r.Overrun) is > 0 and var overrun) summary.Add(new object?[] { Tx("x.o.overrun"), overrun });
         if (!pending) summary.Add(new object?[] { Tx("x.o.rate"), total > 0 ? 3600 / total : null });
         if (study.Takt is double takt && !pending)
@@ -89,7 +96,7 @@ internal static class StudyExport
             summary.Add(new object?[] { Tx("x.o.al") + " " + Tx("al." + k), parts[k] });
         // v2.6: "Bu oranı yaz" ile gelen ILO önerisinin kalemleri, her biri ayrı satırda (kalemler değiştiyse yazılmaz; tarayıcıyla aynı)
         foreach (var line in StudyRules.AllowanceBreakdown(study))
-            summary.Add(new object?[] { Tx("x.o.alIlo") + " · " + AllowanceLineLabel(line, lang), line.Value });
+            summary.Add(new object?[] { Tx("x.o.alIlo") + " · " + AllowanceLineLabel(line, lang), line.Value % 1 == 0 ? (object)(int)line.Value : line.Value });
         var sumSheet = Sheet(workbook, Tx("x.sheet.summary"), Head("x.summary"));
         int index = 2;
         foreach (var r in summary) Row(sumSheet, index++, r);
@@ -101,11 +108,11 @@ internal static class StudyExport
         foreach (var r in rows)
         {
             var def = defs.GetValueOrDefault(r.Step);
-            Row(sumSheet, index++, r.Step, def?.Classification ?? "", r.Count, r.Pace, r.Standard, r.Times > 1 ? r.EveryText(System.Globalization.CultureInfo.GetCultureInfo(lang == "en" ? "en-GB" : "tr-TR")) : (object)r.Every, r.Contribution,
+            Row(sumSheet, index++, r.Step, def?.Classification ?? "", r.Count, r.Pace, r.Standard, r.Times > 1 ? r.EveryText(System.Globalization.CultureInfo.GetCultureInfo(lang == "en" ? "en-GB" : "tr-TR")) : r.Every % 1 != 0 ? (object)r.Every : (int)r.Every, r.Contribution,
                 total > 0 && r.Contribution is double c && !r.Concurrent ? c / total * 100 : null, Suff(r),
                 r.Sufficiency == "Yetersiz" ? StudyRules.RequiredObservations(r, s) : null,
                 // v2.3: eşzamanlı adımın payı boş; açıklama sütununda "Eşzamanlı (iç iş), eklenmedi"
-                string.Join(" · ", new[] { r.Concurrent ? Tx("x.o.concNote") : "", r.UnsureCycles is { Count: > 0 } u ? $"{Tx("x.o.timesNote")} ({Tx("times.cycle")} {string.Join(", ", u)})" : "", def?.Note ?? "" }.Where(x => x.Length > 0)));
+                string.Join(" · ", new[] { r.Concurrent ? Tx("x.o.concNote") : "", SeenText(r, lang), r.UnsureCycles is { Count: > 0 } u ? $"{Tx("x.o.timesNote")} ({Tx("times.cycle")} {string.Join(", ", u)})" : "", def?.Note ?? "" }.Where(x => x.Length > 0)));
         }
 
         // Ham ölçümler: not ve tempo puanı sütunları yalnız veri varsa (yoksa v1.2 ile aynı).
@@ -143,7 +150,7 @@ internal static class StudyExport
         {
             Row(steps, index++, row.Step, row.Count, row.Excluded, row.Mean, row.Median, row.Min, row.Max,
                 row.Deviation, row.CriticalT, row.ErrorPercent, Suff(row), row.Base, row.Normal, row.Standard,
-                row.Times > 1 ? row.EveryText(System.Globalization.CultureInfo.GetCultureInfo(lang == "en" ? "en-GB" : "tr-TR")) : (object)row.Every, row.Contribution, L.Result(row.Method, lang));
+                row.Times > 1 ? row.EveryText(System.Globalization.CultureInfo.GetCultureInfo(lang == "en" ? "en-GB" : "tr-TR")) : row.Every % 1 != 0 ? (object)row.Every : (int)row.Every, row.Contribution, L.Result(row.Method, lang));
             foreach (var group in row.Groups) Row(groups, groupIndex++, row.Step, group.Seconds, group.Count);
         }
 
@@ -168,7 +175,7 @@ internal static class StudyExport
             (Tx("x.s.pace"), s.Pace),
             (Tx("x.s.allowance"), s.Allowance),
             (Tx("x.s.allowanceMethod"), Tx("x.alm." + s.Method)),
-        }).Concat(s.MachineAllowance == false ? new (string Name, object? Value)[] { (Tx("x.s.machineAllowance"), YesNo(false)) } : Array.Empty<(string Name, object? Value)>())
+        }).Concat(study.Steps.Any(x => x.Type == "Machine") ? new (string Name, object? Value)[] { (Tx("x.s.machineAllowance"), YesNo(false)), (Tx("x.s.machineRate"), s.MachineRate ?? 0) } : Array.Empty<(string Name, object? Value)>())
         .Concat(new (string Name, object? Value)[]
         {
             (Tx("x.s.confidence"), s.Confidence),
@@ -184,6 +191,21 @@ internal static class StudyExport
             (Tx("x.s.version"), $"{version} ({Tx("x.s.edition")})")
         }).ToArray();
         for (int i = 0; i < info.Length; i++) Row(config, i + 2, info[i].Item1, info[i].Item2);
+        // Hesap adımları: her satır Analysis.Steps'in kendi ara değerleri; son satır toplam (eşzamanlı iş girmez). Web: report.js
+        if (rows.Count > 0)
+        {
+            var calc = Sheet(workbook, Tx("x.sheet.calc"), Head("x.calc"));
+            int at = 2;
+            foreach (var r in rows)
+                Row(calc, at++, r.Step, r.Base, r.Pace, r.Normal, r.Rate, Tx(r.Waiting ? "calc.waiting" : r.Machine ? "calc.kind.machine" : "calc.kind.human"), r.Standard, r.Times, r.Every, r.Contribution, CalcNote(r, lang));
+            Row(calc, at, Tx("calc.total"), null, null, null, null, "", null, null, null, total, Tx("calc.method." + s.Method));
+            if (rows.Sum(r => r.Overrun) is > 0 and var over) Row(calc, ++at, Tx("calc.overrun"), null, null, null, null, "", null, null, null, over, "");
+            if (split is var (workRow, waitRow))
+            {
+                Row(calc, ++at, Tx("calc.work"), null, null, null, null, "", null, null, null, workRow, "");
+                Row(calc, ++at, Tx("calc.wait"), null, null, null, null, "", null, null, null, waitRow, "");
+            }
+        }
         // v2.1 sayfaları (eski sayfaların ardından).
         var work = Advanced.StandardWork(study);
         if (work.Rows.Count > 0 && study.HasModule("Work"))
@@ -220,13 +242,29 @@ internal static class StudyExport
     }
 
     /// <summary>v2.2: etüt durumu satırları (taslakta yok; eski çıktılar aynı kalır).</summary>
+    /// <summary>Her çevrimde görülmeyen adımda hangi hesabın uygulandığı; yoksa boş. Web: seenText.</summary>
+    public static string SeenText(StepResult r, string lang) => r.SeenAs switch
+    {
+        "" => "",
+        // Anahtarlar tam yazılır: metin denetimi kaynakta arar
+        "split" => Seen(r, lang, "seen.split"), "two" => Seen(r, lang, "seen.two"), "one" => Seen(r, lang, "seen.one"), "cut" => Seen(r, lang, "seen.cut"),
+        "manual" => Seen(r, lang, "seen.manual"), _ => Seen(r, lang, "seen.assumed")
+    };
+    private static string Seen(StepResult r, string lang, string key) => L.TIn(lang, key, ("n", r.OutOf), ("k", r.Seen), ("m", r.OutOf - r.Seen),
+        ("d", r.EveryOnly(System.Globalization.CultureInfo.GetCultureInfo(lang == "en" ? "en-GB" : "tr-TR"))));
+    /// <summary>Tek çevrimde birden çok kez ölçülen adım kaç kez sayıldı; yoksa boş. Web: timesText.</summary>
+    public static string TimesText(StepResult r, string lang) => !r.OneCycle ? "" : r.TimesSet ? L.TIn(lang, "times.singleSet", ("k", r.Times)) : L.TIn(lang, "times.single", ("k", r.Times));
+    /// <summary>Adımın hesap adımları tablosundaki açıklaması. Web: calcNote.</summary>
+    public static string CalcNote(StepResult r, string lang) => string.Join(" · ", new[] { SeenText(r, lang), r.OneCycle ? TimesText(r, lang) : r.TimesSet ? L.TIn(lang, "calc.timesSet") : "",
+        r.Concurrent ? L.TIn(lang, "x.o.concNote") : "" }.Where(x => x.Length > 0));
+
     /// <summary>v2.6: ILO önerisinin bir kalemi için okunur ad (ekran ve Excel), ör. "Duruş: Ayakta", "Yük: 12,5 kg". Web: allowanceLineLabel.</summary>
     public static string AllowanceLineLabel(AllowanceLine line, string lang)
     {
         if (line.Key is "Personal" or "Basic") return L.TIn(lang, "w.al.line." + line.Key);
         if (line.Key == "Weight")
         {
-            string kg = (line.Kg ?? 0).ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+            string kg = Math.Round(line.Kg ?? 0, 2, MidpointRounding.AwayFromZero).ToString("R", System.Globalization.CultureInfo.InvariantCulture);
             return L.TIn(lang, "w.al.line.Weight", ("kg", lang == "tr" ? kg.Replace('.', ',') : kg));
         }
         return L.TIn(lang, "w.al." + line.Key) + ": " + L.TIn(lang, $"w.al.{line.Key}.{line.Index}");
@@ -234,10 +272,14 @@ internal static class StudyExport
 
     public static IEnumerable<object?[]> StatusRows(Study study, Func<string, string> tx)
     {
-        if (study.Status.Length == 0) yield break;
-        yield return new object?[] { tx("x.s.status"), tx("status." + study.Status) };
+        if (study.Status.Length > 0) yield return new object?[] { tx("x.s.status"), tx("status." + study.Status) };
         if (study.ApprovedBy.Length > 0) yield return new object?[] { tx("x.s.approvedBy"), study.ApprovedBy };
         if (study.ApprovedAt.Length > 0) yield return new object?[] { tx("x.s.approvedAt"), study.ApprovedAt };
+        // Sayısı kural değişikliğiyle değişen onay (tarayıcı: statusRows)
+        if (study.PriorApproval is not { } prior) yield break;
+        if (prior.By.Length > 0) yield return new object?[] { tx("x.s.priorBy"), prior.By };
+        if (prior.At.Length > 0) yield return new object?[] { tx("x.s.priorAt"), prior.At };
+        yield return new object?[] { tx("x.s.priorTotal"), prior.Total is double v ? v : tx("prior.unknown") };
     }
 
     private static void Finish(XLWorkbook workbook, string path)

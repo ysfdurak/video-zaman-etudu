@@ -123,7 +123,7 @@ test("C50: demo videosunun başlığı üretici betikteki güncel başlıkla ayn
 const trValues = () => Object.entries(DICT.tr);
 
 test("C33: Türkçe arayüzde etüt için tek terim (\"çalışma\" yok)", () => {
-  const bad = trValues().filter(([, v]) => /(?<!\p{L})çalışma(lar|lar[ıi]|y[ıi]|n[ıi]n)?(?!\p{L})/iu.test(v.replace(/çalışma kitabı|çalışma zamanı/giu, "")));
+  const bad = trValues().filter(([, v]) => /(?<!\p{L})çalışma(lar|lar[ıi]|y[ıi]|n[ıi]n)?(?!\p{L})/iu.test(v.replace(/çalışma kitabı|çalışma zamanı|hızlı çalışma/giu, "")));
   assert.deepEqual(bad.map(([k]) => k), []);
   assert.equal(DICT.tr["tab.0"], "1 Etütler");
 });

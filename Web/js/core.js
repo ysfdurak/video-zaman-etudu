@@ -5,7 +5,7 @@ import {
   parseStrict, JsonError, JsonObject, RawNumber, readInt32, readInt64, readDouble, readBool, readString, readObject, readArray
 } from "./strict-json.js";
 
-export const VERSION = "1.15.6";
+export const VERSION = "1.16.0";
 export const EXTENSION = ".vzetud";
 export const CLASSES = ["", "VA", "SVA", "NVA"];
 const FORMAT = "video-zaman-etudu";
@@ -43,8 +43,18 @@ export const withAllowance = (normal, settings) =>
   allowanceMethod(settings) === "normal" ? normal * (1 + settings.Allowance / 100) : normal / (1 - settings.Allowance / 100);
 /** Standart ÷ normal oranı (ör. %15: × 1,15 ya da × 1,176). */
 export const allowanceFactor = (settings) => withAllowance(1, settings);
-/** v2.5 / v1.13: makine adımına pay eklenmesin mi? Yalnız seçildiyse saklanır (varsayılan: pay eklenir). */
+/** v2.5-v2.9 anahtarı: false ise makine adımına dinlenme payı eklenmezdi. 6. kuraldan beri hiç eklenmez; alan yalnız eski sonucu göstermek için saklanır (resultChange). */
 export const machineAllowance = (settings) => settings?.MachineAllowance !== false;
+/** Makine payı (%): malzeme bekleme, bozulma, hız kaybı. Kullanıcı yazar; yoksa 0. Yalnız makine adımına, dinlenme payıyla aynı yöntemle eklenir. C#: Settings.MachineRate. */
+export const cleanMachineRate = (v) => (typeof v === "number" && Number.isFinite(v) && v > 0 && v < 100 ? v : null);
+export const machineRate = (settings) => cleanMachineRate(settings?.MachineRate) ?? 0;
+/**
+ * Pay oranı girilmedi mi? Oranı kullanıcı yazar, program koymaz; girilmemişse hesap paysızdır ve sonuç bunu söyler. Bilerek yazılan 0 ayrıdır:
+ * Settings.AllowanceEntered (yalnız pay 0 iken anlamlı). Alan yoksa (eski etüt): tempo ve tolerans onaylanmışsa 0 bilerek yazılmıştır, çünkü o
+ * sürümlerde boş pay onaylanamıyordu; onay alanı da yoksa ayırt edilemez, girilmemiş sayılır. C#: StudyRules.AllowanceMissing.
+ */
+export const allowanceMissing = (study) => study.StudyType !== "sampling" && study.Settings.Allowance === 0 &&
+  !(typeof study.Settings.AllowanceEntered === "boolean" ? study.Settings.AllowanceEntered : cleanBasis(study.Basis) === "confirmed");
 /** Yeni açılan etüdün ayarları: pay normal sürenin yüzdesi. */
 export const newStudySettings = () => ({ ...newSettings(), AllowanceMethod: "normal" });
 
@@ -90,16 +100,21 @@ export function paceWarnings(study) {
 
 /**
  * Hesap kuralının sürümü (kayıttaki ve paketteki isteğe bağlı Rule alanı). 0: v1.15.3 ve öncesi, çevrimde birden çok kez yapılan adım bir kez
- * girerdi. 1: v1.15.4-1.15.5, yarım kalan son çevrim tekrar ortalamasına girerdi. 2: v1.15.6, makineden uzun süren
- * eşzamanlı iş çevrime hiç girmezdi. 3: bugünkü. Yalnız "sonuç değişti" bilgisi için (resultChange);
- * hesap her etütte bugünkü kuralla yapılır. C#: StudyRules.CurrentRule.
+ * girerdi. 1: v1.15.4-1.15.5, yarım kalan son çevrim tekrar ortalamasına girerdi. 2: makineden uzun süren
+ * eşzamanlı iş çevrime hiç girmezdi. 3: v1.15.6 / v2.10.0, tek çevrimde tekrar bir kez sayılır, bekleme tempoyla çarpılır, makineye dinlenme payı
+ * eklenirdi, yalnız bazı çevrimlerde görülen adım her çevrimde varmış gibi sayılırdı. 9: bugünkü (saha kararı, 28 Aralık 2026). 4-8 hiç kaydedilmedi: altı değişiklik ayrı numara
+ * taşır ki hangisinin sonucu değiştirdiği söylenebilsin (3→4 tek çevrim, 4→5 bekleme, 5→6 makine, 6→7 seyrek adım, 7→8 unutulan kayıt varken yarım çevrim, 8→9 beklemeye pay yok). Yayımlanan numara başka anlama kullanılmaz. Yalnız "sonuç değişti" bilgisi için
+ * (resultChange); hesap her etütte bugünkü kuralla yapılır. C#: StudyRules.CurrentRule.
  */
-export const RULE = 3;
+export const RULE = 9;
+const RULE_WRITTEN = 2; // alan 2. kuralla geldi; daha küçüğü yazılmadı
 const RULE_1_FROM = "2026-12-23T20:35:44Z"; // 1. kural bu an yayımlandı (tarayıcı sürümü birleşince yayına çıkar)
 /** Paketten gelen ve kuralı yazılmamış etüt: paket tarih taşımaz, hangi kuralla kaydedildiği bilinemez. İçe alınınca kayıtta kalır (kayıt tarihi içe alma günüdür). */
 export const RULE_UNKNOWN = -1;
-const cleanRule = (v) => (Number.isInteger(v) && (v >= 2 || v === RULE_UNKNOWN) ? v : null);
+const cleanRule = (v) => (Number.isInteger(v) && (v >= RULE_WRITTEN || v === RULE_UNKNOWN) ? v : null);
 const currentRule = (v) => cleanRule(v) >= RULE;
+/** Etüdün kaydedildiği kural: Rule'dan, yoksa kayıt tarihinden (RULE_UNKNOWN burada ele alınmaz). */
+const savedRule = (study) => (cleanRule(study.Rule) > 0 ? study.Rule : Date.parse(study.Updated) < Date.parse(RULE_1_FROM) ? 0 : 1);
 
 export function newObservation(fields = {}) {
   return { StartMs: 0, EndMs: 0, Step: "Adım", Classification: "", Excluded: false, Cycle: 1, ...fields };
@@ -109,9 +124,9 @@ export function newStudy(fields = {}) {
   return {
     Id: crypto.randomUUID(), Name: "", Code: "", Video: "", ExpectedVideoName: "",
     Updated: new Date().toISOString(), Observations: [], Settings: newSettings(), Frequency: new Map(),
-    Steps: [], Info: {}, StepPace: new Map(), Takt: null, AllowanceParts: {}, AllowanceAnswers: {},
+    Steps: [], Info: {}, StepPace: new Map(), StepTimes: new Map(), Takt: null, AllowanceParts: {}, AllowanceAnswers: {},
     StudyType: "", Categories: [], Samples: [], SampleError: null,
-    Modules: null, Status: "", ApprovedBy: "", ApprovedAt: "", OriginalVideoName: "", Basis: "", ExtraVideos: [], Rule: RULE, ...fields
+    Modules: null, Status: "", ApprovedBy: "", ApprovedAt: "", PriorApproval: null, OriginalVideoName: "", Basis: "", ExtraVideos: [], Rule: RULE, ...fields
   };
 }
 
@@ -137,6 +152,7 @@ export function cleanInfo(info) {
 /** v1.8: adım türü (standart iş tablosu) ve israf türü (7 israf). Boş = belirtilmedi. */
 export const WORK_TYPES = ["Manual", "Machine", "Walk", "Wait"];
 export const WASTES = ["Transport", "Inventory", "Motion", "Waiting", "Overproduction", "Overprocessing", "Defects"];
+export const personalValid = (v) => Number.isFinite(v) && v >= 0 && v < 100;
 const text = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
 /**
@@ -150,7 +166,7 @@ export function standardPending(study) {
   const basis = cleanBasis(study.Basis);
   if (basis) return basis === "pending";
   const s = study.Settings;
-  return study.Status !== "approved" && s.Pace === 100 && s.Allowance === 0 && !(study.StepPace?.size > 0)
+  return !["approved", "reapprove"].includes(study.Status) && s.Pace === 100 && s.Allowance === 0 && machineRate(s) === 0 && !(study.StepPace?.size > 0)
     && !study.Observations.some((o) => cleanRating(o.Rating) !== null);
 }
 /** Beklemedeki sonuç düz ortalama mı (hiçbir tempo ya da pay uygulanmadı)? */
@@ -220,7 +236,7 @@ export function videoSpread(study) {
 
 // ---------------------------------------------------------------- v1.13 / Windows v2.5: önerilen çevrim sayısı
 
-/** General Electric (Erie Works) Time Study Manual tablosu: [çevrim süresi üst sınırı (dk), önerilen çevrim]. */
+/** General Electric (Erie Works) Time Study Manual tablosu (Niebel ve Freivalds 2009, Tablo 10.2, s. 423 ile karşılaştırıldı, 28 Aralık 2026): [çevrim süresi üst sınırı (dk), önerilen çevrim]. */
 export const CYCLE_TABLE = [[0.1, 200], [0.25, 100], [0.5, 60], [0.75, 40], [1, 30], [2, 20], [5, 15], [10, 10], [20, 8], [40, 5], [Infinity, 3]];
 /**
  * Floor: sonucun "ön sonuç" sayılmadığı en az çevrim (10, kararlı süreçte 5; tablo daha azını yeterli görüyorsa o).
@@ -253,26 +269,27 @@ export const ALLOWANCE_FACTORS = {
  * biter (aynı kaynak, Tablo 4), daha ağır yükte OverWeight.
  */
 export const ALLOWANCE_FACTORS_SECOND = { Posture: [0, 4, 7, 11] };
-/** Kişisel ihtiyaç payı seçenekleri: tablonun birinci ve ikinci sütunu. Etütte cinsiyet saklanmaz, yalnız bu oran. */
+/** v2.9.0 ve öncesinin kişisel ihtiyaç seçenekleri: tablonun birinci ve ikinci sütunu. 28 Aralık 2026'dan beri oranı kullanıcı yazar; ikinci sütun yalnız eski etüdün dökümünü okumak içindir. */
 export const PERSONAL_OPTIONS = [5, 7];
 /** Öneri kutusundaki başlıklar ve sorular (ekranda bu sırayla); "Weight" kg kutusudur. */
 export const ALLOWANCE_GROUPS = [["Body", ["Posture", "Weight"]], ["Environment", ["Light", "Noise"]], ["Mental", ["Attention", "Monotony"]]];
-/** Kaldırılan ağırlık (libre) → pay (birinci sütun). */
+/** Kaldırılan ağırlık (libre) → pay. Niebel ve Freivalds 2009, Tablo 11.9, s. 456: 12 satır aynı (28 Aralık 2026). Kg karşılığı ve ara değerin üst satıra yuvarlanması bizim. */
 export const WEIGHT_TABLE = [[5, 0], [10, 1], [15, 2], [20, 3], [25, 4], [30, 5], [35, 7], [40, 9], [45, 11], [50, 13], [60, 17], [70, 22]];
 /** İkinci sütunun yük satırlarının bittiği ağırlık (kg). */
 export const SECOND_COLUMN_MAX_KG = 20;
+export const LB_KG = 0.45359237;
 /**
  * Kişisel ihtiyaç (5 ya da 7) + temel yorgunluk 4 + koşullar. Kg tablonun bir üst satırına yuvarlanır; 70 libreden ağırsa son satır
  * ve OverWeight. Lines: sonucun kalemleri (sıfır olan koşul yazılmaz): Personal, Basic, sonra soruların sırasıyla.
+ * second: eski etütte %7 seçilince ikinci sütun kullanılırdı; ekrandaki öneri hep kitaptaki tek sütundandır (false).
  * WeightFirstColumn: ikinci sütun seçiliyken yük payı birinci sütundan alındı.
  */
-export function suggestAllowance({ Weight = 0, Personal = 5, ...answers } = {}) {
-  const personal = PERSONAL_OPTIONS.includes(Number(Personal)) ? Number(Personal) : 5;
-  const second = personal === PERSONAL_OPTIONS[1];
+export function suggestAllowance({ Weight = 0, Personal = 5, ...answers } = {}, second = Number(Personal) === PERSONAL_OPTIONS[1]) {
+  const personal = personalValid(Number(Personal)) ? Number(Personal) : 5;
   const kg = Math.max(0, Number(Weight) || 0);
-  const row = WEIGHT_TABLE.find(([lb]) => kg / 0.45359237 <= lb + 1e-9);
+  const row = WEIGHT_TABLE.find(([lb]) => kg / LB_KG <= lb + 1e-9);
   const weight = (row ?? WEIGHT_TABLE.at(-1))[1];
-  const lines = [{ Key: "Personal", Value: personal }, { Key: "Basic", Value: 4 }];
+  const lines = [...(personal > 0 ? [{ Key: "Personal", Value: personal }] : []), { Key: "Basic", Value: 4 }];
   let fatigue = 4;
   for (const [, keys] of ALLOWANCE_GROUPS)
     for (const k of keys) {
@@ -288,14 +305,14 @@ export function suggestAllowance({ Weight = 0, Personal = 5, ...answers } = {}) 
   };
 }
 /**
- * "Bu oranı yaz" ile etüde yazılan öneri cevapları (v1.14 / Windows v2.6, isteğe bağlı). Personal 5 ya da 7 zorunlu; soru cevabı
+ * "Bu oranı yaz" ile etüde yazılan öneri cevapları (v1.14 / Windows v2.6, isteğe bağlı). Personal (kullanıcının yazdığı oran, 0 ile 100 arası) zorunlu; soru cevabı
  * 1..n−1 tamsayı (0 yazılmaz), Weight 0 < kg (1000 ile sınırlı; tablonun son satırı zaten 32 kg). Bilinmeyen anahtar ve geçersiz değer atılır; Personal geçersizse hepsi atılır.
  */
 export function cleanAllowanceAnswers(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
   // Yalnız sayı kabul edilir (metin "7" Windows'ta da okunmaz).
   const personal = value.Personal;
-  if (typeof personal !== "number" || !PERSONAL_OPTIONS.includes(personal)) return {};
+  if (typeof personal !== "number" || !personalValid(personal)) return {};
   const out = { Personal: personal };
   for (const [, keys] of ALLOWANCE_GROUPS)
     for (const k of keys) {
@@ -313,10 +330,44 @@ export function cleanAllowanceAnswers(value) {
 export function allowanceBreakdown(study) {
   const answers = cleanAllowanceAnswers(study.AllowanceAnswers);
   if (!Object.keys(answers).length) return [];
-  const s = suggestAllowance(answers);
   const parts = matchingParts(study.AllowanceParts, study.Settings.Allowance);
-  return parts.Personal === s.Personal && parts.Fatigue === s.Fatigue ? s.Lines : [];
+  // Önce kitaptaki tek sütun, tutmazsa eski etüdün ikinci sütunu (%7)
+  for (const second of answers.Personal === PERSONAL_OPTIONS[1] ? [false, true] : [false]) {
+    const s = suggestAllowance(answers, second);
+    if ((parts.Personal ?? 0) === s.Personal && parts.Fatigue === s.Fatigue) return s.Lines;
+  }
+  return [];
 }
+
+/** Sayısı kural değişikliğiyle değişen onayın kaydı: { By, At, Total }. Total (sn/çevrim) bilinmiyorsa null. C#: Study.PriorApproval. */
+export function cleanPriorApproval(v) {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const By = text(v.By, 80), At = isoDate(v.At), Total = typeof v.Total === "number" && Number.isFinite(v.Total) && v.Total > 0 ? v.Total : null;
+  return By || At || Total !== null ? { By, At, Total } : null;
+}
+/**
+ * Onaylı etüdün sayısı kural değişikliğiyle değiştiyse "Onaylandı" sessizce kalmaz (C12): durum "reapprove" olur, onaylayan, tarih ve onaylanan
+ * sayı PriorApproval'a geçer ve etüt sonradan değişse de kalır. Sayısı aynı kalan onaylı etüde dokunulmaz. Etüt okunurken çağrılır.
+ * Onay 1. kuraldan eskiyse etüt sonradan yeni sürümde kaydedilmiş olabilir: onaylayanın gördüğü sayı 0. kuralın sayısıdır. Eski kurallar
+ * ayrı sayı veriyorsa hangisinin onaylandığı bilinemez, Total boş kalır. C#: StudyRules.ReviewApproval.
+ */
+export function reviewApproval(study) {
+  if (study.Status !== "approved" || study.StudyType === "sampling" || currentRule(study.Rule)) return study;
+  const saved = cleanRule(study.Rule), rules = saved === RULE_UNKNOWN ? [0, 1, 2] : [savedRule(study), ...(study.ApprovedAt && study.ApprovedAt.slice(0, 10) < RULE_1_FROM.slice(0, 10) ? [0] : [])];
+  try {
+    const now = totalStandard(analyzeSteps(study)).Total?.toFixed(3), old = rules.map((k) => totalStandard(analyzeSteps(study, k)).Total?.toFixed(3));
+    if (now === undefined || old.every((v) => v === now)) return study;
+    study.PriorApproval = { By: study.ApprovedBy, At: study.ApprovedAt, Total: old[0] !== undefined && old.every((v) => v === old[0]) ? Number(old[0]) : null };
+    study.Status = "reapprove"; study.ApprovedBy = ""; study.ApprovedAt = "";
+  } catch { /* geçersiz ayar: Analiz ekranı nedeni kendisi söyler */ }
+  return study;
+}
+/**
+ * Aynı kodlu kayıtlı etütte olup içe alınan dosyada olmayan yeni alanlar (elle yazılan tekrar, makine payı): dosya eski bir sürümde kaydedilmiş
+ * olabilir, o sürüm bu alanları tanımaz ve düşürür. C#: StudyRules.LosesNewFields.
+ */
+export const losesNewFields = (stored, incoming) => !currentRule(incoming.Rule) &&
+  ((cleanStepTimes(stored.StepTimes).size > 0 && cleanStepTimes(incoming.StepTimes).size === 0) || (machineRate(stored.Settings) > 0 && machineRate(incoming.Settings) === 0));
 
 /** Modül, durum ve onay alanları (onaylayan/tarih yalnız onaylı etütte). */
 function approval(data) {
@@ -324,7 +375,8 @@ function approval(data) {
   return {
     Modules: cleanModules(data.Modules), Status: status,
     ApprovedBy: status === "approved" ? text(data.ApprovedBy, 80) : "",
-    ApprovedAt: status === "approved" ? isoDate(data.ApprovedAt) : ""
+    ApprovedAt: status === "approved" ? isoDate(data.ApprovedAt) : "",
+    PriorApproval: cleanPriorApproval(data.PriorApproval)
   };
 }
 
@@ -380,8 +432,8 @@ export const MODULES = ["Balance", "Work", "Ideas", "Cards"];
 export const cleanModules = (v) => (Array.isArray(v) ? MODULES.filter((m) => v.includes(m)) : null);
 export const hasModule = (study, m) => study.Modules === null || study.Modules === undefined || study.Modules.includes(m);
 
-/** v1.9: etüt durumu: "" taslak, "done" tamamlandı, "approved" onaylandı (onaylayan ve tarih ile). */
-export const STATUSES = ["done", "approved"];
+/** v1.9: etüt durumu: "" taslak, "done" tamamlandı, "approved" onaylandı (onaylayan ve tarih ile), "reapprove" onaylanan sayı yeni hesap kuralıyla değişti. */
+export const STATUSES = ["done", "approved", "reapprove"];
 export const cleanStatus = (v) => (STATUSES.includes(v) ? v : "");
 const isoDate = (v) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:\d{2})?)?$/.test(v.trim()) ? v.trim() : "");
 
@@ -403,6 +455,17 @@ export function cleanStepPace(value) {
     const name = typeof k === "string" ? k.trim() : "";
     const n = Number(v);
     if (name && Number.isFinite(n) && n >= 10 && n <= 300) out.set(name, n);
+  }
+  return out;
+}
+/** Çevrimde kaç kez: kullanıcının elle yazdığı tekrar sayısı (1-999, tam sayı). Yoksa kayıtlardan sayılır (timesPerCycle). */
+export const STEP_TIMES_MAX = 999;
+export function cleanStepTimes(value) {
+  const out = new Map();
+  const entries = value instanceof Map ? [...value.entries()] : value && typeof value === "object" && !Array.isArray(value) ? Object.entries(value) : [];
+  for (const [k, v] of entries) {
+    const name = typeof k === "string" ? k.trim() : "";
+    if (name && Number.isInteger(v) && v >= 1 && v <= STEP_TIMES_MAX) out.set(name, v);
   }
   return out;
 }
@@ -490,34 +553,67 @@ export function cycleSpread(cycles, limitPercent = 20, incomplete = []) {
 /**
  * Yarım kalan son çevrim: her çevrimde yapılan (sıklığı 1) ve önceki bütün çevrimlerde ölçülmüş bir adım
  * son çevrimde yoksa son çevrim yarımdır (ör. video bitti, yalnız ilk adım ölçüldü). En az iki çevrim gerekir;
+ * 28 Aralık 2026: adım önceki çevrimlerin yarısından fazlasında görülmüşse (kaydı unutulmuş olabilir) düzenli sayılır; düzenli iki çevrimde bir
+ * görülüyorsa (everyOther) sayılmaz: tam olan son çevrim yarım görünmesin. Yalnız son
+ * çevrimde ondan sonra gelen hiçbir adım yoksa: video ortasında biten çekimde sondaki adımlar eksik kalır. Karşılaştırılacak tek önceki çevrim
+ * varken de aynı koşul aranır (çekim tekrarlanan işin ortasında kesilmişse çevrim sayısı azken de tanınır: üç etiketten biri yapıştırılmış); yoksa ilk çevrimde yapılan ara sıra iş, tam olan ikinci çevrimi yarım gösterirdi. legacy: 7. kural ve öncesi.
  * kapsam dışı ve süresiz kayıtlar sayılmaz. Core/StudyRules.cs › IncompleteCycles ile aynı kural.
  */
 export function incompleteCycles(study, cycles = analyzeCycles(study)) {
   return cutEnds(study, cycles.map((c) => c.Cycle), study.Observations.filter((o) => !o.Excluded && o.EndMs > o.StartMs));
 }
-function cutEnds(study, cycles, rows) {
+/**
+ * Düzenli iki çevrimde bir: adım her videoda sırayla var, yok, var diye gidiyor (kullanıcı kararı, 28 Aralık 2026: eşik yarı, düzenli sıra ayrıca
+ * bölünür). Yarı eşiği tek başına 5 çevrimin 3'ünde görülen bu işi her çevrimde yapılmış sayıyordu. clips: video başına çevrimler; true var, false
+ * yok, null bilinmiyor. En az dört çevrim ve videonun sonunda olmayan bir "yok" aranır: sondaki eksik, kesilen çekim de olabilir. Tek çevrimlik
+ * video sırayı göstermez, ama iş çevrimlerin üçte ikisinden fazlasındaysa iki çevrimde bir değildir. C#: StudyRules.EveryOther.
+ */
+export function everyOther(clips) {
+  const long = clips.filter((c) => c.length > 1), known = clips.flat().filter((v) => v !== null);
+  return long.reduce((n, c) => n + c.length, 0) >= 4 && known.filter(Boolean).length * 3 <= known.length * 2 && long.some((c) => c.slice(0, -1).includes(false)) &&
+    long.every((c) => [0, 1].some((phase) => c.every((v, i) => v === null || v === (i % 2 === phase))));
+}
+const groupByClip = (cycles, clipOfCycle) => { // Map.groupBy eski tarayıcılarda yok
+  const m = new Map();
+  for (const c of cycles) { const v = clipOfCycle.get(c); if (!m.has(v)) m.set(v, []); m.get(v).push(c); }
+  return [...m.values()];
+};
+function cutEnds(study, cycles, rows, legacy = false) {
   if (cycles.length < 2) return [];
-  const stepsOf = new Map(cycles.map((c) => [c, new Set()]));
-  for (const o of rows) stepsOf.get(o.Cycle)?.add(o.Step);
+  const firstOf = new Map(cycles.map((c) => [c, new Map()])); // çevrim → adım → adımın o çevrimdeki ilk anı
+  for (const o of rows) { const m = firstOf.get(o.Cycle); if (m && !(m.get(o.Step) <= o.StartMs)) m.set(o.Step, o.StartMs); }
   // Her videonun son çevrimi yarım kalmış olabilir (tek videoda yalnız son çevrim).
   const lastOf = new Map(), clipOfCycle = new Map();
   for (const o of rows) clipOfCycle.set(o.Cycle, clipOf(o.StartMs));
   for (const c of cycles) lastOf.set(clipOfCycle.get(c), c);
-  const ends = [...lastOf.values()];
-  const earlier = cycles.filter((c) => !ends.includes(c)).map((c) => stepsOf.get(c));
-  const every = (step) => Math.max(1, study.Frequency?.has(step) ? study.Frequency.get(step) : 1);
-  if (!earlier.length) return [];
-  const required = [...earlier[0]].filter((step) => every(step) === 1 && earlier.every((s) => s.has(step)));
-  return ends.filter((cycle) => required.some((step) => !stepsOf.get(cycle).has(step))).sort((a, b) => a - b);
+  const ends = [...lastOf.values()], earlier = cycles.filter((c) => !ends.includes(c)).map((c) => firstOf.get(c)), n = earlier.length;
+  if (!n) return [];
+  const seen = new Map();
+  for (const m of earlier) for (const step of m.keys()) if (Math.max(1, study.Frequency?.get(step) ?? 1) === 1) seen.set(step, (seen.get(step) ?? 0) + 1);
+  // t, s'den sonra mı başlıyor: ikisinin birlikte görüldüğü önceki çevrimlerin çoğunda
+  const after = (t, step) => { const both = earlier.filter((m) => m.has(t) && m.has(step)); return both.filter((m) => m.get(t) > m.get(step)).length * 2 > both.length; };
+  const byClip = groupByClip(cycles, clipOfCycle), regular = (step) => everyOther(byClip.map((l) => l.map((c) => firstOf.get(c).has(step))));
+  // Tekrarlanan işin ortasında kesilme: çevrimin son işi önceki bütün çevrimlerde hep aynı sayıda, burada daha az yapılmış
+  const done = study.Observations.filter((o) => o.EndMs > o.StartMs && ["", "unreliable"].includes(recordMark(o)));
+  const cutInRepeat = (cycle) => {
+    const own = done.filter((o) => o.Cycle === cycle), last = own.reduce((a, o) => (a && a.StartMs >= o.StartMs ? a : o), null)?.Step;
+    const times = cycles.filter((c) => !ends.includes(c)).map((c) => done.filter((o) => o.Cycle === c && o.Step === last).length);
+    return n > 1 && times.every((v) => v === times[0]) && own.filter((o) => o.Step === last).length < times[0];
+  };
+  return ends.filter((cycle) => [...seen].some(([step, k]) => {
+    const here = firstOf.get(cycle);
+    if (here.has(step) || (legacy ? k < n : !(k * 2 > n && !regular(step)) && !cutInRepeat(cycle))) return false;
+    return legacy || (k === n && n > 1) || ![...here.keys()].some((t) => after(t, step));
+  })).sort((x, y) => x - y);
 }
 
 /**
  * Yarıda kesilen çevrimler: incompleteCycles ile aynı kural, ama süresi güvenilmez kayıtta iş yapılmıştır, eksik sayılmaz.
  * Bu çevrimde bir işin kaç kez yapıldığı bilinmez; tekrar ortalamasına girmez (timesPerCycle). C#: StudyRules.CutCycles.
  */
-export function cutCycles(study) {
+export function cutCycles(study, legacy = false) {
   const rows = study.Observations.filter((o) => o.EndMs > o.StartMs && ["", "unreliable"].includes(recordMark(o)));
-  return new Set(cutEnds(study, [...new Set(rows.map((o) => o.Cycle))].sort((a, b) => a - b), rows));
+  return new Set(cutEnds(study, [...new Set(rows.map((o) => o.Cycle))].sort((a, b) => a - b), rows, legacy));
 }
 
 /**
@@ -735,6 +831,18 @@ export function parseTime(text, name) {
   return Math.round((units.reduce((acc, v) => acc * 60 + v, 0) * 60 + sec) * 1000);
 }
 
+/** Ekranda yazılan üç basamaklı sayı. Önce 15 anlamlı basamağa indirilir: 13,8395 kayan noktada 13,839499999999999 kalınca web 13,839, Windows 13,840 yazıyordu. C#: StudyRules.Shown. */
+export const shown = (v) => Number(Number(v.toPrecision(15)).toLocaleString("en-US", { useGrouping: false, maximumFractionDigits: 3 }));
+/**
+ * Toplamın iş ve bekleme kısmı, ekranda yazıldığı gibi üç basamakla: Work + Waiting = ekrandaki toplam (bekleme ve toplam yuvarlanır, iş farktır).
+ * Türü "Bekleme" olan adım yoksa null. Eşzamanlı iş toplamda olmadığı için burada da yoktur. C#: StudyRules.SplitTotal.
+ */
+export function splitTotal(rows) {
+  const total = totalStandard(rows).Total, waiting = rows.filter((r) => r.Waiting && !r.Concurrent && r.Contribution !== null);
+  if (total === null || !waiting.length) return null;
+  const w = shown(waiting.reduce((s, r) => s + r.Contribution, 0));
+  return { Work: shown(shown(total) - w), Waiting: w };
+}
 /**
  * Çevrim başına standart süre (katkıların toplamı) ve eksik adım var mı.
  * Eşzamanlı (iç iş) adımlar toplama girmez; katkıları Concurrent olarak ayrıca döner (yoksa null).
@@ -933,7 +1041,8 @@ export function studentInv(df, p) {
 const collator = new Intl.Collator("tr");
 
 /** Adım, geçtiği çevrimde ortalama kaç kez yapılıyor? (3 kez "Etiketle" → 3).
- * Tek çevrimlik etütte tekrar, adımın örneklenmesi de olabilir (aynı işi beş kez ölçmek); ayırt edilemediği için bir kez sayılır.
+ * Tek çevrimde de kayıt sayısı kadar yapılmış sayılır (saha kararı, 28 Aralık 2026; öncesinde bir kez sayılırdı: single). Aynı iş yalnız
+ * örnek olsun diye birkaç kez ölçüldüyse kullanıcı sayıyı elle yazar (Study.StepTimes).
  * 23 Aralık 2026: katkı standart ÷ N idi; bir çevrimde üç kez yapılan adım standart süreye bir kez giriyordu (7 sn yerine 3 sn).
  * 27 Aralık 2026: "Süresi güvenilmez" (unreliable) kayıtta iş yapılmıştır: ortalamaya girmez, sayıya girer. "Ölçüm hatası" (yanlış basıldı) ve
  * "Kayıp" (araya giren bekleme) adımın yapılması değildir, sayıya da girmez. Güvenilmez kaydı olmayan adımda hesap eskisiyle birebir aynıdır.
@@ -943,10 +1052,10 @@ const collator = new Intl.Collator("tr");
  * Yarıda kesilen son çevrim (cutCycles) sayıya girmez: tekrarlanan iş orada ortasında kalmış olabilir (üç etiketten biri yapıştırılmışken video
  * bitti). Süresi ortalamaya girer. Adım yalnız o çevrimde ölçüldüyse eldeki tek sayı odur.
  * Geçerli kaydı olan tek çevrim varsa tekrar ancak öteki çevrimler aynı sayıyı veriyorsa kabul edilir. C#: Analysis.TimesPerCycle. */
-function timesPerCycle(group, valid, cycleCount, open) {
+function timesPerCycle(group, valid, single, open) {
   const sure = (Times) => ({ Times, Unsure: [] });
   if (!valid.length) return sure(1);
-  if (!group.some((x) => recordMark(x) === "unreliable" && x.EndMs > x.StartMs)) return sure(cycleCount > 1 ? valid.length / new Set(valid.map((x) => x.Cycle)).size : 1);
+  if (!group.some((x) => recordMark(x) === "unreliable" && x.EndMs > x.StartMs)) return sure(single ? 1 : valid.length / new Set(valid.map((x) => x.Cycle)).size);
   const cycles = new Map();
   for (const x of group) {
     const mark = recordMark(x);
@@ -958,7 +1067,7 @@ function timesPerCycle(group, valid, cycleCount, open) {
   const seen = [...cycles.values()].filter((c) => c.All > 0), used = seen.filter((c) => c.Valid > 0);
   const sum = (list, f) => list.reduce((t, c) => t + c[f], 0), ids = (list) => list.map((c) => c.Id).sort((a, b) => a - b);
   const steady = (list) => list.every((c) => c.All === list[0].All);
-  if (cycleCount < 2) return seen.length < 2 ? sure(1) : steady(seen) ? sure(seen[0].All) : { Times: 1, Unsure: ids(seen.filter((c) => c.Valid === 0)) };
+  if (single) return seen.length < 2 ? sure(1) : steady(seen) ? sure(seen[0].All) : { Times: 1, Unsure: ids(seen.filter((c) => c.Valid === 0)) };
   const isOpen = open(), unknown = seen.filter((c) => c.Valid === 0 && (c.Loss || isOpen.has(c.Id))), known = seen.filter((c) => !unknown.includes(c));
   const without = sum(known, "All") / known.length;
   if (sum(known, "All") * seen.length === sum(seen, "All") * known.length) return sure(without);
@@ -983,8 +1092,35 @@ export function openCycles(rows) {
 }
 /** Tekrarı kesin olmayan adımlar, çevrim numarasıyla: "Koli al (çevrim 3, 10)". Yoksa boş. C#: StepResult.UnsureText. */
 export const unsureSteps = (rows, cycleWord) => rows.filter((r) => r.UnsureCycles.length).map((r) => `${r.Step} (${cycleWord} ${r.UnsureCycles.join(", ")})`).join(", ");
-/** "Her N çevrim" hücresi: 1, 5 ya da çevrimde birden çoksa "1 (×3)". */
-export const everyText = (r, lang = "tr") => (r.Times > 1 ? `${r.Every} (×${r.Times.toLocaleString(lang === "en" ? "en-GB" : "tr-TR", { maximumFractionDigits: 2 })})` : String(r.Every));
+/** "Her N çevrim" hücresi: 1, 5, kayıtlardan bulunduysa kesirli olabilir (3 çevrimin 2'si: 1,5); çevrimde birden çoksa "1 (×3)". */
+export const everyText = (r, lang = "tr") => {
+  const n = (v) => v.toLocaleString(lang === "en" ? "en-GB" : "tr-TR", { maximumFractionDigits: 2, useGrouping: false });
+  return r.Times > 1 ? `${n(r.Every)} (×${n(r.Times)})` : n(r.Every);
+};
+/**
+ * Adım tam çevrimlerin kaçında görüldü (saha kararı, 28 Aralık 2026). Hepsindeyse null. Sıklık elle yazılmadıysa: "assumed" çoğunda (yarıdan
+ * fazlasında) görüldü, kaydı unutulmuş sayılır, bölünmez; "two" en çok iki çevrim var, sıklık anlaşılamaz, bölünmez; "split" en çok yarısında ya da düzenli iki çevrimde bir (everyOther) görüldü, süresi görüldüğü çevrim oranına
+ * bölünür. Elle yazıldıysa o geçerlidir: "manual"; 1 yazılı ama çevrimlerin en çok yarısında görülüyorsa "one" (eski sürüm 1'i kendiliğinden yazardı).
+ * Süresi güvenilmez kayıtta iş yapılmıştır, görülmüş sayılır. Adımın yalnız "ölçüm hatası" ya da "kayıp" kaydı olan çevrimde yapılıp yapılmadığı
+ * bilinmez: orana hiç girmez. full: yarıda kesilenler dışındaki çevrimler, cut: yarıda kesilenler. Karşılaştıracak tam çevrim kalmadığında da ne
+ * yapıldığı söylenir, hesap değişmez: her videoda iki çevrim var ve ikincisi yarım sayıldıysa "two"; adım yalnız yarım çevrimde görüldüyse "cut". C#: Analysis.SeenIn.
+ */
+function seenIn(group, full, cut, written, clips) {
+  const done = new Set(), unknown = new Set(), inCut = new Set();
+  for (const x of group) {
+    if (x.EndMs <= x.StartMs) continue;
+    const did = ["", "unreliable"].includes(recordMark(x));
+    if (full.has(x.Cycle)) (did ? done : unknown).add(x.Cycle);
+    else if (did && cut.has(x.Cycle)) inCut.add(x.Cycle);
+  }
+  for (const c of done) unknown.delete(c);
+  const Seen = done.size, OutOf = full.size - unknown.size, most = Seen * 2 > OutOf && !everyOther(clips.map((l) => l.map((c) => (done.has(c) ? true : unknown.has(c) ? null : false)))), total = full.size + cut.size;
+  if (!Seen && inCut.size && OutOf) return { Seen: inCut.size, OutOf: total, As: written > 1 ? "manual" : written ? "one" : "cut" };
+  if (Seen && Seen === full.size && cut.size === full.size && !inCut.size && !(written > 1)) return { Seen, OutOf: total, As: written ? "one" : "two" };
+  if (!Seen || Seen >= OutOf) return null;
+  const As = written > 1 ? "manual" : written ? (most ? null : "one") : most ? "assumed" : OutOf < 3 ? "two" : "split";
+  return As && { Seen, OutOf, As };
+}
 
 /**
  * v2.3: eşzamanlı adımın yeri. Her geçerli kaydı için aynı çevrimde en çok örtüştüğü eşzamanlı olmayan kayıt bulunur;
@@ -1040,16 +1176,22 @@ export function analyzeSteps(study, rule = RULE) {
   validateSettings(settings);
   const inner = concurrentSteps(study);
   // Makinenin hızı operatörün temposuna bağlı değildir: makine adımında (adıma özel tempo yoksa) tempo 100.
-  const machine = new Set((study.Steps ?? []).filter((x) => x.Type === "Machine").map((x) => x.Name));
+  // Beklemede tempo yoktur, bekleyen kişi hızlı bekleyemez: genel tempo da, adıma ya da kayda yazılan tempo da uygulanmaz.
+  const typed = (type) => new Set((study.Steps ?? []).filter((x) => x.Type === type).map((x) => x.Name));
+  const machine = typed("Machine"), waiting = rule < 5 ? new Set() : typed("Wait"), manual = rule < 4 ? new Map() : cleanStepTimes(study.StepTimes);
   const byStep = new Map();
   for (const row of study.Observations) {
     if (!byStep.has(row.Step)) byStep.set(row.Step, []);
     byStep.get(row.Step).push(row);
   }
   const cycleCount = new Set(study.Observations.filter((x) => !x.Excluded && x.EndMs > x.StartMs).map((x) => x.Cycle)).size;
+  const single = rule < 4 && cycleCount < 2;
   let openSet = null;
   const open = () => (openSet ??= openCycles(study.Observations)); // yalnız güvenilmez kaydı olan adım isterse hesaplanır
-  const cut = rule < 2 ? new Set() : cutCycles(study), full = (list) => list.filter((x) => !cut.has(x.Cycle));
+  const cutNow = cutCycles(study, rule < 8), fullSet = new Set(study.Observations.filter((x) => x.EndMs > x.StartMs && ["", "unreliable"].includes(recordMark(x)) && !cutNow.has(x.Cycle)).map((x) => x.Cycle));
+  const clipOfFull = new Map(study.Observations.filter((x) => fullSet.has(x.Cycle)).map((x) => [x.Cycle, clipOf(x.StartMs)]));
+  const clips = groupByClip([...fullSet].sort((a, b) => a - b), clipOfFull); // tam çevrimler, video video
+  const cut = rule < 2 ? new Set() : cutNow, full = (list) => list.filter((x) => !cut.has(x.Cycle));
   const keys = [...byStep.keys()].sort(collator.compare);
   const rows = keys.map((key) => {
     const group = byStep.get(key);
@@ -1077,11 +1219,11 @@ export function analyzeSteps(study, rule = RULE) {
 
     const basis = settings.RepeatedLow ? (repeated ? repeated.Seconds : null) : mean;
     // Adıma özel tempo (yalnız tarayıcı, v1.6) yoksa genel tempo. Windows sürümü genel tempoyu kullanır.
-    const basePace = study.StepPace instanceof Map && study.StepPace.has(key) ? study.StepPace.get(key) : machine.has(key) ? 100 : settings.Pace;
+    const basePace = waiting.has(key) ? 100 : study.StepPace instanceof Map && study.StepPace.has(key) ? study.StepPace.get(key) : machine.has(key) ? 100 : settings.Pace;
     // v1.8: kayıt başına tempo varsa adımın temposu kayıtlardan gelir (puansız kayıt adım/genel tempoyu alır).
     // Ortalama yönteminde süreyle ağırlıklı (= kayıtların normal sürelerinin ortalaması), tekrar yönteminde düz ortalama.
     const valid = group.filter((x) => !x.Excluded && x.EndMs > x.StartMs);
-    const rated = valid.filter((x) => cleanRating(x.Rating) !== null).length;
+    const rated = waiting.has(key) ? 0 : valid.filter((x) => cleanRating(x.Rating) !== null).length;
     let pace = basePace;
     if (rated > 0) {
       const r = (x) => cleanRating(x.Rating) ?? basePace;
@@ -1089,10 +1231,14 @@ export function analyzeSteps(study, rule = RULE) {
       else pace = valid.reduce((sum, x) => sum + (x.EndMs - x.StartMs) * r(x), 0) / valid.reduce((sum, x) => sum + (x.EndMs - x.StartMs), 0);
     }
     const normal = basis === null ? null : basis * pace / 100;
-    const standard = normal === null ? null : machine.has(key) && !machineAllowance(settings) ? normal : withAllowance(normal, settings);
+    // Dinlenme payı çalışmanın karşılığıdır: bekleme adımına eklenmez (ürün kararı, 28 Aralık 2026); işin payı değişmez.
+    const noRest = rule >= 9 && waiting.has(key);
+    const standard = normal === null ? null : noRest ? normal : !machine.has(key) ? withAllowance(normal, settings)
+      : rule >= 6 ? withAllowance(normal, { ...settings, Allowance: machineRate(settings) }) : machineAllowance(settings) ? withAllowance(normal, settings) : normal;
     const whole = cut.size ? full(valid) : valid; // tam çevrimlerdeki geçerli kayıtlar
-    const { Times: times, Unsure: unsure } = rule < 1 ? { Times: 1, Unsure: [] } : whole.length ? timesPerCycle(cut.size ? full(group) : group, whole, cycleCount, open) : timesPerCycle(group, valid, cycleCount, open);
-    const every = Math.max(1, study.Frequency.has(key) ? study.Frequency.get(key) : 1);
+    const { Times: times, Unsure: unsure } = rule < 1 ? { Times: 1, Unsure: [] } : manual.has(key) ? { Times: manual.get(key), Unsure: [] } : whole.length ? timesPerCycle(cut.size ? full(group) : group, whole, single, open) : timesPerCycle(group, valid, single, open);
+    const seen = rule < 7 ? null : seenIn(group, fullSet, cutNow, study.Frequency.get(key), clips);
+    const every = seen?.As === "split" ? seen.OutOf / seen.Seen : Math.max(1, study.Frequency.has(key) ? study.Frequency.get(key) : 1);
     return {
       Step: key, Count: n, Excluded: group.length - n, Mean: mean, Median: median, Pace: pace, Rated: rated,
       Min: n === 0 ? null : values[0] / 1000, Max: n === 0 ? null : values[n - 1] / 1000,
@@ -1102,26 +1248,32 @@ export function analyzeSteps(study, rule = RULE) {
       Contribution: standard === null ? null : standard * times / every,
       // "Tekrarlanan düşük süre" anahtarı v1.13'ten kalır (eşdeğerlik dosyası); ekranda "En sık görülen süre (mod)" diye çevrilir.
       Method: settings.RepeatedLow ? (repeated === null ? "Tekrar yok; ortalamayı seçebilirsiniz" : lowestRule ? "En düşük tekrar eden süre" : "Tekrarlanan düşük süre") : "Ortalama",
-      Groups: groups, Concurrent: inner.has(key), Machine: machine.has(key), Overrun: 0
+      Groups: groups, Concurrent: inner.has(key), Machine: machine.has(key), Waiting: waiting.has(key), Overrun: 0,
+      // Hesap adımları tablosu bu ara değerleri gösterir: Rate uygulanan pay (%), TimesSet tekrar elle yazıldı, OneCycle tek çevrimde birden çok kez ölçüldü (sonucun üstünde sorulur), Seen/OutOf/SeenAs adım her çevrimde görülmediyse (seenIn)
+      Rate: noRest ? 0 : machine.has(key) ? machineRate(settings) : settings.Allowance, TimesSet: manual.has(key), OneCycle: cycleCount < 2 && (manual.has(key) || times > 1), Seen: seen?.Seen ?? null, OutOf: seen?.OutOf ?? null, SeenAs: seen?.As ?? null
     };
   });
   return rule < 3 || inner.size === 0 ? rows : markOverrun(study, rows);
 }
 
 /**
- * Eski kuralla kaydedilmiş etüt bugün başka sonuç veriyorsa { Before, After, Rule }; fark yoksa ya da etüt bugünkü kuralla kaydedildiyse null.
- * Hangi kuralla kaydedildiği Rule'dan, yoksa kayıt tarihinden anlaşılır. Bilinmiyorsa (RULE_UNKNOWN) ve eski kurallardan biri bile başka sonuç
- * veriyorsa Before null döner: ekran "değişmiş olabilir" der, sayı uydurmaz. C#: StudyRules.ResultChange.
+ * Eski kuralla kaydedilmiş etüt bugün başka sonuç veriyorsa { Before, After, Rule, Why, Parts }; fark yoksa ya da etüt bugünkü kuralla kaydedildiyse
+ * null. Why: sonucu değiştiren kurallar (k: k. kuraldan k+1.'ye geçiş), Parts: her
+ * birinin kaç saniye değiştirdiği (ekrandaki sayılarla: toplamları şimdiki − önceki). Hangi kuralla kaydedildiği Rule'dan, yoksa kayıt tarihinden anlaşılır.
+ * Bilinmiyorsa (RULE_UNKNOWN) eski kuralların hepsi aynı sonucu veriyorsa önceki sayı bellidir; vermiyorsa Before null döner: ekran "değişmiş
+ * olabilir" der, sayı uydurmaz. C#: StudyRules.ResultChange.
  */
 export function resultChange(study) {
   if (study.StudyType === "sampling" || currentRule(study.Rule)) return null;
-  const rule = study.Rule === 2 ? 2 : Date.parse(study.Updated) < Date.parse(RULE_1_FROM) ? 0 : 1;
+  const saved = cleanRule(study.Rule), rule = savedRule(study);
   try {
-    const total = (k) => totalStandard(analyzeSteps(study, k)).Total, after = total(RULE), differs = (v) => v !== null && v.toFixed(3) !== after.toFixed(3);
+    const totals = Array.from({ length: RULE + 1 }, (_, k) => totalStandard(analyzeSteps(study, k)).Total), after = totals[RULE];
     if (after === null) return null;
-    if (study.Rule === RULE_UNKNOWN) return differs(total(0)) || differs(total(1)) || differs(total(2)) ? { Before: null, After: after, Rule: null } : null;
-    const before = total(rule);
-    return differs(before) ? { Before: before, After: after, Rule: rule } : null;
+    const text = totals.map((v) => (v === null ? null : shown(v))), known = saved !== RULE_UNKNOWN || (text[0] === text[1] && text[1] === text[2]) ? (saved === RULE_UNKNOWN ? 2 : rule) : null;
+    if (known === null) return text.slice(0, 3).some((v) => v !== text[RULE]) ? { Before: null, After: after, Rule: null, Why: [] } : null;
+    if (totals[known] === null || text[known] === text[RULE]) return null;
+    const Why = text.slice(known, RULE).flatMap((v, i) => (v !== text[known + i + 1] ? [known + i] : []));
+    return { Before: totals[known], After: after, Rule: known, Why, Parts: Why.map((k) => shown(text[k + 1] - text[k])) };
   } catch { return null; } // geçersiz ayar: Analiz ekranı nedeni kendisi söyler
 }
 
@@ -1207,6 +1359,8 @@ export function exportPackage(study) {
       // v2.3: pay yöntemi yalnız seçilmişse yazılır (yoksa eski kural ÷ (1 − p))
       ...(cleanAllowanceMethod(data.Settings.AllowanceMethod) ? { AllowanceMethod: cleanAllowanceMethod(data.Settings.AllowanceMethod) } : {}),
       ...(machineAllowance(data.Settings) ? {} : { MachineAllowance: false }),
+      ...(machineRate(data.Settings) ? { MachineRate: machineRate(data.Settings) } : {}),
+      ...(data.Settings.Allowance === 0 && typeof data.Settings.AllowanceEntered === "boolean" ? { AllowanceEntered: data.Settings.AllowanceEntered } : {}),
       // v1.13.4: tekrar kuralı yalnız "lowest" seçildiyse yazılır (yoksa v1.13 kuralı: en kalabalık grup)
       ...(cleanRepeatedRule(data.Settings.RepeatedRule) ? { RepeatedRule: "lowest" } : {})
     },
@@ -1222,6 +1376,7 @@ export function exportPackage(study) {
     ...(study.Steps?.length ? { Steps: cleanSteps(study.Steps) } : {}),
     ...(Object.keys(cleanInfo(study.Info)).length ? { Info: cleanInfo(study.Info) } : {}),
     ...(cleanStepPace(study.StepPace).size ? { StepPace: Object.fromEntries(cleanStepPace(study.StepPace)) } : {}),
+    ...(cleanStepTimes(study.StepTimes).size ? { StepTimes: Object.fromEntries(cleanStepTimes(study.StepTimes)) } : {}),
     ...(cleanTakt(study.Takt) !== null ? { Takt: cleanTakt(study.Takt) } : {}),
     ...(Object.keys(matchingParts(study.AllowanceParts, data.Settings.Allowance)).length ? { AllowanceParts: matchingParts(study.AllowanceParts, data.Settings.Allowance) } : {}),
     // v1.14 / Windows v2.6: ILO önerisinin cevapları, yalnız kalemler hâlâ öneriyle aynıysa
@@ -1236,6 +1391,8 @@ export function exportPackage(study) {
     ...(cleanStatus(study.Status) ? { Status: cleanStatus(study.Status) } : {}),
     ...(cleanStatus(study.Status) === "approved" && text(study.ApprovedBy, 80) ? { ApprovedBy: text(study.ApprovedBy, 80) } : {}),
     ...(cleanStatus(study.Status) === "approved" && isoDate(study.ApprovedAt) ? { ApprovedAt: isoDate(study.ApprovedAt) } : {}),
+    // Sayısı kural değişikliğiyle değişen onay: { By, At, Total }; Total bilinmiyorsa yazılmaz
+    ...(cleanPriorApproval(study.PriorApproval) ? { PriorApproval: (({ Total, ...p }) => (Total === null ? p : { ...p, Total }))(cleanPriorApproval(study.PriorApproval)) } : {}),
     // v2.3 / v1.11: farklı adlı video bağlandıysa ilk ad (inceleme C51)
     ...(cleanOriginalVideoName(study.OriginalVideoName, data.VideoName) ? { OriginalVideoName: cleanOriginalVideoName(study.OriginalVideoName, data.VideoName) } : {}),
     // v1.12 (tarayıcı): tempo ve tolerans onayı; Windows v2.3 okurken yok sayar
@@ -1261,6 +1418,11 @@ function readSettings(node) {
     if (typeof m === "string" && cleanAllowanceMethod(m)) s.AllowanceMethod = m;
   }
   if (obj.get("MachineAllowance") === false) s.MachineAllowance = false;
+  if (typeof obj.get("AllowanceEntered") === "boolean") s.AllowanceEntered = obj.get("AllowanceEntered");
+  if (obj.has("MachineRate")) {
+    const rate = cleanMachineRate(plain(obj.get("MachineRate")));
+    if (rate !== null) s.MachineRate = rate;
+  }
   if (obj.get("RepeatedRule") === "lowest") s.RepeatedRule = "lowest";
   return s;
 }
@@ -1304,7 +1466,7 @@ export function importPackage(bytes) {
       Observations: observations === null ? null : observations.map(readObservation),
       Frequency: readFrequency(root.get("Frequency")),
       Steps: readOptional(root, "Steps"), Info: readOptional(root, "Info"),
-      StepPace: readOptional(root, "StepPace"), Takt: readOptional(root, "Takt"), AllowanceParts: readOptional(root, "AllowanceParts"),
+      StepPace: readOptional(root, "StepPace"), StepTimes: readOptional(root, "StepTimes"), Takt: readOptional(root, "Takt"), AllowanceParts: readOptional(root, "AllowanceParts"),
       AllowanceAnswers: readOptional(root, "AllowanceAnswers"),
       Notes: observations === null ? null : observations.map((node) => { try { return node instanceof JsonObject && node.has("Note") ? cleanNote(plain(node.get("Note"))) : ""; } catch { return ""; } }),
       Ratings: observations === null ? null : observations.map((node) => { try { return node instanceof JsonObject && node.has("Rating") ? cleanRating(plain(node.get("Rating"))) : null; } catch { return null; } }),
@@ -1313,7 +1475,7 @@ export function importPackage(bytes) {
       StudyType: readOptional(root, "StudyType"), Categories: readOptional(root, "Categories"),
       Samples: readOptional(root, "Samples"), SampleError: readOptional(root, "SampleError"),
       Modules: readOptional(root, "Modules"), Status: readOptional(root, "Status"),
-      ApprovedBy: readOptional(root, "ApprovedBy"), ApprovedAt: readOptional(root, "ApprovedAt"),
+      ApprovedBy: readOptional(root, "ApprovedBy"), ApprovedAt: readOptional(root, "ApprovedAt"), PriorApproval: readOptional(root, "PriorApproval"),
       OriginalVideoName: readOptional(root, "OriginalVideoName"), Basis: readOptional(root, "Basis"), ExtraVideos: readOptional(root, "ExtraVideos"), Rule: readOptional(root, "Rule")
     };
   } catch (error) {
@@ -1322,15 +1484,15 @@ export function importPackage(bytes) {
     throw error;
   }
   validatePackage(data);
-  return newStudy({
+  return reviewApproval(newStudy({
     Name: data.Name, Code: data.Code, ExpectedVideoName: fileName(data.VideoName),
     Settings: data.Settings, Observations: data.Observations.map((o, i) => ({ ...o, ...(data.Notes?.[i] ? { Note: data.Notes[i] } : {}), ...(data.Ratings?.[i] != null ? { Rating: data.Ratings[i] } : {}), ...(data.Losses?.[i] && o.Excluded ? { Loss: true } : data.Unreliables?.[i] && o.Excluded ? { Unreliable: true } : {}) })), Frequency: data.Frequency,
-    Steps: cleanSteps(data.Steps), Info: cleanInfo(data.Info), StepPace: cleanStepPace(data.StepPace), Takt: cleanTakt(data.Takt),
+    Steps: cleanSteps(data.Steps), Info: cleanInfo(data.Info), StepPace: cleanStepPace(data.StepPace), StepTimes: cleanStepTimes(data.StepTimes), Takt: cleanTakt(data.Takt),
     AllowanceParts: matchingParts(data.AllowanceParts, data.Settings.Allowance), AllowanceAnswers: cleanAllowanceAnswers(data.AllowanceAnswers),
     StudyType: cleanStudyType(data.StudyType), Categories: cleanCategories(data.Categories),
     Samples: cleanSamples(data.Samples), SampleError: cleanSampleError(data.SampleError),
     ...approval(data), OriginalVideoName: cleanOriginalVideoName(data.OriginalVideoName, fileName(data.VideoName)), Basis: cleanBasis(data.Basis), ExtraVideos: cleanExtraVideos(data.ExtraVideos), Rule: cleanRule(data.Rule) ?? RULE_UNKNOWN
-  });
+  }));
 }
 
 /** İsteğe bağlı alanlar hoşgörüyle okunur: bozuksa yok sayılır (Windows sürümü de yok sayar). */
@@ -1406,13 +1568,14 @@ export function parsePositiveInt(text, name) {
 
 /** IndexedDB kaydı ↔ çalışma nesnesi (Map yapısal kopyada saklanabilir ama açık tutuyoruz). */
 export function toRecord(study) {
-  return { ...study, Frequency: [...study.Frequency.entries()], StepPace: [...cleanStepPace(study.StepPace).entries()] };
+  return { ...study, Frequency: [...study.Frequency.entries()], StepPace: [...cleanStepPace(study.StepPace).entries()], StepTimes: [...cleanStepTimes(study.StepTimes).entries()] };
 }
 
 /** Kayıttaki ayarlar: eksik alanlar varsayılandan; geçersiz pay yöntemi atılır (yoksa eski kural). */
 function cleanSettingsRecord(value) {
-  const { AllowanceMethod, MachineAllowance, RepeatedRule, ...rest } = { ...newSettings(), ...value };
+  const { AllowanceMethod, MachineAllowance, MachineRate, AllowanceEntered, RepeatedRule, ...rest } = { ...newSettings(), ...value };
   return { ...rest, ...(cleanAllowanceMethod(AllowanceMethod) ? { AllowanceMethod } : {}), ...(MachineAllowance === false ? { MachineAllowance } : {}),
+    ...(cleanMachineRate(MachineRate) !== null ? { MachineRate } : {}), ...(typeof AllowanceEntered === "boolean" ? { AllowanceEntered } : {}),
     ...(cleanRepeatedRule(RepeatedRule) ? { RepeatedRule } : {}) };
 }
 
@@ -1420,13 +1583,13 @@ export function fromRecord(record) {
   if (!record || typeof record.Id !== "string" || typeof record.Name !== "string" || typeof record.Code !== "string" ||
       !Array.isArray(record.Observations) || !record.Settings || !Array.isArray(record.Frequency))
     throw new ValidationError("Kayıt okunamadı.");
-  return {
+  return reviewApproval({
     Id: record.Id, Name: record.Name, Code: record.Code, Video: String(record.Video ?? ""),
     ExpectedVideoName: String(record.ExpectedVideoName ?? ""), Updated: String(record.Updated ?? ""),
     Observations: record.Observations.map((o) => newObservation(o)), Settings: cleanSettingsRecord(record.Settings),
     Frequency: new Map(record.Frequency),
     Steps: cleanSteps(record.Steps), Info: cleanInfo(record.Info),
-    StepPace: cleanStepPace(new Map(Array.isArray(record.StepPace) ? record.StepPace : [])), Takt: cleanTakt(record.Takt),
+    StepPace: cleanStepPace(new Map(Array.isArray(record.StepPace) ? record.StepPace : [])), StepTimes: cleanStepTimes(new Map(Array.isArray(record.StepTimes) ? record.StepTimes : [])), Takt: cleanTakt(record.Takt),
     AllowanceParts: matchingParts(record.AllowanceParts, { ...newSettings(), ...record.Settings }.Allowance),
     AllowanceAnswers: cleanAllowanceAnswers(record.AllowanceAnswers),
     StudyType: cleanStudyType(record.StudyType), Categories: cleanCategories(record.Categories),
@@ -1434,7 +1597,7 @@ export function fromRecord(record) {
     ...approval(record),
     OriginalVideoName: cleanOriginalVideoName(record.OriginalVideoName, String(record.Video ?? "") ? fileName(String(record.Video)) : String(record.ExpectedVideoName ?? "")),
     Basis: cleanBasis(record.Basis), ExtraVideos: cleanExtraVideos(record.ExtraVideos), Rule: cleanRule(record.Rule)
-  };
+  });
 }
 
 /**

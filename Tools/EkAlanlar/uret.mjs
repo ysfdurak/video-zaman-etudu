@@ -7,7 +7,7 @@ import {
   importPackage, exportPackage, analyzeSteps, analyzeCycles, inProcessOrder, cycleSpread, totalStandard,
   compareStudies, requiredObservations, deriveSteps, stepOrder, matchingParts, newStudy, copySteps, newSettings, classShares, paceWarnings,
   suggestAllowance, cleanAllowanceAnswers, allowanceBreakdown, recordAt, overlappingRecord, parseTime,
-  observerAgreement, editableCycleMax, freeCode, sameName, measureScope
+  observerAgreement, RULE, editableCycleMax, freeCode, sameName, measureScope
 } from "../../Web/js/core.js";
 import { outliers, histogram, lineBalance, autoBalance, taktCheck, standardWork, improvements, analyzeSampling, stepFrame, normalInv } from "../../Web/js/advanced.js";
 
@@ -17,6 +17,7 @@ const demoBytes = () => new Uint8Array(readFileSync(new URL("demo/sentetik-depo-
 
 export function build() {
   const st = importPackage(demoBytes());
+  st.Rule = RULE; // ekranda açılan etüt gibi: onay bugünkü kuralla verilmiştir
   st.Steps = [
     { Name: "Hazırlık", Classification: "SVA", Note: "kutu masaya konunca biter", Type: "Manual", Station: "1", FrameMs: 1500 },
     { Name: "Toplama", Classification: "VA", Type: "Walk", Station: "1", Waste: "Motion", Idea: "rafı tezgâha yaklaştır" },

@@ -219,6 +219,7 @@ internal static class SelfTest
             string.Join(",", study.Info.Keys));
         Check("standart süre kartında tolerans dökümü", cards.Count > 0 && cards[0].Details.Any(d => d.Contains(PrintReport.PartName("Personal") + " 5")), string.Join(" | ", cards.FirstOrDefault().Details ?? Array.Empty<string>()));
         // v2.2: durum ve onay; C11: Onaylayan adı olmadan onaylanmaz, alanın altında ileti çıkar
+        window.TestStepField(2, "Type", "Wait"); // bekleme türü sonucu değiştirir (tempo uygulanmaz): onaydan önce
         window.TestStatus_(2, "");
         Pump(200);
         Check("C11 adsız onay reddedilir, alan iletisi", study.Status != "approved" && window.TestApprovalError == L.T("approval.needName"),
@@ -232,13 +233,19 @@ internal static class SelfTest
             string.Join(", ", issues.Select(x => x.Step)));
         Check("v2.2 listede durum etiketi", window.TestStudyStatusLabel(study).StartsWith(L.T("status.approved") + " · M. Yıldız"), window.TestStudyStatusLabel(study));
         Shot(Full(window.TestTab(3)), Path.Combine(outDirectory, $"{lang}-2-analiz.png"));
+        // Kural değişikliğiyle sayısı değişen onaylı etüt: listede ve Excel'de önceki onay
+        var oldApproved = StudyRules.ReviewApproval(new Study { Name = "E", Code = "K", Status = "approved", ApprovedBy = "M. Yıldız", ApprovedAt = "2026-12-24", Updated = new DateTime(2026, 12, 26),
+            Steps = new() { new StepDef { Name = "Pres", Type = "Machine" } }, Settings = new Settings { Allowance = 10, AllowanceMethod = "normal" },
+            Observations = new() { new Observation { Step = "Pres", StartMs = 0, EndMs = 40000 } } });
+        string priorText = window.TestStudyStatusLabel(oldApproved);
+        Check("onaylı eski etüt: yeniden onay gerekir, önceki onay ve süre listede", priorText.StartsWith(L.T("status.reapprove")) && priorText.Contains("M. Yıldız") && priorText.Contains(L.Num3(44)), priorText);
+        Check("onaylı eski etüt: Excel'de önceki onay", string.Join("|", StudyExport.StatusRows(oldApproved, k => L.TIn(lang, k)).Select(r => r[1])) == $"{L.TIn(lang, "status.reapprove")}|M. Yıldız|2026-12-24|44");
 
         // v2.1: kayıt temposu, tür/israf/fikir, otomatik dengeleme, standart iş, adım kartları
         window.TestRateRow(1, 105);
         window.TestStepField(1, "Type", "Walk");
         window.TestStepField(1, "Waste", "Motion");
         window.TestStepField(1, "Idea", lang == "tr" ? "rafı yaklaştır" : "move the shelf closer");
-        window.TestStepField(2, "Type", "Wait");
         Check("v2.1 tür, israf, fikir kaydedilir", study.Steps[1] is { Type: "Walk", Waste: "Motion", Idea: not null } && study.Steps[2].Type == "Wait");
         window.TestSelectTab(4);
         Pump(300);
@@ -263,7 +270,7 @@ internal static class SelfTest
         using (var book = new XLWorkbook(xlsx))
         {
             var names = book.Worksheets.Select(s => s.Name).ToList();
-            Check("Excel: ilk sayfa Özet, v2.1 sayfaları sonda", names.Count == 9 && names[0] == L.TIn(lang, "x.sheet.summary") && names.Contains(L.TIn(lang, "x.sheet.balance")), string.Join(", ", names));
+            Check("Excel: ilk sayfa Özet, v2.1 sayfaları sonda", names.Count == 10 && names.Contains(L.TIn(lang, "x.sheet.calc")) && names[0] == L.TIn(lang, "x.sheet.summary") && names.Contains(L.TIn(lang, "x.sheet.balance")), string.Join(", ", names));
             Check("Excel ham sayfada tempo sütunu", book.Worksheet(2).Row(1).CellsUsed().Any(c => c.GetString() == L.TIn(lang, "x.rating")));
             var sheet = book.Worksheet(1);
             var labels = sheet.Column(1).CellsUsed().Select(c => c.GetString()).ToList();
@@ -364,7 +371,7 @@ internal static class SelfTest
         Check("örnekleme paneli açılır", window.TestSamplingVisible && window.TestStatus == L.T("s.ready"), window.TestStatus);
         long p0 = window.TestPosition;
         window.TestRecordSample(1);
-        Check("v2.5.1 listede örnekleme gözlemle sayılır", Advanced.MeasureCount(window.TestCurrent!) == 1 && window.TestStudyState(window.TestCurrent!) == L.T("state.sampleNeed", ("k", 29)), window.TestStudyState(window.TestCurrent!));
+        Check("v2.5.1 listede örnekleme gözlemle sayılır", Advanced.MeasureCount(window.TestCurrent!) == 1 && window.TestStudyState(window.TestCurrent!) == L.T("state.sampleNeed", ("k", 99)), window.TestStudyState(window.TestCurrent!));
         Check("v2.4 kategori seçilince sonraki ana geçer", window.TestPosition != p0, $"{p0} → {window.TestPosition}");
         window.TestUndoSample();
         Check("v2.4 geri alınca o ana döner", Math.Abs(window.TestPosition - p0) <= 1 && window.TestCurrent!.Samples.Count == 0, window.TestPosition.ToString());
@@ -407,6 +414,25 @@ internal static class SelfTest
         Pump(200);
         Check("eski etüdün sonucu değiştiyse tek satır bilgi", window.TestResultNote.Contains(L.Num3(1 + 14 / 3d + 3)) && window.TestResultNote.Contains(L.Num3(10)), window.TestResultNote);
         Shot(Full(window.TestTab(2)), Path.Combine(outDirectory, $"{lang}-sonuc-degisti.png"));
+        // Kaydı eksik adımda (5 çevrimin 2'si, sıra düzensiz) sonuç bölünmez, satırın yanındaki kutuya yazılan sıklık geçer
+        var missing = new Study { Name = "Eksik kayıt", Code = "E-3", Video = sampling.Video };
+        for (int c = 1, an = 0; c <= 5; c++)
+            foreach (var (adim, sn) in c is 2 or 3 ? new[] { ("İş", 10) } : new[] { ("İş", 10), ("Kontrol", 20) }) missing.Observations.Add(new Observation { StartMs = an, EndMs = an += sn * 1000, Step = adim, Cycle = c });
+        window.TestOpenStudy(missing);
+        window.TestSelectTab(3);
+        Pump(200);
+        double? Total() => StudyRules.TotalStandard(Analysis.Steps(window.TestCurrent!)).Total;
+        bool whole = window.TestSeen.Contains(L.T("seen.assumed", ("n", 5), ("m", 2))) && Math.Abs(Total()!.Value - 30) < 1e-9;
+        window.TestSeenEvery(0, "2");
+        Check("kaydı eksik iş bölünmez, kutusuna 2 yazılınca 20 sn", whole && Math.Abs(Total()!.Value - 20) < 1e-9 && window.TestSeen.Contains(L.T("seen.manual", ("d", "2"))), window.TestSeen);
+        // Tek çevrimde üç kez ölçülen iş: satır çıkar, kutusuna 1 yazılınca 10 yerine 6 sn
+        window.TestOpenStudy(new Study { Name = "Tek çevrim", Code = "E-4", Video = sampling.Video, Observations = { new Observation { StartMs = 0, EndMs = 4000, Step = "Koli al", Cycle = 1 },
+            new Observation { StartMs = 4000, EndMs = 6000, Step = "Etiketle", Cycle = 1 }, new Observation { StartMs = 6000, EndMs = 8000, Step = "Etiketle", Cycle = 1 }, new Observation { StartMs = 8000, EndMs = 10000, Step = "Etiketle", Cycle = 1 } } });
+        window.TestSelectTab(3);
+        Pump(200);
+        bool uc = window.TestSeen.Contains(L.T("times.single", ("k", 3))) && Math.Abs(Total()!.Value - 10) < 1e-9;
+        window.TestSeenEvery(0, "1");
+        Check("tek çevrimde üç kez ölçülen iş söylenir, kutusuna 1 yazılınca 6 sn", uc && Math.Abs(Total()!.Value - 6) < 1e-9 && window.TestSeen.Contains(L.T("times.singleSet", ("k", 1))), window.TestSeen);
         window.TestOpenStudy(new Study { Name = "Farksız", Code = "E-2", Video = sampling.Video, Observations = { new Observation { StartMs = 0, EndMs = 2000, Step = "A", Cycle = 1 } } });
         Pump(200);
         Check("sonucu değişmeyen etütte bilgi yok", window.TestResultNote == "", window.TestResultNote);
@@ -515,8 +541,7 @@ internal static class SelfTest
         var cards = window.TestCards();
         Check("v2.4 onaydan önce ortalama süre; kapasite yok; tolerans boş", cards[0].Label == L.T("w.summary.average") && cards.All(c => c.Label != L.T("summary.rate")) && window.TestAllowanceText == "" && window.TestBasisOpen, cards[0].Label);
         Shot(Full(window.TestTab(3)), Path.Combine(outDirectory, $"{lang}-11-tempo-tolerans.png"));
-        window.TestConfirm("");
-        Check("v2.4 tolerans boşken onaylanmaz", s.Basis == "pending" && window.TestSettingsError == L.T("w.basis.needAllowance"), window.TestSettingsError);
+        Check("pay girilmedi hatırlatması: onay beklerken tek satır", window.TestMissing == L.T("al.missingPending"), window.TestMissing);
         window.TestSkip();
         Check("v2.4 Bilmiyorum: kutu kapanır, sonuç ortalama kalır", !window.TestBasisOpen && s.Basis == "pending" && window.TestCards()[0].Label == L.T("w.summary.average"));
         string px = Path.Combine(outDirectory, $"{lang}-onaysiz.xlsx");
@@ -526,6 +551,10 @@ internal static class SelfTest
             var labels = book.Worksheet(1).Column(1).CellsUsed().Select(c => c.GetString()).ToList();
             Check("v2.4 Excel: onaysız sonuç standart süre diye yazılmaz", labels.Contains(L.TIn(lang, "w.x.average")) && !labels.Contains(L.TIn(lang, "x.o.total")) && !labels.Contains(L.TIn(lang, "x.o.rate")));
         }
+        window.TestConfirm("");
+        Check("pay boşken iş engellenmez: standart süre ve hatırlatma", s.Basis == "confirmed" && s.Settings.AllowanceEntered == false && window.TestMissing == L.T("al.missing") && window.TestCards()[0].Label == L.T("summary.total"), window.TestMissing);
+        window.TestConfirm("0");
+        Check("pay bilerek 0: hatırlatma yok", s.Settings.AllowanceEntered == true && window.TestMissing == "" && window.TestAllowanceText == "0", window.TestMissing);
         window.TestConfirm("12");
         Pump(200);
         cards = window.TestCards();
@@ -550,7 +579,7 @@ internal static class SelfTest
         Shot((FrameworkElement)window.Content, Path.Combine(outDirectory, $"{lang}-13-ornekleme-sade.png"));
         window.TestSelectTab(3);
         Pump(300);
-        Check("v2.4 az gözlemde kesinlik iddiası yok", window.TestSamplingText.Contains(L.T("w.s.few", ("min", 30))) && !window.TestSamplingText.Contains(L.T("w.s.sure").Split('(')[0]), window.TestSamplingText);
+        Check("v2.4 az gözlemde kesinlik iddiası yok", (window.TestSamplingText.Contains(L.T("w.s.few", ("min", 30), ("goal", 100)).Split('±')[0]) || window.TestSamplingText.Contains(L.T("w.s.fewSame", ("min", 30), ("goal", 100)))) && !window.TestSamplingText.Contains(L.T("w.s.sure").Split('(')[0]), window.TestSamplingText);
         Shot(Full(window.TestTab(3)), Path.Combine(outDirectory, $"{lang}-14-ornekleme-sonuc.png"));
         window.TestSelectTab(0);
         window.TestNew("balance", video);
@@ -581,7 +610,7 @@ internal static class SelfTest
         Pump(300);
         var study = window.TestCurrent!;
         int bad = Analysis.Steps(study).Count(r => r.Sufficiency == "Yetersiz");
-        Check("v2.8.0 yetersiz her adım kartta düğme", bad > 0 && window.TestNeedStepButtons == bad, $"{window.TestNeedStepButtons}/{bad}");
+        Check("v2.8.0 yetersiz adımlar kartta düğme: ilk üçü ve gerisi", bad > 0 && window.TestNeedStepButtons == Math.Min(bad, 4), $"{window.TestNeedStepButtons}/{bad}");
         Shot(Full(window.TestTab(3)), Path.Combine(outDirectory, $"{lang}-20-yetersiz-adim.png"));
         string step = Analysis.Steps(study).First(r => r.Sufficiency == "Yetersiz").Step;
         var detail = window.TestStepDetail(step);
@@ -700,9 +729,11 @@ internal static class SelfTest
         Check("v2.5 tek videoda video satırı gizli", !window.TestClipRowVisible);
         window.TestSelectTab(3);
         window.TestPace("110");
-        // v2.6.1: ikinci sütun (tarayıcı: Web/tests/v28.test.mjs): 7 + 4 + ayakta 4 + 8 kg 3 = 18; zihinsel yük ve usandırıcılık sorusu yok
-        window.TestAllowanceHelp(1, "8", personal: 1);
-        Check("v2.6.1 tolerans önerisi kalem kalem: ikinci sütun (%18), zihinsel yük ve usandırıcılık sorusu yok", window.TestAllowanceText == "18" && s.AllowanceAnswers.Count == 3 &&
+        // v2.6.1: ikinci sütun (tarayıcı: Web/tests/v28.test.mjs): 7 + 4 + ayakta 2 + 8 kg 3 = 16; zihinsel yük ve usandırıcılık sorusu yok
+        window.TestAllowanceHelp(1, "8", personal: "");
+        Check("kişisel ihtiyaç boşken oran yazılmaz, hatırlatılır", window.TestAllowanceNote == L.T("w.al.needPersonal") && s.AllowanceAnswers.Count == 0, window.TestAllowanceNote);
+        window.TestAllowanceHelp(1, "8", personal: "7");
+        Check("tolerans önerisi kalem kalem: yazılan %7 + kitaptaki tek sütun (%16), zihinsel yük ve usandırıcılık sorusu yok", window.TestAllowanceText == "16" && s.AllowanceAnswers.Count == 3 &&
             StudyRules.AllowanceBreakdown(s).Count == 4 && window.TestAllowanceLines.Split('\n').Length == 4 && !window.TestAllowanceHasMental, window.TestAllowanceLines + " | " + window.TestAllowanceResult);
         Pump(200);
         Shot(Full(window.TestTab(3)), Path.Combine(outDirectory, $"{lang}-16b-tolerans-uc-baslik.png"));
@@ -712,11 +743,21 @@ internal static class SelfTest
         Shot(Full(window.TestTab(3)), Path.Combine(outDirectory, $"{lang}-16-tolerans-oneri.png"));
         window.TestConfirm("14");
         var first = window.TestCards()[0];
-        Check("v2.5 makine adımına tempo uygulanmaz (5,939 sn)", first.Value == L.Seconds(2.1 * 1.1 * 1.14 + 2.9 * 1.14) && first.Details.Contains(L.T("w.machine.note", ("steps", press))), $"{first.Value} {string.Join(" | ", first.Details)}");
+        Check("v2.5 makine adımına tempo ve tolerans uygulanmaz (5,533 sn)", first.Value == L.Seconds(2.1 * 1.1 * 1.14 + 2.9) && window.TestCalcNote.Contains(L.T("w.machine.note", ("steps", press))), $"{first.Value} {string.Join(" | ", first.Details)}");
         string All() => string.Join(" | ", window.TestCards().SelectMany(c => c.Details));
         Check("v2.5 yeterlilik kapsamını söyler", All().Contains(L.T("w.scope", ("v", 1), ("o", 1))) && All().Contains(L.T("w.scope.more")), All());
-        window.TestMachineAllowance(false);
-        Check("v2.5 makine adımına tolerans isteğe bağlı (5,533 sn)", window.TestCards()[0].Value == L.Seconds(2.1 * 1.1 * 1.14 + 2.9) && s.Settings.MachineAllowance == false, window.TestCards()[0].Value);
+        Check("tempo kutusunun altında sabit açıklama", window.TestPaceNote);
+        window.TestMachineRate("5");
+        Check("makine payı %5 yalnız makineye eklenir (5,678 sn)", window.TestCards()[0].Value == L.Seconds(2.1 * 1.1 * 1.14 + 2.9 * 1.05) && s.Settings.MachineRate == 5 && window.TestCalcNote.Contains(L.T("w.machine.withRate", ("m", "5"))), window.TestCards()[0].Value + " | " + All());
+        Pump(200);
+        Shot(Full(window.TestTab(3)), Path.Combine(outDirectory, $"{lang}-16c-makine-payi.png"));
+        window.TestMachineRate("");
+        Check("makine payı boşaltılınca 0 (5,533 sn)", window.TestCards()[0].Value == L.Seconds(2.1 * 1.1 * 1.14 + 2.9) && s.Settings.MachineRate is null, window.TestCards()[0].Value);
+        Check("hesap adımları: iki adım ve toplam, kendi ara değerleriyle", window.TestCalc.Count == 3 && window.TestCalc[0].Base == L.Num3(2.1) && window.TestCalc[0].Standard == L.Num3(2.1 * 1.1 * 1.14) && window.TestCalc[2].Contribution == L.Num3(2.1 * 1.1 * 1.14 + 2.9), string.Join(" | ", window.TestCalc));
+        window.TestStepTimes(load, "3");
+        Check("çevrimde kaç kez elle yazılır (10,8 sn)", window.TestCards()[0].Value == L.Seconds(3 * 2.1 * 1.1 * 1.14 + 2.9) && s.StepTimes[load] == 3, window.TestCards()[0].Value);
+        window.TestStepTimes(load, "");
+        Check("boşaltılınca kayıtlardan sayılır", window.TestCards()[0].Value == L.Seconds(2.1 * 1.1 * 1.14 + 2.9) && s.StepTimes.Count == 0, window.TestCards()[0].Value);
 
         window.TestSelectTab(2);
         window.TestAddClip(b);

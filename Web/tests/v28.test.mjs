@@ -62,7 +62,7 @@ test("v1.14.1: kutunun altında kısa not (TR/EN): zihinsel yük ve usandırıc�
   for (const lang of ["tr", "en"]) for (const k of ["MentalStrain", "Tediousness"]) assert.equal(DICT[lang]["w.al." + k], undefined, `${lang} ${k}`);
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   assert.ok(!html.includes("alq-MentalStrain") && !html.includes("alq-Tediousness"));
-  const box = html.slice(html.indexOf('id="allowance-help"'), html.indexOf("</details>", html.indexOf('id="allowance-help"')));
+  const box = html.slice(html.indexOf('id="allowance-help"'), html.lastIndexOf("</details>", html.indexOf('id="machine-rate-box"')));
   assert.ok(box.trimEnd().endsWith('<p class="hint" data-i18n="w.al.noMental"></p>'), "not kutunun en altında");
 });
 
@@ -164,7 +164,7 @@ test("K3: kalemler sonradan elle değişirse öneri dökümü düşer (Excel'de 
 
 test("hoyrat: bozuk öneri cevapları sessizce atılır, uygulama çökmez", () => {
   const clean = core.cleanAllowanceAnswers;
-  for (const bad of [null, undefined, 7, "x", [], { Personal: 6 }, { Personal: "7" }, { Personal: null }, { Posture: 1 }]) assert.deepEqual(clean(bad), {}, JSON.stringify(bad));
+  for (const bad of [null, undefined, 7, "x", [], { Personal: 100 }, { Personal: -1 }, { Personal: "7" }, { Personal: null }, { Posture: 1 }]) assert.deepEqual(clean(bad), {}, JSON.stringify(bad));
   assert.deepEqual(clean({ Personal: 5, Posture: 9, Noise: -1, Light: 1.5, Monotony: "2", Tediousness: 2, MentalStrain: 3, Foo: 1, Weight: -4, Attention: 2 }),
     { Personal: 5, Attention: 2 });
   assert.deepEqual(clean({ Personal: 7, Weight: 1e308 }), { Personal: 7, Weight: 1000 });

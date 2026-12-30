@@ -335,10 +335,11 @@
       <div class="toolbar no-print">
         <div class="status-box">
           <div class="row status-row">
-            <label class="field inline"><span data-i18n="field.status">Etüt durumu</span><select id="study-status"><option value="" data-i18n="status.draft">Taslak</option><option value="done" data-i18n="status.done">Tamamlandı</option><option value="approved" data-i18n="status.approved">Onaylandı</option></select></label>
+            <label class="field inline"><span data-i18n="field.status">Etüt durumu</span><select id="study-status"><option value="" data-i18n="status.draft">Taslak</option><option value="done" data-i18n="status.done">Tamamlandı</option><option value="approved" data-i18n="status.approved">Onaylandı</option><option value="reapprove" data-i18n="status.reapprove" hidden>Yeniden onay gerekir</option></select></label>
             <label class="field inline approval"><span data-i18n="field.approvedBy">Onaylayan</span><input id="approved-by" type="text" size="16" maxlength="80" autocomplete="off" aria-describedby="approved-by-error"></label>
             <label class="field inline approval"><span data-i18n="field.approvedAt">Onay tarihi</span><input id="approved-at" type="date"></label>
           </div>
+          <p id="prior-approval" class="hint" hidden></p>
           <p id="approved-by-error" class="error" role="alert" hidden></p>
         </div>
         <details class="menu" id="output-menu">
@@ -355,7 +356,7 @@
       <summary><span data-i18n="w.basis.title">Tempo ve tolerans</span> · <span id="basis-summary"></span></summary>
       <p id="basis-lead" data-i18n="w.basis.lead">Sonuç henüz standart süre değil. İki değeri gözden geçirip onaylayın.</p>
       <div class="basis-grid">
-        <div><label class="field time-only"><span data-i18n="field.pace">Tempo %</span><input id="pace" type="text" size="5" inputmode="decimal"></label><p class="hint" data-i18n="w.basis.pace">Çalışan normal hızdaysa 100, %10 daha hızlıysa 110, %10 daha yavaşsa 90.</p><p id="pace-warn" class="hint warn" role="status" hidden></p></div>
+        <div><label class="field time-only"><span data-i18n="field.pace">Tempo %</span><input id="pace" type="text" size="5" inputmode="decimal"></label><p class="hint" data-i18n="w.basis.pace">Çalışan normal hızdaysa 100, %10 daha hızlıysa 110, %10 daha yavaşsa 90.</p><p class="hint" id="pace-fixed" data-i18n="w.pace.fixed">%100'ün üstü hızlı çalışma demektir. 60 sn ölçülen iş %120 tempoda 72 sn sayılır; normal hızdaki kişi bu sürede yapar.</p><p id="pace-warn" class="hint warn" role="status" hidden></p></div>
         <div><label class="field time-only"><span data-i18n="field.allowance">Tolerans %</span><input id="allowance" type="text" size="5" inputmode="decimal" data-i18n-attr="placeholder:w.basis.allowancePh"></label><p class="hint" data-i18n="w.basis.allowance">Dinlenme, kişisel ihtiyaç ve kaçınılmaz gecikme payı. İşletmenizin kullandığı oranı girin.</p><p id="al-high-warn" class="hint warn" role="status" hidden></p></div>
       </div>
       <details class="more no-print time-only" id="allowance-parts">
@@ -371,13 +372,17 @@
       <details class="more no-print" id="allowance-help">
         <summary data-i18n="w.al.title">Oranı bilmiyorum: birkaç soruyla öneri al</summary>
         <div class="row al-personal">
-          <label class="field al-q"><span data-i18n="w.al.Personal"></span><select id="alq-Personal" aria-describedby="alx-Personal"><option value="5" data-i18n="w.al.Personal.5"></option><option value="7" data-i18n="w.al.Personal.7"></option></select><small class="hint" id="alx-Personal" data-i18n="w.al.Personal.ex"></small></label>
+          <label class="field al-q"><span data-i18n="w.al.Personal"></span><input id="alq-Personal" type="text" size="5" maxlength="6" inputmode="decimal" autocomplete="off" aria-describedby="alx-Personal"><small class="hint" id="alx-Personal" data-i18n="w.al.Personal.ex"></small></label>
         </div>
         <fieldset class="al-group" id="alg-Body"><legend data-i18n="w.al.g.Body"></legend>
         <div class="row al-questions">
           <label class="field al-q"><span data-i18n="w.al.Posture"></span><select id="alq-Posture" aria-describedby="alx-Posture"><option value="0" data-i18n="w.al.Posture.0"></option><option value="1" data-i18n="w.al.Posture.1"></option><option value="2" data-i18n="w.al.Posture.2"></option><option value="3" data-i18n="w.al.Posture.3"></option></select><small class="hint" id="alx-Posture" data-i18n="w.al.Posture.ex"></small></label>
-          <label class="field al-q"><span data-i18n="w.al.Weight"></span><input id="alq-Weight" type="text" size="5" inputmode="decimal" value="0" maxlength="12" aria-describedby="alx-Weight"><small class="hint" id="alx-Weight" data-i18n="w.al.Weight.ex"></small></label>
         </div>
+        <details class="more" id="alw-box"><summary data-i18n="w.al.Weight"></summary>
+        <p class="hint" data-i18n="w.al.Weight.ex"></p>
+        <div tabindex="0" class="table-wrap short"><table id="alw-table" class="grid" data-i18n-attr="aria-label:w.al.Weight"><thead><tr></tr></thead><tbody></tbody></table></div>
+        <p class="hint" data-i18n="w.al.wt.source"></p>
+        </details>
         </fieldset>
         <fieldset class="al-group" id="alg-Environment"><legend data-i18n="w.al.g.Environment"></legend>
         <div class="row al-questions">
@@ -396,8 +401,7 @@
         <p class="hint" data-i18n="w.al.source"></p>
         <p class="hint" data-i18n="w.al.noMental"></p>
       </details>
-      <label class="check" id="machine-allowance-box" hidden><input id="machine-allowance" type="checkbox"> <span data-i18n="w.machine.allowance">Makine adımlarına da tolerans ekle</span></label>
-      <p id="allowance-warn" class="hint warn" data-i18n="guide.noAllowance" hidden></p>
+      <div id="machine-rate-box" hidden><label class="field"><span data-i18n="w.machine.rate">Makine payı %</span><input id="machine-rate" type="text" size="5" inputmode="decimal" placeholder="0"></label><p class="hint" data-i18n="w.machine.rateHint">Malzeme bekleme, bozulma ve hız kaybı için. Boşsa 0. Yukarıdaki tolerans makine adımına eklenmez. Niebel ve Freivalds (2009, s. 427) makine adımında çoğunlukla %10 kullanıldığını yazar.</p></div>
       <div class="row"><button id="basis-ok" class="primary" data-i18n="w.basis.ok">Onayla ve standart süreyi göster</button> <button id="basis-skip" data-i18n="w.basis.skip">Bilmiyorum, ortalama süreyle devam et</button></div>
       </details>
       <p id="settings-error" class="error" role="alert" hidden></p>
@@ -429,7 +433,13 @@
         <div class="subtabs no-print" role="tablist" aria-label="Analiz bölümleri" data-i18n-attr="aria-label:sub.analysis"><button role="tab" id="st-sum" data-group="an" aria-controls="sp-sum" aria-selected="true" data-i18n="sub.sum">Özet</button><button role="tab" id="st-steps" data-group="an" aria-controls="sp-steps" aria-selected="false" data-i18n="sub.steps">Adım tablosu</button><button role="tab" id="st-cycles" data-group="an" aria-controls="sp-cycles" aria-selected="false" data-i18n="sub.cycles">Çevrimler</button><button role="tab" id="st-dist" data-group="an" aria-controls="sp-dist" aria-selected="false" data-i18n="sub.dist">Dağılım ve aykırılar</button></div>
         <div class="subpanel" id="sp-sum" role="tabpanel" aria-labelledby="st-sum">
         <h2 class="section-title" data-i18n="h.results">Sonuç</h2>
+        <p id="allowance-missing" class="note" hidden><span id="allowance-missing-text"></span> <button id="allowance-write" class="link no-print" data-i18n="al.write">Oranı yazın.</button></p>
+        <div id="seen-box" class="note" hidden></div>
         <div id="summary" class="summary" aria-live="polite"></div>
+        <details class="more" id="calc-box"><summary data-i18n="calc.title">Hesabı göster</summary>
+        <div tabindex="0" class="table-wrap"><table id="calc" class="grid" data-i18n-attr="aria-label:calc.title"><thead><tr></tr></thead><tbody></tbody></table></div>
+        <p class="hint" id="calc-note"></p>
+        </details>
         <div id="charts" class="charts"></div>
         <details class="help"><summary data-i18n="help.analysis.title">Ayarlar ve sütunlar ne anlatıyor?</summary><p id="analysis-guide" class="hint"></p><dl data-i18n-html="help.analysis.body"></dl></details>
         </div>
@@ -438,7 +448,8 @@
         <div class="box step-settings">
           <div class="row">
             <span class="sel-step"><span class="field-label" data-i18n="sel.label">Seçili adım</span> <strong id="sel-step">—</strong></span>
-            <label class="field"><span data-i18n="field.every">Her N çevrimde</span><input id="every" type="text" size="4" maxlength="6" value="1" inputmode="numeric"></label>
+            <label class="field"><span data-i18n="field.every">Her N çevrimde</span><input id="every" type="text" size="9" maxlength="6" inputmode="numeric" data-i18n-attr="placeholder:placeholder.stepTimes"></label>
+            <label class="field"><span data-i18n="field.stepTimes">Çevrimde kaç kez</span><input id="step-times" type="text" size="9" maxlength="6" inputmode="numeric" data-i18n-attr="placeholder:placeholder.stepTimes"></label>
             <button id="apply-step" data-i18n="btn.applyStep">Seçili adıma uygula</button>
           </div>
           <details class="more"><summary data-i18n="w.advanced">Gelişmiş</summary><div class="row">

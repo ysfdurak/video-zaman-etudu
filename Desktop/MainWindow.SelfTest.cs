@@ -134,17 +134,32 @@ public partial class MainWindow
     internal string TestRowStart => rowStart.Text;
     internal void TestStepType(int index, string type) => Guard(() => SetStepFieldAt(index, "Type", type));
     internal void TestPace(string text) { pace.Text = text; ApplySettingsInline(); }
-    internal void TestAllowanceHelp(int posture, string kg, int personal = 0)
+    internal void TestAllowanceHelp(int posture, string kg, string personal = "5")
     {
         foreach (var combo in allowanceQuestions.Values) combo.SelectedIndex = 0;
-        allowancePersonal.SelectedIndex = personal;
+        allowancePersonal.Text = personal;
         allowanceQuestions["Posture"].SelectedIndex = posture;
-        allowanceWeight.Text = kg; ApplyAllowanceHelp();
+        double load = double.Parse(kg, System.Globalization.CultureInfo.InvariantCulture); // yükü kapsayan tablo satırı seçilir
+        allowanceWeight.SelectedIndex = load <= 0 ? 0 : 1 + Array.FindIndex(StudyRules.WeightTable, x => load <= x.Pounds * StudyRules.PoundKg);
+        ApplyAllowanceHelp();
     }
+    internal string TestAllowanceNote => allowanceNote.Visibility == Visibility.Visible ? allowanceNote.Text : "";
+    internal string TestMissing => allowanceMissingFrame.Visibility == Visibility.Visible ? allowanceMissing.Text : "";
     internal string TestAllowanceLines => allowanceLines.Text;
     internal bool TestAllowanceHasMental => allowanceQuestions.ContainsKey("MentalStrain") || allowanceQuestions.ContainsKey("Tediousness");
     internal string TestAllowanceResult => allowanceResult.Text;
-    internal void TestMachineAllowance(bool on) { machineAllowanceBox.IsChecked = on; ApplySettingsInline(); }
+    internal void TestMachineRate(string text) { machineRate.Text = text; ApplySettingsInline(); }
+    internal void TestStepTimes(string step, string text) { selectedResult = step; stepTimes.Text = text; Guard(ApplyStep); }
+    internal string TestCalcNote => calcNote.Text;
+    internal string TestSeen => seenFrame.Visibility == Visibility.Visible ? string.Join("\n", SeenLines(StudyRules.InProcessOrder(current!, Analysis.Steps(current!)))) : "";
+    internal void TestSeenEvery(int index, string text)
+    {
+        var boxes = seenPanel.Children.OfType<StackPanel>().SelectMany(p => p.Children.OfType<Panel>()).SelectMany(p => p.Children.OfType<TextBox>()).ToList();
+        var row = SeenRows(StudyRules.InProcessOrder(current!, Analysis.Steps(current!)), print: false).Where(x => x.Step != null).ElementAt(index);
+        boxes[index].Text = text; Guard(() => { if (row.Times) SaveTimes(row.Step!, boxes[index]); else SaveEvery(row.Step!, boxes[index]); });
+    }
+    internal IReadOnlyList<CalcRow> TestCalc => (calc.ItemsSource as IEnumerable<CalcRow>)?.ToList() ?? new List<CalcRow>();
+    internal bool TestPaceNote => ((basisBox.Content as StackPanel)?.Children.OfType<WrapPanel>().First().Children[0] as StackPanel)?.Children.OfType<TextBlock>().Any(x => x.Text == L.T("w.pace.fixed")) == true;
     internal int TestSegments => segments.Children.Count;
 
     // v2.4

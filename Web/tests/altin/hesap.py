@@ -100,22 +100,46 @@ def tekrar_eden(ms, grup_ms, kural):
 
 
 def her_hucresi(her, tekrar, ayrac):
-    """Excel'deki "Her N çevrimde" hücresi: 1, 5 ya da çevrimde birden çoksa "1 (×1,5)"; en çok iki basamak, dile göre ondalık ayracı."""
-    if tekrar <= 1:
-        return str(her)
-    sayi = format(Decimal(repr(tekrar)).quantize(Decimal("0.01"), ROUND_HALF_UP), "f").rstrip("0").rstrip(".")
-    return f"{her} (×{sayi.replace('.', ayrac)})"
+    """Excel'deki "Her N çevrimde" hücresi: 1, 5 ya da çevrimde birden çoksa "1 (×1,5)"; seyrek adımda N kesirli olabilir. En çok iki basamak, dile göre ondalık ayracı."""
+    yaz = lambda x: (format(Decimal(repr(float(x))).quantize(Decimal("0.01"), ROUND_HALF_UP), "f").rstrip("0").rstrip(".")).replace(".", ayrac)
+    return yaz(her) if tekrar <= 1 else f"{yaz(her)} (×{yaz(tekrar)})"
 
 
-def yarim_gorunen(gecerli, adimlar):
-    """Kayıtlardan yarım görünen çevrimler: her videonun son çevriminde, öteki çevrimlerin hepsinde geçerli ölçümü olan çevrimlik bir işin ölçümü yok."""
-    var, video = {(k["cevrim"], k["adim"]) for k in gecerli}, {}
+def iki_cevrimde_bir(videolar):
+    """Adım her videoda bir var bir yok mu? videolar: [["+", "-", "?"], ...] ("?": yapılıp yapılmadığı bilinmiyor). Kanıt yetmeli: iki ve daha çok
+    çevrimlik videolarda toplam dört çevrim, en az bir "-" videonun son çevriminden önce. Üçte ikiden sık yapılan iş iki çevrimde bir olamaz."""
+    dizi = ["".join(v) for v in videolar]
+    uzun = [d for d in dizi if len(d) > 1]
+    uyar = lambda d: any(all(x in ("?", y) for x, y in zip(d, desen * len(d))) for desen in ("+-", "-+"))
+    hepsi = "".join(dizi)
+    return len("".join(uzun)) >= 4 and any("-" in d[:-1] for d in uzun) and all(map(uyar, uzun)) and hepsi.count("+") <= 2 * hepsi.count("-")
+
+
+def yarim_gorunen(gecerli, adimlar, kayitlar):
+    """Kayıtlardan yarım görünen çevrimler: her videonun son çevriminde düzenli (her çevrimlik) bir işin geçerli ölçümü yok. Düzenli: ara
+    çevrimlerin yarısından fazlasında var ve düzenli iki çevrimde bir (iki_cevrimde_bir) değil. Hepsinde olmayan ya da tek ara çevrime dayanan işte ayrıca çekim ondan önce bitmiş olmalı: son
+    çevrimde listede ondan sonra gelen iş yok. Çekim, her çevrimde aynı sayıda yapılan işin ortasında kesildiyse çoğunluk aranmaz. Sıra kayıtlardan değil üretecin adım listesinden bilinir."""
+    sira = {a["ad"]: i for i, a in enumerate(adimlar)}
+    var, video = {}, {}
     for k in gecerli:
+        var.setdefault(k["cevrim"], set()).add(k["adim"])
         video[k["cevrim"]] = k["bas"] // DILIM
     sonlar = {max(c for c in video if video[c] == v) for v in video.values()}
-    ara = set(video) - sonlar
-    duzenli = [a["ad"] for a in adimlar if a["her"] == 1 and ara and all((c, a["ad"]) in var for c in ara)]
-    return {c for c in sonlar if any((c, ad) not in var for ad in duzenli)}
+    ara = [var[c] for c in sorted(video) if c not in sonlar]
+    dizi = lambda ad: [['+' if ad in var[c] else '-' for c in sorted(video) if video[c] == v] for v in sorted(set(video.values()))]
+    cikti = set()
+    yapilan = lambda c, ad: sum(bool(k["is"]) for k in kayitlar if k["cevrim"] == c and k["adim"] == ad)
+    for c in sonlar if ara else ():
+        son_is = max((k for k in kayitlar if k["cevrim"] == c and k["is"]), key=lambda k: k["bas"])["adim"]
+        oncekiler = {yapilan(x, son_is) for x in video if x not in sonlar}
+        ortasinda = len(ara) > 1 and len(oncekiler) == 1 and yapilan(c, son_is) < min(oncekiler)
+        for a in adimlar:
+            kac = sum(a["ad"] in x for x in ara)
+            if a["her"] != 1 or a["ad"] in var[c] or not kac or ((2 * kac <= len(ara) or iki_cevrimde_bir(dizi(a["ad"]))) and not ortasinda):
+                continue
+            if (kac == len(ara) and len(ara) > 1) or max(sira[x] for x in var[c]) < sira[a["ad"]]:
+                cikti.add(c)
+    return cikti
 
 
 def gruplar(ms, grup_ms):
@@ -136,7 +160,7 @@ def birlesim(araliklar):
 
 
 def etut(ayar, adimlar, kayitlar, takt=None, dayanak="confirmed", yarim=()):
-    """adimlar: [{ad, sinif, tur, es, her, tempo, ist}]; kayitlar: [{cevrim, adim, bas, bit, isaret, puan, is}].
+    """adimlar: [{ad, sinif, tur, es, her, tempo, ist, elle, herElle}] (elle: kullanıcının yazdığı "çevrimde kaç kez"; herElle: her=1 kullanıcının sözü); kayitlar: [{cevrim, adim, bas, bit, isaret, puan, is}].
     yarim: üretecin yarıda kestiği çevrimler. isaret: "" girer, "g" süresi güvenilmez, "k" kayıp, "h" yanlış basıldı."""
     gecerli = [k for k in kayitlar if not k["isaret"]]
     cevrimler = sorted({k["cevrim"] for k in gecerli})
@@ -156,27 +180,42 @@ def etut(ayar, adimlar, kayitlar, takt=None, dayanak="confirmed", yarim=()):
             baz = tekrar_eden(ms, ayar["grup"], ayar["tekrar"]) if ayar["tekrar"] else fmean(ms)
             r["baz"] = baz and baz / 1000
             genel = a["tempo"] or (100 if a["tur"] == "Machine" else ayar["tempo"])
-            puan = [k["puan"] or genel for k in olcum]
+            # Bekleyen kişi hızlı bekleyemez: beklemede hiçbir tempo yok
+            puan = [100 if a["tur"] == "Wait" else k["puan"] or genel for k in olcum]
             r["tempo"] = fmean(puan) if ayar["tekrar"] else sum(m * q for m, q in zip(ms, puan)) / sum(ms)
             # Ortalama yönteminde her kaydın kendi normal süresi bulunur, sonra ortalanır; tekrar yönteminde puanların düz ortalaması
             if r["baz"] is not None:
                 r["normal"] = r["baz"] * fmean(puan) / 100 if ayar["tekrar"] else fmean(m * q / 100 for m, q in zip(ms, puan)) / 1000
-                paysiz = a["tur"] == "Machine" and not ayar["makinePayi"]
-                r["std"] = r["normal"] if paysiz else r["normal"] * (1 + p) if ayar["yontem"] == "normal" else r["normal"] / (1 - p)
+                # Dinlenme payı çalışanındır: beklemeye eklenmez; makineye yalnız kullanıcının yazdığı makine payı eklenir
+                q = {"Machine": ayar["makineOrani"] / 100, "Wait": 0}.get(a["tur"], p)
+                r["std"] = r["normal"] * (1 + q) if ayar["yontem"] == "normal" else r["normal"] / (1 - q)
             # Tekrar: adımın yapıldığı tam çevrimlerde kaç kez yapıldığı (üretecin bildiği gerçek)
-            if len(cevrimler) > 1:
-                yapilan = defaultdict(int)
-                for k in hepsi:
-                    if k["is"]:
-                        yapilan[k["cevrim"]] += 1
-                tam = [v for c, v in yapilan.items() if c not in yarim] or list(yapilan.values())
-                r["tekrar"] = sum(tam) / len(tam)
-            else:
-                r["tekrar"] = 1
-            if r["tekrar"] != 1 or a["her"] != 1:
-                r["herTR"], r["herEN"] = her_hucresi(a["her"], r["tekrar"], ","), her_hucresi(a["her"], r["tekrar"], ".")
+            yapilan = defaultdict(int)
+            for k in hepsi:
+                if k["is"]:
+                    yapilan[k["cevrim"]] += 1
+            tam = [v for c, v in yapilan.items() if c not in yarim] or list(yapilan.values())
+            r["tekrar"] = a.get("elle") or sum(tam) / len(tam)
+            # Sıklığı yazılmamış adım tam çevrimlerin yalnız bir kısmında yapıldıysa süresi o orana bölünür. Adımın yalnız yanlış basılmış ya da
+            # kayıp kaydı olan çevrim oranın dışındadır: kullanıcı orada adımı işaretlemiş, yapılıp yapılmadığını söylememiştir.
+            her = a["her"]
+            if her == 1 and not a.get("herElle"):
+                calisilan = {k["cevrim"] for k in kayitlar if k["is"]} - set(yarim)
+                yapildi, belirsiz = {k["cevrim"] for k in hepsi if k["is"]} & calisilan, {k["cevrim"] for k in hepsi if not k["is"]} & calisilan
+                bakilan = calisilan - (belirsiz - yapildi)
+                kac, kacta = len(yapildi), len(bakilan)
+                video = {k["cevrim"]: k["bas"] // DILIM for k in kayitlar if k["cevrim"] in calisilan}
+                diziler = [["+" if c in yapildi else "?" if c in belirsiz else "-" for c in sorted(video) if video[c] == v] for v in sorted(set(video.values()))]
+                duzenli, kesilmis_olabilir = iki_cevrimde_bir(diziler), all(d == ["+", "-"] for d in diziler)  # ikinci çevrim yarım kalmış da olabilir
+                if 2 * kac > kacta > kac and not duzenli:  # çoğunda yapılmış: eksik kayıt unutulmuş sayılır, bölünmez
+                    r["kaydiYok"] = f"{kacta - kac}/{kacta}"
+                elif kac and kacta > 2 and kac < kacta and not kesilmis_olabilir:  # iki çevrimden sıklık anlaşılamaz
+                    her = kacta / kac
+                    r["gorulen"] = f"{kac}/{kacta}"
+            if r["tekrar"] != 1 or her != 1:
+                r["herTR"], r["herEN"] = her_hucresi(her, r["tekrar"], ","), her_hucresi(her, r["tekrar"], ".")
             if r["std"] is not None:
-                r["katki"] = r["std"] * r["tekrar"] / a["her"]
+                r["katki"] = r["std"] * r["tekrar"] / her
         if n > 1:
             r["sapma"] = stdev(ms) / 1000
             r["t"] = t_degeri(n - 1, ayar["guven"])
@@ -207,14 +246,19 @@ def etut(ayar, adimlar, kayitlar, takt=None, dayanak="confirmed", yarim=()):
     g = dict(toplam=toplam, eszamanli=sum(ic) if ic else None,
              eksik=any(r["n"] > 0 and r["katki"] is None and not tanim[ad]["es"] for ad, r in satir.items()))
 
-    degersiz = ayar["tempo"] == 100 and ayar["pay"] == 0 and not any(a["tempo"] for a in adimlar) and not any(k["puan"] for k in kayitlar)
+    bekle = [r["katki"] for ad, r in kendi.items() if tanim[ad]["tur"] == "Wait"]
+    if bekle:  # "40 sn: 30 iş, 10 bekleme": iki parça ekrandaki üç basamaklı toplamı tam tutar
+        uc = lambda x: Decimal(f"{x:.15g}").quantize(Decimal("0.001"), ROUND_HALF_UP)
+        g["bekleme"] = {"is": float(uc(toplam) - uc(sum(bekle))), "bekle": float(uc(sum(bekle)))}
+
+    degersiz = ayar["tempo"] == 100 and ayar["pay"] == 0 and ayar["makineOrani"] == 0 and not any(a["tempo"] for a in adimlar) and not any(k["puan"] for k in kayitlar)
     bekler = dayanak == "pending" or (dayanak == "" and degersiz)
     g["etiket"] = "standart" if not bekler else "ortalama" if degersiz and not ayar["tekrar"] else "gecici"
     g["kapasite"] = None if bekler or not toplam else 3600 / toplam
 
     # Çevrim süresi: çevrimin geçerli kayıtlarının kapladığı süre; yarım görünen çevrim ortalamaya girmez. Üretecin "yarim" bilgisi burada
     # kullanılmaz: çevrimdeki tek kaydı güvenilmez olan iş de çevrimi eksik gösterir ve ekrandaki ortalamanın kuralı budur (BENI-OKU.md).
-    eksikler = yarim_gorunen(gecerli, adimlar)
+    eksikler = yarim_gorunen(gecerli, adimlar, kayitlar)
     tamlar = [c for c in cevrimler if c not in eksikler]
     if tamlar:
         sure = [birlesim([(k["bas"], k["bit"]) for k in gecerli if k["cevrim"] == c]) / 1000 for c in tamlar]
@@ -316,7 +360,7 @@ def etut(ayar, adimlar, kayitlar, takt=None, dayanak="confirmed", yarim=()):
 
 
 def ornekleme(kategoriler, gozlemler, guven, hedef):
-    """kategoriler: [(ad, sınıf)]; gozlemler: kategori adları. Pay, güven aralığı ve gereken gözlem: n = z^2 p(1-p) / e^2, en az 30."""
+    """kategoriler: [(ad, sınıf)]; gozlemler: kategori adları. Pay, güven aralığı ve gereken gözlem: n = z^2 p(1-p) / e^2; gösterilen hedef en az 100 (ürün kararı)."""
     n, z, e = len(gozlemler), z_degeri(guven), hedef / 100
     satir, sinif = {}, defaultdict(float)
     for ad, s in kategoriler:
@@ -325,7 +369,7 @@ def ornekleme(kategoriler, gozlemler, guven, hedef):
         satir[ad] = dict(sayi=gozlemler.count(ad), pay=p * 100, alt=max(0, p - yari) * 100, ust=min(1, p + yari) * 100,
                          gereken=math.ceil(z * z * p * (1 - p) / e**2 - 1e-9))
         sinif[s] += p * 100
-    hedef_n = max(30, max(r["gereken"] for r in satir.values()))
+    hedef_n = max(100, max(r["gereken"] for r in satir.values()))
     return dict(genel=dict(n=n, ornekFark=0, hedef=hedef_n, kalan=max(0, hedef_n - n), listede=n, pay={k: v for k, v in sinif.items() if v > 0}), adim=satir)
 
 

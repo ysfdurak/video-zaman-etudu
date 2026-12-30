@@ -94,7 +94,7 @@ export const isZip = (bytes) => bytes.length >= 4 && bytes[0] === 0x50 && bytes[
 export async function readBackup(bytes, existing = []) {
   const entries = (await unzip(bytes)).filter((e) => e.name.toLowerCase().endsWith(EXTENSION));
   if (!entries.length) throw new PackageError("Yedekte etüt paketi (.vzetud) yok.", "backup.empty");
-  const known = new Set(), content = (s) => exportPackage({ ...s, Rule: null }); // hesap kuralı işareti içerik değildir
+  const known = new Set(), content = (s) => exportPackage({ ...s, Rule: null, PriorApproval: s.PriorApproval ? { ...s.PriorApproval, Total: null } : null }); // hesap kuralı işareti ve ondan bulunan önceki onaylı süre içerik değildir
   for (const s of existing) { try { known.add(content(s)); } catch { /* bozuk kayıt karşılaştırılmaz */ } }
   const add = [], failed = [];
   let same = 0;

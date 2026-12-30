@@ -16,6 +16,7 @@ export function quantile(sorted, p) {
 
 /**
  * Aykırı kayıtlar: adımın geçerli süreleri içinde IQR kuralının (Q1 − 1,5·IQR, Q3 + 1,5·IQR) dışında kalanlar.
+ * Niebel ve Freivalds 2009, s. 424-427 de 1,5 × çeyrekler arası kullanır; kitaptaki örnek bunu ortalamaya ekler, burada çeyreğe (Tukey) eklenir.
  * En az 4 geçerli kayıt gerekir. Kayıtlar silinmez; kullanıcı isterse kapsam dışı bırakır.
  * Dönen: [{ Step, Q1, Q3, Low, High, Rows: [gözlem] }] (yalnız aykırısı olan adımlar, süreç sırasıyla)
  */
@@ -261,8 +262,9 @@ export function normalInv(p) {
   return (lo + hi) / 2;
 }
 
-/** Az gözlemde (ör. hepsi aynı kategori) formül 0 gözlem ve ±0 verir; normal yaklaşım için yaygın alt sınır 30'dur. Hesap değişmez, yalnız gösterilen hedef. */
-export const SAMPLE_MIN = 30;
+/** Az gözlemde (ör. hepsi aynı kategori) formül 0 gözlem ve ±0 verir. 30 gözlem "kaba bakış", ilk hedef 100 gözlem: ikisi de ürün kararı (28 Aralık 2026),
+ * kesin bir istatistik kuralı değildir. Hesaplanan gereken sayı daha büyükse o geçerlidir. */
+export const SAMPLE_ROUGH = 30, SAMPLE_MIN = 100;
 export const sampleGoal = (r) => (r.Required === null ? null : Math.max(SAMPLE_MIN, r.Required));
 
 /** Listede gösterilen ölçüm sayısı: iş örneklemesinde gözlem (Samples), diğerlerinde kayıt. Windows: Advanced.MeasureCount. */

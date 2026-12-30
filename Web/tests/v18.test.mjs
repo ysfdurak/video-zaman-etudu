@@ -155,7 +155,7 @@ test("Excel v1.8: tempo sütunu, yeni sayfalar ve örnekleme raporu", () => {
   for (const lang of ["tr", "en"]) {
     const sheets = reportSheets(st, new Date(2026, 10, 15), lang);
     const names = sheets.map((x) => x.name);
-    assert.equal(names.length, 9, names.join());
+    assert.equal(names.length, 10, names.join()); // 28 Aralık 2026: "Hesap" sayfası
     assert.ok(sheets[1].rows[0].includes(lang === "tr" ? "Tempo puanı (%)" : "Rating (%)"));
     assert.ok(sheets.find((x) => x.name === (lang === "tr" ? "Standart iş" : "Standard work")).rows.some((r) => r[2] === (lang === "tr" ? "Yürüme" : "Walking")));
     assert.ok(sheets[0].rows.some((r) => r[0] === (lang === "tr" ? "Denge verimi (%)" : "Balance efficiency (%)")));

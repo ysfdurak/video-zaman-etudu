@@ -14,11 +14,11 @@ internal static class PrintReport
     /// <summary>v2.2: "Etüt durumu: Onaylandı · onaylayan · tarih" (taslakta yok).</summary>
     public static string? StatusLine(Study study)
     {
-        if (study.Status.Length == 0) return null;
+        if (study.Status.Length == 0) return study.PriorApproval is null ? null : MainWindow.PriorText(study);
         var detail = study.Status == "approved"
             ? new[] { study.ApprovedBy, study.ApprovedAt.Length >= 10 ? (L.Lang == "tr" ? $"{study.ApprovedAt[8..10]}.{study.ApprovedAt[5..7]}.{study.ApprovedAt[..4]}" : study.ApprovedAt[..10]) : "" }.Where(x => x.Length > 0).ToList()
             : new List<string>();
-        return L.T("print.status", ("status", L.T("status." + study.Status)), ("detail", detail.Count > 0 ? " · " + string.Join(" · ", detail) : ""));
+        return L.T("print.status", ("status", L.T("status." + study.Status)), ("detail", detail.Count > 0 ? " · " + string.Join(" · ", detail) : "")) + (study.PriorApproval is null ? "" : " · " + MainWindow.PriorText(study));
     }
 
     public static void Print(Window owner, Study study, IReadOnlyList<(string Label, string Value, IReadOnlyList<string> Details)> cards,
@@ -37,7 +37,8 @@ internal static class PrintReport
         var info = StudyRules.InfoFields.Where(study.Info.ContainsKey).Select(k => $"{L.T("info." + k)}: {study.Info[k]}").ToList();
         if (info.Count > 0) doc.Blocks.Add(new Paragraph(new Run(string.Join(" · ", info))) { Margin = new Thickness(0, 0, 0, 2) });
         if (StatusLine(study) is string status) doc.Blocks.Add(new Paragraph(new Run(status)) { Margin = new Thickness(0, 0, 0, 2) });
-        if (StudyRules.StandardPending(study)) doc.Blocks.Add(new Paragraph(new Bold(new Run(L.T("w.x.pending")))) { Margin = new Thickness(0, 0, 0, 2) });
+        bool waiting = StudyRules.StandardPending(study), missing = StudyRules.AllowanceMissing(study);
+        if (waiting || missing) doc.Blocks.Add(new Paragraph(new Bold(new Run(L.T(missing ? waiting ? "al.missingPending" : "al.missing" : "w.x.pending")))) { Margin = new Thickness(0, 0, 0, 2) });
         doc.Blocks.Add(new Paragraph(new Run(SettingsLine(study))) { Margin = new Thickness(0, 0, 0, 10), Foreground = Ui.Soft });
 
         doc.Blocks.Add(Heading(L.T("h.results")));
@@ -80,8 +81,9 @@ internal static class PrintReport
             new[] { "th.r.step", "th.r.n", "th.r.excluded", "th.r.mean", "th.r.sd", "th.r.error", "th.r.sufficiency", "th.r.base", "th.r.pace", "th.r.normal", "th.r.standard", "th.r.every", "th.r.contribution" }
                 .Select(k => L.T(k)).ToArray(),
             rows.Select(r => new[] { r.Step, r.Count.ToString(), r.Excluded.ToString(), L.Num3(r.Mean), L.Num3(r.Deviation), L.Num3(r.ErrorPercent),
-                L.Result(r.Sufficiency), L.Num3(r.Base), L.Num(r.Pace) + (study.StepPace.ContainsKey(r.Step) ? " *" : ""), L.Num3(r.Normal), L.Num3(r.Standard),
+                L.Result(r.Sufficiency), L.Num3(r.Base), L.Num(r.Pace) + (study.StepPace.ContainsKey(r.Step) && !r.Waiting ? " *" : ""), L.Num3(r.Normal), L.Num3(r.Standard),
                 r.EveryText(L.Culture), L.Num3(r.Contribution) }).ToList(), firstWide: true));
+        foreach (var line in MainWindow.SeenLines(rows, print: true)) doc.Blocks.Add(new Paragraph(new Run(line)) { FontSize = 11, Margin = new Thickness(0, 2, 0, 2) });
         if (MainWindow.TimesNote(rows) is { Length: > 0 } timesNote)
             doc.Blocks.Add(new Paragraph(new Run(timesNote)) { Foreground = Ui.Soft, FontSize = 11 });
 

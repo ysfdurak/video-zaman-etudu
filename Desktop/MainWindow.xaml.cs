@@ -18,6 +18,7 @@ public sealed record SamplingViewRow(string Category, string Class, string Count
 public sealed record ResultRow(StepResult Source, string Step, string Count, string Excluded, string Mean, string Median, string Min, string Max,
     string Deviation, string CriticalT, string ErrorPercent, string Sufficiency, string Base, string Pace, string Normal, string Standard,
     string Every, string Contribution, string Method);
+public sealed record CalcRow(string Step, string Base, string Pace, string Normal, string Rate, string Standard, string Times, string Every, string Contribution, string Note);
 public sealed record CycleRow(string Cycle, string Elapsed, string Workload, string Concurrent, string Diff);
 public sealed record GroupRow(string Seconds, string Count);
 public sealed record CompareViewRow(string Step, string Before, string After, string Diff, string DiffPercent);
@@ -56,7 +57,7 @@ public partial class MainWindow : Window
     // Her değişiklik kendiliğinden kaydedilir; son kayıt saati başlıkta görünür.
     private readonly TextBlock savedHint = Ui.Hint("");
     private readonly TextBlock resultNote = Ui.Text("", 13, true);
-    private (double? Before, double After, int? Rule)? resultChange;
+    private (double? Before, double After, int? Rule, IReadOnlyList<int> Why, IReadOnlyList<double> Parts)? resultChange;
     private Button openButton = null!, exportButton = null!, deleteButton = null!, compareButton = null!;
     private readonly Button resumeLast = new() { Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(0, 0, 0, 10), HorizontalAlignment = HorizontalAlignment.Left, Background = Ui.Accent, Foreground = Brushes.White, FontWeight = FontWeights.SemiBold, Visibility = Visibility.Collapsed };
 
@@ -151,9 +152,9 @@ public partial class MainWindow : Window
             ? $"{L.T("header.brand")}   /   {L.T("header.studies")}"
             : $"{L.T("header.brand")}   /   {current.Code} · {current.Name}";
         // Eski kuralla kaydedilmiş etütte sonuç değiştiyse tek satır; fark yoksa görünmez (tarayıcı: result-note)
-        resultNote.Text = resultChange is not var (before, after, rule) ? ""
+        resultNote.Text = resultChange is not var (before, after, _, why, parts) ? ""
             : before is null ? L.T("result.maybe", ("after", L.Num3(after)))
-            : L.T("result.changed", ("before", L.Num3(before)), ("after", L.Num3(after)), ("why", L.T("result.why." + rule)));
+            : L.T("result.changed", ("before", L.Num3(before)), ("after", L.Num3(after)), ("why", string.Join(", ", why.Select((k, i) => L.T("result.part", ("why", L.T("result.why." + k)), ("d", (parts[i] > 0 ? "+" : "−") + L.Num3(Math.Abs(parts[i]))))))));
         resultNote.Visibility = resultNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -499,7 +500,7 @@ public partial class MainWindow : Window
         if (studyList.FirstOrDefault(s => s.Code == study.Code) is Study same)
         {
             string free = StudyRules.FreeCode(study.Code, studyList);
-            int picked = Choose(L.T("msg.importDuplicate", ("code", same.Code), ("name", same.Name)), L.T("title.import"), "importDuplicate", 0,
+            int picked = Choose(L.T("msg.importDuplicate", ("code", same.Code), ("name", same.Name)) + (StudyRules.LosesNewFields(same, study) ? "\n\n" + L.T("import.oldVersion") : ""), L.T("title.import"), "importDuplicate", 0,
                 L.T("import.keepBoth", ("code", free)), L.T("import.replace"), L.T("dialog.cancel"));
             if (picked == 2) return;
             if (picked == 0) study.Code = free;

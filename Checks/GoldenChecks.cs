@@ -24,7 +24,7 @@ internal static class GoldenChecks
         foreach (var q in set.RootElement.GetProperty("sorular").EnumerateArray())
         {
             string id = q.GetProperty("id").GetString()!, kind = q.GetProperty("tur").GetString()!;
-            if (kind is not ("etut" or "paket" or "ornekleme" or "pay" or "karsilastirma" or "gozlemci" or "konum")) { skipped++; continue; }
+            if (kind is not ("etut" or "saha" or "paket" or "ornekleme" or "pay" or "karsilastirma" or "gozlemci" or "konum")) { skipped++; continue; }
             total++;
             string? wrong = Answer(kind, q.GetProperty("girdi"), q.GetProperty("beklenen"));
             if (q.TryGetProperty("bilinemez", out _)) { unknowable++; continue; } // doğru sayı girdiden çıkmaz
@@ -44,7 +44,7 @@ internal static class GoldenChecks
         bool refuse = expected.TryGetProperty("hata", out _);
         try
         {
-            if (kind == "etut")
+            if (kind is "etut" or "saha")
             {
                 var study = Build(g);
                 if (g.TryGetProperty("hedefEsit", out var equal))
@@ -86,7 +86,8 @@ internal static class GoldenChecks
             {
                 Confidence = Num("guven", 95), TargetError = Num("hedef", 5), Pace = Num("tempo", 100), Allowance = Num("pay", 0), GroupMs = (int)Num("grup", 100),
                 AllowanceMethod = Text(s, "yontem"), RepeatedLow = repeat is not null, RepeatedRule = repeat, Stable = s.TryGetProperty("kararli", out _),
-                MachineAllowance = s.TryGetProperty("makinePayi", out _) ? false : null
+                MachineAllowance = s.TryGetProperty("makinePayi", out _) ? false : null, MachineRate = Num("makineOrani", 0),
+                AllowanceEntered = s.TryGetProperty("payGirildi", out var typed) && typed.ValueKind is JsonValueKind.True or JsonValueKind.False ? typed.GetBoolean() : null
             },
             Steps = g.TryGetProperty("listesiz", out _) ? new() : steps.Select(x => x.Def).ToList(),
             ExtraVideos = Enumerable.Range(2, g.GetProperty("video").GetInt32() - 1).Select(i => new ExtraVideo { Name = $"video{i}.mp4" }).ToList()
@@ -94,7 +95,9 @@ internal static class GoldenChecks
         foreach (var (row, def) in steps)
         {
             if (row.TryGetProperty("her", out var every)) study.Frequency[def.Name] = every.GetInt32();
+            else if (row.TryGetProperty("herElle", out _)) study.Frequency[def.Name] = 1;
             if (row.TryGetProperty("tempo", out var pace)) study.StepPace[def.Name] = pace.GetDouble();
+            if (row.TryGetProperty("elle", out var written)) study.StepTimes[def.Name] = written.GetInt32();
         }
         foreach (var r in g.GetProperty("kayit").EnumerateArray())
         {
@@ -128,6 +131,8 @@ internal static class GoldenChecks
             d[p + "sapma"] = r.Deviation; d[p + "t"] = r.CriticalT; d[p + "hata"] = r.ErrorPercent; d[p + "yeter"] = Enough.GetValueOrDefault(r.Sufficiency, r.Sufficiency);
             d[p + "gereken"] = r.Sufficiency == "Yetersiz" ? StudyRules.RequiredObservations(r, study.Settings) : null;
             d[p + "baz"] = r.Base; d[p + "normal"] = r.Normal; d[p + "std"] = r.Standard; d[p + "tekrar"] = r.Count > 0 ? r.Times : null; d[p + "katki"] = r.Contribution;
+            if (r.SeenAs == "split") d[p + "gorulen"] = $"{r.Seen}/{r.OutOf}";
+            if (r.SeenAs == "assumed") d[p + "kaydiYok"] = $"{r.OutOf - r.Seen}/{r.OutOf}";
             d[p + "herTR"] = r.EveryText(System.Globalization.CultureInfo.GetCultureInfo("tr-TR")); d[p + "herEN"] = r.EveryText(System.Globalization.CultureInfo.GetCultureInfo("en-GB"));
         }
         var total = StudyRules.TotalStandard(rows);
@@ -149,6 +154,8 @@ internal static class GoldenChecks
         d[g + "cevrim › tablo"] = guide.Table; d[g + "cevrim › taban"] = guide.Floor;
         if (shares.AllMs > 0) foreach (var (k, v) in shares.ByClass) d[g + "pay › " + k] = v * 100d / shares.AllMs;
         foreach (var v in StudyRules.VideoSpread(study).Where(v => v.Cycles > 0)) d[g + $"video › v{v.Clip + 1}"] = v.Mean;
+        d[g + "payEksik"] = StudyRules.AllowanceMissing(study);
+        if (StudyRules.SplitTotal(rows) is var (workPart, waitPart)) { d[g + "bekleme › is"] = workPart; d[g + "bekleme › bekle"] = waitPart; }
         var balance = Advanced.LineBalance(study);
         var takt = Advanced.TaktCheck(rows, study.Takt);
         d[g + "takt › yuk"] = takt.Operator; d[g + "takt › sure"] = study.Takt; d[g + "takt › doluluk"] = takt.Load; d[g + "takt › operator"] = takt.Operators;

@@ -44,12 +44,12 @@ test("adım adı alanı olmayan ölçüm reddedilir", () => {
 test("eski etüt açılınca sonuç değiştiyse söylenir, yalnız fark varsa", () => {
   const yarim = [TAM, TAM, [["Al", 1], ["Etiketle", 2]]];
   const eski = etut(yarim, { Rule: null, Updated: "2026-12-25T10:00:00Z" }), c = resultChange(eski);
-  assert.ok(Math.abs(c.Before - (1 + 14 / 3 + 3)) < 1e-9); assert.equal(c.After, 10); assert.equal(c.Rule, 1);
+  assert.ok(Math.abs(c.Before - (1 + 14 / 3 + 3)) < 1e-9); assert.equal(c.After, 10); assert.equal(c.Rule, 1); assert.deepEqual(c.Why, [1]);
   assert.equal(resultChange({ ...eski, Updated: "2026-12-20T10:00:00Z" }).Before, 6, "v1.15.3: adım bir kez girerdi, 1 + 2 + 3");
   assert.equal(resultChange(etut(yarim)), null, "bugün açılan etüt");
   assert.equal(resultChange(etut([TAM, TAM], { Rule: null, Updated: "2026-12-25T10:00:00Z" })), null, "fark yok");
   assert.equal(resultChange(etut(yarim, { Rule: null, StudyType: "sampling" })), null);
-  for (const lang of ["tr", "en"]) for (const k of ["result.changed", "result.maybe", "result.why.0", "result.why.1"]) assert.notEqual(t(k, {}, lang), k);
+  for (const lang of ["tr", "en"]) for (const k of ["result.changed", "result.maybe", ...[0, 1, 2, 3, 4].map((k) => "result.why." + k)]) assert.notEqual(t(k, {}, lang), k);
 });
 test("kural işareti: kayıtta ve pakette korunur, eski kurallarla sonucu aynı olan pakete yazılmaz, yedek karşılaştırmasını etkilemez", async () => {
   const yarim = etut([TAM, TAM, [["Al", 1], ["Etiketle", 2]]]);
@@ -60,7 +60,7 @@ test("kural işareti: kayıtta ve pakette korunur, eski kurallarla sonucu aynı 
   assert.equal(resultChange(paket(etut([TAM, TAM]))), null, "bugün yazılan pakette tekrar olsa da satır yok");
   const eski = { ...yarim, Rule: null };
   assert.equal("Rule" in JSON.parse(exportPackage(eski)), false);
-  assert.deepEqual(resultChange(paket(eski)), { Before: null, After: 10, Rule: null }, "paket tarih taşımaz: önceki sayı yazılmaz");
+  assert.deepEqual(resultChange(paket(eski)), { Before: null, After: 10, Rule: null, Why: [] }, "paket tarih taşımaz: önceki sayı yazılmaz");
   assert.equal(resultChange(fromRecord(structuredClone(toRecord(paket(eski))))).Before, null, "içe alınıp kaydedilince de");
   assert.equal(resultChange(paket({ ...etut([[["Al", 1], ["Kapat", 3]], [["Al", 1], ["Kapat", 3]]]), Rule: null })), null, "hiçbir eski kural fark etmiyorsa satır yok");
   const r = await readBackup(makeBackup([eski]).bytes, [yarim]);

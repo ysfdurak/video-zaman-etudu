@@ -45,7 +45,7 @@ internal sealed class StudyStore
             {
                 var study = JsonSerializer.Deserialize<Study>(reader.GetString(0));
                 if (study?.Observations is null || study.Settings is null || study.Frequency is null) skipped++;
-                else studies.Add(study);
+                else studies.Add(StudyRules.ReviewApproval(study)); // onaylanan sayı kural değişikliğiyle değiştiyse yeniden onay gerekir
             }
             catch (Exception error) when (error is JsonException or InvalidCastException or NotSupportedException)
             {

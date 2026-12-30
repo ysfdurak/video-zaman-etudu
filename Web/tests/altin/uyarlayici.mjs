@@ -17,7 +17,7 @@ export function etutKur({ core }, g) {
   const s = g.ayar, adim = g.adim.map((a) => ({ sinif: "", her: 1, ...a }));
   const Settings = { ...core.newSettings(), Confidence: s.guven ?? 95, TargetError: s.hedef ?? 5, Pace: s.tempo, Allowance: s.pay, AllowanceMethod: s.yontem,
     RepeatedLow: Boolean(s.tekrar), GroupMs: s.grup ?? 100, Stable: s.kararli === true,
-    ...(s.tekrar === "lowest" ? { RepeatedRule: "lowest" } : {}), ...(s.makinePayi === false ? { MachineAllowance: false } : {}) };
+    ...(s.tekrar === "lowest" ? { RepeatedRule: "lowest" } : {}), ...(s.makinePayi === false ? { MachineAllowance: false } : {}), ...(s.makineOrani ? { MachineRate: s.makineOrani } : {}), ...(typeof s.payGirildi === "boolean" ? { AllowanceEntered: s.payGirildi } : {}) };
   return core.newStudy({
     Name: "Altın soru", Code: "ALTIN", ExpectedVideoName: "video.mp4", Settings, Takt: g.takt ?? null, Basis: g.dayanak ?? "confirmed",
     ExtraVideos: Array.from({ length: (g.video ?? 1) - 1 }, (_, i) => ({ Name: `video${i + 2}.mp4` })),
@@ -28,8 +28,9 @@ export function etutKur({ core }, g) {
       return o;
     }),
     Steps: g.listesiz ? [] : adim.map((a) => ({ Name: a.ad, Classification: a.sinif, ...(a.tur ? { Type: a.tur } : {}), ...(a.es ? { Concurrent: true } : {}), ...(a.ist ? { Station: a.ist } : {}) })),
-    Frequency: new Map(adim.filter((a) => a.her > 1).map((a) => [a.ad, a.her])),
-    StepPace: new Map(adim.filter((a) => a.tempo).map((a) => [a.ad, a.tempo]))
+    Frequency: new Map(adim.filter((a) => a.her > 1 || a.herElle).map((a) => [a.ad, a.her])),
+    StepPace: new Map(adim.filter((a) => a.tempo).map((a) => [a.ad, a.tempo])),
+    StepTimes: new Map(adim.filter((a) => a.elle).map((a) => [a.ad, a.elle]))
   });
 }
 
@@ -69,8 +70,10 @@ function hesap({ core, adv }, study) {
   for (const r of rows) adim[r.Step] = {
     n: r.Count, disi: r.Excluded, tempo: r.Pace, ort: r.Mean, medyan: r.Median, enaz: r.Min, encok: r.Max, sapma: r.Deviation, t: r.CriticalT, hata: r.ErrorPercent,
     yeter: YETER[r.Sufficiency] ?? r.Sufficiency, gereken: r.Sufficiency === "Yetersiz" ? core.requiredObservations(r, study.Settings) : null,
-    baz: r.Base, normal: r.Normal, std: r.Standard, tekrar: r.Count || r.Contribution !== null ? r.Times : null, katki: r.Contribution
+    baz: r.Base, normal: r.Normal, std: r.Standard, tekrar: r.Count || r.Contribution !== null ? r.Times : null, katki: r.Contribution,
+    ...(r.SeenAs === "split" ? { gorulen: `${r.Seen}/${r.OutOf}` } : r.SeenAs === "assumed" ? { kaydiYok: `${r.OutOf - r.Seen}/${r.OutOf}` } : {})
   };
+  const bolum = core.splitTotal?.(rows);
   const spread = core.studyCycleSpread(study), cycles = core.analyzeCycles(study), rec = core.recommendedCycles(study), shares = core.classShares(study);
   const say = core.sufficiencyCounts(rows), sn = (x) => x.Ms / 1000, ham = (liste) => liste.reduce((t, o) => t + o.EndMs - o.StartMs, 0) / 1000;
   const genel = {
@@ -80,6 +83,8 @@ function hesap({ core, adv }, study) {
     cevrim: { n: spread.Count, ort: spread.Mean, cv: spread.Variation, yarim: spread.Rows.filter((c) => c.Incomplete).map((c) => c.Cycle).join(" "),
       isyuku: cycles.reduce((t, c) => t + c.Workload, 0), gecen: cycles.reduce((t, c) => t + c.Elapsed, 0), tablo: rec.Table, taban: rec.Floor }
   };
+  if (core.allowanceMissing) genel.payEksik = core.allowanceMissing(study);
+  if (bolum) genel.bekleme = { is: bolum.Work, bekle: bolum.Waiting };
   if (shares.AllMs) genel.pay = paylar(Object.fromEntries(Object.entries(shares.ByClass).map(([k, v]) => [k, (v / shares.AllMs) * 100])));
   const sirali = [...study.Observations].sort((a, b) => a.StartMs - b.StartMs || a.EndMs - b.EndMs), dizi = (alan) => sirali.map((o) => o[alan] || "-").join(" | ");
   Object.assign(genel, { notlar: dizi("Note"), puanlar: dizi("Rating") });
@@ -125,6 +130,8 @@ async function excelden(surum, study, lang, g) {
   const ad = Object.keys(etiket).find((k) => ozet.some((r) => r[0] === etiket[k])) ?? null;
   const genel = { etiket: ad, toplam: hucre(etiket[ad]) ?? null, eszamanli: deger("x.o.concurrent"), kapasite: deger("x.o.rate"), yetersiz: deger("x.o.insufficient"), hesaplanamayan: deger("x.o.notComputable"),
     kayip: deger("x.o.loss") ?? 0, yanlisBasma: deger("x.o.error") ?? 0, guvenilmez: deger("x.o.unreliable") ?? 0, aykiri: deger("x.o.outliers") ?? 0, cevrim: { n: deger("x.o.cycles"), cv: deger("x.o.cv") } };
+  genel.payEksik = ozet.slice(0, ayrac).some((r) => [tx("al.missing"), tx("al.missingPending")].includes(r[1]));
+  if (deger("x.o.wait") !== null) genel.bekleme = { is: deger("x.o.work"), bekle: deger("x.o.wait") };
   const pay = ozet.filter((r) => String(r[0]).startsWith(tx("x.o.share") + " ")).map((r) => [String(r[0]).slice(tx("x.o.share").length + 1), r[1]]);
   if (pay.length) genel.pay = Object.fromEntries(pay.filter(([k]) => ["VA", "SVA", "NVA"].includes(k)));
   if (study.Takt && ad === "standart" && genel.toplam !== null) genel.takt = { doluluk: deger("x.o.load"), operator: deger("x.o.operators"), makine: (deger("x.o.machineOver") ?? "").replaceAll(", ", " ") };
@@ -135,12 +142,22 @@ async function excelden(surum, study, lang, g) {
   const cevrim = tablo(bul("x.sheet.cycles"), "cevrim", lang);
   Object.assign(genel.cevrim, { gecen: cevrim.reduce((s, r) => s + r.gecen, 0), isyuku: cevrim.reduce((s, r) => s + r.isyuku, 0) });
   const adim = {}, her = lang === "tr" ? "herTR" : "herEN";
-  for (const r of tablo(ozet.slice(ayrac), "ozet", lang)) adim[r.ad] = { n: r.n, std: r.std, katki: r.katki, katkiPayi: r.pay, gereken: r.gereken, [her]: String(r.her) };
+  const herYaz = (v) => (typeof v === "number" ? v.toLocaleString(lang === "tr" ? "tr-TR" : "en-GB", { maximumFractionDigits: 2, useGrouping: false }) : String(v)); // 3,5 artık sayı hücresi
+  for (const r of tablo(ozet.slice(ayrac), "ozet", lang)) adim[r.ad] = { n: r.n, std: r.std, katki: r.katki, katkiPayi: r.pay, gereken: r.gereken, [her]: herYaz(r.her) };
   for (const { ad, n, std, katki, her: hucre, yeter, yontem, ...r } of tablo(bul("x.sheet.steps"), "adim", lang)) {
     if (!adim[ad]) { adim[ad] = { n: "Özet sayfasında yok" }; continue; }
-    if (std !== adim[ad].std || katki !== adim[ad].katki || n !== adim[ad].n || String(hucre) !== adim[ad][her]) adim[ad].std = "Özet ve Adım analizi sayfaları farklı";
+    if (std !== adim[ad].std || katki !== adim[ad].katki || n !== adim[ad].n || herYaz(hucre) !== adim[ad][her]) adim[ad].std = "Özet ve Adım analizi sayfaları farklı";
+    // Sayı hücresi yuvarlanmadan durmalı: standart ÷ hücre = katkı (yazılan iki basamak bunu göstermez)
+    if (typeof hucre === "number" && typeof std === "number" && Math.abs(std / hucre - katki) > 1e-9) adim[ad].std = "Her N çevrimde hücresi katkıyı vermiyor";
     Object.assign(adim[ad], r);
   }
+  // Hesap sayfası (yayındaki sürümde yoksa sorulmaz): ara değerler öteki sayfalarla aynı, son satır toplam
+  const hesapSayfasi = bul("x.sheet.calc"), sonSira = hesapSayfasi.findIndex((r) => r[0] === tx("calc.total")), govde = hesapSayfasi.slice(1, sonSira), esit = (a, b) => (a ?? null) === (b ?? null) || Math.abs(a - b) < 1e-9;
+  for (const [ad, baz, , normal, , , std, tekrar, kacta, katki] of govde) {
+    const r = adim[ad];
+    if (!r || !esit(baz, r.baz) || !esit(normal, r.normal) || !esit(std, r.std) || !esit(katki, r.katki) || (std !== null && std !== undefined && !esit((std * tekrar) / kacta, katki))) genel.toplam = `Hesap sayfası farklı: ${ad}`;
+  }
+  if (hesapSayfasi.length && (govde.length !== Object.keys(adim).length || !esit(hesapSayfasi[sonSira][9], genel.toplam) || !esit(hesapSayfasi[sonSira + 1]?.[9], genel.bekleme?.is) || !esit(hesapSayfasi[sonSira + 2]?.[9], genel.bekleme?.bekle))) genel.toplam = "Hesap sayfasının toplamı farklı";
   // Kalan sütunlar. Metin hücreleri dilden bağımsız koda çevrilir; çevrilemeyen hücre "?" olur ve yanlış sayılır.
   const satirlar = tablo(ozet.slice(ayrac), "ozet", lang), analiz = tablo(bul("x.sheet.steps"), "adim", lang), sayi = (l, k) => l.reduce((s, r) => s + (r[k] ?? 0), 0);
   const kod = (hucre, tablo_) => Object.keys(tablo_).find((k) => tablo_[k].includes(hucre)) ?? `? ${hucre}`, tekrarli = study.Settings.RepeatedLow;
@@ -196,7 +213,7 @@ function ayarFarki(satirlar, study, g, tx) {
   const s = g.ayar, m = new Map(satirlar.slice(1)), disi = g.dugme ? study.Observations.filter((o) => o.Excluded).length : g.kayit.filter((k) => k[4]).length;
   const bek = { "x.s.name": "Altın soru", "x.s.code": "ALTIN", "x.s.raw": g.kayit.length, "x.s.excluded": disi, "x.s.pace": s.tempo, "x.s.allowance": s.pay, "x.s.allowanceMethod": tx(`x.alm.${s.yontem}`), "x.s.confidence": s.guven ?? 95,
     "x.s.target": g.hedefEsit ? study.Settings.TargetError : s.hedef ?? 5, "x.s.method": tx(!s.tekrar ? "x.s.methodMean" : s.tekrar === "lowest" ? "x.s.methodLowest" : "x.s.methodRepeated"), "x.s.group": s.grup ?? 100, "x.s.stable": tx(s.kararli ? "yes" : "no"),
-    ...(s.makinePayi === false ? { "x.s.machineAllowance": tx("no") } : {}) };
+    ...(s.makinePayi === false ? { "x.s.machineAllowance": tx("no") } : {}), ...(s.makineOrani ? { "x.s.machineRate": s.makineOrani } : {}) };
   return Object.entries(bek).filter(([k, v]) => m.get(tx(k)) !== v).length;
 }
 
@@ -212,6 +229,11 @@ async function gorunumler(surum, study, g) {
 const NEDEN = { start: "başlangıç", end: "bitiş", duration: "süre", unmatched: "eşi olmayan ölçüm", nopair: "hiç eşleşme yok" };
 
 const TUR = {
+  // Eski sürümde alanı olmayan girdi (elle yazılan tekrar, makine payı): alanı bilmeyen sürüm soruyu koşamaz, yanlış sayıyla doğru görünemez.
+  saha(v, g) {
+    if (!v.core.machineRate) throw new Error("elle tekrar ve makine payı alanları yok");
+    return TUR.etut(v, g);
+  },
   async etut(v, g) {
     const study = etutKur(v, g);
     if (g.hedefEsit) study.Settings.TargetError = v.core.analyzeSteps(study).find((r) => r.Step === g.hedefEsit[0]).ErrorPercent * g.hedefEsit[1];
