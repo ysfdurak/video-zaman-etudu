@@ -155,8 +155,8 @@ public partial class MainWindow
     internal void TestSeenEvery(int index, string text)
     {
         var boxes = seenPanel.Children.OfType<StackPanel>().SelectMany(p => p.Children.OfType<Panel>()).SelectMany(p => p.Children.OfType<TextBox>()).ToList();
-        string step = SeenRows(StudyRules.InProcessOrder(current!, Analysis.Steps(current!)), print: false).Where(x => x.Step != null).ElementAt(index).Step!;
-        boxes[index].Text = text; Guard(() => SaveEvery(step, boxes[index]));
+        var row = SeenRows(StudyRules.InProcessOrder(current!, Analysis.Steps(current!)), print: false).Where(x => x.Step != null).ElementAt(index);
+        boxes[index].Text = text; Guard(() => { if (row.Times) SaveTimes(row.Step!, boxes[index]); else SaveEvery(row.Step!, boxes[index]); });
     }
     internal IReadOnlyList<CalcRow> TestCalc => (calc.ItemsSource as IEnumerable<CalcRow>)?.ToList() ?? new List<CalcRow>();
     internal bool TestPaceNote => ((basisBox.Content as StackPanel)?.Children.OfType<WrapPanel>().First().Children[0] as StackPanel)?.Children.OfType<TextBlock>().Any(x => x.Text == L.T("w.pace.fixed")) == true;

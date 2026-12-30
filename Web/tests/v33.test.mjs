@@ -66,15 +66,15 @@ test("7. eski etüt: önceki sayı, şimdiki sayı ve yalnız sonucu değiştire
   const bak = (s, once, simdi, neden) => {
     for (const x of [s, kayit(s), paket(s)]) { const c = resultChange(x); yakin(c.Before, once); yakin(c.After, simdi); assert.deepEqual(c.Why, neden); }
   };
-  bak(koli({}, eski), 6, 10, [2]);
-  bak(bekle({ Pace: 110, Allowance: 10 }, eski), 48.4, 46.3, [3, 7]);
-  bak(bekle({ Allowance: 10 }, eski), 44, 43, [7]);
-  bak(pres({}, eski), 68.2, 64.2, [4]);
-  bak(seyrek([2], eski), 28, 14.5, [5]);
+  bak(koli({}, eski), 6, 10, [3]);
+  bak(bekle({ Pace: 110, Allowance: 10 }, eski), 48.4, 46.3, [4, 8]);
+  bak(bekle({ Allowance: 10 }, eski), 44, 43, [8]);
+  bak(pres({}, eski), 68.2, 64.2, [5]);
+  bak(seyrek([2], eski), 28, 14.5, [6]);
   assert.equal(resultChange(pres({ MachineAllowance: false }, eski)), null, "eski anahtarla pay zaten eklenmiyordu: sonuç aynı, satır yok");
   assert.equal(resultChange({ ...pres(), Rule: 2 }).Before.toFixed(1), "68.2", "2. kuralla kaydedilmiş etüt");
   const yeni = pres(); assert.equal(resultChange(yeni), null); assert.equal(resultChange(paket(yeni)), null, "bugün yazılan paket");
-  for (const lang of ["tr", "en"]) for (const k of [2, 3, 4, 5, 6, 7]) assert.notEqual(t("result.why." + k, {}, lang), "result.why." + k);
+  for (const lang of ["tr", "en"]) for (const k of [3, 4, 5, 6, 7, 8]) assert.notEqual(t("result.why." + k, {}, lang), "result.why." + k);
 });
 test("A. seyrek adım: 4 çevrimin 1'inde 18 sn → 10 + 18 ÷ 4 = 14,5; elle yazılan sıklık üstün", () => {
   const s = seyrek([2]), r = bul(s, "Bekle"); yakin(top(s), 14.5); assert.deepEqual([r.Seen, r.OutOf, r.Every], [1, 4, 4]);
@@ -244,7 +244,7 @@ test("sonucu değiştiren her nedenin payı yazılır, toplamı farkı tutar", (
   assert.deepEqual(resultChange(bekle({ Pace: 110, Allowance: 10 }, eski)).Parts, [-1.1, -1]);
   // Tek çevrim: üç etiket (+4 × 1,21) ve pres (−4): iki ters yönlü neden
   const s = kur([[["Etiketle", 2], ["Etiketle", 2], ["Etiketle", 2], ["Pres", 40]]], { Etiketle: "", Pres: "Machine" }, { Pace: 110, Allowance: 10 }, eski), c = resultChange(s);
-  assert.deepEqual([c.Why, c.Parts], [[2, 4], [4.84, -4]]);
+  assert.deepEqual([c.Why, c.Parts], [[3, 5], [4.84, -4]]);
   yakin(c.Parts.reduce((a, b) => a + b, 0), shown(shown(c.After) - shown(c.Before)));
 });
 test("üç basamağa yuvarlama Windows ile aynı: 13,839499999999999 → 13,84; Özet'te 3,5 sayı hücresidir", () => {

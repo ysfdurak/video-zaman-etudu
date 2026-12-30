@@ -2,7 +2,7 @@
 
 **Saha kararları: bazı kayıtlı etütlerin sonucu değişir (iki sürüm).** Değişen etüt açılınca üstte tek satır: önceki süre, şimdiki süre ve her nedenin kaç saniye değiştirdiği. Dosyalar olduğu gibi açılır, hiçbir kayıt silinmez.
 
-- **Tek çevrimlik etüt:** üç etiket kaydı üç kez yapılmış sayılır (4 sn alma + 3 × 2 sn: 6 yerine 10 sn). "Çevrimde kaç kez" elle yazılabilir.
+- **Tek çevrimlik etüt:** üç etiket kaydı üç kez yapılmış sayılır (4 sn alma + 3 × 2 sn: 6 yerine 10 sn). Sonucun üstünde "Etiketle: tek çevrimde 3 kez ölçüldü, 3 kez yapılmış sayıldı" yazar; aynı işi yalnız örnek için ölçtüyseniz yanındaki "Çevrimde kaç kez?" kutusuna 1 yazın, sonuç 6 sn olur.
 - **Beklemeye tempo ve dinlenme payı uygulanmaz**, işin payı aynı kalır; bekleme sonuçta ayrı yazılır: "40 sn: 30 iş, 10 bekleme". Tempo %110, pay %10 ile 10 sn bekleme 12,1 yerine 10 sn.
 - **Makineye dinlenme payı eklenmez.** Yükleme 10 + pres 40 + boşaltma 10, tempo %110, pay %10: 68,2 yerine 64,2 sn; 42 sn taktta yanlış alarm kalktı. Gerekirse ayrı "Makine payı %" yazılır, varsayılan 0.
 - **Az çevrimde görülen iş** görüldüğü çevrimlere bölünür: 10 sn iş + 5 çevrimin 1'inde 120 sn hazırlık: 130 yerine 34 sn. Sonucun üstünde hangi hesabın uygulandığı ve "Kaç çevrimde bir?" kutusu var; yazdığınız sayı her zaman üstündür. Çevrimlerin yarısından fazlasında görülen adım bölünmez; eksik kayıt sayısı yazılır, yanında aynı kutu çıkar. **Düzenli iki çevrimde bir yapılan iş** (var, yok, var, yok) ayrıca bölünür: 6 çevrim, 10 sn iş + iki çevrimde bir 20 sn kontrol: 30 yerine 20 sn. Tek videoda en az 4 çevrim, birden çok videoda her birinde sıra tutmalı ve videolardan en az biri 3 çevrim olmalı. Daha kısa çekimde ya da sırası bozulan işte sıklığı kutuya siz yazın.
@@ -17,21 +17,26 @@
 - Paket: isteğe bağlı `StepTimes`, `Settings.MachineRate`, `Settings.AllowanceEntered` ve `PriorApproval`.
 - **Paylaşan herkes yeni sürümü kullansın.** Eski sürüm yeni paketi açar ama eski kuralla başka sayı gösterir; orada kaydedilen dosyada elle yazılan "Çevrimde kaç kez", makine payı ve önceki onay kaydı **kaybolur**, eski sürüm bunu söyleyemez. Aynı kodlu etüdünüz kayıtlıysa yeni sürüm içe alırken uyarır; kayıtlı değilse anlayamaz.
 
-Testler: `Web/tests/v33.test.mjs`, `Checks/ExtraChecks.cs` ("saha:").
+- Hesap adımları tablosunda, makineden uzun süren iç işin toplama eklenen kısmı artık kendi satırında; satırlar toplamı tutar.
 
-Bu sürümdeki öteki değişiklikler:
+Testler: `Web/tests/v33.test.mjs`, `Web/tests/v34.test.mjs`, `Checks/ExtraChecks.cs` ("saha:").
+
+# v1.15.6 (tarayıcı) · v2.10.0 (Windows) · Video İş Etüdü — standart süre düzeltmeleri
+
+30 Aralık 2026. Üç durumda standart süre kısa çıkıyordu; düzeldi. Eski etüdünüzü açınca sonuç değişirse program söyler.
 
 - **Yeni işaret: "Süresi güvenilmez" (iki sürüm).** İş yapıldı ama süre yanlış ölçüldüyse kaydın süresi ortalamadan çıkar, adımın çevrimdeki tekrarı sayılmaya devam eder. Kolide üç etiketin birini "ölçüm hatası" işaretlemek tekrarı da düşürüyor, standart süre eksik çıkıyordu (10 sn yerine 8 sn). "Aykırıları hesaptan çıkar" düğmesi uzun kayda bu işareti, yanlış basılmış görünen kısa kayda "Ölçüm hatası" verir, ne yapacağını önceden yazar ve geri alınabilir.
-- "Ölçüm hatası" eski anlamını korur ve etiketi bunu açıkça yazar: "yanlış basıldı, hiç sayılmaz". "Kayıp" değişmedi. Bu işaret kayıtlı etütlerin sonucunu değiştirmez.
+- "Ölçüm hatası" eski anlamını korur ve etiketi bunu açıkça yazar: "yanlış basıldı, hiç sayılmaz". "Kayıp" değişmedi. **Kayıtlı etütlerin sonucu değişmez.**
 - Adımın bir çevrimdeki bütün kayıtları güvenilmezse ve o çevrim yarım kalmış olabilirse sayı öteki çevrimlerden gelir; onlar da farklıysa "çevrimdeki tekrar sayısı kesin değil" notu çevrim numarasıyla yazılır: Özet'te toplam sürenin kartında, adım tablosunun altında ve Excel'de.
 - Paket: kayıtta isteğe bağlı `Unreliable` alanı. Eski sürüm yeni paketi açar, bu kaydı "ölçüm hatası" gösterir.
 - **Video tekrarlanan işin ortasında bitince standart süre kısalmıyor (iki sürüm).** Üç etiketten biri yapıştırılmışken biten çekimde o yarım çevrim tekrar sayısını düşürüyordu; denenen etütlerde sonuç %3-9 kısaydı.
 - **"Gereken gözlem" az ölçümde eksik yazılıyordu (iki sürüm).** Örnek: 4 yazıyordu, hedef hata için 6 gerekiyor.
-- **Eski etüdü açınca sonuç değiştiyse söylenir.** Üstte tek satır: önceki süre, şimdiki süre ve nedeni. Fark yoksa görünmez. Paket tarih taşımadığı için, eski kurallar farklı sonuç veriyorsa paketten açılan etütte yalnız "değişmiş olabilir" denir.
+- **Eski etüdü açınca sonuç değiştiyse söylenir.** Üstte tek satır: önceki süre, şimdiki süre ve nedeni. Fark yoksa görünmez. Paket tarih taşımadığı için paketten açılan eski etütte sayı yazılmaz, yalnız "değişmiş olabilir" denir.
 - Adım adı yazılmamış ölçüm içeren paket artık reddedilir; ölçüm "Adım" adıyla hesaba giriyordu.
-- Sürekli kontrol: her PR'da 538 altın soru yayındaki sürümle yarışır, beklenen sonuç bağımsız hesaptan gelir (`Web/tests/altin/BENI-OKU.md`). Programı değiştirmez.
+- **Makine çalışırken yapılan iş makineden uzun sürerse çevrime giriyor (iki sürüm).** Eşzamanlı iş hiç eklenmiyordu; operatörün işi makineden uzunsa standart süre kısa çıkıyordu (iki kitap sorusunda %4,7 ve %6,6). Artık makine adımının payı ile içindeki işlerin toplam payından büyük olanı sayılır, aşan süre Özet'te ve Excel'de ayrı satırda yazar. İçteki iş makineden kısaysa sonuç aynıdır. Eski etütte sonuç değiştiyse açılışta söylenir.
+- Sürekli kontrol: her PR'da 458 altın soru yayındaki sürümle yarışır, beklenen sonuç bağımsız hesaptan gelir (`Web/tests/altin/BENI-OKU.md`). Programı değiştirmez.
 
-Testler: `Web/tests/v30.test.mjs`, `Web/tests/v32.test.mjs`, `Checks/ExtraChecks.cs`; ortak örnekler (`Shared/esdeger-ornekler.json`) değişmeden geçer.
+Testler: `Web/tests/v30.test.mjs`, `Web/tests/v32.test.mjs`, `Web/tests/v33.test.mjs`, `Checks/ExtraChecks.cs`; ortak örnekler (`Shared/esdeger-ornekler.json`) değişmeden geçer.
 
 # v1.15.5 (tarayıcı) · v2.9.0 (Windows) · Video İş Etüdü — yeni sürüm haberi
 

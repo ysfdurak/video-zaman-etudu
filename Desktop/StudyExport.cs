@@ -46,6 +46,7 @@ internal static class StudyExport
             summary.Add(new object?[] { Tx("x.o.work"), workPart });
             summary.Add(new object?[] { Tx("x.o.wait"), waitPart });
         }
+        if (rows.Sum(r => r.Overrun) is > 0 and var overrun) summary.Add(new object?[] { Tx("x.o.overrun"), overrun });
         if (!pending) summary.Add(new object?[] { Tx("x.o.rate"), total > 0 ? 3600 / total : null });
         if (study.Takt is double takt && !pending)
         {
@@ -198,6 +199,7 @@ internal static class StudyExport
             foreach (var r in rows)
                 Row(calc, at++, r.Step, r.Base, r.Pace, r.Normal, r.Rate, Tx(r.Waiting ? "calc.waiting" : r.Machine ? "calc.kind.machine" : "calc.kind.human"), r.Standard, r.Times, r.Every, r.Contribution, CalcNote(r, lang));
             Row(calc, at, Tx("calc.total"), null, null, null, null, "", null, null, null, total, Tx("calc.method." + s.Method));
+            if (rows.Sum(r => r.Overrun) is > 0 and var over) Row(calc, ++at, Tx("calc.overrun"), null, null, null, null, "", null, null, null, over, "");
             if (split is var (workRow, waitRow))
             {
                 Row(calc, ++at, Tx("calc.work"), null, null, null, null, "", null, null, null, workRow, "");
@@ -250,8 +252,10 @@ internal static class StudyExport
     };
     private static string Seen(StepResult r, string lang, string key) => L.TIn(lang, key, ("n", r.OutOf), ("k", r.Seen), ("m", r.OutOf - r.Seen),
         ("d", r.EveryOnly(System.Globalization.CultureInfo.GetCultureInfo(lang == "en" ? "en-GB" : "tr-TR"))));
+    /// <summary>Tek çevrimde birden çok kez ölçülen adım kaç kez sayıldı; yoksa boş. Web: timesText.</summary>
+    public static string TimesText(StepResult r, string lang) => !r.OneCycle ? "" : r.TimesSet ? L.TIn(lang, "times.singleSet", ("k", r.Times)) : L.TIn(lang, "times.single", ("k", r.Times));
     /// <summary>Adımın hesap adımları tablosundaki açıklaması. Web: calcNote.</summary>
-    public static string CalcNote(StepResult r, string lang) => string.Join(" · ", new[] { SeenText(r, lang), r.TimesSet ? L.TIn(lang, "calc.timesSet") : "",
+    public static string CalcNote(StepResult r, string lang) => string.Join(" · ", new[] { SeenText(r, lang), r.OneCycle ? TimesText(r, lang) : r.TimesSet ? L.TIn(lang, "calc.timesSet") : "",
         r.Concurrent ? L.TIn(lang, "x.o.concNote") : "" }.Where(x => x.Length > 0));
 
     /// <summary>v2.6: ILO önerisinin bir kalemi için okunur ad (ekran ve Excel), ör. "Duruş: Ayakta", "Yük: 12,5 kg". Web: allowanceLineLabel.</summary>

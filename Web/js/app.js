@@ -14,7 +14,7 @@ import {
 } from "./core.js";
 import { outliers, outlierMarks, histogram, lineBalance, autoBalance, taktCheck, standardWork, improvements, analyzeSampling, sampleGoal, samplesLeft, measureCount, SAMPLE_ROUGH, SAMPLE_MIN, randomMoment, stepFrame } from "./advanced.js";
 import { stepChart, cycleChart, CLASS_COLORS, histogramChart, yamazumiChart, workChart, samplingChart } from "./charts.js";
-import { reportBytes, allowanceLineLabel, calcNote, seenText } from "./report.js";
+import { reportBytes, allowanceLineLabel, calcNote, seenText, timesText } from "./report.js";
 import { makeBackup, readBackup, isZip } from "./backup.js";
 import { StudyStore } from "./store.js";
 import { t, result, getLang, setLang, locale, applyStatic } from "./i18n.js";
@@ -2047,25 +2047,27 @@ function scopeNotes(study) {
 
 /** Analizin özeti: çevrim başına standart süre, saatlik kapasite, yeterlilik ve sınıf dağılımı. */
 const SHOWN_STEPS = 3; // bilgi satırlarında en çok bu kadar adım adıyla yazılır
-/** Her çevrimde görülmeyen adımlar: her biri için uygulanan hesap ve "Kaç çevrimde bir?" kutusu. Önce az görülenler ve elle yazılanlar, sonra kaydı eksik olanlar (en çok üçer). */
+/** Sonucun üstündeki bilgi satırları. Tek çevrimde birden çok kez ölçülen iş: kaç kez sayıldığı ve "Çevrimde kaç kez" kutusu (30 Aralık 2026: örnek için
+ * üç kez ölçen kişi süreyi üç kat görüyordu, neden yalnız yardım metninde yazıyordu). Her çevrimde görülmeyen adımlar: her biri için uygulanan hesap ve "Kaç çevrimde bir?" kutusu. Önce az görülenler ve elle yazılanlar, sonra kaydı eksik olanlar (en çok üçer). */
 function renderSeen(rows) {
-  const box = $("seen-box"), missing = rows.filter((r) => r.SeenAs === "assumed"), rare = [...rows.filter((r) => ["split", "two", "one", "cut"].includes(r.SeenAs)), ...rows.filter((r) => r.SeenAs === "manual")];
+  const box = $("seen-box"), single = rows.filter((r) => r.OneCycle), missing = rows.filter((r) => r.SeenAs === "assumed"), rare = [...rows.filter((r) => ["split", "two", "one", "cut"].includes(r.SeenAs)), ...rows.filter((r) => r.SeenAs === "manual")];
   const focused = document.activeElement?.closest("#seen-box") ? document.activeElement.dataset.step : null;
-  const line = (r) => {
+  const line = (r, times) => {
     const p = document.createElement("p"), label = document.createElement("label"), input = Object.assign(document.createElement("input"), { type: "text", size: 5, maxLength: 6, inputMode: "numeric", autocomplete: "off" });
-    p.append(`${r.Step}: ${seenText(r, getLang())}. `);
-    if (r.SeenAs !== "manual") p.append(Object.assign(document.createElement("span"), { className: "no-print", textContent: t("seen.write") + " " }));
-    input.value = state.current.Frequency.get(r.Step) ?? "";
-    input.dataset.step = r.Step;
-    input.setAttribute("aria-label", `${t("seen.every")} ${r.Step}`);
-    input.addEventListener("change", () => guard(() => saveEvery(r.Step, input)));
+    const ask = times ? t("field.stepTimes") + "?" : t("seen.every");
+    p.append(`${r.Step}: ${(times ? timesText : seenText)(r, getLang())}. `);
+    if (times ? !r.TimesSet : r.SeenAs !== "manual") p.append(Object.assign(document.createElement("span"), { className: "no-print", textContent: t(times ? "times.write" : "seen.write") + " " }));
+    input.value = (times ? state.current.StepTimes : state.current.Frequency).get(r.Step) ?? "";
+    input.dataset.step = r.Step + (times ? " ×" : "");
+    input.setAttribute("aria-label", `${ask} ${r.Step}`);
+    input.addEventListener("change", () => guard(() => (times ? saveTimes : saveEvery)(r.Step, input)));
     label.className = "no-print"; // kâğıtta boş kutunun anlamı yok
-    label.append(t("seen.every") + " ", input);
+    label.append(ask + " ", input);
     p.append(label);
     return p;
   };
-  const lines = [rare, missing].flatMap((list) => [...list.slice(0, SHOWN_STEPS).map(line),
-    ...(list.length > SHOWN_STEPS ? [["seen.moreWhere", "no-print"], ["seen.more", "print-only"]].map(([key, className]) => Object.assign(document.createElement("p"), { textContent: t(key, { n: list.length - SHOWN_STEPS }), className })) : [])]);
+  const lines = [single, rare, missing].flatMap((list) => [...list.slice(0, SHOWN_STEPS).map((r) => line(r, list === single)),
+    ...(list.length > SHOWN_STEPS ? [[list === single ? "times.moreWhere" : "seen.moreWhere", "no-print"], ["seen.more", "print-only"]].map(([key, className]) => Object.assign(document.createElement("p"), { textContent: t(key, { n: list.length - SHOWN_STEPS }), className })) : [])]);
   box.replaceChildren(...lines);
   box.hidden = !lines.length;
   if (focused !== null) [...box.querySelectorAll("input")].find((x) => x.dataset.step === focused)?.focus();
@@ -2082,6 +2084,21 @@ async function saveEvery(step, input) {
   if (state.selectedResult === step) $("every").value = every ?? "";
   refreshAnalysis();
 }
+/** Sonucun üstündeki "Çevrimde kaç kez?" kutusu; boş bırakılırsa kayıtlardan sayılır. */
+async function saveTimes(step, input) {
+  const s = state.current, old = s.StepTimes.get(step) ?? null;
+  let times = null;
+  try {
+    times = input.value.trim() === "" ? null : parsePositiveInt(input.value, t("name.stepTimes"));
+    if (times !== null && times > STEP_TIMES_MAX) throw new Error(t("msg.stepTimesInvalid"));
+  } catch (error) { input.value = old ?? ""; throw error; }
+  if (times === old) return;
+  if (!(await allowChange("settings"))) { refreshAnalysis(); return; }
+  if (times === null) s.StepTimes.delete(step); else s.StepTimes.set(step, times);
+  await save();
+  if (state.selectedResult === step) $("step-times").value = times ?? "";
+  refreshAnalysis();
+}
 /** "40 sn: 30 iş, 10 bekleme"; bekleme adımı yoksa boş. */
 function splitNote(rows) {
   const s = splitTotal(rows);
@@ -2091,7 +2108,7 @@ function splitNote(rows) {
 function renderCalc(study, rows) {
   $("calc").tHead.rows[0].replaceChildren(...t("calc.head").split("|").map((h) => Object.assign(document.createElement("th"), { textContent: h })));
   const blank = txt("");
-  const split = splitTotal(rows), sums = [["calc.total", totalStandard(rows).Total], ...(split ? [["calc.work", split.Work], ["calc.wait", split.Waiting]] : [])];
+  const split = splitTotal(rows), sums = [["calc.total", totalStandard(rows).Total], ...(totalStandard(rows).Overrun > 0 ? [["calc.overrun", totalStandard(rows).Overrun]] : []), ...(split ? [["calc.work", split.Work], ["calc.wait", split.Waiting]] : [])];
   renderTable("calc", rows.length ? [...rows, ...sums] : [], (r) => (Array.isArray(r)
     ? [txt(t(r[0])), blank, blank, blank, blank, blank, blank, blank, num(fmt3(r[1])), blank]
     : [txt(r.Step), num(fmt3(r.Base)), num(fmtNum(Math.round(r.Pace * 100) / 100)), num(fmt3(r.Normal)), txt(t(r.Waiting ? "calc.waiting" : r.Machine ? "calc.machine" : "calc.human", { p: fmtNum(r.Rate) })), num(fmt3(r.Standard)),
@@ -2117,7 +2134,7 @@ function renderSummary(study, rows) {
     for (const d of detail) { const p = document.createElement("small"); p.textContent = d; el.append(p); }
     box.append(el);
   };
-  const { Total: total, Incomplete: missing, Concurrent: inner } = totalStandard(rows);
+  const { Total: total, Incomplete: missing, Concurrent: inner, Overrun: over } = totalStandard(rows);
   const parts = study.AllowanceParts ?? {};
   const unitS = getLang() === "tr" ? "sn" : "s";
   const alText = pct(study.Settings.Allowance, 1).replace(/^[+]/, "");
@@ -2128,7 +2145,7 @@ function renderSummary(study, rows) {
   // v1.12: tempo ve tolerans onaylanmadan sayı "standart süre" diye gösterilmez; kapasite ve takt da hesaplanmaz.
   const pending = standardPending(study);
   card(t(!pending ? "summary.total" : plainAverage(study) ? "w.summary.average" : "w.summary.provisional"), total !== null ? `${fmt3(total)} ${unitS}` : "—", [...(splitNote(rows) ? [splitNote(rows)] : []), ...(missing ? [t("summary.incomplete")] : []), ...(timesNote(rows) ? [timesNote(rows)] : []), ...(pending ? [...(allowanceMissing(study) ? [] : [t("w.summary.pending")]), ...(plainAverage(study) ? [] : [basis])] : [...(studyCycleSpread(study).Count < recommendedCycles(study).Floor || rows.some((r) => !r.Concurrent && r.Count > 0 && r.Sufficiency !== "Yeterli") ? [t("w.summary.few")] : []), basis, formula]),
-    ...(inner !== null ? [t("summary.concurrent", { s: `${fmt3(inner)} ${unitS}` })] : [])]);
+    ...(inner !== null ? [t("summary.concurrent", { s: `${fmt3(inner)} ${unitS}` })] : []), ...(over > 0 ? [t("summary.overrun", { s: `${fmt3(over)} ${unitS}`, steps: rows.filter((r) => r.Overrun > 0).map((r) => r.Step).join(", ") })] : [])]);
   if (!pending) card(t("summary.rate"), total > 0 ? t("summary.rateUnit", { n: (3600 / total).toLocaleString(locale(), { maximumFractionDigits: 0 }) }) : "—");
   // v1.13.4 (H1-1): takt doluluğu ve gereken operatör yalnız operatörün işiyle; makine adımı taktla ayrı karşılaştırılır (Rother ve Harris 2001).
   const tc = taktCheck(study, rows);

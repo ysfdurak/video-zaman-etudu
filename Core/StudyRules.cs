@@ -314,7 +314,7 @@ public static class StudyRules
 
     /// <summary>
     /// Adım önceki çevrimlerin yarısından fazlasında görülmüşse (kaydı unutulmuş olabilir; düzenli iki çevrimde bir görülüyorsa değil: EveryOther) düzenli sayılır, ama yalnız son çevrimde ondan sonra
-    /// gelen hiçbir adım yoksa; karşılaştırılacak tek önceki çevrim varken de aynı koşul aranır. legacy: 6. kural ve öncesi. Web: cutEnds.
+    /// gelen hiçbir adım yoksa; karşılaştırılacak tek önceki çevrim varken de aynı koşul aranır. legacy: 7. kural ve öncesi. Web: cutEnds.
     /// </summary>
     private static IReadOnlyList<int> CutEnds(Study study, IReadOnlyList<int> cycles, IReadOnlyList<Observation> rows, bool legacy = false)
     {
@@ -358,11 +358,11 @@ public static class StudyRules
 
     /// <summary>
     /// Hesap kuralının sürümü (Study.Rule). 0: çevrimde birden çok kez yapılan adım bir kez girerdi (v2.7.4 ve öncesi). 1: yarım kalan son çevrim
-    /// tekrar ortalamasına girerdi (v2.9.0'a kadar). 2: tek çevrimde tekrar bir kez sayılır, bekleme tempoyla çarpılır, makineye dinlenme payı
-    /// eklenirdi, yalnız bazı çevrimlerde görülen adım her çevrimde varmış gibi sayılırdı. 8: bugünkü; 3-7 hiç kaydedilmedi, altı değişiklik ayrı numara taşır ki hangisinin sonucu değiştirdiği söylenebilsin
-    /// (2→3 tek çevrim, 3→4 bekleme, 4→5 makine, 5→6 seyrek adım, 6→7 unutulan kayıt varken yarım çevrim, 7→8 beklemeye pay yok). Hesap her etütte bugünkü kuralla yapılır. Web: RULE.
+    /// tekrar ortalamasına girerdi (v2.9.0'a kadar). 2: makineden uzun süren eşzamanlı iş çevrime hiç girmezdi. 3 (v2.10.0): tek çevrimde tekrar bir kez sayılır, bekleme tempoyla çarpılır, makineye dinlenme payı
+    /// eklenirdi, yalnız bazı çevrimlerde görülen adım her çevrimde varmış gibi sayılırdı. 9: bugünkü; 4-8 hiç kaydedilmedi, altı değişiklik ayrı numara taşır ki hangisinin sonucu değiştirdiği söylenebilsin
+    /// (3→4 tek çevrim, 4→5 bekleme, 5→6 makine, 6→7 seyrek adım, 7→8 unutulan kayıt varken yarım çevrim, 8→9 beklemeye pay yok). Yayımlanan numara başka anlama kullanılmaz. Hesap her etütte bugünkü kuralla yapılır. Web: RULE.
     /// </summary>
-    public const int CurrentRule = 8;
+    public const int CurrentRule = 9;
     /// <summary>Alan 2. kuralla geldi; daha küçüğü yazılmadı. Web: RULE_WRITTEN.</summary>
     public const int WrittenRule = 2;
     /// <summary>Paketten gelen ve kuralı yazılmamış etüt; içe alınınca kayıtta kalır. Web: RULE_UNKNOWN.</summary>
@@ -459,13 +459,13 @@ public static class StudyRules
 
     /// <summary>
     /// Çevrim başına standart süre (katkıların toplamı) ve standardı hesaplanamayan ölçülmüş adım var mı.
-    /// v2.3: eşzamanlı (iç iş) adımlar toplama girmez (ayrı toplam: ConcurrentStandard). Web: totalStandard.
+    /// v2.3: eşzamanlı (iç iş) adımlar toplama girmez (ayrı toplam: ConcurrentStandard); makineden uzun sürerse aşan süre girer (Overrun). Web: totalStandard.
     /// </summary>
     public static (double? Total, bool Incomplete) TotalStandard(IEnumerable<StepResult> rows)
     {
         var list = rows.Where(r => !r.Concurrent).ToList();
         var with = list.Where(r => r.Contribution is not null).ToList();
-        return (with.Count > 0 ? with.Sum(r => r.Contribution!.Value) : null, list.Any(r => r.Contribution is null && r.Count > 0));
+        return (with.Count > 0 ? with.Sum(r => r.Contribution!.Value + r.Overrun) : null, list.Any(r => r.Contribution is null && r.Count > 0));
     }
 
     /// <summary>Ekranda yazılan üç basamaklı sayı. Web: shown.</summary>

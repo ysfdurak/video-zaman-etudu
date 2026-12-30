@@ -229,7 +229,20 @@ def etut(ayar, adimlar, kayitlar, takt=None, dayanak="confirmed", yarim=()):
     kendi = {ad: r for ad, r in satir.items() if not tanim[ad]["es"] and r["katki"] is not None}
     ic = [r["katki"] for ad, r in satir.items() if tanim[ad]["es"] and r["katki"] is not None]
     el = [r["katki"] for ad, r in kendi.items() if tanim[ad]["tur"] != "Machine"]
-    toplam = sum(r["katki"] for r in kendi.values()) if kendi else None
+    # Makine çalışırken yapılan işler makineden uzun sürerse çevrimi operatörün işi belirler (Groover 2007, soru 13.12 ve 13.16)
+    icinde = defaultdict(float)
+    for ad, r in satir.items():
+        if tanim[ad]["es"] and tanim[ad]["tur"] != "Machine" and r["katki"] is not None:
+            sayac = defaultdict(int)
+            for k in (x for x in gecerli if x["adim"] == ad):
+                ortak = [(min(k["bit"], x["bit"]) - max(k["bas"], x["bas"]), -x["bas"], x["adim"]) for x in gecerli if x["cevrim"] == k["cevrim"] and not tanim[x["adim"]]["es"]]
+                ortak = [x for x in ortak if x[0] > 0]
+                if ortak:
+                    sayac[max(ortak)[2]] += 1
+            if sayac:
+                sira = [a["ad"] for a in adimlar]
+                icinde[max(sayac, key=lambda x: (sayac[x], -sira.index(x)))] += r["katki"]
+    toplam = sum(max(r["katki"], icinde[ad]) if tanim[ad]["tur"] == "Machine" else r["katki"] for ad, r in kendi.items()) if kendi else None
     g = dict(toplam=toplam, eszamanli=sum(ic) if ic else None,
              eksik=any(r["n"] > 0 and r["katki"] is None and not tanim[ad]["es"] for ad, r in satir.items()))
 

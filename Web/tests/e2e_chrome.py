@@ -669,6 +669,16 @@ async def main():
             check(f"kaydı eksik iş bölünmez, kutusu çıkar {dil}", ("5 çevrimin 2 tanesinde kaydı yok", "no record in 2 of 5 cycles")[dil == "en"] in metin and re.search(r"\b30[.,]000", ozet) is not None and await op.is_visible("#seen-box input"), metin)
             await op.fill("#seen-box input", "2"); await op.press("#seen-box input", "Tab"); await op.wait_for_timeout(300)
             check(f"kaydı eksik iş: kutuya 2 yazılınca 20 sn {dil}", re.search(r"\b20[.,]000", await op.inner_text("#summary")) is not None, await op.inner_text("#summary"))
+            # Tek çevrimde üç kez ölçülen iş: sonucun üstünde söylenir; kutuya 1 yazılınca 6 sn, silinince yine 10 sn; geçersiz sayı yazılmaz
+            tek = {**hz, "Code": "TEK-1", "Observations": [{"StartMs": b, "EndMs": e, "Step": ad, "Classification": "", "Excluded": False, "Cycle": 1} for ad, b, e in (("Koli al", 0, 4000), ("Etiketle", 4000, 6000), ("Etiketle", 6000, 8000), ("Etiketle", 8000, 10000))]}
+            open(yol, "w", encoding="utf-8").write(json.dumps(tek, ensure_ascii=False)); await ice_al("#dialog-yes"); await op.click("#tab-3"); await op.wait_for_timeout(200)
+            kayitli = ("tek çevrimde 3 kez ölçüldü, 3 kez yapılmış sayıldı", "measured 3 times in the only cycle, counted as done 3 times")
+            for yaz, sure, soz in ((None, "10", kayitli), ("1", "6", ("siz yazdınız: 1", "entered by you: 1")), ("", "10", kayitli)):
+                if yaz is not None: await op.fill("#seen-box input", yaz); await op.press("#seen-box input", "Tab"); await op.wait_for_timeout(300)
+                metin = await op.inner_text("#seen-box"); ozet = await op.inner_text("#summary")
+                check(f"tek çevrim, çevrimde kaç kez {dil}: '{yaz}'", re.search(rf"\b{sure}[.,]000", ozet) is not None and soz[dil == "en"] in metin and await op.locator("#seen-box input").count() == 1, f"{metin} {ozet}")
+            await op.emulate_media(media="print"); kagit = await op.inner_text("#seen-box"); await op.emulate_media(media="screen")
+            check(f"tek çevrim: kâğıtta satır var, kutu yok {dil}", kayitli[dil == "en"] in kagit and ("Çevrimde kaç kez?", "Times per cycle?")[dil == "en"] not in kagit, kagit)
             # Çok yetersiz adım: ilk üçü ve "ve N adım daha" (basınca gerisi); eski etütte her nedenin kaç saniye değiştirdiği
             cok = {**hz, "Code": "COK-1", "Basis": "confirmed", "Settings": {**hz["Settings"], "Pace": 110, "Allowance": 10, "AllowanceMethod": "normal"}, "Steps": [{"Name": "Adım 5", "Classification": "", "Type": "Wait"}, {"Name": "Adım 6", "Classification": "", "Type": "Machine"}],
                    "Observations": [{"StartMs": 100000 * i + 10000 * j, "EndMs": 100000 * i + 10000 * j + 4000 + 3000 * i, "Step": f"Adım {j}", "Classification": "", "Excluded": False, "Cycle": i + 1} for i in range(2) for j in range(1, 8)]}

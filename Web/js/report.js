@@ -17,9 +17,11 @@ export function allowanceLineLabel(line, lang = "tr") {
 }
 /** Her çevrimde görülmeyen adımda hangi hesabın uygulandığı; yoksa boş. C#: StudyExport.SeenText. */
 export const seenText = (r, lang = "tr") => (r.SeenAs ? t("seen." + r.SeenAs, { n: r.OutOf, k: r.Seen, m: r.OutOf - r.Seen, d: everyText({ ...r, Times: 1 }, lang) }, lang) : "");
+/** Tek çevrimde birden çok kez ölçülen adım kaç kez sayıldı; yoksa boş. C#: StudyExport.TimesText. */
+export const timesText = (r, lang = "tr") => (r.OneCycle ? t(r.TimesSet ? "times.singleSet" : "times.single", { k: r.Times }, lang) : "");
 /** Adımın hesap adımları tablosundaki açıklaması: hangi sıklık hesabının uygulandığı, elle yazılan tekrar, toplama girmeyen eşzamanlı iş. C#: StudyExport.CalcNote. */
 export function calcNote(r, lang = "tr") {
-  return [seenText(r, lang), r.TimesSet ? t("calc.timesSet", {}, lang) : "",
+  return [seenText(r, lang), r.OneCycle ? timesText(r, lang) : r.TimesSet ? t("calc.timesSet", {}, lang) : "",
     r.Concurrent ? t("x.o.concNote", {}, lang) : ""].filter(Boolean).join(" · ");
 }
 const pad = (n) => String(n).padStart(2, "0");
@@ -87,7 +89,7 @@ export function reportSheets(study, now = new Date(), lang = "tr") {
 
   // v1.5: ilk sayfa özet (yalnız tarayıcı sürümü). Diğer sayfalar masaüstüyle aynı kalır.
   const rows = inProcessOrder(study, analyzeSteps(study));
-  const { Total: total, Concurrent: concurrentTotal } = totalStandard(rows);
+  const { Total: total, Concurrent: concurrentTotal, Overrun: overrun } = totalStandard(rows);
   const split = splitTotal(rows); // bekleme adımı varsa toplamın iki kısmı, ekrandaki sayılarla
   const spread = studyCycleSpread(study);
   const defs = new Map(deriveSteps(study).map((x) => [x.Name, x]));
@@ -102,7 +104,7 @@ export function reportSheets(study, now = new Date(), lang = "tr") {
     ...INFO_FIELDS.filter((k) => study.Info?.[k]).map((k) => [tx("info." + k), study.Info[k]]),
     // v1.12: tempo ve tolerans onaylanmadıysa toplam "standart" diye yazılmaz; ondan türeyen kapasite ve takt satırları da yazılmaz
     ...(allowanceMissing(study) ? [[tx(pending ? "w.x.state" : "x.s.note"), tx(pending ? "al.missingPending" : "al.missing")]] : pending ? [[tx("w.x.state"), tx("w.x.pending")]] : []),
-    [tx(pending ? (plainAverage(study) ? "w.x.average" : "w.x.provisional") : "x.o.total"), total], ...(concurrentTotal !== null ? [[tx("x.o.concurrent"), concurrentTotal]] : []),
+    [tx(pending ? (plainAverage(study) ? "w.x.average" : "w.x.provisional") : "x.o.total"), total], ...(concurrentTotal !== null ? [[tx("x.o.concurrent"), concurrentTotal]] : []), ...(overrun > 0 ? [[tx("x.o.overrun"), overrun]] : []),
     ...(split ? [[tx("x.o.work"), split.Work], [tx("x.o.wait"), split.Waiting]] : []),
     ...(pending ? [] : [[tx("x.o.rate"), total ? 3600 / total : null]]),
     // v1.13.4 (H1-1): takt doluluğu ve gereken operatör yalnız operatör işiyle; taktı aşan makine adımı ayrı satırda
@@ -142,7 +144,7 @@ export function reportSheets(study, now = new Date(), lang = "tr") {
   if (rows.length) extra.push({ name: tx("x.sheet.calc"), rows: [head("x.calc"),
     ...rows.map((r) => [r.Step, r.Base, r.Pace, r.Normal, r.Rate, tx(r.Waiting ? "calc.waiting" : r.Machine ? "calc.kind.machine" : "calc.kind.human"), r.Standard, r.Times, r.Every, r.Contribution, calcNote(r, lang)]),
     [tx("calc.total"), null, null, null, null, "", null, null, null, total, tx("calc.method." + allowanceMethod(s))],
-    ...(split ? [["calc.work", split.Work], ["calc.wait", split.Waiting]].map(([k, v]) => [tx(k), null, null, null, null, "", null, null, null, v, ""]) : [])] });
+    ...[...(overrun > 0 ? [["calc.overrun", overrun]] : []), ...(split ? [["calc.work", split.Work], ["calc.wait", split.Waiting]] : [])].map(([k, v]) => [tx(k), null, null, null, null, "", null, null, null, v, ""])] });
   const work = standardWork(study);
   if (work.Rows.length && hasModule(study, "Work")) extra.push({ name: tx("x.sheet.work"), rows: [head("x.work"),
     // Tür girilmemiş adım el işi sayılır; bu, sayfada "(varsayılan)" diye belirtilir.

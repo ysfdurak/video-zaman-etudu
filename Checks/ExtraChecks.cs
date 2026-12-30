@@ -439,8 +439,48 @@ internal static class ExtraChecks
         {
             var eskiAnahtar = Pres();
             eskiAnahtar.Settings.MachineAllowance = false;
-            return Degisti(Koli(), 6, 10, 2) && Degisti(Bekle(), 48.4, 46.3, 3, 7) && Degisti(Pres(), 68.2, 64.2, 4) && Degisti(Seyrek(), 28, 14.5, 5) && StudyRules.ResultChange(eskiAnahtar) is null;
+            return Degisti(Koli(), 6, 10, 3) && Degisti(Bekle(), 48.4, 46.3, 4, 8) && Degisti(Pres(), 68.2, 64.2, 5) && Degisti(Seyrek(), 28, 14.5, 6) && StudyRules.ResultChange(eskiAnahtar) is null;
         });
+        // Makine adımının içindeki iş (28 Aralık 2026): Groover (2007) soru 13.8, 13.12, 13.16; aynıları Web/tests/v34.test.mjs'te. Süreler dakika.
+        Study Makine(double pay, bool makinePayi, params (string Ad, double Dk, double Tempo, bool M, string? Ic, int Her)[] el)
+        {
+            var e = new Study { Name = "G", Code = "G", Settings = new() { Allowance = pay, AllowanceMethod = "normal", MachineAllowance = makinePayi ? null : false } };
+            long at = 0;
+            var bas = new Dictionary<string, long>();
+            foreach (var x in el)
+            {
+                long ms = (long)Math.Round(x.Dk * 60000), b = x.Ic is null ? at : bas[x.Ic];
+                if (x.Ic is null) at += ms;
+                bas[x.Ad] = b;
+                e.Observations.Add(new Observation { Step = x.Ad, Cycle = 1, StartMs = b, EndMs = b + ms });
+                e.Steps.Add(new StepDef { Name = x.Ad, Type = x.M ? "Machine" : "Manual", Concurrent = x.Ic is null ? null : true });
+                e.StepPace[x.Ad] = x.Tempo;
+                if (x.Her > 0) e.Frequency[x.Ad] = x.Her;
+            }
+            return e;
+        }
+        bool Dk(Study e, double dk) => Toplam(e) is double t && Math.Abs(t / 60 - dk) < 6e-4;
+        var s12 = Makine(12, true, ("a", 1.25, 100, false, null, 0), ("c", .8, 100, true, null, 0), ("b", .9, 100, false, "c", 0));
+        Check("makineden kısa süren iç iş eklenmez: Groover 13.8", () => Dk(Makine(14, false, ("a", .24, 80, false, null, 0), ("b", .3, 80, false, null, 0), ("c", .17, 80, false, null, 0), ("d", .76, 100, true, null, 0), ("e", .26, 80, false, "d", 0), ("f", .14, 80, false, "d", 0)), 1.4075));
+        Check("makineden uzun süren iç iş çevrimi belirler: Groover 13.12 ve 13.16", () => Dk(s12, 2.408) &&
+            Dk(Makine(15, false, ("a", .65, 90, false, null, 0), ("b", .5, 100, false, null, 0), ("d", .55, 100, true, null, 0), ("c", .5, 120, false, "d", 0), ("e", 1.14, 80, false, null, 6)), 2.1126));
+        Check("el işi adımının içindeki iş eklenmez", () => Dk(Makine(0, false, ("d", 1, 100, false, null, 0), ("e", 1.2, 100, false, "d", 0)), 1));
+        Check("yayımlanmış 3. kural korunur: v2.10.0'da onaylanan 6 sn'lik etüt 10 sn açılır, önceki sayı ve yeniden onay çıkar; preste 30 sn kalır", () =>
+        {
+            Study Uc(Study e) { e.Rule = 3; e.Status = "approved"; e.ApprovedBy = "M. Yıldız"; e.ApprovedAt = "2026-12-30"; return e; }
+            var pres = Makine(0, false, ("p", 20, 100, true, null, 0), ("i", 30, 100, false, "p", 0));
+            return new[] { StudyRules.ReviewApproval(Uc(Koli())), Paket(Uc(Koli())) }.All(e => Near(Toplam(e), 10) && e is { Status: "reapprove", PriorApproval.Total: 6 } &&
+                    StudyRules.ResultChange(e) is var (once, _, _, neden, _) && Near(once, 6) && neden.SequenceEqual(new[] { 3 })) &&
+                Dk(pres, 30) && StudyRules.ReviewApproval(Uc(pres)) is { Status: "approved" } && StudyRules.ResultChange(pres) is null;
+        });
+        Check("tek çevrimde birden çok ölçülen iş işaretlenir; elle yazılınca sayı değişir; iki çevrimde ve tek ölçümde işaret yok", () =>
+        {
+            StepResult E(Study e) => Analysis.Steps(e).Single(x => x.Step == "Etiketle");
+            var e = Koli(); var bir = Koli(); bir.StepTimes["Etiketle"] = 1;
+            var iki = Cekim(new[] { ("Etiketle", 2), ("Etiketle", 2) }, new[] { ("Etiketle", 2), ("Etiketle", 2) });
+            return E(e) is { OneCycle: true, Times: 3, TimesSet: false } && E(bir) is { OneCycle: true, Times: 1, TimesSet: true } && !E(iki).OneCycle && !Analysis.Steps(e).Single(x => x.Step == "Koli al").OneCycle;
+        });
+        Check("2. kuralla kaydedilmiş etütte önceki ve şimdiki sonuç", () => { s12.Rule = 2; return StudyRules.ResultChange(s12) is var (once, simdi, kural, neden, _) && neden.SequenceEqual(new[] { 2 }) && Math.Abs(once!.Value / 60 - 2.296) < 6e-4 && Math.Abs(simdi / 60 - 2.408) < 6e-4 && kural == 2; });
         Check("A09 seyrek katkı 2 sn/çevrim", () => Near(Analysis.Steps(rare).Single().Contribution, 2));
     }
 

@@ -5,7 +5,7 @@ import {
   parseStrict, JsonError, JsonObject, RawNumber, readInt32, readInt64, readDouble, readBool, readString, readObject, readArray
 } from "./strict-json.js";
 
-export const VERSION = "1.15.5";
+export const VERSION = "1.15.6";
 export const EXTENSION = ".vzetud";
 export const CLASSES = ["", "VA", "SVA", "NVA"];
 const FORMAT = "video-zaman-etudu";
@@ -43,7 +43,7 @@ export const withAllowance = (normal, settings) =>
   allowanceMethod(settings) === "normal" ? normal * (1 + settings.Allowance / 100) : normal / (1 - settings.Allowance / 100);
 /** Standart ÷ normal oranı (ör. %15: × 1,15 ya da × 1,176). */
 export const allowanceFactor = (settings) => withAllowance(1, settings);
-/** v2.5-v2.9 anahtarı: false ise makine adımına dinlenme payı eklenmezdi. 5. kuraldan beri hiç eklenmez; alan yalnız eski sonucu göstermek için saklanır (resultChange). */
+/** v2.5-v2.9 anahtarı: false ise makine adımına dinlenme payı eklenmezdi. 6. kuraldan beri hiç eklenmez; alan yalnız eski sonucu göstermek için saklanır (resultChange). */
 export const machineAllowance = (settings) => settings?.MachineAllowance !== false;
 /** Makine payı (%): malzeme bekleme, bozulma, hız kaybı. Kullanıcı yazar; yoksa 0. Yalnız makine adımına, dinlenme payıyla aynı yöntemle eklenir. C#: Settings.MachineRate. */
 export const cleanMachineRate = (v) => (typeof v === "number" && Number.isFinite(v) && v > 0 && v < 100 ? v : null);
@@ -100,12 +100,13 @@ export function paceWarnings(study) {
 
 /**
  * Hesap kuralının sürümü (kayıttaki ve paketteki isteğe bağlı Rule alanı). 0: v1.15.3 ve öncesi, çevrimde birden çok kez yapılan adım bir kez
- * girerdi. 1: v1.15.4-1.15.5, yarım kalan son çevrim tekrar ortalamasına girerdi. 2: tek çevrimde tekrar bir kez sayılır, bekleme tempoyla
- * çarpılır, makineye dinlenme payı eklenirdi, yalnız bazı çevrimlerde görülen adım her çevrimde varmış gibi sayılırdı. 8: bugünkü (saha kararı, 28 Aralık 2026). 3-7 hiç kaydedilmedi: altı değişiklik ayrı numara
- * taşır ki hangisinin sonucu değiştirdiği söylenebilsin (2→3 tek çevrim, 3→4 bekleme, 4→5 makine, 5→6 seyrek adım, 6→7 unutulan kayıt varken yarım çevrim, 7→8 beklemeye pay yok). Yalnız "sonuç değişti" bilgisi için
+ * girerdi. 1: v1.15.4-1.15.5, yarım kalan son çevrim tekrar ortalamasına girerdi. 2: makineden uzun süren
+ * eşzamanlı iş çevrime hiç girmezdi. 3: v1.15.6 / v2.10.0, tek çevrimde tekrar bir kez sayılır, bekleme tempoyla çarpılır, makineye dinlenme payı
+ * eklenirdi, yalnız bazı çevrimlerde görülen adım her çevrimde varmış gibi sayılırdı. 9: bugünkü (saha kararı, 28 Aralık 2026). 4-8 hiç kaydedilmedi: altı değişiklik ayrı numara
+ * taşır ki hangisinin sonucu değiştirdiği söylenebilsin (3→4 tek çevrim, 4→5 bekleme, 5→6 makine, 6→7 seyrek adım, 7→8 unutulan kayıt varken yarım çevrim, 8→9 beklemeye pay yok). Yayımlanan numara başka anlama kullanılmaz. Yalnız "sonuç değişti" bilgisi için
  * (resultChange); hesap her etütte bugünkü kuralla yapılır. C#: StudyRules.CurrentRule.
  */
-export const RULE = 8;
+export const RULE = 9;
 const RULE_WRITTEN = 2; // alan 2. kuralla geldi; daha küçüğü yazılmadı
 const RULE_1_FROM = "2026-12-23T20:35:44Z"; // 1. kural bu an yayımlandı (tarayıcı sürümü birleşince yayına çıkar)
 /** Paketten gelen ve kuralı yazılmamış etüt: paket tarih taşımaz, hangi kuralla kaydedildiği bilinemez. İçe alınınca kayıtta kalır (kayıt tarihi içe alma günüdür). */
@@ -555,7 +556,7 @@ export function cycleSpread(cycles, limitPercent = 20, incomplete = []) {
  * 28 Aralık 2026: adım önceki çevrimlerin yarısından fazlasında görülmüşse (kaydı unutulmuş olabilir) düzenli sayılır; düzenli iki çevrimde bir
  * görülüyorsa (everyOther) sayılmaz: tam olan son çevrim yarım görünmesin. Yalnız son
  * çevrimde ondan sonra gelen hiçbir adım yoksa: video ortasında biten çekimde sondaki adımlar eksik kalır. Karşılaştırılacak tek önceki çevrim
- * varken de aynı koşul aranır (çekim tekrarlanan işin ortasında kesilmişse çevrim sayısı azken de tanınır: üç etiketten biri yapıştırılmış); yoksa ilk çevrimde yapılan ara sıra iş, tam olan ikinci çevrimi yarım gösterirdi. legacy: 6. kural ve öncesi.
+ * varken de aynı koşul aranır (çekim tekrarlanan işin ortasında kesilmişse çevrim sayısı azken de tanınır: üç etiketten biri yapıştırılmış); yoksa ilk çevrimde yapılan ara sıra iş, tam olan ikinci çevrimi yarım gösterirdi. legacy: 7. kural ve öncesi.
  * kapsam dışı ve süresiz kayıtlar sayılmaz. Core/StudyRules.cs › IncompleteCycles ile aynı kural.
  */
 export function incompleteCycles(study, cycles = analyzeCycles(study)) {
@@ -851,7 +852,9 @@ export function totalStandard(rows) {
   const withStd = own.filter((r) => r.Contribution !== null);
   const inner = rows.filter((r) => r.Concurrent && r.Contribution !== null);
   return {
-    Total: withStd.length ? withStd.reduce((s, r) => s + r.Contribution, 0) : null,
+    // 3. kural: makine adımının içindeki iş makineden uzunsa aşan süre çevrime eklenir (markOverrun)
+    Total: withStd.length ? withStd.reduce((s, r) => s + r.Contribution + (r.Overrun ?? 0), 0) : null,
+    Overrun: withStd.reduce((s, r) => s + (r.Overrun ?? 0), 0),
     Incomplete: own.some((r) => r.Contribution === null && r.Count > 0),
     Concurrent: inner.length ? inner.reduce((s, r) => s + r.Contribution, 0) : null
   };
@@ -1119,6 +1122,54 @@ function seenIn(group, full, cut, written, clips) {
   return As && { Seen, OutOf, As };
 }
 
+/**
+ * v2.3: eşzamanlı adımın yeri. Her geçerli kaydı için aynı çevrimde en çok örtüştüğü eşzamanlı olmayan kayıt bulunur;
+ * en sık örtüşülen adım "ev sahibi"dir (eşitlikte süreç sırasında önce gelen). Offset: kaydın ev sahibi kaydı içindeki
+ * göreli başlangıcının ortalaması (0–1). Örtüşen kayıt yoksa null. Core/Advanced.cs › ConcurrentHost ile aynı kural.
+ */
+export function concurrentHost(study, step) {
+  const inner = concurrentSteps(study);
+  const rows = study.Observations.filter((x) => !x.Excluded && x.EndMs > x.StartMs).sort((a, b) => a.StartMs - b.StartMs || a.EndMs - b.EndMs);
+  const pairs = new Map();
+  for (const o of rows.filter((x) => x.Step === step)) {
+    let best = null, bestOverlap = 0;
+    for (const h of rows) {
+      if (h.Cycle !== o.Cycle || inner.has(h.Step)) continue;
+      const overlap = Math.min(o.EndMs, h.EndMs) - Math.max(o.StartMs, h.StartMs);
+      if (overlap > bestOverlap) { best = h; bestOverlap = overlap; }
+    }
+    if (!best) continue;
+    const ratio = Math.min(1, Math.max(0, (o.StartMs - best.StartMs) / (best.EndMs - best.StartMs)));
+    if (!pairs.has(best.Step)) pairs.set(best.Step, []);
+    pairs.get(best.Step).push(ratio);
+  }
+  if (!pairs.size) return null;
+  const order = stepOrder(study).filter((x) => pairs.has(x));
+  const host = order.reduce((a, b) => (pairs.get(b).length > pairs.get(a).length ? b : a));
+  const list = pairs.get(host);
+  return { Host: host, Offset: list.reduce((s, v) => s + v, 0) / list.length };
+}
+
+/**
+ * 28 Aralık 2026 (3. kural): makine adımının içinde yapılan işlerin (eşzamanlı) katkı toplamı makine adımının katkısını aşarsa çevrimi
+ * operatörün işi belirler; aşan süre (sn/çevrim) makine adımının Overrun alanına yazılır ve toplama girer. Aynı makine adımındaki işler toplanır
+ * (operatör tektir). Kaynak: Groover, Work Systems and the Methods, Measurement, and Management of Work (2007), soru 13.8, 13.12 ve 13.16.
+ * El işi adımının içindeki eşzamanlı iş için kural yoktur: eskisi gibi eklenmez. C#: Analysis.MarkOverrun.
+ */
+function markOverrun(study, rows) {
+  const load = new Map();
+  for (const r of rows) {
+    if (!r.Concurrent || r.Machine || r.Contribution === null) continue;
+    const host = concurrentHost(study, r.Step)?.Host;
+    if (host !== undefined) load.set(host, (load.get(host) ?? 0) + r.Contribution);
+  }
+  for (const r of rows) {
+    const over = r.Machine && !r.Concurrent && r.Contribution !== null && load.has(r.Step) ? load.get(r.Step) - r.Contribution : 0;
+    if (over > 1e-9) r.Overrun = over;
+  }
+  return rows;
+}
+
 /** rule: yalnız eski sonucu göstermek için (resultChange); hesap her yerde bugünkü kuralla yapılır. */
 export function analyzeSteps(study, rule = RULE) {
   const settings = study.Settings;
@@ -1127,22 +1178,22 @@ export function analyzeSteps(study, rule = RULE) {
   // Makinenin hızı operatörün temposuna bağlı değildir: makine adımında (adıma özel tempo yoksa) tempo 100.
   // Beklemede tempo yoktur, bekleyen kişi hızlı bekleyemez: genel tempo da, adıma ya da kayda yazılan tempo da uygulanmaz.
   const typed = (type) => new Set((study.Steps ?? []).filter((x) => x.Type === type).map((x) => x.Name));
-  const machine = typed("Machine"), waiting = rule < 4 ? new Set() : typed("Wait"), manual = rule < 3 ? new Map() : cleanStepTimes(study.StepTimes);
+  const machine = typed("Machine"), waiting = rule < 5 ? new Set() : typed("Wait"), manual = rule < 4 ? new Map() : cleanStepTimes(study.StepTimes);
   const byStep = new Map();
   for (const row of study.Observations) {
     if (!byStep.has(row.Step)) byStep.set(row.Step, []);
     byStep.get(row.Step).push(row);
   }
   const cycleCount = new Set(study.Observations.filter((x) => !x.Excluded && x.EndMs > x.StartMs).map((x) => x.Cycle)).size;
-  const single = rule < 3 && cycleCount < 2;
+  const single = rule < 4 && cycleCount < 2;
   let openSet = null;
   const open = () => (openSet ??= openCycles(study.Observations)); // yalnız güvenilmez kaydı olan adım isterse hesaplanır
-  const cutNow = cutCycles(study, rule < 7), fullSet = new Set(study.Observations.filter((x) => x.EndMs > x.StartMs && ["", "unreliable"].includes(recordMark(x)) && !cutNow.has(x.Cycle)).map((x) => x.Cycle));
+  const cutNow = cutCycles(study, rule < 8), fullSet = new Set(study.Observations.filter((x) => x.EndMs > x.StartMs && ["", "unreliable"].includes(recordMark(x)) && !cutNow.has(x.Cycle)).map((x) => x.Cycle));
   const clipOfFull = new Map(study.Observations.filter((x) => fullSet.has(x.Cycle)).map((x) => [x.Cycle, clipOf(x.StartMs)]));
   const clips = groupByClip([...fullSet].sort((a, b) => a - b), clipOfFull); // tam çevrimler, video video
   const cut = rule < 2 ? new Set() : cutNow, full = (list) => list.filter((x) => !cut.has(x.Cycle));
   const keys = [...byStep.keys()].sort(collator.compare);
-  return keys.map((key) => {
+  const rows = keys.map((key) => {
     const group = byStep.get(key);
     const values = group.filter((x) => !x.Excluded && x.EndMs > x.StartMs).map((x) => x.EndMs - x.StartMs).sort((a, b) => a - b);
     const n = values.length;
@@ -1181,12 +1232,12 @@ export function analyzeSteps(study, rule = RULE) {
     }
     const normal = basis === null ? null : basis * pace / 100;
     // Dinlenme payı çalışmanın karşılığıdır: bekleme adımına eklenmez (ürün kararı, 28 Aralık 2026); işin payı değişmez.
-    const noRest = rule >= 8 && waiting.has(key);
+    const noRest = rule >= 9 && waiting.has(key);
     const standard = normal === null ? null : noRest ? normal : !machine.has(key) ? withAllowance(normal, settings)
-      : rule >= 5 ? withAllowance(normal, { ...settings, Allowance: machineRate(settings) }) : machineAllowance(settings) ? withAllowance(normal, settings) : normal;
+      : rule >= 6 ? withAllowance(normal, { ...settings, Allowance: machineRate(settings) }) : machineAllowance(settings) ? withAllowance(normal, settings) : normal;
     const whole = cut.size ? full(valid) : valid; // tam çevrimlerdeki geçerli kayıtlar
     const { Times: times, Unsure: unsure } = rule < 1 ? { Times: 1, Unsure: [] } : manual.has(key) ? { Times: manual.get(key), Unsure: [] } : whole.length ? timesPerCycle(cut.size ? full(group) : group, whole, single, open) : timesPerCycle(group, valid, single, open);
-    const seen = rule < 6 ? null : seenIn(group, fullSet, cutNow, study.Frequency.get(key), clips);
+    const seen = rule < 7 ? null : seenIn(group, fullSet, cutNow, study.Frequency.get(key), clips);
     const every = seen?.As === "split" ? seen.OutOf / seen.Seen : Math.max(1, study.Frequency.has(key) ? study.Frequency.get(key) : 1);
     return {
       Step: key, Count: n, Excluded: group.length - n, Mean: mean, Median: median, Pace: pace, Rated: rated,
@@ -1197,11 +1248,12 @@ export function analyzeSteps(study, rule = RULE) {
       Contribution: standard === null ? null : standard * times / every,
       // "Tekrarlanan düşük süre" anahtarı v1.13'ten kalır (eşdeğerlik dosyası); ekranda "En sık görülen süre (mod)" diye çevrilir.
       Method: settings.RepeatedLow ? (repeated === null ? "Tekrar yok; ortalamayı seçebilirsiniz" : lowestRule ? "En düşük tekrar eden süre" : "Tekrarlanan düşük süre") : "Ortalama",
-      Groups: groups, Concurrent: inner.has(key), Machine: machine.has(key), Waiting: waiting.has(key),
-      // Hesap adımları tablosu bu ara değerleri gösterir: Rate uygulanan pay (%), TimesSet tekrar elle yazıldı, Seen/OutOf/SeenAs adım her çevrimde görülmediyse (seenIn)
-      Rate: noRest ? 0 : machine.has(key) ? machineRate(settings) : settings.Allowance, TimesSet: manual.has(key), Seen: seen?.Seen ?? null, OutOf: seen?.OutOf ?? null, SeenAs: seen?.As ?? null
+      Groups: groups, Concurrent: inner.has(key), Machine: machine.has(key), Waiting: waiting.has(key), Overrun: 0,
+      // Hesap adımları tablosu bu ara değerleri gösterir: Rate uygulanan pay (%), TimesSet tekrar elle yazıldı, OneCycle tek çevrimde birden çok kez ölçüldü (sonucun üstünde sorulur), Seen/OutOf/SeenAs adım her çevrimde görülmediyse (seenIn)
+      Rate: noRest ? 0 : machine.has(key) ? machineRate(settings) : settings.Allowance, TimesSet: manual.has(key), OneCycle: cycleCount < 2 && (manual.has(key) || times > 1), Seen: seen?.Seen ?? null, OutOf: seen?.OutOf ?? null, SeenAs: seen?.As ?? null
     };
   });
+  return rule < 3 || inner.size === 0 ? rows : markOverrun(study, rows);
 }
 
 /**

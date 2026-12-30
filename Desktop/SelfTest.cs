@@ -425,6 +425,14 @@ internal static class SelfTest
         bool whole = window.TestSeen.Contains(L.T("seen.assumed", ("n", 5), ("m", 2))) && Math.Abs(Total()!.Value - 30) < 1e-9;
         window.TestSeenEvery(0, "2");
         Check("kaydı eksik iş bölünmez, kutusuna 2 yazılınca 20 sn", whole && Math.Abs(Total()!.Value - 20) < 1e-9 && window.TestSeen.Contains(L.T("seen.manual", ("d", "2"))), window.TestSeen);
+        // Tek çevrimde üç kez ölçülen iş: satır çıkar, kutusuna 1 yazılınca 10 yerine 6 sn
+        window.TestOpenStudy(new Study { Name = "Tek çevrim", Code = "E-4", Video = sampling.Video, Observations = { new Observation { StartMs = 0, EndMs = 4000, Step = "Koli al", Cycle = 1 },
+            new Observation { StartMs = 4000, EndMs = 6000, Step = "Etiketle", Cycle = 1 }, new Observation { StartMs = 6000, EndMs = 8000, Step = "Etiketle", Cycle = 1 }, new Observation { StartMs = 8000, EndMs = 10000, Step = "Etiketle", Cycle = 1 } } });
+        window.TestSelectTab(3);
+        Pump(200);
+        bool uc = window.TestSeen.Contains(L.T("times.single", ("k", 3))) && Math.Abs(Total()!.Value - 10) < 1e-9;
+        window.TestSeenEvery(0, "1");
+        Check("tek çevrimde üç kez ölçülen iş söylenir, kutusuna 1 yazılınca 6 sn", uc && Math.Abs(Total()!.Value - 6) < 1e-9 && window.TestSeen.Contains(L.T("times.singleSet", ("k", 1))), window.TestSeen);
         window.TestOpenStudy(new Study { Name = "Farksız", Code = "E-2", Video = sampling.Video, Observations = { new Observation { StartMs = 0, EndMs = 2000, Step = "A", Cycle = 1 } } });
         Pump(200);
         Check("sonucu değişmeyen etütte bilgi yok", window.TestResultNote == "", window.TestResultNote);

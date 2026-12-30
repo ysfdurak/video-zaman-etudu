@@ -617,6 +617,7 @@ public partial class MainWindow
         calc.ItemsSource = rows.Select(r => new CalcRow(r.Step, L.Num3(r.Base), L.Num(r.Pace), L.Num3(r.Normal), L.T(r.Waiting ? "calc.waiting" : r.Machine ? "calc.machine" : "calc.human", ("p", L.Num(r.Rate))),
             L.Num3(r.Standard), L.Num(r.Times), r.EveryOnly(L.Culture), L.Num3(r.Contribution), StudyExport.CalcNote(r, L.Lang)))
             .Append(new CalcRow(L.T("calc.total"), "", "", "", "", "", "", "", L.Num3(StudyRules.TotalStandard(rows).Total), ""))
+            .Concat(rows.Sum(r => r.Overrun) is > 0 and var over ? new[] { new CalcRow(L.T("calc.overrun"), "", "", "", "", "", "", "", L.Num3(over), "") } : Array.Empty<CalcRow>())
             .Concat(StudyRules.SplitTotal(rows) is var (work, wait) ? new[] { ("calc.work", work), ("calc.wait", wait) }.Select(x => new CalcRow(L.T(x.Item1), "", "", "", "", "", "", "", L.Num3(x.Item2), "")) : Array.Empty<CalcRow>()).ToList();
         calcNote.Text = string.Join(" ", MachineNotes(study, rows).Select(x => x + ".").Prepend(L.T("calc.method." + study.Settings.Method)));
         RenderSummary(study, rows);
@@ -658,22 +659,26 @@ public partial class MainWindow
 
     private const int ShownSteps = 3; // bilgi satırlarında en çok bu kadar adım adıyla yazılır
 
-    /// <summary>Az çevrimde görülen adımlar ile elle yazılanlar, ardından kaydı eksik olanlar (tarayıcı: renderSeen).</summary>
+    /// <summary>Tek çevrimde birden çok kez ölçülenler, az çevrimde görülen adımlar ile elle yazılanlar, ardından kaydı eksik olanlar (tarayıcı: renderSeen).</summary>
     private static List<StepResult>[] SeenLists(IReadOnlyList<StepResult> rows) => new[]
     {
+        rows.Where(r => r.OneCycle).ToList(),
         rows.Where(r => r.SeenAs is "split" or "two" or "one" or "cut").Concat(rows.Where(r => r.SeenAs == "manual")).ToList(),
         rows.Where(r => r.SeenAs == "assumed").ToList()
     };
     private static string SeenLine(StepResult r, bool print) => $"{r.Step}: {StudyExport.SeenText(r, L.Lang)}." + (print || r.SeenAs == "manual" ? "" : " " + L.T("seen.write"));
 
-    /// <summary>Sonucun üstündeki bilgi satırları ve sıklık kutusu açılacak adım ("ve N adım daha" satırında null). Yazdırmada "yazın" çağrısı yoktur.</summary>
-    private static List<(string Text, string? Step)> SeenRows(IReadOnlyList<StepResult> rows, bool print)
+    private static string TimesLine(StepResult r, bool print) => $"{r.Step}: {StudyExport.TimesText(r, L.Lang)}." + (print || r.TimesSet ? "" : " " + L.T("times.write"));
+
+    /// <summary>Sonucun üstündeki bilgi satırları; Times: kutu "Çevrimde kaç kez?" sorar, değilse sıklık kutusu açılacak adım ("ve N adım daha" satırında null). Yazdırmada "yazın" çağrısı yoktur.</summary>
+    private static List<(string Text, string? Step, bool Times)> SeenRows(IReadOnlyList<StepResult> rows, bool print)
     {
-        var lines = new List<(string, string?)>();
-        foreach (var list in SeenLists(rows))
+        var lines = new List<(string, string?, bool)>();
+        foreach (var (list, i) in SeenLists(rows).Select((x, i) => (x, i)))
         {
-            lines.AddRange(list.Take(ShownSteps).Select(r => (SeenLine(r, print), (string?)r.Step)));
-            if (list.Count > ShownSteps) lines.Add((L.T(print ? "seen.more" : "seen.moreWhere", ("n", list.Count - ShownSteps)), null));
+            bool times = i == 0;
+            lines.AddRange(list.Take(ShownSteps).Select(r => (times ? TimesLine(r, print) : SeenLine(r, print), (string?)r.Step, times)));
+            if (list.Count > ShownSteps) lines.Add((print ? L.T("seen.more", ("n", list.Count - ShownSteps)) : times ? L.T("times.moreWhere", ("n", list.Count - ShownSteps)) : L.T("seen.moreWhere", ("n", list.Count - ShownSteps)), null, times));
         }
         return lines;
     }
@@ -683,17 +688,39 @@ public partial class MainWindow
     {
         var lines = SeenRows(rows, print: false);
         seenPanel.Children.Clear();
-        foreach (var (line, named) in lines)
+        foreach (var (line, named, times) in lines)
         {
             var text = new TextBlock { Text = line, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 12, 2), VerticalAlignment = VerticalAlignment.Center };
             if (named is not string step) { seenPanel.Children.Add(text); continue; }
-            var box = Ui.Input(72, current != null && current.Frequency.TryGetValue(step, out int written) ? written.ToString() : "");
-            System.Windows.Automation.AutomationProperties.SetName(box, L.T("seen.every") + " " + step);
-            box.LostFocus += (_, _) => Guard(() => SaveEvery(step, box));
-            box.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) { e.Handled = true; Guard(() => SaveEvery(step, box)); } };
-            seenPanel.Children.Add(Ui.Stack(text, Ui.Row(new TextBlock { Text = L.T("seen.every"), FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) }, box)));
+            string ask = times ? L.T("field.stepTimes") + "?" : L.T("seen.every");
+            var box = Ui.Input(72, current != null && (times ? current.StepTimes : current.Frequency).TryGetValue(step, out int written) ? written.ToString() : "");
+            System.Windows.Automation.AutomationProperties.SetName(box, ask + " " + step);
+            void SaveBox() { if (times) SaveTimes(step, box); else SaveEvery(step, box); }
+            box.LostFocus += (_, _) => Guard(SaveBox);
+            box.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) { e.Handled = true; Guard(SaveBox); } };
+            seenPanel.Children.Add(Ui.Stack(text, Ui.Row(new TextBlock { Text = ask, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) }, box)));
         }
         seenFrame.Visibility = lines.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Sonucun üstündeki "Çevrimde kaç kez?" kutusu; boş bırakılırsa kayıtlardan sayılır (tarayıcı: saveTimes).</summary>
+    private void SaveTimes(string step, TextBox box)
+    {
+        if (current == null) return;
+        int? old = current.StepTimes.TryGetValue(step, out int before) ? before : null;
+        int? value;
+        try
+        {
+            value = box.Text.Trim().Length == 0 ? null : PositiveInt(box.Text, "name.stepTimes");
+            if (value > StudyRules.StepTimesMax) throw Error("msg.stepTimesInvalid");
+        }
+        catch { box.Text = old?.ToString() ?? ""; throw; }
+        if (value == old) return;
+        if (!AllowChange("settings")) { RefreshAnalysis(); return; }
+        if (value is int n) current.StepTimes[step] = n; else current.StepTimes.Remove(step);
+        if (selectedResult == step) stepTimes.Text = value?.ToString() ?? "";
+        Save();
+        RefreshAnalysis();
     }
 
     /// <summary>"Kaç çevrimde bir?" kutusundan sıklık; boş bırakılırsa kayıtlardan bulunur (tarayıcı: saveEvery).</summary>
@@ -751,6 +778,7 @@ public partial class MainWindow
         // v2.3: kullanılan pay formülü ve eşzamanlı (iç iş) süre
         if (!pending) totalDetails.Add(L.T("formula." + s.Method, ("al", L.Pct(s.Allowance, 1))));
         if (StudyRules.ConcurrentStandard(rows) is double inner) totalDetails.Add(L.T("summary.concurrent", ("s", L.Seconds(inner))));
+        if (rows.Sum(r => r.Overrun) is > 0 and var over) totalDetails.Add(L.T("summary.overrun", ("s", L.Seconds(over)), ("steps", string.Join(", ", rows.Where(r => r.Overrun > 0).Select(r => r.Step)))));
         cards.Add((L.T(!pending ? "summary.total" : plain ? "w.summary.average" : "w.summary.provisional"), L.Seconds(total), totalDetails));
         if (!pending) cards.Add((L.T("summary.rate"), total > 0 ? L.T("summary.rateUnit", ("n", L.Num(3600 / total.Value, 0))) : "—", Array.Empty<string>()));
         // v2.5.3 (H1-1): takt doluluğu ve gereken operatör yalnız operatörün işiyle; makine adımı taktla ayrı (Rother & Harris 2001).

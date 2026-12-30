@@ -251,7 +251,7 @@ public sealed class Settings
     /// <summary>Kullanılan yöntem: "normal" ya da "shift".</summary>
     [JsonIgnore] public string Method => AllowanceMethod ?? "shift";
     private bool? machineAllowance;
-    /// <summary>v2.5-v2.9 anahtarı: false ise makine adımına dinlenme payı eklenmezdi. 5. kuraldan beri hiç eklenmez; alan yalnız eski sonucu göstermek için saklanır (ResultChange). Web: Settings.MachineAllowance.</summary>
+    /// <summary>v2.5-v2.9 anahtarı: false ise makine adımına dinlenme payı eklenmezdi. 6. kuraldan beri hiç eklenmez; alan yalnız eski sonucu göstermek için saklanır (ResultChange). Web: Settings.MachineAllowance.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonConverter(typeof(LenientBoolConverter))]
     public bool? MachineAllowance { get => machineAllowance; set => machineAllowance = value == false ? false : null; }
@@ -300,7 +300,7 @@ public record StepResult(string Step, int Count, int Excluded, double? Mean, dou
     string Sufficiency, double? Base, double? Normal, double? Standard, double Every,
     double? Contribution, string Method, IReadOnlyList<DurationGroup> Groups, double Pace = 100, int Rated = 0, bool Concurrent = false, bool Machine = false,
     double Times = 1, IReadOnlyList<int>? UnsureCycles = null, bool Waiting = false,
-    double Rate = 0, bool TimesSet = false, int Seen = 0, int OutOf = 0, string SeenAs = "")
+    double Rate = 0, bool TimesSet = false, int Seen = 0, int OutOf = 0, string SeenAs = "", double Overrun = 0, bool OneCycle = false)
 {
     /// <summary>Çevrimdeki tekrarı kesin olmayan adım ve çevrimleri: "Koli al (çevrim 3, 10)"; kesinse boş. Web: unsureSteps.</summary>
     public string UnsureText(string cycleWord) => UnsureCycles is { Count: > 0 } u ? $"{Step} ({cycleWord} {string.Join(", ", u)})" : "";
@@ -324,16 +324,16 @@ public static class Analysis
         // Beklemede tempo yoktur, bekleyen kişi hızlı bekleyemez: genel tempo da, adıma ya da kayda yazılan tempo da uygulanmaz.
         HashSet<string> Typed(string type) => study.Steps.Where(x => x.Type == type).Select(x => x.Name).ToHashSet();
         var machine = Typed("Machine");
-        var waiting = rule < 4 ? new HashSet<string>() : Typed("Wait");
-        var manual = rule < 3 ? new Dictionary<string, int>() : StudyRules.CleanStepTimes(study.StepTimes);
-        bool single = rule < 3 && study.Observations.Where(x => !x.Excluded && x.EndMs > x.StartMs).Select(x => x.Cycle).Distinct().Count() < 2;
-        var cutNow = StudyRules.CutCycles(study, rule < 7);
+        var waiting = rule < 5 ? new HashSet<string>() : Typed("Wait");
+        var manual = rule < 4 ? new Dictionary<string, int>() : StudyRules.CleanStepTimes(study.StepTimes);
+        bool oneCycle = study.Observations.Where(x => !x.Excluded && x.EndMs > x.StartMs).Select(x => x.Cycle).Distinct().Count() < 2, single = rule < 4 && oneCycle;
+        var cutNow = StudyRules.CutCycles(study, rule < 8);
         IReadOnlySet<int> cut = rule < 2 ? new HashSet<int>() : cutNow;
         var full = study.Observations.Where(x => x.EndMs > x.StartMs && x.Mark is "" or "unreliable" && !cutNow.Contains(x.Cycle)).Select(x => x.Cycle).ToHashSet();
         var clipOfFull = study.Observations.Where(x => full.Contains(x.Cycle)).GroupBy(x => x.Cycle).ToDictionary(g => g.Key, g => StudyRules.ClipOf(g.Last().StartMs));
         var clips = full.Order().GroupBy(c => clipOfFull[c]).Select(g => g.ToList()).ToList(); // tam çevrimler, video video
         var open = new Lazy<HashSet<int>>(() => OpenCycles(study.Observations)); // yalnız güvenilmez kaydı olan adım isterse hesaplanır
-        return study.Observations.GroupBy(x => x.Step).OrderBy(g => g.Key).Select(group =>
+        var rows = study.Observations.GroupBy(x => x.Step).OrderBy(g => g.Key).Select(group =>
         {
             var values = group.Where(x => !x.Excluded && x.EndMs > x.StartMs)
                 .Select(x => x.EndMs - x.StartMs).Order().ToArray();
@@ -367,9 +367,9 @@ public static class Analysis
             }
             double? normal = basis * pace / 100;
             // Dinlenme payı çalışmanın karşılığıdır: bekleme adımına eklenmez (ürün kararı, 28 Aralık 2026); işin payı değişmez.
-            bool noRest = rule >= 8 && waiting.Contains(group.Key);
+            bool noRest = rule >= 9 && waiting.Contains(group.Key);
             double? standard = normal is not double nv ? null : noRest ? nv : !machine.Contains(group.Key) ? settings.WithAllowance(nv)
-                : rule >= 5 ? settings.WithMachineRate(nv) : settings.MachineAllowance == false ? nv : settings.WithAllowance(nv);
+                : rule >= 6 ? settings.WithMachineRate(nv) : settings.MachineAllowance == false ? nv : settings.WithAllowance(nv);
             // Adımın geçtiği çevrimde ortalama kaç kez yapıldığı (web: timesPerCycle); katkı bununla çarpılır. Kullanıcı
             // sayıyı elle yazdıysa (StepTimes) o geçerlidir.
             // Süresi güvenilmez kayıt ortalamaya girmez, sayıya girer; ölçüm hatası (yanlış basıldı) ve kayıp ikisine de girmez (web: timesPerCycle).
@@ -379,7 +379,7 @@ public static class Analysis
                 : manual.TryGetValue(group.Key, out int written) ? ((double)written, (IReadOnlyList<int>)Array.Empty<int>())
                 : whole.Count > 0 ? TimesPerCycle(cut.Count == 0 ? group : group.Where(x => !cut.Contains(x.Cycle)), whole, single, open)
                 : TimesPerCycle(group, valid, single, open);
-            var (seen, outOf, seenAs) = rule < 6 ? (0, 0, "") : SeenIn(group, full, cutNow, study.Frequency.TryGetValue(group.Key, out int typed) ? typed : null, clips);
+            var (seen, outOf, seenAs) = rule < 7 ? (0, 0, "") : SeenIn(group, full, cutNow, study.Frequency.TryGetValue(group.Key, out int typed) ? typed : null, clips);
             double every = seenAs == "split" ? (double)outOf / seen : Math.Max(1, study.Frequency.GetValueOrDefault(group.Key, 1));
             return new StepResult(group.Key, n, group.Count() - n, mean, median,
                 n == 0 ? null : values[0] / 1000d, n == 0 ? null : values[^1] / 1000d,
@@ -388,8 +388,22 @@ public static class Analysis
                 // "Tekrarlanan düşük süre" anahtarı v2.5.2'den kalır (eşdeğerlik dosyası); ekranda "En sık görülen süre (mod)" diye çevrilir.
                 settings.RepeatedLow ? repeated is null ? "Tekrar yok; ortalamayı seçebilirsiniz" : lowestRule ? "En düşük tekrar eden süre" : "Tekrarlanan düşük süre" : "Ortalama", groups, pace, rated,
                 inner.Contains(group.Key), machine.Contains(group.Key), times, unsure, waiting.Contains(group.Key),
-                noRest ? 0 : machine.Contains(group.Key) ? settings.MachineRate ?? 0 : settings.Allowance, manual.ContainsKey(group.Key), seen, outOf, seenAs);
+                noRest ? 0 : machine.Contains(group.Key) ? settings.MachineRate ?? 0 : settings.Allowance, manual.ContainsKey(group.Key), seen, outOf, seenAs, OneCycle: oneCycle && (manual.ContainsKey(group.Key) || times > 1));
         }).ToList();
+        return rule < 3 || inner.Count == 0 ? rows : MarkOverrun(study, rows);
+    }
+
+    /// <summary>
+    /// 28 Aralık 2026 (3. kural): makine adımının içinde yapılan işlerin (eşzamanlı) katkı toplamı makine adımının katkısını aşarsa çevrimi operatörün işi belirler;
+    /// aşan süre Overrun'a yazılır ve toplama girer. Kaynak: Groover (2007), soru 13.8, 13.12, 13.16. El işi adımının içindeki iş eklenmez. Web: markOverrun.
+    /// </summary>
+    private static List<StepResult> MarkOverrun(Study study, List<StepResult> rows)
+    {
+        var load = new Dictionary<string, double>();
+        foreach (var r in rows.Where(r => r.Concurrent && !r.Machine && r.Contribution is not null))
+            if (Advanced.ConcurrentHost(study, r.Step)?.Host is string host)
+                load[host] = load.GetValueOrDefault(host) + r.Contribution!.Value;
+        return rows.Select(r => r.Machine && !r.Concurrent && r.Contribution is double c && load.TryGetValue(r.Step, out var sum) && sum - c > 1e-9 ? r with { Overrun = sum - c } : r).ToList();
     }
 
     /// <summary>Adım, geçtiği çevrimde ortalama kaç kez yapılıyor; Unsure: kesin olmadığı çevrimler. Kuralın açıklaması ve aynısı web'de: timesPerCycle.</summary>
