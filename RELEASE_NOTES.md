@@ -1,4 +1,6 @@
-# Sıradaki sürüm (yayımlanmadı)
+# v1.15.6 (tarayıcı) · v2.10.0 (Windows) · Video İş Etüdü — standart süre düzeltmeleri
+
+30 Aralık 2026. Üç durumda standart süre kısa çıkıyordu; düzeldi. Eski etüdünüzü açınca sonuç değişirse program söyler.
 
 - **Yeni işaret: "Süresi güvenilmez" (iki sürüm).** İş yapıldı ama süre yanlış ölçüldüyse kaydın süresi ortalamadan çıkar, adımın çevrimdeki tekrarı sayılmaya devam eder. Kolide üç etiketin birini "ölçüm hatası" işaretlemek tekrarı da düşürüyor, standart süre eksik çıkıyordu (10 sn yerine 8 sn). "Aykırıları hesaptan çıkar" düğmesi uzun kayda bu işareti, yanlış basılmış görünen kısa kayda "Ölçüm hatası" verir, ne yapacağını önceden yazar ve geri alınabilir.
 - "Ölçüm hatası" eski anlamını korur ve etiketi bunu açıkça yazar: "yanlış basıldı, hiç sayılmaz". "Kayıp" değişmedi. **Kayıtlı etütlerin sonucu değişmez.**
