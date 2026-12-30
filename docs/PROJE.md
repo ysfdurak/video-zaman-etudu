@@ -434,6 +434,7 @@ Ayrıntı: [RELEASE_NOTES.md](../RELEASE_NOTES.md).
 
 | Tarih | Ne oldu |
 |---|---|
+| 2026-12-30 | v1.16.0 / v2.11.0: saha kuralları (tek çevrimde tekrar, beklemeye tempo ve pay yok, makineye dinlenme payı yok, seyrek iş bölünür), "Hesabı göster", sayısı değişen onaylı etütte yeniden onay |
 | 2026-12-30 | v1.15.6 / v2.10.0: standart süreyi kısa gösteren üç durum düzeltildi, "Süresi güvenilmez" işareti, eski etütte sonuç değiştiyse bildirim |
 | 2026-12-24 | Windows v2.9.0: yeni sürüm şeridi. Program önce izin ister, izinle haftada bir GitHub'dan yalnız sürüm numarasını okur. Neden sorarak: kurulum belgesi "dışarıya hiçbir şey gitmez, güncelleme denetimi yok" diyordu; varsayılan davranış bu söze uyar. Kural `Core/UpdateRules.cs`, arayüz `Desktop/Guncelleme.cs` |
 | 2026-12-24 | Windows v2.8.0: iki gözlemci karşılaştırması, yetersiz adımın gözlemleri, aynı kodlu pakette seçim, düzeltmede çevrim sınırı. Tarayıcıda olup Windows'ta olmayan bilinen iş kalmadı; hesap `Core/Observers.cs`, ortak örnekler `Shared/ek-alanlar.json › Gozlemci` |

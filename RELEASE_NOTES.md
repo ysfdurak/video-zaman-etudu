@@ -1,4 +1,6 @@
-# Sıradaki sürüm (yayımlanmadı)
+# v1.16.0 (tarayıcı) · v2.11.0 (Windows) · Video İş Etüdü — sahaya uyan hesap kuralları
+
+30 Aralık 2026.
 
 **Saha kararları: bazı kayıtlı etütlerin sonucu değişir (iki sürüm).** Değişen etüt açılınca üstte tek satır: önceki süre, şimdiki süre ve her nedenin kaç saniye değiştirdiği. Dosyalar olduğu gibi açılır, hiçbir kayıt silinmez.
 
