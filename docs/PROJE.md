@@ -96,6 +96,7 @@ Yazılamazsa ekranda "Kayıt saklanamadı" ve **Şimdi yedek al** düğmesi çı
 | "Kayıt saklanamadı: yer dolu" | Tarayıcının siteye ayırdığı alan doldu | Şimdi yedek al, eski etütleri sil |
 | Video açılmıyor | Kodek; H.264 değil | MP4 (H.264) olarak dönüştür |
 | "Etüt başka sekmede değişti" | Aynı etüt iki sekmede açık | Son hâli aç; bilerek kaydedersen öteki sekmenin işi gider |
+| "Etüt başka sekmede silindi" | Etüt öteki sekmede silinmiş, burada hâlâ açık | Silinmesi doğruysa kapat; yanlışsa "Bu sekmedekini kaydet" etüdü yeniden oluşturur |
 | Yeni sürüm görünmüyor | Eski önbellek | Sayfayı bir kez yenile; `sw.js` sürümü `core.js` ile aynı olmalı |
 
 ## 2. Klasörler ve sorumluluklar

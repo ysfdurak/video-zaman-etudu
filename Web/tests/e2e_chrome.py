@@ -75,7 +75,8 @@ async def main():
         await page.fill("#new-name", "")
         async with page.expect_file_chooser() as fc: await page.click("#pick-new-video")
         await (await fc.value).set_files(os.path.join(ROOT, "demo", "sentetik-depo-etudu.mp4"))
-        await page.click("#create"); await page.wait_for_function("document.getElementById('status').textContent.includes('Video hazır')")
+        await page.dblclick("#create"); await page.wait_for_function("document.getElementById('status').textContent.includes('Video hazır')")
+        check("çift tık tek etüt açar", await page.evaluate("()=>new Promise(r=>{const q=indexedDB.open('VideoZamanEtudu');q.onsuccess=()=>{const g=q.result.transaction('studies').objectStore('studies').getAll();g.onsuccess=()=>{q.result.close();r(g.result.length)}}})") == 1)
         check("adımlı yeni etüt ölçüm sekmesinde açılır", await page.get_attribute("#tab-2", "aria-selected") == "true" and not await page.is_hidden("#tab-4"))
         check("yeni etüt adım listesiyle açılır", await page.locator("#steps .step-chip").count() == 3 and await now() == "Hazırlık · çevrim 1")
         # v1.9: adım tanımları Tanım sekmesindeki tablodan
@@ -591,6 +592,29 @@ async def main():
         check("iki sekme: ikinci sekme ötekinin kaydını ezmez, söyler", "başka bir sekmede" in await p2.inner_text("#dialog-text"), await p2.inner_text("#dialog-text"))
         await p2.click("#dialog-yes"); await p2.wait_for_timeout(800); await p2.click("#tab-1"); await p2.evaluate("document.getElementById('setup-more').open=true")
         check("iki sekme: son hâl açılınca ilk sekmenin değişikliği görünür", await p2.input_value("#info-fields-Operator") == "Sekme A", await p2.input_value("#info-fields-Operator"))
+        # İleri hoyrat (1 Ocak 2027): yedek ve dışa aktarma öteki sekmenin kaydını da alır; başka sekmede silinen etüt sessizce geri yazılmaz
+        p3 = await ctx.new_page(); p3.on("pageerror", lambda e: errors.append(str(e)))
+        await p3.goto(URL + ("&" if "?" in URL else "?") + "lang=tr&" + FIXTURE); await p3.wait_for_selector("#studies tbody tr"); await p3.wait_for_timeout(300)
+        if await p3.locator("#tour[open]").count(): await p3.keyboard.press("Escape")
+        await p2.evaluate("document.getElementById('setup-more').open=true"); await p2.fill("#info-fields-Station", "Yedekteki"); await p2.press("#info-fields-Station", "Tab"); await p2.wait_for_timeout(500)
+        async with p3.expect_download() as d: await p3.click("#backup")
+        z = zipfile.ZipFile(await (await d.value).path()); yedek = [json.loads(z.read(n)) for n in z.namelist()]
+        check("yedek öteki sekmenin son kaydını içerir", any(x["Code"] == "IO-01" and x.get("Info", {}).get("Station") == "Yedekteki" for x in yedek), str([(x["Code"], x.get("Info", {}).get("Station")) for x in yedek]))
+        async with page.expect_download() as d: await page.click("#tab-0"); await page.click("#backup")   # burada etüt açık ama bu sekme değiştirmedi
+        z = zipfile.ZipFile(await (await d.value).path()); check("açık etüdün eski hâli yedeğe girmez", any(json.loads(z.read(n)).get("Info", {}).get("Station") == "Yedekteki" for n in z.namelist()))
+        await p3.locator("#studies tbody tr", has_text="IO-01").click(); await p3.wait_for_timeout(300)
+        async with p3.expect_download() as d: await p3.click("#export")
+        await p3.click("#delete"); await p3.wait_for_timeout(300); await p3.click("#dialog-yes"); await p3.wait_for_timeout(500)
+        await p2.bring_to_front()   # Chrome arka plandaki sekmede pencere kapanışını geciktirir; kullanıcı da sekmeye geçerek yazar
+        await p2.evaluate("document.getElementById('setup-more').open=true"); await p2.fill("#info-fields-Station", "Silindikten sonra"); await p2.press("#info-fields-Station", "Tab"); await p2.wait_for_timeout(500)
+        var_mi = lambda: p3.evaluate("()=>new Promise(r=>{const q=indexedDB.open('VideoZamanEtudu');q.onsuccess=()=>{const g=q.result.transaction('studies').objectStore('studies').getAll();g.onsuccess=()=>{q.result.close();r(g.result.filter(x=>x.Code==='IO-01').length)}}})")
+        check("başka sekmede silinen etüt sorulmadan geri gelmez", "silindi" in await p2.inner_text("#dialog-text") and await var_mi() == 0, await p2.inner_text("#dialog-text"))
+        await p2.click("#dialog-yes"); await p2.wait_for_timeout(600); check("istenirse bu sekmedeki hâliyle yeniden kaydedilir", await var_mi() == 1, f"{await var_mi()} etüt, pencere: {await p2.evaluate('document.getElementById(\"dialog\").open')}")
+        await p2.fill("#info-fields-Station", "Sonraki"); await p2.press("#info-fields-Station", "Tab"); await p2.wait_for_timeout(500); check("sonraki kayıtta soru çıkmaz", not await p2.locator("#dialog[open]").count())
+        await p3.reload(); await p3.wait_for_selector("#studies tbody tr"); await p3.wait_for_timeout(300); await p3.locator("#studies tbody tr", has_text="IO-01").click(); await p3.wait_for_timeout(200); await p3.click("#delete"); await p3.wait_for_timeout(300); await p3.click("#dialog-yes"); await p3.wait_for_timeout(500)
+        await p2.bring_to_front(); await p2.fill("#info-fields-Station", "Kapat"); await p2.press("#info-fields-Station", "Tab"); await p2.wait_for_timeout(500); await p2.click("#dialog-alt"); await p2.wait_for_timeout(500)
+        check("kapatılınca etüt silinmiş kalır", await var_mi() == 0 and not await p2.locator("#studies tbody tr", has_text="IO-01").count(), f"{await var_mi()} etüt, listede {await p2.locator('#studies tbody tr', has_text='IO-01').count()}")
+        await p3.close(); await page.bring_to_front()
         await p2.close()
         # v1.12: geri bildirim üst satırda (kurulumda ağ isteği göndermeyen yerel pencere); köşe düğmesi yok
         await page.click("#feedback"); await page.wait_for_timeout(500)

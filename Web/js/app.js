@@ -449,7 +449,14 @@ function autoCode() {
   return "E-" + pad(n);
 }
 
+// Çift tık: ilk tık video tutamacını ve etüdü yazarken ikincisi aynı etüdü bir daha açmasın.
 on("create", async () => {
+  if (state.creating) return;
+  state.creating = true;
+  $("create").disabled = true;
+  try { await createStudy(); } finally { state.creating = false; $("create").disabled = false; }
+});
+async function createStudy() {
   const name = $("new-name").value.trim(), code = $("new-code").value.trim() || autoCode();
   const missing = [!state.newVideo && "new-video", !name && "new-name"].filter(Boolean);
   markCreateMissing(missing);
@@ -475,7 +482,7 @@ on("create", async () => {
   $("new-steps-from").value = "";
   renderInfoFields("new-info", {});
   await openStudy(study);
-});
+}
 
 on("open", async () => { const s = selectedStudy(); if (s) await openStudy(s); });
 
@@ -534,7 +541,8 @@ on("import", async () => {
   await openStudy(study);
 });
 
-on("export", () => {
+on("export", async () => {
+  await reloadStudies(); // liste açılışta okunur; öteki sekmenin ölçümleri dosyaya girsin
   const s = selectedStudy();
   if (!s) throw new Error(t("msg.selectToExport"));
   download(new Blob([exportPackage(s)], { type: "application/octet-stream" }), suggestedFileName(s, EXTENSION));
@@ -542,9 +550,12 @@ on("export", () => {
 
 /** Bütün etütler tek .zip: içinde her etüt ayrı .vzetud paketi. */
 on("backup", downloadBackup);
-function downloadBackup() {
-  // Açık etüdün son hâli bellekten alınır: depoya yazılamadıysa listedeki eski kalmıştır.
-  const open = state.current;
+async function downloadBackup() {
+  // Liste açılışta okunur: öteki sekmede yapılan ölçümler yedeğe girsin diye depo yeniden okunur (okunamazsa bellektekiyle sürer).
+  try { await reloadStudies(); } catch { /* depo kapalıysa bellekteki liste yedeklenir */ }
+  // Açık etütte yazılmamış değişiklik varsa son hâli bellekten alınır; yoksa depodaki yeğdir: öteki sekme onu ilerletmiş olabilir.
+  const current = state.current, stored = current && state.studies.some((s) => s.Id === current.Id);
+  const open = current && (!stored || current.Updated !== state.base) ? current : null;
   const studies = open ? [open, ...state.studies.filter((s) => s.Id !== open.Id)] : state.studies;
   if (!studies.length) throw new Error(t("msg.backupNone"));
   const { bytes, count, skipped } = makeBackup(studies);
@@ -1667,6 +1678,12 @@ async function save() {
 /** Etüt başka sekmede değişti: bu sekmenin hâli yazılmadı. Son hâli aç ya da bilerek bu sekmedekiyle üzerine yaz. */
 async function otherTabConflict(snapshot) {
   if (dialogOpen) return;
+  if (!(await store.get(snapshot.Id))) {
+    const keep = await openDialog(t("msg.otherTabDeleted", { name: snapshot.Name }), { title: t("title.otherTabDeleted"), yes: t("btn.otherTabMine"), alt: t("btn.otherTabClose") });
+    if (keep === "yes") { state.base = ""; await save(); } // bilerek yeniden oluşturulur
+    else if (keep === "alt" && state.current === snapshot) closeStudy();
+    return;
+  }
   const choice = await openDialog(t("msg.otherTab", { name: snapshot.Name }), { title: t("title.otherTab"), yes: t("btn.otherTabLatest"), alt: t("btn.otherTabMine") });
   const fresh = await store.get(snapshot.Id);
   if (choice === "alt") { state.base = fresh ? fresh.Updated : state.base; await save(); }

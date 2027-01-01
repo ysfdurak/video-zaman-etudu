@@ -1,3 +1,9 @@
+# Yayınlanmadı (tarayıcı)
+
+- **Yedek ve dışa aktarma güncel:** başka sekmede yapılan ölçümler "Tümünü yedekle" ve "Seçili etüdü dışa aktar" dosyasına girer. Önceden açılıştaki liste yedekleniyor, yine de "yedeklendi" deniyordu.
+- **Başka sekmede silinen etüt sessizce geri gelmez:** ölçüm yapılınca silindiği söylenir; etüdü kapatmak ya da bu sekmedeki hâliyle yeniden kaydetmek size kalır.
+- **Çift tık tek etüt açar:** "Yeni etüt başlat" düğmesine hızlı çift tıklanınca aynı kodla iki etüt oluşuyordu.
+
 # v1.16.0 (tarayıcı) · v2.11.0 (Windows) · Video İş Etüdü — sahaya uyan hesap kuralları
 
 30 Aralık 2026.
