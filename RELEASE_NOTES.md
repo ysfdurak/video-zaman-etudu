@@ -1,6 +1,6 @@
 # Yayınlanmadı (tarayıcı)
 
-- **Yedek ve dışa aktarma güncel:** başka sekmede yapılan ölçümler "Tümünü yedekle" ve "Seçili etüdü dışa aktar" dosyasına girer. Önceden açılıştaki liste yedekleniyor, yine de "yedeklendi" deniyordu.
+- **Yedek ve dışa aktarma güncel:** başka sekmede yapılan ölçümler "Tümünü yedekle" ve "Seçili etüdü dışa aktar" dosyasına girer. Önceden açılıştaki liste yedekleniyor, yine de "yedeklendi" deniyordu. Aynı etüt iki sekmede de değiştiyse yedekte iki hâli de bulunur (bu sekmedeki kodunun sonuna (2) alır).
 - **Başka sekmede silinen etüt sessizce geri gelmez:** ölçüm yapılınca silindiği söylenir; etüdü kapatmak ya da bu sekmedeki hâliyle yeniden kaydetmek size kalır.
 - **Çift tık tek etüt açar:** "Yeni etüt başlat" düğmesine hızlı çift tıklanınca aynı kodla iki etüt oluşuyordu.
 

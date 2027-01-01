@@ -602,7 +602,17 @@ async def main():
         check("yedek öteki sekmenin son kaydını içerir", any(x["Code"] == "IO-01" and x.get("Info", {}).get("Station") == "Yedekteki" for x in yedek), str([(x["Code"], x.get("Info", {}).get("Station")) for x in yedek]))
         async with page.expect_download() as d: await page.click("#tab-0"); await page.click("#backup")   # burada etüt açık ama bu sekme değiştirmedi
         z = zipfile.ZipFile(await (await d.value).path()); check("açık etüdün eski hâli yedeğe girmez", any(json.loads(z.read(n)).get("Info", {}).get("Station") == "Yedekteki" for n in z.namelist()))
-        await p3.locator("#studies tbody tr", has_text="IO-01").click(); await p3.wait_for_timeout(300)
+        # İki sekmede de değişti, uyarı Escape ile kapatıldı: yedekte iki hâli de var, ileti bunu söyler
+        ist = '#info-fields-Station'
+        await page.bring_to_front(); await page.click("#tab-1"); await page.evaluate("document.getElementById('setup-more').open=true"); await page.fill(ist, "Bu sekmede"); await page.press(ist, "Tab"); await page.wait_for_timeout(500)
+        acik = await page.locator("#dialog[open]").count(); await page.keyboard.press("Escape"); await page.wait_for_timeout(300); await page.click("#tab-0")
+        async with page.expect_download() as d: await page.click("#backup")
+        z = zipfile.ZipFile(await (await d.value).path()); iki = sorted((x["Code"], x["Info"]["Station"]) for x in (json.loads(z.read(n)) for n in z.namelist()) if x["Code"].startswith("IO-01")); ileti = await page.inner_text("#studies-status")
+        check("uyarı kapatılınca yedekte iki hâl de var", acik == 1 and iki == [("IO-01", "Yedekteki"), ("IO-01 (2)", "Bu sekmede")] and "IO-01 (2)" in ileti, f"{iki} {ileti}")
+        await page.click("#tab-1"); await page.fill(ist, "Son"); await page.press(ist, "Tab"); await page.wait_for_timeout(500); await page.click("#dialog-yes"); await page.wait_for_timeout(600); await page.click("#tab-0")
+        async with page.expect_download() as d: await page.click("#backup")
+        z = zipfile.ZipFile(await (await d.value).path()); check("uyuşmazlık bitince yedekte tek hâl", [json.loads(z.read(n))["Code"][:5] for n in z.namelist()].count("IO-01") == 1, "; ".join(z.namelist()))
+        await p3.bring_to_front(); await p3.locator("#studies tbody tr", has_text="IO-01").click(); await p3.wait_for_timeout(300)
         async with p3.expect_download() as d: await p3.click("#export")
         await p3.click("#delete"); await p3.wait_for_timeout(300); await p3.click("#dialog-yes"); await p3.wait_for_timeout(500)
         await p2.bring_to_front()   # Chrome arka plandaki sekmede pencere kapanışını geciktirir; kullanıcı da sekmeye geçerek yazar
@@ -611,7 +621,7 @@ async def main():
         check("başka sekmede silinen etüt sorulmadan geri gelmez", "silindi" in await p2.inner_text("#dialog-text") and await var_mi() == 0, await p2.inner_text("#dialog-text"))
         await p2.click("#dialog-yes"); await p2.wait_for_timeout(600); check("istenirse bu sekmedeki hâliyle yeniden kaydedilir", await var_mi() == 1, f"{await var_mi()} etüt, pencere: {await p2.evaluate('document.getElementById(\"dialog\").open')}")
         await p2.fill("#info-fields-Station", "Sonraki"); await p2.press("#info-fields-Station", "Tab"); await p2.wait_for_timeout(500); check("sonraki kayıtta soru çıkmaz", not await p2.locator("#dialog[open]").count())
-        await p3.reload(); await p3.wait_for_selector("#studies tbody tr"); await p3.wait_for_timeout(300); await p3.locator("#studies tbody tr", has_text="IO-01").click(); await p3.wait_for_timeout(200); await p3.click("#delete"); await p3.wait_for_timeout(300); await p3.click("#dialog-yes"); await p3.wait_for_timeout(500)
+        await p3.bring_to_front(); await p3.reload(); await p3.wait_for_selector("#studies tbody tr"); await p3.wait_for_timeout(300); await p3.locator("#studies tbody tr", has_text="IO-01").click(); await p3.wait_for_timeout(200); await p3.click("#delete"); await p3.wait_for_timeout(300); await p3.click("#dialog-yes"); await p3.wait_for_timeout(500)
         await p2.bring_to_front(); await p2.fill("#info-fields-Station", "Kapat"); await p2.press("#info-fields-Station", "Tab"); await p2.wait_for_timeout(500); await p2.click("#dialog-alt"); await p2.wait_for_timeout(500)
         check("kapatılınca etüt silinmiş kalır", await var_mi() == 0 and not await p2.locator("#studies tbody tr", has_text="IO-01").count(), f"{await var_mi()} etüt, listede {await p2.locator('#studies tbody tr', has_text='IO-01').count()}")
         await p3.close(); await page.bring_to_front()

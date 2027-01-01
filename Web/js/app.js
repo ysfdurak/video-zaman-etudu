@@ -554,14 +554,17 @@ async function downloadBackup() {
   // Liste açılışta okunur: öteki sekmede yapılan ölçümler yedeğe girsin diye depo yeniden okunur (okunamazsa bellektekiyle sürer).
   try { await reloadStudies(); } catch { /* depo kapalıysa bellekteki liste yedeklenir */ }
   // Açık etütte yazılmamış değişiklik varsa son hâli bellekten alınır; yoksa depodaki yeğdir: öteki sekme onu ilerletmiş olabilir.
-  const current = state.current, stored = current && state.studies.some((s) => s.Id === current.Id);
+  const current = state.current, stored = current && state.studies.find((s) => s.Id === current.Id);
   const open = current && (!stored || current.Updated !== state.base) ? current : null;
-  const studies = open ? [open, ...state.studies.filter((s) => s.Id !== open.Id)] : state.studies;
+  // İki sekmede de değiştiyse (uyarı kapatıldıysa) iki hâli de yedeğe girer; bu sekmedeki, kodunun sonuna (2) alır.
+  const both = open && stored && stored.Updated !== state.base;
+  const studies = both ? [{ ...open, Code: freeCode(open.Code, state.studies) }, ...state.studies] : open ? [open, ...state.studies.filter((s) => s.Id !== open.Id)] : state.studies;
   if (!studies.length) throw new Error(t("msg.backupNone"));
   const { bytes, count, skipped } = makeBackup(studies);
   const d = new Date(), pad2 = (n) => String(n).padStart(2, "0");
   download(new Blob([bytes], { type: "application/zip" }), `${t("backup.file")}-${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}.zip`);
-  setStatusText("studies-status", t(skipped ? "msg.backupDoneSkipped" : "msg.backupDone", { count, skipped }));
+  const done = t(skipped ? "msg.backupDoneSkipped" : "msg.backupDone", { count, skipped });
+  setStatusText("studies-status", both ? `${done} ${t("msg.backupBoth", { name: open.Name, code: studies[0].Code })}` : done);
 }
 
 async function restoreBackup(bytes) {
