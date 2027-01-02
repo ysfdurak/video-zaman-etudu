@@ -3,6 +3,7 @@
 - **Yedek ve dışa aktarma güncel:** başka sekmede yapılan ölçümler "Tümünü yedekle" ve "Seçili etüdü dışa aktar" dosyasına girer. Önceden açılıştaki liste yedekleniyor, yine de "yedeklendi" deniyordu. Aynı etüt iki sekmede de değiştiyse yedekte iki hâli de bulunur (bu sekmedeki kodunun sonuna (2) alır).
 - **Başka sekmede silinen etüt sessizce geri gelmez:** ölçüm yapılınca silindiği söylenir; etüdü kapatmak ya da bu sekmedeki hâliyle yeniden kaydetmek size kalır.
 - **Çift tık tek etüt açar:** "Yeni etüt başlat" düğmesine hızlı çift tıklanınca aynı kodla iki etüt oluşuyordu.
+- **Excel'de "Pay (%)" tek anlama gelir (Windows da):** Özet sayfasında adımın toplamdaki payı, Hesap sayfasında toleranstı. Hesap sayfası, hesap tablosu ve ayar artık "Tolerans" yazar; sayılar değişmez.
 
 # v1.16.0 (tarayıcı) · v2.11.0 (Windows) · Video İş Etüdü — sahaya uyan hesap kuralları
 

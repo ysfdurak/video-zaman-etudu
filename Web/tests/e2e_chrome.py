@@ -488,7 +488,7 @@ async def main():
         if await page.locator("#dialog[open]").count(): await page.click("#dialog-yes"); await page.wait_for_timeout(300)
         uz = await page.inner_text("#summary")
         check("H3-1 evet: × (1 + p) ve %14 yazılır", await page.input_value("#allowance-method") == "normal" and await page.input_value("#allowance") == "14"
-              and "× (1 + %14" in uz and "Pay yöntemi “Normal sürenin yüzdesi" in await status(), await status())
+              and "× (1 + %14" in uz and "Tolerans yöntemi “Normal sürenin yüzdesi" in await status(), await status())
         # v1.13.4 (H1-1): takt 2,7 sn: operatör işi Yükle 2,633 sn (makine hariç) taktın içinde; Presle 2,900 × 1,05 = 3,045 sn, makine taktı aşar
         await page.evaluate("(()=>{const t=document.getElementById('takt'); t.value='2,7'; t.dispatchEvent(new Event('change'))})()"); await page.wait_for_timeout(250)
         uz = await page.inner_text("#summary")

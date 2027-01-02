@@ -56,8 +56,8 @@ Otomatik uçtan uca test Chrome'da 48 adımı kapsadı. Kendi bilgisayarında ş
 - [ ] Demo etüdü aç → Tanım: Tarama satırında "Eşzamanlı (iç iş)" işaretli.
 - [ ] Analiz → Özet: "Çevrim başına standart süre 14,235 sn", altında "Standart = Normal ÷ (1 − %15,0)" ve "Eşzamanlı iş: 2,588 sn, diğer adımların içinde, eklenmedi".
 - [ ] Analiz → Çevrimler: "Eşzamanlı iş (sn)" sütunu 2,000; altında "İş yükü − eşzamanlı iş = ölçülen geçen süre" açıklaması.
-- [ ] Analiz ayarları → Pay yöntemi "Normal sürenin yüzdesi" seçilince özet 13,915 sn ve formül "× (1 + %15,0)" olur. Yeni açılan etütte bu yöntem seçili gelir.
-- [ ] Excel: Özet sayfasında "Eşzamanlı iş" ve "Pay yöntemi" satırları, Çevrimler sayfasında "Eşzamanlı iş (sn)" sütunu.
+- [ ] Analiz ayarları → Tolerans yöntemi "Normal sürenin yüzdesi" seçilince özet 13,915 sn ve formül "× (1 + %15,0)" olur. Yeni açılan etütte bu yöntem seçili gelir.
+- [ ] Excel: Özet sayfasında "Eşzamanlı iş" ve "Tolerans yöntemi" satırları, Çevrimler sayfasında "Eşzamanlı iş (sn)" sütunu.
 
 ## v2.3: inceleme kalanları (kapsam dışı süre, ilk video adı, demo bilgileri, Türkçe metinler)
 - [ ] Sekmeler "1 Etütler · 2 Tanım · 3 Ölçüm · 4 Analiz · 5 İyileştirme"; düğmeler "Yeni etüt başlat", "Seçili etüdü aç". Kaldığınız etüde dönün bağlantısı "siz" diliyle.
@@ -74,7 +74,7 @@ Otomatik uçtan uca test Chrome'da 48 adımı kapsadı. Kendi bilgisayarında ş
 - [ ] Aynı kaydın "Hesaptaki yeri" seçimini değiştir → Güncelle: "Onay kaldırılsın mı?" sorusu, metinde "(kayıp / hata işareti değişti)". **Hayır** → kayıt ve durum değişmedi.
 - [ ] Yeniden Güncelle → **Evet**: durum Taslak, Onaylayan ve tarih boş, Ölçüm sekmesindeki onay notu kayboldu. Analiz → Etüt bilgileri → Not alanının sonunda "Onay kaldırıldı: <bugün>, M. Yıldız, neden: kayıp / hata işareti değişti".
 - [ ] İkinci bir değişiklikte (ör. kaydı sil) soru yeniden çıkmıyor.
-- [ ] Yeniden onayla, Ayarlar → Tolerans % değiştir: "(pay değişti)" sorusu; Hayır deyince alan eski değere dönüyor.
+- [ ] Yeniden onayla, Ayarlar → Tolerans % değiştir: "(tolerans değişti)" sorusu; Hayır deyince alan eski değere dönüyor.
 - [ ] Excel: Özet sayfasında Not satırında kayıt var, "Onaylayan" satırı yok. Dışa aktar → içe al: not korunuyor, durum Taslak.
 
 ## v2.4: sade akış
@@ -102,7 +102,7 @@ Otomatik uçtan uca test Chrome'da 48 adımı kapsadı. Kendi bilgisayarında ş
 
 ## v2.5.3: yöntem uygunluğu
 - [ ] Demo etüdü: Özet 13,915 sn ve "Standart = Normal × (1 + %15"; dağılım kartı "VA %71 · SVA %23 · NVA %6" ve altında "Eşzamanlı iş 6,000 sn".
-- [ ] Gelişmiş › Pay yöntemi "Vardiyanın yüzdesi" seç, sonra "Oranı bilmiyorum…" › **Bu oranı yaz**: soru çıkıyor; **Hayır** → hiçbir şey değişmiyor; **Evet** → yöntem "Normal sürenin yüzdesi", oran yazılıyor.
+- [ ] Gelişmiş › Tolerans yöntemi "Vardiyanın yüzdesi" seç, sonra "Oranı bilmiyorum…" › **Bu oranı yaz**: soru çıkıyor; **Hayır** → hiçbir şey değişmiyor; **Evet** → yöntem "Normal sürenin yüzdesi", oran yazılıyor.
 - [ ] Tempo 1000 yaz: kabul ediliyor, altında 50–150 ve 300 uyarısı; 110'a dönünce uyarı kayboluyor.
 - [ ] Baz süre yöntemi üç seçenekli: ortalama · en düşük tekrar eden (Toyota) · en sık görülen (mod). Tekrar yönteminde Yeterlilik "(ortalamaya göre)".
 - [ ] Makine adımlı etütte takt ver: takt kartı "Operatör işi … (makine adımları hariç)" ve makine satırı; Hat dengelemede makine adımı çubukta yok, özet satırında yazıyor.

@@ -171,7 +171,7 @@ test("Excel: özet sayfası + masaüstüyle aynı sayfalar, İngilizce çevrilmi
   assert.ok(Math.abs(sum.get("Çevrim başına standart süre (sn)") - 13.915) < 0.001);
   assert.ok(Math.abs(sum.get("Eşzamanlı iş (sn/çevrim; diğer adımların içinde, eklenmedi)") - 2.53) < 0.001);
   assert.ok(Math.abs(sum.get("Saatlik kapasite (çevrim/saat)") - 3600 / 13.915) < 0.1);
-  assert.equal(sum.get("Pay yöntemi"), "Normal sürenin yüzdesi: Standart = Normal × (1 + tolerans)", "demo paketi ILO önerisiyle aynı yöntemle gelir");
+  assert.equal(sum.get("Tolerans yöntemi"), "Normal sürenin yüzdesi: Standart = Normal × (1 + tolerans)", "demo paketi ILO önerisiyle aynı yöntemle gelir");
   assert.deepEqual(tr[3].rows[0], ["Çevrim", "Ölçülen geçen süre (sn)", "İş yükü (sn)", "Eşzamanlı iş (sn)"]);
   assert.deepEqual(tr[3].rows.slice(1).map((r) => r[3]), [2, 2, 2]);
   const head = tr[0].rows.findIndex((r) => r[0] === "Adım|Sınıf|Geçerli n|Standart (sn)|Her N çevrimde|Katkı (sn/çevrim)|Pay (%)|Yeterlilik".split("|")[0] && r[1] === "Sınıf");
