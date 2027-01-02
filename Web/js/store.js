@@ -85,6 +85,8 @@ export class StudyStore {
   async saveChecked(study, base) {
     const os = await this.#store(STUDIES, "readwrite");
     const current = await request(os.get(study.Id));
+    // Etüt başka sekmede silindiyse sessizce geri yazılmaz (base: bu sekme onu depoda görmüştü).
+    if (!current && base) return false;
     if (current && String(current.Updated ?? "") !== String(base ?? "")) return false;
     await write(os, toRecord(study));
     return true;
